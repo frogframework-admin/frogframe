@@ -22,8 +22,8 @@ public static class DemoUsers
     public static readonly IReadOnlyList<DemoPersona> All =
     [
         new("admin", "admin", "Admin Sistem", "acme", "IT", null, [UserContext.Administrator, UserContext.SystemManager], "System Administrator"),
-        new("it01", "it01", "IT Staff", "acme", "IT", "EMP-0001", ["Employee", "User"], "IT Staff"),
-        new("it02", "it02", "IT Manager", "acme", "IT", "EMP-0003", ["Employee", "Manager"], "IT Manager"),
+        new("it01", "it01", "IT Staff", "acme", "IT", "EMP-0001", ["Employee", "User", "IT-Service-Desk", "IT-Asset-Manager", "IT-Configuration-Manager"], "IT Staff"),
+        new("it02", "it02", "IT Manager", "acme", "IT", "EMP-0003", ["Employee", "Manager", "IT-Admin", "IT-Problem-Manager", "IT-Change-Manager", "IT-Knowledge-Manager"], "IT Manager"),
         new("hr01", "hr01", "HR Staff", "acme", "HR", "EMP-0009", ["Employee", "HR-Recruitment", "HR-Employee-Management", "HR-Time-Attendance"], "HR Staff"),
         new("hr02", "hr02", "HR Manager", "acme", "HR", "EMP-0008", ["Employee", "Manager", "HR-Admin", "HR-Recruitment", "HR-Employee-Management", "HR-Time-Attendance", "HR-Talent", "HR-Payroll"], "HR Manager"),
         new("marketing01", "marketing01", "Marketing Staff", "acme", "MARKETING", "EMP-0002", ["Employee", "CRM-Lead-Management", "CRM-Marketing"], "Marketing Staff"),

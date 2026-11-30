@@ -1,0 +1,40 @@
+{
+  "name": "ITOnCallRotation",
+  "version": 1,
+  "title": "IT On-Call Rotation",
+  "module": "ITSM",
+  "description": "On-call shift: who is primary and backup in a period.",
+  "isChild": true,
+  "fields": [
+    {
+      "name": "from_datetime",
+      "type": "Datetime",
+      "label": "From",
+      "requiredWhen": "true"
+    },
+    {
+      "name": "to_datetime",
+      "type": "Datetime",
+      "label": "To",
+      "requiredWhen": "true"
+    },
+    {
+      "name": "primary",
+      "type": "Link",
+      "label": "Primary",
+      "requiredWhen": "true",
+      "linkTo": "Employee"
+    },
+    {
+      "name": "backup",
+      "type": "Link",
+      "label": "Backup",
+      "linkTo": "Employee"
+    },
+    {
+      "name": "notes",
+      "type": "Data",
+      "label": "Notes"
+    }
+  ]
+}

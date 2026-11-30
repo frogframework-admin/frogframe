@@ -1,76 +1,76 @@
-# Goal (OKR) dan 1:1 Check-in
+# Goals (OKR) and 1:1 Check-ins
 
-Fitur ini melengkapi Appraisal. Goal OKR berjalan terus sepanjang periode (kuartal atau semester), sedangkan Appraisal tetap menilai di akhir siklus. Check-in 1:1 adalah pertemuan rutin antara karyawan dan atasannya untuk membahas goal dan tindak lanjut.
+This feature complements Appraisals. OKR goals run continuously throughout the period (quarter or semester), whereas Appraisals evaluate performance at the end of the review cycle. 1:1 check-ins are recurring meetings between employees and their managers to discuss goals, development, and action items.
 
-## Goal (OKR) — `OkrObjective`
+## Goals (OKR) — `OkrObjective`
 
-| Bagian | Isi |
+| Section | Content |
 |---|---|
-| Identitas | Karyawan, atasan (`reports_to`, diisi otomatis dari data karyawan), periode `2026-Q1` / `2026-H1` / `2026-FY` |
+| Identity | Employee, manager (`reports_to`, populated automatically from employee record), period (`2026-Q1` / `2026-H1` / `2026-FY`) |
 | Level | Company, Department, Individual |
-| Alignment | `parent_objective` harus berada di periode yang sama dan tidak boleh mengarah ke dirinya sendiri |
-| Key result (`KeyResult`) | Teks, ukuran (Increase, Decrease, Milestone), nilai awal, target, nilai sekarang, bobot, keyakinan (On track / At risk / Off track) |
-| Progres | Dihitung otomatis per key result, lalu dirata-rata berbobot untuk goal |
+| Alignment | `parent_objective` must belong to the same period and cannot point to itself |
+| Key Results (`KeyResult`) | Description, target direction (Increase, Decrease, Milestone), initial value, target, current value, weight, confidence (On track / At risk / Off track) |
+| Progress | Calculated automatically per key result, then weighted into an overall goal progress average |
 | Status | Draft → Active → Achieved / Missed / Cancelled |
 
-**Cara menghitung progres per key result**
+**Key Result Progress Formula**
 
-- **Increase**: (nilai sekarang − awal) ÷ (target − awal) × 100
-- **Decrease**: (awal − nilai sekarang) ÷ (awal − target) × 100
-- **Milestone**: 100 jika sudah selesai, 0 jika belum
-- Hasil dibatasi antara 0 dan 100. Nilai di bawah awal dihitung 0, nilai melewati target dihitung 100.
+- **Increase**: `(current − start) ÷ (target − start) × 100`
+- **Decrease**: `(start − current) ÷ (start − target) × 100`
+- **Milestone**: 100 when completed, 0 when not completed
+- Results are clamped between 0 and 100. Values below start are treated as 0; values beyond target are capped at 100.
 
-**Aturan**
+**Rules**
 
-- Bobot semua key result harus berjumlah 100 sebelum goal menjadi Active, Achieved, atau Missed. Saat Draft, jumlahnya boleh belum 100.
-- Goal yang sudah Achieved, Missed, atau Cancelled terkunci. Hanya HR-Talent yang bisa mengubahnya.
-- Karyawan dan atasannya (lewat `reports_to`) bisa membuat dan mengubah goal. Rekan lain tidak bisa mengubahnya.
-- **Goal terbuka untuk dibaca semua karyawan**, supaya staf bisa menyejajarkan goal-nya ke goal atasan, departemen, atau perusahaan. Jika perusahaan ingin goal individu tertutup, hapus aturan izin `Employee` / `read` / `all` di `OkrObjective.doctype.json`. Akibatnya staf hanya bisa menyejajarkan ke goal yang memang bisa ia baca.
-- Goal level **Company** hanya bisa dibuat atau ditetapkan oleh HR-Talent.
-- Alignment tidak boleh berputar (misalnya A → B → A).
+- Key result weights must sum to 100 before a goal can transition to Active, Achieved, or Missed. During Draft, the sum may be under 100.
+- Goals that are Achieved, Missed, or Cancelled are locked. Only HR-Talent can modify locked goals.
+- An employee and their manager (via `reports_to`) can create and edit goals. Other peers cannot edit them.
+- **Goals are readable by all employees by default**, allowing staff to align their individual goals with manager, department, or company goals. If an organization prefers private individual goals, remove the `Employee` / `read` / `all` permission rule from `OkrObjective.doctype.json`. Consequently, staff will only be able to align with goals they have permission to view.
+- **Company**-level goals can only be created or assigned by HR-Talent.
+- Alignment cycles (e.g., A → B → A) are strictly rejected.
 
-## Check-in 1:1 — `OneOnOne`
+## 1:1 Check-in — `OneOnOne`
 
-| Bagian | Siapa yang bisa mengisi |
+| Section | Editable By |
 |---|---|
-| Waktu pertemuan, status (Scheduled, Completed, Cancelled) | Karyawan dan atasannya |
-| Agenda (bersama) | Karyawan dan atasannya |
-| Catatan karyawan (`employee_notes`) | Hanya karyawan |
-| Catatan atasan (`manager_notes`) | Hanya atasan |
-| Goal yang dibahas (`OneOnOneObjective`) | Karyawan dan atasannya. Progres goal disalin saat check-in disimpan. |
-| Action item (`OneOnOneAction`) | Karyawan dan atasannya. Penanggung jawab default adalah karyawan. |
+| Meeting time, status (Scheduled, Completed, Cancelled) | Employee and manager |
+| Agenda (shared) | Employee and manager |
+| Employee notes (`employee_notes`) | Employee only |
+| Manager notes (`manager_notes`) | Manager only |
+| Discussed objectives (`OneOnOneObjective`) | Employee and manager. Goal progress snapshot is copied when saving. |
+| Action items (`OneOnOneAction`) | Employee and manager. Default assignee is the employee. |
 
-**Aturan**
+**Rules**
 
-- Manager diambil dari `reports_to` karyawan saat check-in dibuat, lalu tidak berubah lagi. Jika atasan berubah, check-in lama tetap milik atasan lama.
-- Check-in yang Completed atau Cancelled terkunci. HR-Talent tetap bisa mengoreksinya.
-- Saat status berubah menjadi Completed, `completed_at` diisi otomatis.
+- The manager is set from the employee's `reports_to` at check-in creation time and remains fixed. If reporting lines change later, historical check-ins remain associated with the manager at the time.
+- Completed or Cancelled check-ins are locked. HR-Talent may still correct locked records.
+- When status changes to Completed, `completed_at` timestamp is recorded automatically.
 
-## Laporan — "Goal & 1:1 Coverage" (`erp-goal-checkin`)
+## Report — "Goal & 1:1 Coverage" (`erp-goal-checkin`)
 
-Per karyawan: jumlah goal aktif, rata-rata progres, tanggal 1:1 terakhir yang Completed, jumlah action item terbuka, dan jumlah yang sudah lewat tenggat. Filter periode berlaku untuk goal. HR-Talent, HR-Admin, dan administrator melihat semua karyawan. Pengguna lain melihat dirinya sendiri dan bawahan langsungnya.
+Per employee: count of active goals, average goal progress, date of the last Completed 1:1, count of open action items, and count of overdue action items. Period filter applies to goals. HR-Talent, HR-Admin, and system administrators can view all employees. Other users only see themselves and their direct reports.
 
-## Menu
+## Navigation Menus
 
-Di Talent Management: **Goals (OKR)** dan **1:1 Check-in**.
+Under Talent Management: **Goals (OKR)** and **1:1 Check-in**.
 
-## Pengingat dan dashboard
+## Reminders and Dashboards
 
-**Pengingat harian** (`Erp.OneOnOneReminders`, setiap hari). Notifikasi masuk ke inbox dan dikirim sekali per item per hari:
+**Daily Reminder Job** (`Erp.OneOnOneReminders`, runs daily). Notifications are delivered to user inboxes and sent once per item per day:
 
-- Karyawan dan atasan diberi tahu sehari sebelum dan pada hari 1:1 yang sudah dijadwalkan.
-- Penanggung jawab action item diberi tahu pada tenggatnya, lalu setiap hari selama item masih terbuka dan sudah lewat tenggat.
-- Setiap hari Senin, atasan diberi tahu tentang bawahan langsung yang perlu dijadwalkan 1:1 (lihat aturan di bawah). Hanya check-in dengan atasan saat ini yang dihitung.
+- Employee and manager are notified one day before and on the day of a scheduled 1:1.
+- Action item assignees are notified on the due date and daily thereafter while the item remains open and overdue.
+- Every Monday, managers receive a digest of direct reports who need a 1:1 scheduled (see criteria below). Only check-ins with the current manager are counted.
 
-**Widget "1:1 yang perlu dijadwalkan"** di halaman beranda, di panel tim atasan. Bawahan langsung ditampilkan jika:
+**"1:1s to Schedule" Widget** on the home page within the manager's team panel. A direct report is listed when:
 
-- belum pernah ada 1:1 yang Completed, atau 1:1 terakhir lebih dari 30 hari lalu, **dan**
-- tidak ada 1:1 yang dijadwalkan dalam 14 hari ke depan.
+- they have never had a Completed 1:1, or their last 1:1 occurred more than 30 days ago, **and**
+- there is no 1:1 scheduled within the next 14 days.
 
-Widget mengurutkan dari yang paling lama tanpa 1:1, dan menampilkan jumlah action item yang terlambat serta goal aktif. Nilai 30 hari dan 14 hari ada di `CheckInRules` (`src/Apps.Erp/Home/CheckInDueService.cs`).
+The widget sorts employees by longest elapsed time since their last 1:1, showing overdue action items and active goal counts. The 30-day and 14-day thresholds are defined in `CheckInRules` (`src/Apps.Erp/Home/CheckInDueService.cs`).
 
-## Batasan versi ini
+## Current Version Limitations
 
-- Belum ada endpoint ESS (aplikasi mobile) untuk goal dan check-in.
-- Goal OKR belum otomatis masuk ke penilaian Appraisal. Goal Appraisal (`AppraisalGoal`) tetap berdiri sendiri.
-- Label dalam bahasa Indonesia untuk fitur ini belum lengkap di `framework.id.translations.json`. Hanya label widget yang sudah ditambahkan.
+- ESS (mobile app) endpoints for goals and 1:1 check-ins are not yet available.
+- OKR goals are not yet automatically incorporated into formal Appraisal review cycles. Appraisal goals (`AppraisalGoal`) remain standalone.
+- Indonesian translations for this feature are currently limited to widget labels in `framework.id.translations.json`.

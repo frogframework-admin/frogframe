@@ -1,0 +1,258 @@
+{
+  "name": "ITServiceCatalogItem",
+  "version": 1,
+  "title": "IT Catalog Item",
+  "module": "ITSM",
+  "description": "Item employees can order from the IT service catalog: laptop, software, VPN access, new account (ServiceNow sc_cat_item).",
+  "naming": {
+    "pattern": "SCI-{#####}"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": false,
+    "allowCancel": false,
+    "allowAmend": false,
+    "allowDelete": true
+  },
+  "fields": [
+    {
+      "name": "item_name",
+      "type": "Data",
+      "label": "Item name",
+      "requiredWhen": "true",
+      "inListView": true,
+      "maxLength": 140,
+      "section": "Item"
+    },
+    {
+      "name": "category",
+      "type": "Link",
+      "label": "Category",
+      "inListView": true,
+      "linkTo": "ITServiceCategory",
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "section": "Item"
+    },
+    {
+      "name": "short_description",
+      "type": "Data",
+      "label": "Short description",
+      "maxLength": 200,
+      "section": "Item"
+    },
+    {
+      "name": "image",
+      "type": "Image",
+      "label": "Image",
+      "column": 2,
+      "section": "Item"
+    },
+    {
+      "name": "is_active",
+      "type": "Check",
+      "label": "Active",
+      "inListView": true,
+      "default": true,
+      "column": 2,
+      "section": "Item"
+    },
+    {
+      "name": "sort_order",
+      "type": "Int",
+      "label": "Sort order",
+      "default": 100,
+      "column": 2,
+      "section": "Item"
+    },
+    {
+      "name": "description",
+      "type": "TextEditor",
+      "label": "Description",
+      "section": "Description"
+    },
+    {
+      "name": "request_template",
+      "type": "Text",
+      "label": "Questions for the requester",
+      "description": "Shown on the request; the requester answers them in Request details",
+      "section": "Description"
+    },
+    {
+      "name": "requires_approval",
+      "type": "Check",
+      "label": "Needs manager approval",
+      "default": true,
+      "section": "Fulfillment"
+    },
+    {
+      "name": "fulfillment_group",
+      "type": "Link",
+      "label": "Fulfillment group",
+      "linkTo": "ITAssignmentGroup",
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "section": "Fulfillment"
+    },
+    {
+      "name": "delivery_days",
+      "type": "Int",
+      "label": "Delivery time (working days)",
+      "min": 0,
+      "section": "Fulfillment"
+    },
+    {
+      "name": "price",
+      "type": "Currency",
+      "label": "Price",
+      "min": 0,
+      "column": 2,
+      "section": "Fulfillment"
+    },
+    {
+      "name": "item",
+      "type": "Link",
+      "label": "Stock item",
+      "linkTo": "Item",
+      "description": "For hardware taken from stock or purchased",
+      "column": 2,
+      "section": "Fulfillment"
+    },
+    {
+      "name": "product_model",
+      "type": "Link",
+      "label": "Product model",
+      "linkTo": "ITProductModel",
+      "column": 2,
+      "section": "Fulfillment"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "IT-Admin",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Service-Desk",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Problem-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Change-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Asset-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Configuration-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Knowledge-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Employee",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "titleField": "item_name",
+    "searchFields": [
+      "name",
+      "item_name",
+      "short_description"
+    ],
+    "filters": [
+      "category",
+      "is_active"
+    ],
+    "defaultSort": [
+      {
+        "field": "sort_order",
+        "direction": "asc"
+      }
+    ]
+  },
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update"
+    ]
+  }
+}

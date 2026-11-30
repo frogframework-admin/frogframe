@@ -1,0 +1,74 @@
+{
+  "name": "ITKnowledgeArticleReview",
+  "docType": "ITKnowledgeArticle",
+  "version": 1,
+  "initialState": "Draft",
+  "states": [
+    {
+      "name": "Draft",
+      "docStatus": 0,
+      "tone": "neutral"
+    },
+    {
+      "name": "Review",
+      "docStatus": 0,
+      "tone": "pending"
+    },
+    {
+      "name": "Published",
+      "docStatus": 1,
+      "tone": "positive"
+    },
+    {
+      "name": "Retired",
+      "docStatus": 2,
+      "tone": "negative"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "Draft",
+      "to": "Review",
+      "action": "Submit for review",
+      "allowedRoles": [
+        "IT-Service-Desk",
+        "IT-Problem-Manager",
+        "IT-Knowledge-Manager"
+      ]
+    },
+    {
+      "from": "Draft",
+      "to": "Published",
+      "action": "Publish",
+      "allowedRoles": [
+        "IT-Knowledge-Manager"
+      ]
+    },
+    {
+      "from": "Review",
+      "to": "Draft",
+      "action": "Return to author",
+      "allowedRoles": [
+        "IT-Knowledge-Manager"
+      ],
+      "requireComment": true
+    },
+    {
+      "from": "Review",
+      "to": "Published",
+      "action": "Publish",
+      "allowedRoles": [
+        "IT-Knowledge-Manager"
+      ]
+    },
+    {
+      "from": "Published",
+      "to": "Retired",
+      "action": "Retire",
+      "allowedRoles": [
+        "IT-Knowledge-Manager"
+      ],
+      "requireComment": true
+    }
+  ]
+}

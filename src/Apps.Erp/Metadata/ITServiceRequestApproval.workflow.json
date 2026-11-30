@@ -1,0 +1,117 @@
+{
+  "name": "ITServiceRequestApproval",
+  "docType": "ITServiceRequest",
+  "version": 1,
+  "initialState": "Draft",
+  "states": [
+    {
+      "name": "Draft",
+      "docStatus": 0,
+      "tone": "neutral"
+    },
+    {
+      "name": "Pending Approval",
+      "docStatus": 0,
+      "tone": "pending"
+    },
+    {
+      "name": "In Fulfillment",
+      "docStatus": 0,
+      "tone": "pending"
+    },
+    {
+      "name": "Fulfilled",
+      "docStatus": 1,
+      "tone": "positive"
+    },
+    {
+      "name": "Rejected",
+      "docStatus": 2,
+      "tone": "negative"
+    },
+    {
+      "name": "Cancelled",
+      "docStatus": 2,
+      "tone": "negative"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "Draft",
+      "to": "Pending Approval",
+      "action": "Submit for approval",
+      "allowedRoles": [
+        "Employee",
+        "IT-Service-Desk"
+      ],
+      "condition": "requires_approval && (requested_by == user.employee || requested_for == user.employee || has_role('IT-Service-Desk'))"
+    },
+    {
+      "from": "Draft",
+      "to": "In Fulfillment",
+      "action": "Submit",
+      "allowedRoles": [
+        "Employee",
+        "IT-Service-Desk"
+      ],
+      "condition": "!requires_approval && (requested_by == user.employee || requested_for == user.employee || has_role('IT-Service-Desk'))"
+    },
+    {
+      "from": "Pending Approval",
+      "to": "In Fulfillment",
+      "action": "Approve",
+      "allowedRoles": [
+        "Employee"
+      ],
+      "condition": "approver == user.employee && requested_for != user.employee"
+    },
+    {
+      "from": "Pending Approval",
+      "to": "Rejected",
+      "action": "Reject",
+      "allowedRoles": [
+        "Employee"
+      ],
+      "condition": "approver == user.employee && requested_for != user.employee",
+      "requireComment": true
+    },
+    {
+      "from": "Pending Approval",
+      "to": "In Fulfillment",
+      "action": "Approve (no line manager)",
+      "allowedRoles": [
+        "IT-Admin"
+      ],
+      "condition": "empty(approver) && requested_for != user.employee",
+      "requireComment": true
+    },
+    {
+      "from": "Pending Approval",
+      "to": "Cancelled",
+      "action": "Withdraw",
+      "allowedRoles": [
+        "Employee"
+      ],
+      "condition": "requested_by == user.employee"
+    },
+    {
+      "from": "In Fulfillment",
+      "to": "Fulfilled",
+      "action": "Mark fulfilled",
+      "allowedRoles": [
+        "IT-Service-Desk",
+        "IT-Asset-Manager"
+      ],
+      "condition": "!empty(fulfillment_notes)"
+    },
+    {
+      "from": "In Fulfillment",
+      "to": "Cancelled",
+      "action": "Cancel",
+      "allowedRoles": [
+        "IT-Service-Desk"
+      ],
+      "requireComment": true
+    }
+  ]
+}

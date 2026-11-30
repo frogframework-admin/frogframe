@@ -1,0 +1,27 @@
+{
+  "name": "ITProblemIncident",
+  "version": 1,
+  "title": "IT Problem Incident",
+  "module": "ITSM",
+  "description": "Incident linked to a problem record.",
+  "isChild": true,
+  "fields": [
+    {
+      "name": "incident",
+      "type": "Link",
+      "label": "Incident",
+      "requiredWhen": "true",
+      "linkTo": "ITIncident"
+    },
+    {
+      "name": "short_description",
+      "type": "Data",
+      "label": "Short description"
+    },
+    {
+      "name": "priority",
+      "type": "Data",
+      "label": "Priority"
+    }
+  ]
+}

@@ -8,9 +8,9 @@ DocTypes define schema structures, permissions, child tables, and behaviors. Wor
 
 | Metric | Count | Details |
 |---|---|---|
-| **Total Modules** | `7` | Core, HR, Procurement, Accounting, Finance, CRM, Stock |
-| **Total DocTypes** | `147` | Document schemas and child tables |
-| **Active Workflows** | `8` | State machine lifecycles with role-based transitions |
+| **Total Modules** | `8` | Core, HR, Procurement, Accounting, Finance, CRM, Stock, ITSM |
+| **Total DocTypes** | `182` | Document schemas and child tables |
+| **Active Workflows** | `14` | State machine lifecycles with role-based transitions |
 
 ---
 
@@ -252,6 +252,49 @@ Multi-warehouse stock movements, inventory entries (receipts, issues, transfers)
 | `Warehouse` | Warehouse | Document | No | - | Warehouse or stock location tree (SAP Storage Location / NetSuite Location with inventory). |
 
 
+### IT Service Management (ITSM) (35 DocTypes)
+
+Incidents, service requests, access requests, problems and changes with SLA tracking; the IT service catalog and knowledge base; the CMDB (configuration items, relationships, business services) and IT asset management (hardware, software licenses, contracts). Modelled on ServiceNow ITSM. See [IT service management](it-service-management.md).
+
+| DocType | Label / Title | Type | Submittable | Workflow | Description |
+|---|---|---|---|---|---|
+| `ITAccessRequest` | IT Access Request | Document | Yes | `ITAccessRequestApproval` | Grant, change or revoke access to a system. Grants go to the line manager and the service owner; revocations (offboarding) go straight to IT. |
+| `ITAsset` | IT Asset | Document | No | - | Hardware asset and its lifecycle: stock, assigned, repair, retired (ServiceNow alm_hardware). Link to the Fixed Asset for depreciation. |
+| `ITAssignmentGroup` | IT Assignment Group | Document | No | - | Team that tickets are assigned to (ServiceNow sys_user_group): Service Desk, Network, Infrastructure, CAB. |
+| `ITAssignmentGroupMember` | IT Assignment Group Member | Child Table | No | - | Member of an IT assignment group. |
+| `ITAssignmentRule` | IT Assignment Rule | Document | No | - | Routes new tickets to a group (and optionally a person) by category, service, CI class and priority. Lowest order wins. |
+| `ITBusinessSchedule` | IT Business Schedule | Document | No | - | Working hours used to count SLA time (ServiceNow cmn_schedule). |
+| `ITBusinessService` | IT Business Service | Document | No | - | Service the business uses (Email, ERP, VPN) and the CIs behind it. Employees pick it when reporting an issue or asking for access. |
+| `ITBusinessServiceCI` | IT Business Service CI | Child Table | No | - | Configuration item that a business service depends on. |
+| `ITCIRelationship` | IT CI Relationship | Document | No | - | Dependency between two configuration items, e.g. 'ERP App Runs on SRV-01' (ServiceNow cmdb_rel_ci). Used for impact analysis. |
+| `ITChangeAffectedCI` | IT Change Affected CI | Child Table | No | - | Configuration item affected by a change request. |
+| `ITChangeRequest` | IT Change Request | Document | Yes | `ITChangeApproval` | Planned change to IT systems (ServiceNow change_request). Standard = pre-approved; Normal = assessed then CAB; Emergency = straight to authorization. |
+| `ITConfigurationItem` | IT Configuration Item | Document | No | - | CMDB record of a server, device, application or database and how it is run (ServiceNow cmdb_ci). One DocType for all classes; class-specific attributes go in Attributes. |
+| `ITContract` | IT Contract | Document | No | - | Vendor contract for IT: maintenance, warranty, lease, subscription or support, with the assets it covers (ServiceNow ast_contract). |
+| `ITContractAsset` | IT Contract Asset | Child Table | No | - | Asset covered by an IT contract (warranty, maintenance, lease). |
+| `ITEscalationPolicy` | IT Escalation Policy | Document | No | - | Who is notified, and which group takes over, as an SLA runs out. |
+| `ITEscalationStep` | IT Escalation Step | Child Table | No | - | One step of an escalation policy, fired when the SLA reaches a percentage. |
+| `ITIncident` | IT Incident | Document | Yes | `ITIncidentLifecycle` | Unplanned interruption or degradation of an IT service (ServiceNow incident). Employees report; the service desk assigns, works and resolves; the requester confirms. |
+| `ITKnowledgeArticle` | IT Knowledge Article | Document | Yes | `ITKnowledgeArticleReview` | How-to, troubleshooting or known-error article for self-service and agents. Published articles are locked; retire and amend to make a new version. |
+| `ITKnowledgeBase` | IT Knowledge Base | Document | No | - | Container of knowledge articles with its owner and managers. |
+| `ITLicenseAssignment` | IT License Assignment | Child Table | No | - | Seat of a software license assigned to an employee or a device. |
+| `ITOnCallRotation` | IT On-Call Rotation | Child Table | No | - | On-call shift: who is primary and backup in a period. |
+| `ITOnCallSchedule` | IT On-Call Schedule | Document | No | - | On-call roster of an assignment group: who answers urgent incidents outside working hours. |
+| `ITProblem` | IT Problem | Document | Yes | `ITProblemLifecycle` | Underlying cause of one or more incidents (ServiceNow problem): root cause analysis, workaround, known error and permanent fix. |
+| `ITProblemIncident` | IT Problem Incident | Child Table | No | - | Incident linked to a problem record. |
+| `ITProductModel` | IT Product Model | Document | No | - | Manufacturer and model of hardware or software (ServiceNow cmdb_model): the template for assets and CIs. |
+| `ITSLADefinition` | IT SLA Definition | Document | No | - | Service level target: which tickets it applies to, the clock (response or resolution), duration and schedule (ServiceNow contract_sla). |
+| `ITServiceCatalogItem` | IT Catalog Item | Document | No | - | Item employees can order from the IT service catalog: laptop, software, VPN access, new account (ServiceNow sc_cat_item). |
+| `ITServiceCategory` | IT Service Category | Document | No | - | Category tree for incidents, requests, changes and knowledge (e.g. Hardware > Laptop). |
+| `ITServiceRequest` | IT Service Request | Document | Yes | `ITServiceRequestApproval` | Request for something from the IT catalog: device, software, account (ServiceNow sc_request / sc_req_item). Approved by the requester's line manager when the catalog item needs it. |
+| `ITSettings` | IT Settings | Single | No | - | IT service management defaults: routing, auto-close and SLA behaviour. |
+| `ITSoftwareInstallation` | IT Software Installation | Document | No | - | Software found installed on a device (ServiceNow cmdb_sam_sw_install), matched to a license for compliance. |
+| `ITSoftwareLicense` | IT Software License | Document | No | - | Software entitlement: seats bought, seats assigned and expiry (ServiceNow alm_license). Available seats below zero means over-deployed. |
+| `ITTask` | IT Task | Document | No | - | Piece of work under a request, change, incident, problem or access request, assigned to a group or person (ServiceNow sc_task / change_task). |
+| `ITTaskSLA` | IT Task SLA | Document | No | - | SLA clock attached to one ticket: start, pause, target and breach (ServiceNow task_sla). Created and updated by the SLA job. |
+| `ITWorkNote` | IT Work Note | Child Table | No | - | Work note or comment on an IT ticket (ServiceNow journal field). |
+
+
 ---
 
 ## 2. ERP Workflows Catalog
@@ -491,4 +534,200 @@ Workflows model formal approval gates and document lifecycles. When a workflow i
 | `Sent` | **Mark expired** | `Expired` | System Manager, Manager | None |
 | `Accepted` | **Mark billed** | `Billed` | System Manager, Finance-Receivable | None |
 | `Accepted` | **Cancel** | `Cancelled` | Manager | None |
+
+### Workflow: ITAccessRequestApproval
+
+- **Target DocType**: `ITAccessRequest`
+- **Initial State**: `Draft`
+- **State Field**: `workflow_state` (tracked via `docStatus`)
+
+#### States
+
+| State Name | Document Status | Badge Tone | Description |
+|---|---|---|---|
+| `Draft` | Draft (0) | `neutral` | Initial editable state |
+| `Pending Manager` | Draft (0) | `pending` | Pending Manager state |
+| `Pending Service Owner` | Draft (0) | `pending` | Pending Service Owner state |
+| `In Fulfillment` | Draft (0) | `pending` | In Fulfillment state |
+| `Completed` | Submitted (1) | `positive` | Completed state |
+| `Rejected` | Cancelled (2) | `negative` | Rejected state |
+| `Cancelled` | Cancelled (2) | `negative` | Cancelled state |
+
+
+#### Transitions & Actions
+
+| Current State | Action Button | Target State | Allowed Roles | Guard Condition |
+|---|---|---|---|---|
+| `Draft` | **Submit for approval** | `Pending Manager` | Employee, IT-Service-Desk | `request_type != 'Revoke' && (requested_by == user.employee \|\| requested_for == user.employee \|\| has_role('IT-Service-Desk'))` |
+| `Draft` | **Submit revocation** | `In Fulfillment` | IT-Service-Desk, HR-Employee-Management, Employee | `request_type == 'Revoke' && (has_role('IT-Service-Desk') \|\| has_role('HR-Employee-Management') \|\| requested_by == user.employee)` |
+| `Pending Manager` | **Approve** | `Pending Service Owner` | Employee | `manager_approver == user.employee && requested_for != user.employee` |
+| `Pending Manager` | **Reject** | `Rejected` | Employee | `manager_approver == user.employee && requested_for != user.employee` |
+| `Pending Manager` | **Approve (no line manager)** | `Pending Service Owner` | IT-Admin | `empty(manager_approver) && requested_for != user.employee` |
+| `Pending Manager` | **Withdraw** | `Cancelled` | Employee | `requested_by == user.employee` |
+| `Pending Service Owner` | **Approve** | `In Fulfillment` | Employee, IT-Admin | `(system_owner == user.employee && requested_for != user.employee) \|\| (empty(system_owner) && has_role('IT-Admin'))` |
+| `Pending Service Owner` | **Reject** | `Rejected` | Employee, IT-Admin | `system_owner == user.employee \|\| has_role('IT-Admin')` |
+| `In Fulfillment` | **Mark completed** | `Completed` | IT-Service-Desk | `!empty(fulfillment_notes)` |
+| `In Fulfillment` | **Cancel** | `Cancelled` | IT-Service-Desk | None |
+
+
+### Workflow: ITChangeApproval
+
+- **Target DocType**: `ITChangeRequest`
+- **Initial State**: `Draft`
+- **State Field**: `workflow_state` (tracked via `docStatus`)
+
+#### States
+
+| State Name | Document Status | Badge Tone | Description |
+|---|---|---|---|
+| `Draft` | Draft (0) | `neutral` | Initial editable state |
+| `Assess` | Draft (0) | `pending` | Assess state |
+| `Authorize` | Draft (0) | `pending` | Authorize state |
+| `Scheduled` | Draft (0) | `pending` | Scheduled state |
+| `Implement` | Draft (0) | `pending` | Implement state |
+| `Review` | Draft (0) | `pending` | Review state |
+| `Closed` | Submitted (1) | `positive` | Closed state |
+| `Rejected` | Cancelled (2) | `negative` | Rejected state |
+| `Cancelled` | Cancelled (2) | `negative` | Cancelled state |
+
+
+#### Transitions & Actions
+
+| Current State | Action Button | Target State | Allowed Roles | Guard Condition |
+|---|---|---|---|---|
+| `Draft` | **Request assessment** | `Assess` | IT-Service-Desk, IT-Configuration-Manager, IT-Change-Manager | `change_type == 'Normal'` |
+| `Draft` | **Request emergency authorization** | `Authorize` | IT-Service-Desk, IT-Configuration-Manager, IT-Change-Manager | `change_type == 'Emergency' && !empty(implementation_plan) && !empty(backout_plan)` |
+| `Draft` | **Schedule standard change** | `Scheduled` | IT-Service-Desk, IT-Configuration-Manager, IT-Change-Manager | `change_type == 'Standard' && !empty(planned_start) && !empty(planned_end)` |
+| `Assess` | **Return to requester** | `Draft` | IT-Change-Manager | None |
+| `Assess` | **Submit to CAB** | `Authorize` | IT-Change-Manager | `!empty(risk) && !empty(implementation_plan) && !empty(backout_plan) && !empty(planned_start) && !empty(planned_end)` |
+| `Authorize` | **Approve** | `Scheduled` | IT-Change-Manager | `requested_by != user.employee` |
+| `Authorize` | **Reject** | `Rejected` | IT-Change-Manager | None |
+| `Scheduled` | **Start implementation** | `Implement` | IT-Service-Desk, IT-Configuration-Manager, IT-Change-Manager | None |
+| `Scheduled` | **Cancel** | `Cancelled` | IT-Change-Manager | None |
+| `Implement` | **Complete implementation** | `Review` | IT-Service-Desk, IT-Configuration-Manager, IT-Change-Manager | `!empty(close_code) && !empty(actual_start) && !empty(actual_end)` |
+| `Review` | **Close** | `Closed` | IT-Change-Manager | `!empty(close_notes)` |
+
+
+### Workflow: ITIncidentLifecycle
+
+- **Target DocType**: `ITIncident`
+- **Initial State**: `New`
+- **State Field**: `workflow_state` (tracked via `docStatus`)
+
+#### States
+
+| State Name | Document Status | Badge Tone | Description |
+|---|---|---|---|
+| `New` | Draft (0) | `neutral` | Initial editable state |
+| `In Progress` | Draft (0) | `pending` | In Progress state |
+| `On Hold` | Draft (0) | `pending` | On Hold state |
+| `Resolved` | Draft (0) | `positive` | Resolved state |
+| `Closed` | Submitted (1) | `positive` | Closed state |
+| `Cancelled` | Cancelled (2) | `negative` | Cancelled state |
+
+
+#### Transitions & Actions
+
+| Current State | Action Button | Target State | Allowed Roles | Guard Condition |
+|---|---|---|---|---|
+| `New` | **Start work** | `In Progress` | IT-Service-Desk | `!empty(assignment_group)` |
+| `New` | **Cancel** | `Cancelled` | Employee, IT-Service-Desk | `requested_by == user.employee \|\| has_role('IT-Service-Desk')` |
+| `In Progress` | **Put on hold** | `On Hold` | IT-Service-Desk | None |
+| `On Hold` | **Resume** | `In Progress` | IT-Service-Desk | None |
+| `In Progress` | **Resolve** | `Resolved` | IT-Service-Desk | `!empty(resolution_code) && !empty(resolution_notes)` |
+| `In Progress` | **Cancel** | `Cancelled` | IT-Service-Desk | None |
+| `Resolved` | **Reopen** | `In Progress` | Employee, IT-Service-Desk | `requested_by == user.employee \|\| has_role('IT-Service-Desk')` |
+| `Resolved` | **Close** | `Closed` | Employee, IT-Service-Desk | `requested_by == user.employee \|\| has_role('IT-Service-Desk')` |
+
+
+### Workflow: ITKnowledgeArticleReview
+
+- **Target DocType**: `ITKnowledgeArticle`
+- **Initial State**: `Draft`
+- **State Field**: `workflow_state` (tracked via `docStatus`)
+
+#### States
+
+| State Name | Document Status | Badge Tone | Description |
+|---|---|---|---|
+| `Draft` | Draft (0) | `neutral` | Initial editable state |
+| `Review` | Draft (0) | `pending` | Review state |
+| `Published` | Submitted (1) | `positive` | Published state |
+| `Retired` | Cancelled (2) | `negative` | Retired state |
+
+
+#### Transitions & Actions
+
+| Current State | Action Button | Target State | Allowed Roles | Guard Condition |
+|---|---|---|---|---|
+| `Draft` | **Submit for review** | `Review` | IT-Service-Desk, IT-Problem-Manager, IT-Knowledge-Manager | None |
+| `Draft` | **Publish** | `Published` | IT-Knowledge-Manager | None |
+| `Review` | **Return to author** | `Draft` | IT-Knowledge-Manager | None |
+| `Review` | **Publish** | `Published` | IT-Knowledge-Manager | None |
+| `Published` | **Retire** | `Retired` | IT-Knowledge-Manager | None |
+
+
+### Workflow: ITProblemLifecycle
+
+- **Target DocType**: `ITProblem`
+- **Initial State**: `New`
+- **State Field**: `workflow_state` (tracked via `docStatus`)
+
+#### States
+
+| State Name | Document Status | Badge Tone | Description |
+|---|---|---|---|
+| `New` | Draft (0) | `neutral` | Initial editable state |
+| `Assess` | Draft (0) | `pending` | Assess state |
+| `Root Cause Analysis` | Draft (0) | `pending` | Root Cause Analysis state |
+| `Fix in Progress` | Draft (0) | `pending` | Fix in Progress state |
+| `Resolved` | Draft (0) | `positive` | Resolved state |
+| `Closed` | Submitted (1) | `positive` | Closed state |
+| `Cancelled` | Cancelled (2) | `negative` | Cancelled state |
+
+
+#### Transitions & Actions
+
+| Current State | Action Button | Target State | Allowed Roles | Guard Condition |
+|---|---|---|---|---|
+| `New` | **Assess** | `Assess` | IT-Problem-Manager, IT-Service-Desk | None |
+| `New` | **Cancel** | `Cancelled` | IT-Problem-Manager | None |
+| `Assess` | **Confirm problem** | `Root Cause Analysis` | IT-Problem-Manager | None |
+| `Assess` | **Cancel** | `Cancelled` | IT-Problem-Manager | None |
+| `Root Cause Analysis` | **Root cause found** | `Fix in Progress` | IT-Problem-Manager | `!empty(root_cause)` |
+| `Fix in Progress` | **Mark resolved** | `Resolved` | IT-Problem-Manager | `!empty(fix_notes)` |
+| `Resolved` | **Reopen** | `Fix in Progress` | IT-Problem-Manager | None |
+| `Resolved` | **Close** | `Closed` | IT-Problem-Manager | None |
+
+
+### Workflow: ITServiceRequestApproval
+
+- **Target DocType**: `ITServiceRequest`
+- **Initial State**: `Draft`
+- **State Field**: `workflow_state` (tracked via `docStatus`)
+
+#### States
+
+| State Name | Document Status | Badge Tone | Description |
+|---|---|---|---|
+| `Draft` | Draft (0) | `neutral` | Initial editable state |
+| `Pending Approval` | Draft (0) | `pending` | Pending Approval state |
+| `In Fulfillment` | Draft (0) | `pending` | In Fulfillment state |
+| `Fulfilled` | Submitted (1) | `positive` | Fulfilled state |
+| `Rejected` | Cancelled (2) | `negative` | Rejected state |
+| `Cancelled` | Cancelled (2) | `negative` | Cancelled state |
+
+
+#### Transitions & Actions
+
+| Current State | Action Button | Target State | Allowed Roles | Guard Condition |
+|---|---|---|---|---|
+| `Draft` | **Submit for approval** | `Pending Approval` | Employee, IT-Service-Desk | `requires_approval && (requested_by == user.employee \|\| requested_for == user.employee \|\| has_role('IT-Service-Desk'))` |
+| `Draft` | **Submit** | `In Fulfillment` | Employee, IT-Service-Desk | `!requires_approval && (requested_by == user.employee \|\| requested_for == user.employee \|\| has_role('IT-Service-Desk'))` |
+| `Pending Approval` | **Approve** | `In Fulfillment` | Employee | `approver == user.employee && requested_for != user.employee` |
+| `Pending Approval` | **Reject** | `Rejected` | Employee | `approver == user.employee && requested_for != user.employee` |
+| `Pending Approval` | **Approve (no line manager)** | `In Fulfillment` | IT-Admin | `empty(approver) && requested_for != user.employee` |
+| `Pending Approval` | **Withdraw** | `Cancelled` | Employee | `requested_by == user.employee` |
+| `In Fulfillment` | **Mark fulfilled** | `Fulfilled` | IT-Service-Desk, IT-Asset-Manager | `!empty(fulfillment_notes)` |
+| `In Fulfillment` | **Cancel** | `Cancelled` | IT-Service-Desk | None |
 

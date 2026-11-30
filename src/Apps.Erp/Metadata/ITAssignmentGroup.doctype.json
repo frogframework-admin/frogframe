@@ -1,0 +1,240 @@
+{
+  "name": "ITAssignmentGroup",
+  "version": 1,
+  "title": "IT Assignment Group",
+  "module": "ITSM",
+  "description": "Team that tickets are assigned to (ServiceNow sys_user_group): Service Desk, Network, Infrastructure, CAB.",
+  "naming": {
+    "pattern": "field:group_name"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": false,
+    "allowCancel": false,
+    "allowAmend": false,
+    "allowDelete": true
+  },
+  "fields": [
+    {
+      "name": "group_name",
+      "type": "Data",
+      "label": "Group name",
+      "requiredWhen": "true",
+      "inListView": true,
+      "maxLength": 100,
+      "section": "Group"
+    },
+    {
+      "name": "group_type",
+      "type": "Select",
+      "label": "Type",
+      "inListView": true,
+      "default": "Support",
+      "options": [
+        "Service Desk",
+        "Support",
+        "Fulfillment",
+        "Change Advisory Board",
+        "Asset Management",
+        "Knowledge",
+        "Other"
+      ],
+      "section": "Group"
+    },
+    {
+      "name": "parent_group",
+      "type": "Link",
+      "label": "Parent group",
+      "linkTo": "ITAssignmentGroup",
+      "section": "Group"
+    },
+    {
+      "name": "manager",
+      "type": "Link",
+      "label": "Manager",
+      "inListView": true,
+      "linkTo": "Employee",
+      "column": 2,
+      "section": "Group"
+    },
+    {
+      "name": "email",
+      "type": "Email",
+      "label": "Group email",
+      "column": 2,
+      "section": "Group"
+    },
+    {
+      "name": "is_active",
+      "type": "Check",
+      "label": "Active",
+      "default": true,
+      "column": 2,
+      "section": "Group"
+    },
+    {
+      "name": "business_schedule",
+      "type": "Link",
+      "label": "Business schedule",
+      "linkTo": "ITBusinessSchedule",
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "section": "Coverage"
+    },
+    {
+      "name": "escalation_policy",
+      "type": "Link",
+      "label": "Escalation policy",
+      "linkTo": "ITEscalationPolicy",
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "section": "Coverage"
+    },
+    {
+      "name": "description",
+      "type": "Text",
+      "label": "Description",
+      "section": "Coverage"
+    },
+    {
+      "name": "members",
+      "type": "Table",
+      "label": "Members",
+      "childDocType": "ITAssignmentGroupMember",
+      "addFromLookup": {
+        "linkField": "employee",
+        "map": {
+          "employee_name": "full_name"
+        },
+        "multiple": true,
+        "buttonLabel": "Add members"
+      },
+      "section": "Members"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "IT-Admin",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Service-Desk",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Problem-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Change-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Asset-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Configuration-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Knowledge-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Employee",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "titleField": "group_name",
+    "searchFields": [
+      "name",
+      "group_name"
+    ],
+    "filters": [
+      "group_type",
+      "is_active"
+    ],
+    "defaultSort": [
+      {
+        "field": "group_name",
+        "direction": "asc"
+      }
+    ]
+  },
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update"
+    ]
+  }
+}

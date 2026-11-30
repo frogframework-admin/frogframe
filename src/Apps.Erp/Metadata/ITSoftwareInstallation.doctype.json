@@ -1,0 +1,168 @@
+{
+  "name": "ITSoftwareInstallation",
+  "version": 1,
+  "title": "IT Software Installation",
+  "module": "ITSM",
+  "description": "Software found installed on a device (ServiceNow cmdb_sam_sw_install), matched to a license for compliance.",
+  "naming": {
+    "pattern": "SWI-{######}"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": false,
+    "allowCancel": false,
+    "allowAmend": false,
+    "allowDelete": true
+  },
+  "fields": [
+    {
+      "name": "software_name",
+      "type": "Data",
+      "label": "Software",
+      "requiredWhen": "true",
+      "inListView": true
+    },
+    {
+      "name": "publisher",
+      "type": "Data",
+      "label": "Publisher",
+      "inListView": true
+    },
+    {
+      "name": "software_version",
+      "type": "Data",
+      "label": "Version",
+      "inListView": true
+    },
+    {
+      "name": "installed_on",
+      "type": "Link",
+      "label": "Installed on (CI)",
+      "requiredWhen": "true",
+      "inListView": true,
+      "linkTo": "ITConfigurationItem"
+    },
+    {
+      "name": "asset",
+      "type": "Link",
+      "label": "Asset",
+      "linkTo": "ITAsset",
+      "column": 2
+    },
+    {
+      "name": "license",
+      "type": "Link",
+      "label": "License",
+      "linkTo": "ITSoftwareLicense",
+      "column": 2
+    },
+    {
+      "name": "install_date",
+      "type": "Date",
+      "label": "Installed on",
+      "column": 2
+    },
+    {
+      "name": "discovery_source",
+      "type": "Select",
+      "label": "Source",
+      "default": "Manual",
+      "options": [
+        "Manual",
+        "Discovery",
+        "Import",
+        "Integration"
+      ],
+      "column": 2
+    },
+    {
+      "name": "last_discovered",
+      "type": "Datetime",
+      "label": "Last discovered",
+      "column": 2
+    }
+  ],
+  "permissions": [
+    {
+      "role": "IT-Asset-Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Configuration-Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Admin",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Service-Desk",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "titleField": "software_name",
+    "searchFields": [
+      "name",
+      "software_name",
+      "publisher"
+    ],
+    "filters": [
+      "installed_on",
+      "license",
+      "publisher"
+    ],
+    "defaultSort": [
+      {
+        "field": "modified",
+        "direction": "desc"
+      }
+    ]
+  },
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update"
+    ]
+  }
+}

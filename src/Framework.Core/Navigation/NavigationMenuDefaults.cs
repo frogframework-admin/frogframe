@@ -14,6 +14,7 @@ public static class NavigationMenuDefaults
     public static string ModuleFinanceId(string tenantId) => $"mod_{tenantId}_finance";
     public static string ModuleCrmId(string tenantId) => $"mod_{tenantId}_crm";
     public static string ModuleStockId(string tenantId) => $"mod_{tenantId}_stock";
+    public static string ModuleItsmId(string tenantId) => $"mod_{tenantId}_itsm";
     public static string ModuleAnalyticsId(string tenantId) => $"mod_{tenantId}_analytics";
     public static string ModuleAdminId(string tenantId) => $"mod_{tenantId}_admin";
 
@@ -57,6 +58,12 @@ public static class NavigationMenuDefaults
 
     public static string GroupStockOpsId(string tenantId) => $"grp_{tenantId}_stock_ops";
     public static string GroupStockMasterId(string tenantId) => $"grp_{tenantId}_stock_master";
+
+    public static string GroupItsmServiceDeskId(string tenantId) => $"grp_{tenantId}_itsm_service_desk";
+    public static string GroupItsmChangeId(string tenantId) => $"grp_{tenantId}_itsm_change";
+    public static string GroupItsmKnowledgeId(string tenantId) => $"grp_{tenantId}_itsm_knowledge";
+    public static string GroupItsmCmdbId(string tenantId) => $"grp_{tenantId}_itsm_cmdb";
+    public static string GroupItsmSetupId(string tenantId) => $"grp_{tenantId}_itsm_setup";
 
     public static string GroupAdminSystemId(string tenantId) => $"grp_{tenantId}_admin_system";
     public static string GroupAdminMetadataId(string tenantId) => $"grp_{tenantId}_admin_metadata";
@@ -198,6 +205,23 @@ public static class NavigationMenuDefaults
         },
         new()
         {
+            Id = ModuleItsmId(tenantId),
+            TenantId = tenantId,
+            ApplicationId = AppItId(tenantId),
+            Code = "ITSM",
+            Name = "IT Service Management",
+            Description = "Incidents, service requests, problems, changes, knowledge, CMDB, and IT assets",
+            Icon = "life-buoy",
+            SortOrder = 30,
+            // Open to everyone: employees report incidents and request IT services; menus are filtered per role.
+            AllowedRoles = [],
+            IsSystem = true,
+            IsActive = true,
+            CreatedAt = now,
+            UpdatedAt = now
+        },
+        new()
+        {
             Id = ModuleAdminId(tenantId),
             TenantId = tenantId,
             ApplicationId = AppItId(tenantId),
@@ -254,6 +278,13 @@ public static class NavigationMenuDefaults
         // STOCK
         new() { Id = GroupStockOpsId(tenantId), TenantId = tenantId, ModuleId = ModuleStockId(tenantId), Name = "Inventory Operations", Icon = "boxes", SortOrder = 10, IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
         new() { Id = GroupStockMasterId(tenantId), TenantId = tenantId, ModuleId = ModuleStockId(tenantId), Name = "Warehouses & Catalog", Icon = "warehouse", SortOrder = 20, IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+
+        // ITSM
+        new() { Id = GroupItsmServiceDeskId(tenantId), TenantId = tenantId, ModuleId = ModuleItsmId(tenantId), Name = "IT Service Desk", Icon = "life-buoy", SortOrder = 10, IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+        new() { Id = GroupItsmChangeId(tenantId), TenantId = tenantId, ModuleId = ModuleItsmId(tenantId), Name = "IT Change & Problem", Icon = "git-pull-request", SortOrder = 20, IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+        new() { Id = GroupItsmKnowledgeId(tenantId), TenantId = tenantId, ModuleId = ModuleItsmId(tenantId), Name = "IT Knowledge", Icon = "book-open", SortOrder = 30, IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+        new() { Id = GroupItsmCmdbId(tenantId), TenantId = tenantId, ModuleId = ModuleItsmId(tenantId), Name = "CMDB & IT Assets", Icon = "server", SortOrder = 40, IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+        new() { Id = GroupItsmSetupId(tenantId), TenantId = tenantId, ModuleId = ModuleItsmId(tenantId), Name = "IT Service Levels & Setup", Icon = "settings-2", SortOrder = 50, IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
 
         // ANALYTICS module removed: Home, Inbox, Dashboard, and Reports are now universal top-level menus for all users.
 
@@ -470,6 +501,43 @@ public static class NavigationMenuDefaults
             new() { Id = $"menu_{tenantId}_warehouse", TenantId = tenantId, Title = "Warehouse", Href = "app/Warehouse", Icon = "warehouse", GroupId = GroupStockMasterId(tenantId), GroupName = "Warehouses & Catalog", SortOrder = 10, AllowedRoles = ["Stock", "Purchasing", "Sales", "Finance", "System Manager"], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
             new() { Id = $"menu_{tenantId}_stock_item", TenantId = tenantId, Title = "Item Catalog", Href = "app/Item", Icon = "package", GroupId = GroupStockMasterId(tenantId), GroupName = "Warehouses & Catalog", SortOrder = 20, AllowedRoles = ["Stock", "Purchasing", "Sales", "Finance", "System Manager"], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
             new() { Id = $"menu_{tenantId}_stock_settings", TenantId = tenantId, Title = "Stock Settings", Href = "app/StockSettings", Icon = "settings", GroupId = GroupStockMasterId(tenantId), GroupName = "Warehouses & Catalog", SortOrder = 30, AllowedRoles = ["Stock", "Finance", "System Manager"], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+
+            // ==================== IT SERVICE MANAGEMENT ====================
+            // IT Service Desk
+            new() { Id = $"menu_{tenantId}_it_incident", TenantId = tenantId, Title = "Incident", Href = "app/ITIncident", Icon = "circle-alert", GroupId = GroupItsmServiceDeskId(tenantId), GroupName = "IT Service Desk", SortOrder = 10, AllowedRoles = ["Employee", "IT", "System Manager"], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_it_service_request", TenantId = tenantId, Title = "Service Request", Href = "app/ITServiceRequest", Icon = "shopping-bag", GroupId = GroupItsmServiceDeskId(tenantId), GroupName = "IT Service Desk", SortOrder = 20, AllowedRoles = ["Employee", "IT", "System Manager"], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_it_access_request", TenantId = tenantId, Title = "Access Request", Href = "app/ITAccessRequest", Icon = "key-round", GroupId = GroupItsmServiceDeskId(tenantId), GroupName = "IT Service Desk", SortOrder = 30, AllowedRoles = ["Employee", "IT", "HR-Employee-Management", "System Manager"], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_it_task", TenantId = tenantId, Title = "IT Task", Href = "app/ITTask", Icon = "list-checks", GroupId = GroupItsmServiceDeskId(tenantId), GroupName = "IT Service Desk", SortOrder = 40, AllowedRoles = ["Employee", "IT", "System Manager"], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_it_catalog_item", TenantId = tenantId, Title = "Service Catalog", Href = "app/ITServiceCatalogItem", Icon = "layout-grid", GroupId = GroupItsmServiceDeskId(tenantId), GroupName = "IT Service Desk", SortOrder = 50, AllowedRoles = ["Employee", "IT", "System Manager"], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+
+            // IT Change & Problem
+            new() { Id = $"menu_{tenantId}_it_change_request", TenantId = tenantId, Title = "Change Request", Href = "app/ITChangeRequest", Icon = "git-pull-request", GroupId = GroupItsmChangeId(tenantId), GroupName = "IT Change & Problem", SortOrder = 10, AllowedRoles = ["IT", "System Manager"], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_it_problem", TenantId = tenantId, Title = "Problem", Href = "app/ITProblem", Icon = "bug", GroupId = GroupItsmChangeId(tenantId), GroupName = "IT Change & Problem", SortOrder = 20, AllowedRoles = ["IT", "System Manager"], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+
+            // IT Knowledge
+            new() { Id = $"menu_{tenantId}_it_knowledge_article", TenantId = tenantId, Title = "Knowledge Article", Href = "app/ITKnowledgeArticle", Icon = "book-open", GroupId = GroupItsmKnowledgeId(tenantId), GroupName = "IT Knowledge", SortOrder = 10, AllowedRoles = ["Employee", "IT", "System Manager"], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_it_knowledge_base", TenantId = tenantId, Title = "Knowledge Base", Href = "app/ITKnowledgeBase", Icon = "library", GroupId = GroupItsmKnowledgeId(tenantId), GroupName = "IT Knowledge", SortOrder = 20, AllowedRoles = ["IT", "System Manager"], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+
+            // CMDB & IT Assets
+            new() { Id = $"menu_{tenantId}_it_configuration_item", TenantId = tenantId, Title = "Configuration Item", Href = "app/ITConfigurationItem", Icon = "server", GroupId = GroupItsmCmdbId(tenantId), GroupName = "CMDB & IT Assets", SortOrder = 10, AllowedRoles = ["IT", "System Manager"], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_it_ci_relationship", TenantId = tenantId, Title = "CI Relationship", Href = "app/ITCIRelationship", Icon = "network", GroupId = GroupItsmCmdbId(tenantId), GroupName = "CMDB & IT Assets", SortOrder = 20, AllowedRoles = ["IT", "System Manager"], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_it_business_service", TenantId = tenantId, Title = "Business Service", Href = "app/ITBusinessService", Icon = "blocks", GroupId = GroupItsmCmdbId(tenantId), GroupName = "CMDB & IT Assets", SortOrder = 30, AllowedRoles = ["IT", "System Manager"], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_it_asset", TenantId = tenantId, Title = "IT Asset", Href = "app/ITAsset", Icon = "laptop", GroupId = GroupItsmCmdbId(tenantId), GroupName = "CMDB & IT Assets", SortOrder = 40, AllowedRoles = ["IT", "Accounting-Fixed-Assets", "System Manager"], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_it_product_model", TenantId = tenantId, Title = "Product Model", Href = "app/ITProductModel", Icon = "cpu", GroupId = GroupItsmCmdbId(tenantId), GroupName = "CMDB & IT Assets", SortOrder = 50, AllowedRoles = ["IT", "System Manager"], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_it_software_license", TenantId = tenantId, Title = "Software License", Href = "app/ITSoftwareLicense", Icon = "badge-check", GroupId = GroupItsmCmdbId(tenantId), GroupName = "CMDB & IT Assets", SortOrder = 60, AllowedRoles = ["IT", "System Manager"], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_it_software_installation", TenantId = tenantId, Title = "Software Installation", Href = "app/ITSoftwareInstallation", Icon = "package", GroupId = GroupItsmCmdbId(tenantId), GroupName = "CMDB & IT Assets", SortOrder = 70, AllowedRoles = ["IT", "System Manager"], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_it_contract", TenantId = tenantId, Title = "IT Contract", Href = "app/ITContract", Icon = "file-pen-line", GroupId = GroupItsmCmdbId(tenantId), GroupName = "CMDB & IT Assets", SortOrder = 80, AllowedRoles = ["IT", "Accounting-Fixed-Assets", "System Manager"], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+
+            // IT Service Levels & Setup
+            new() { Id = $"menu_{tenantId}_it_sla_definition", TenantId = tenantId, Title = "SLA Definition", Href = "app/ITSLADefinition", Icon = "timer", GroupId = GroupItsmSetupId(tenantId), GroupName = "IT Service Levels & Setup", SortOrder = 10, AllowedRoles = ["IT", "System Manager"], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_it_task_sla", TenantId = tenantId, Title = "Task SLA", Href = "app/ITTaskSLA", Icon = "hourglass", GroupId = GroupItsmSetupId(tenantId), GroupName = "IT Service Levels & Setup", SortOrder = 20, AllowedRoles = ["IT", "System Manager"], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_it_business_schedule", TenantId = tenantId, Title = "Business Schedule", Href = "app/ITBusinessSchedule", Icon = "calendar-clock", GroupId = GroupItsmSetupId(tenantId), GroupName = "IT Service Levels & Setup", SortOrder = 30, AllowedRoles = ["IT", "System Manager"], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_it_escalation_policy", TenantId = tenantId, Title = "Escalation Policy", Href = "app/ITEscalationPolicy", Icon = "siren", GroupId = GroupItsmSetupId(tenantId), GroupName = "IT Service Levels & Setup", SortOrder = 40, AllowedRoles = ["IT", "System Manager"], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_it_on_call_schedule", TenantId = tenantId, Title = "On-Call Schedule", Href = "app/ITOnCallSchedule", Icon = "phone-call", GroupId = GroupItsmSetupId(tenantId), GroupName = "IT Service Levels & Setup", SortOrder = 50, AllowedRoles = ["IT", "System Manager"], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_it_assignment_group", TenantId = tenantId, Title = "Assignment Group", Href = "app/ITAssignmentGroup", Icon = "users-round", GroupId = GroupItsmSetupId(tenantId), GroupName = "IT Service Levels & Setup", SortOrder = 60, AllowedRoles = ["IT", "System Manager"], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_it_assignment_rule", TenantId = tenantId, Title = "Assignment Rule", Href = "app/ITAssignmentRule", Icon = "route", GroupId = GroupItsmSetupId(tenantId), GroupName = "IT Service Levels & Setup", SortOrder = 70, AllowedRoles = ["IT", "System Manager"], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_it_service_category", TenantId = tenantId, Title = "Service Category", Href = "app/ITServiceCategory", Icon = "folder-tree", GroupId = GroupItsmSetupId(tenantId), GroupName = "IT Service Levels & Setup", SortOrder = 80, AllowedRoles = ["IT", "System Manager"], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_it_settings", TenantId = tenantId, Title = "IT Settings", Href = "app/ITSettings", Icon = "settings", GroupId = GroupItsmSetupId(tenantId), GroupName = "IT Service Levels & Setup", SortOrder = 90, AllowedRoles = ["IT", "System Manager"], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
 
             // ==================== ADMINISTRATION ====================
             // System & Users

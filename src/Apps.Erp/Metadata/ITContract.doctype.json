@@ -1,0 +1,289 @@
+{
+  "name": "ITContract",
+  "version": 1,
+  "title": "IT Contract",
+  "module": "ITSM",
+  "description": "Vendor contract for IT: maintenance, warranty, lease, subscription or support, with the assets it covers (ServiceNow ast_contract).",
+  "naming": {
+    "pattern": "ITC-{YYYY}-{#####}"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": false,
+    "allowCancel": false,
+    "allowAmend": false,
+    "allowDelete": true
+  },
+  "fields": [
+    {
+      "name": "contract_name",
+      "type": "Data",
+      "label": "Contract",
+      "requiredWhen": "true",
+      "inListView": true,
+      "section": "Contract"
+    },
+    {
+      "name": "contract_type",
+      "type": "Select",
+      "label": "Type",
+      "requiredWhen": "true",
+      "inListView": true,
+      "options": [
+        "Maintenance",
+        "Warranty",
+        "Lease",
+        "Software subscription",
+        "Support",
+        "Service",
+        "Other"
+      ],
+      "section": "Contract"
+    },
+    {
+      "name": "vendor",
+      "type": "Link",
+      "label": "Vendor",
+      "requiredWhen": "true",
+      "inListView": true,
+      "linkTo": "Vendor",
+      "section": "Contract"
+    },
+    {
+      "name": "vendor_contract_no",
+      "type": "Data",
+      "label": "Vendor contract no.",
+      "section": "Contract"
+    },
+    {
+      "name": "company",
+      "type": "Link",
+      "label": "Company",
+      "linkTo": "Company",
+      "section": "Contract"
+    },
+    {
+      "name": "contract_owner",
+      "type": "Link",
+      "label": "Contract owner",
+      "linkTo": "Employee",
+      "column": 2,
+      "section": "Contract"
+    },
+    {
+      "name": "status",
+      "type": "Select",
+      "label": "Status",
+      "inListView": true,
+      "default": "Draft",
+      "options": [
+        "Draft",
+        "Active",
+        "Expired",
+        "Cancelled"
+      ],
+      "column": 2,
+      "section": "Contract"
+    },
+    {
+      "name": "document",
+      "type": "Attach",
+      "label": "Contract document",
+      "column": 2,
+      "section": "Contract"
+    },
+    {
+      "name": "start_date",
+      "type": "Date",
+      "label": "Start date",
+      "requiredWhen": "true",
+      "section": "Term & value"
+    },
+    {
+      "name": "end_date",
+      "type": "Date",
+      "label": "End date",
+      "requiredWhen": "true",
+      "inListView": true,
+      "section": "Term & value"
+    },
+    {
+      "name": "renewal_notice_days",
+      "type": "Int",
+      "label": "Renewal notice (days)",
+      "default": 60,
+      "min": 0,
+      "section": "Term & value"
+    },
+    {
+      "name": "auto_renew",
+      "type": "Check",
+      "label": "Auto-renews",
+      "section": "Term & value"
+    },
+    {
+      "name": "currency",
+      "type": "Link",
+      "label": "Currency",
+      "linkTo": "Currency",
+      "default": "IDR",
+      "column": 2,
+      "section": "Term & value"
+    },
+    {
+      "name": "contract_value",
+      "type": "Currency",
+      "label": "Contract value",
+      "min": 0,
+      "column": 2,
+      "section": "Term & value"
+    },
+    {
+      "name": "payment_frequency",
+      "type": "Select",
+      "label": "Payment frequency",
+      "default": "Annually",
+      "column": 2,
+      "options": [
+        "One-time",
+        "Monthly",
+        "Quarterly",
+        "Annually"
+      ],
+      "section": "Term & value"
+    },
+    {
+      "name": "purchase_order",
+      "type": "Link",
+      "label": "Purchase order",
+      "linkTo": "PurchaseOrder",
+      "column": 2,
+      "section": "Term & value"
+    },
+    {
+      "name": "terms",
+      "type": "Text",
+      "label": "Terms & SLA from vendor",
+      "section": "Term & value"
+    },
+    {
+      "name": "covered_assets",
+      "type": "Table",
+      "label": "Covered assets",
+      "childDocType": "ITContractAsset",
+      "addFromLookup": {
+        "linkField": "asset",
+        "map": {
+          "asset_name": "asset_name",
+          "serial_number": "serial_number"
+        },
+        "multiple": true,
+        "buttonLabel": "Add assets"
+      },
+      "section": "Covered assets"
+    }
+  ],
+  "rules": [
+    {
+      "name": "end_after_start",
+      "expr": "end_date >= start_date",
+      "message": "End date must be on or after the start date",
+      "field": "end_date"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "IT-Asset-Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Admin",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Service-Desk",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Configuration-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-Fixed-Assets",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "titleField": "contract_name",
+    "searchFields": [
+      "name",
+      "contract_name",
+      "vendor_contract_no"
+    ],
+    "filters": [
+      "status",
+      "contract_type",
+      "vendor",
+      "end_date"
+    ],
+    "defaultSort": [
+      {
+        "field": "end_date",
+        "direction": "asc"
+      }
+    ],
+    "calendar": {
+      "startField": "start_date",
+      "endField": "end_date"
+    }
+  },
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update"
+    ]
+  }
+}

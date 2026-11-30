@@ -1,0 +1,176 @@
+{
+  "name": "ITKnowledgeBase",
+  "version": 1,
+  "title": "IT Knowledge Base",
+  "module": "ITSM",
+  "description": "Container of knowledge articles with its owner and managers.",
+  "naming": {
+    "pattern": "field:kb_name"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": false,
+    "allowCancel": false,
+    "allowAmend": false,
+    "allowDelete": true
+  },
+  "fields": [
+    {
+      "name": "kb_name",
+      "type": "Data",
+      "label": "Knowledge base",
+      "requiredWhen": "true",
+      "inListView": true
+    },
+    {
+      "name": "owner_employee",
+      "type": "Link",
+      "label": "Owner",
+      "inListView": true,
+      "linkTo": "Employee"
+    },
+    {
+      "name": "managers",
+      "type": "TableMultiSelect",
+      "label": "Managers",
+      "linkTo": "Employee"
+    },
+    {
+      "name": "audience",
+      "type": "Select",
+      "label": "Audience",
+      "inListView": true,
+      "default": "All employees",
+      "options": [
+        "All employees",
+        "IT staff only"
+      ]
+    },
+    {
+      "name": "is_active",
+      "type": "Check",
+      "label": "Active",
+      "default": true
+    },
+    {
+      "name": "description",
+      "type": "Text",
+      "label": "Description"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "IT-Knowledge-Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Admin",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Service-Desk",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Problem-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Change-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Asset-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Configuration-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Employee",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "titleField": "kb_name",
+    "searchFields": [
+      "name",
+      "kb_name"
+    ],
+    "filters": [
+      "audience",
+      "is_active"
+    ],
+    "defaultSort": [
+      {
+        "field": "kb_name",
+        "direction": "asc"
+      }
+    ]
+  },
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update"
+    ]
+  }
+}

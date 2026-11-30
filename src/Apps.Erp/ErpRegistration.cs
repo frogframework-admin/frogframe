@@ -80,6 +80,8 @@ public static class ErpRegistration
         services.AddHomeQuickAction("OvertimeRequest", "Request overtime", "clock-plus", 11);
         services.AddHomeQuickAction("ExpenseClaim", "Expense claim", "receipt", 12);
         services.AddHomeQuickAction("ShiftSwapRequest", "Swap shift", "repeat", 13);
+        services.AddHomeQuickAction("ITIncident", "Report an IT issue", "life-buoy", 14);
+        services.AddHomeQuickAction("ITServiceRequest", "Request IT service", "laptop", 15);
         services.AddHomeQuickAction("PurchaseRequest", "Purchase request", "shopping-cart", 30);
         services.AddHomeQuickAction("SalesInvoice", "Sales invoice", "file-text", 40);
         services.AddHomeQuickAction("PaymentEntry", "Payment entry", "banknote", 41);

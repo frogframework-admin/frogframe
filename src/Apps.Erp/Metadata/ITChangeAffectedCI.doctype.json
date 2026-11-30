@@ -1,0 +1,27 @@
+{
+  "name": "ITChangeAffectedCI",
+  "version": 1,
+  "title": "IT Change Affected CI",
+  "module": "ITSM",
+  "description": "Configuration item affected by a change request.",
+  "isChild": true,
+  "fields": [
+    {
+      "name": "configuration_item",
+      "type": "Link",
+      "label": "Configuration item",
+      "requiredWhen": "true",
+      "linkTo": "ITConfigurationItem"
+    },
+    {
+      "name": "ci_class",
+      "type": "Data",
+      "label": "Class"
+    },
+    {
+      "name": "impact_note",
+      "type": "Data",
+      "label": "Impact note"
+    }
+  ]
+}

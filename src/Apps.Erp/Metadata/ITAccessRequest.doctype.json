@@ -1,0 +1,402 @@
+{
+  "name": "ITAccessRequest",
+  "version": 1,
+  "title": "IT Access Request",
+  "module": "ITSM",
+  "description": "Grant, change or revoke access to a system. Grants go to the line manager and the service owner; revocations (offboarding) go straight to IT.",
+  "naming": {
+    "pattern": "ACC-{YYYY}-{######}"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": true,
+    "allowCancel": true,
+    "allowAmend": true,
+    "allowDelete": true
+  },
+  "workflow": "ITAccessRequestApproval",
+  "fields": [
+    {
+      "name": "request_type",
+      "type": "Select",
+      "label": "Request type",
+      "requiredWhen": "true",
+      "inListView": true,
+      "default": "Grant",
+      "options": [
+        "Grant",
+        "Modify",
+        "Revoke"
+      ],
+      "readOnlyWhen": "workflow_state != 'Draft'",
+      "section": "Request",
+      "tab": "Request"
+    },
+    {
+      "name": "requested_by",
+      "type": "Link",
+      "label": "Requested by",
+      "requiredWhen": "true",
+      "linkTo": "Employee",
+      "default": "$employee",
+      "readOnlyWhen": "workflow_state != 'Draft'",
+      "section": "Request",
+      "tab": "Request"
+    },
+    {
+      "name": "requested_for",
+      "type": "Link",
+      "label": "Access for",
+      "requiredWhen": "true",
+      "inListView": true,
+      "linkTo": "Employee",
+      "default": "$employee",
+      "lookupDialog": true,
+      "readOnlyWhen": "workflow_state != 'Draft'",
+      "section": "Request",
+      "tab": "Request"
+    },
+    {
+      "name": "requested_for_name",
+      "type": "Data",
+      "label": "Name",
+      "readOnlyWhen": "true",
+      "inListView": true,
+      "fetchFrom": "requested_for.full_name",
+      "section": "Request",
+      "tab": "Request"
+    },
+    {
+      "name": "manager_approver",
+      "type": "Data",
+      "label": "Line manager",
+      "readOnlyWhen": "true",
+      "fetchFrom": "requested_for.reports_to",
+      "section": "Request",
+      "tab": "Request"
+    },
+    {
+      "name": "source",
+      "type": "Select",
+      "label": "Source",
+      "default": "Self-service",
+      "column": 2,
+      "readOnlyWhen": "workflow_state != 'Draft'",
+      "options": [
+        "Self-service",
+        "Onboarding",
+        "Offboarding",
+        "Job change",
+        "Access review"
+      ],
+      "section": "Request",
+      "tab": "Request"
+    },
+    {
+      "name": "source_reference",
+      "type": "Data",
+      "label": "Source document",
+      "column": 2,
+      "readOnlyWhen": "workflow_state != 'Draft'",
+      "description": "e.g. the onboarding list or employee separation",
+      "section": "Request",
+      "tab": "Request"
+    },
+    {
+      "name": "system",
+      "type": "Link",
+      "label": "System / service",
+      "requiredWhen": "true",
+      "inListView": true,
+      "linkTo": "ITBusinessService",
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "readOnlyWhen": "workflow_state != 'Draft'",
+      "section": "Access",
+      "tab": "Request"
+    },
+    {
+      "name": "system_owner",
+      "type": "Data",
+      "label": "Service owner",
+      "readOnlyWhen": "true",
+      "fetchFrom": "system.service_owner",
+      "section": "Access",
+      "tab": "Request"
+    },
+    {
+      "name": "access_level",
+      "type": "Select",
+      "label": "Access level",
+      "default": "Read",
+      "options": [
+        "Read",
+        "Write",
+        "Admin",
+        "Custom"
+      ],
+      "readOnlyWhen": "workflow_state != 'Draft'",
+      "section": "Access",
+      "tab": "Request"
+    },
+    {
+      "name": "access_details",
+      "type": "Text",
+      "label": "Roles / details",
+      "readOnlyWhen": "workflow_state != 'Draft'",
+      "section": "Access",
+      "tab": "Request"
+    },
+    {
+      "name": "justification",
+      "type": "Text",
+      "label": "Justification",
+      "requiredWhen": "request_type != 'Revoke'",
+      "readOnlyWhen": "workflow_state != 'Draft'",
+      "section": "Access",
+      "tab": "Request"
+    },
+    {
+      "name": "valid_from",
+      "type": "Date",
+      "label": "Valid from",
+      "default": "$today",
+      "column": 2,
+      "readOnlyWhen": "workflow_state != 'Draft'",
+      "section": "Access",
+      "tab": "Request"
+    },
+    {
+      "name": "valid_until",
+      "type": "Date",
+      "label": "Valid until",
+      "column": 2,
+      "readOnlyWhen": "workflow_state != 'Draft'",
+      "description": "Empty = until revoked",
+      "section": "Access",
+      "tab": "Request"
+    },
+    {
+      "name": "assigned_to",
+      "type": "Link",
+      "label": "Assigned to",
+      "linkTo": "Employee",
+      "permLevel": 1,
+      "section": "Fulfillment",
+      "tab": "Fulfillment"
+    },
+    {
+      "name": "fulfillment_notes",
+      "type": "Text",
+      "label": "Fulfillment notes",
+      "permLevel": 1,
+      "section": "Fulfillment",
+      "tab": "Fulfillment"
+    },
+    {
+      "name": "completed_at",
+      "type": "Datetime",
+      "label": "Completed at",
+      "readOnlyWhen": "true",
+      "permLevel": 1,
+      "column": 2,
+      "section": "Fulfillment",
+      "tab": "Fulfillment"
+    },
+    {
+      "name": "work_notes",
+      "type": "Table",
+      "label": "Work notes (IT only)",
+      "childDocType": "ITWorkNote",
+      "permLevel": 1,
+      "section": "Work notes",
+      "tab": "Fulfillment"
+    }
+  ],
+  "rules": [
+    {
+      "name": "valid_period",
+      "expr": "empty(valid_until) || valid_until >= valid_from",
+      "message": "Valid until must be on or after valid from",
+      "field": "valid_until"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "IT-Admin",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Service-Desk",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "HR-Employee-Management",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Configuration-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Employee",
+      "actions": [
+        "read",
+        "create",
+        "write"
+      ],
+      "scope": "match:requested_by=employee"
+    },
+    {
+      "role": "Employee",
+      "actions": [
+        "read"
+      ],
+      "scope": "match:requested_for=employee"
+    },
+    {
+      "role": "Employee",
+      "actions": [
+        "read"
+      ],
+      "scope": "match:manager_approver=employee"
+    },
+    {
+      "role": "Employee",
+      "actions": [
+        "read"
+      ],
+      "scope": "match:system_owner=employee"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Employee",
+      "actions": [
+        "read"
+      ],
+      "scope": "all",
+      "permLevel": 1
+    },
+    {
+      "role": "IT-Service-Desk",
+      "actions": [
+        "read",
+        "write"
+      ],
+      "scope": "all",
+      "permLevel": 1
+    },
+    {
+      "role": "IT-Configuration-Manager",
+      "actions": [
+        "read"
+      ],
+      "scope": "all",
+      "permLevel": 1
+    },
+    {
+      "role": "HR-Employee-Management",
+      "actions": [
+        "read"
+      ],
+      "scope": "all",
+      "permLevel": 1
+    },
+    {
+      "role": "IT-Admin",
+      "actions": [
+        "read",
+        "write"
+      ],
+      "scope": "all",
+      "permLevel": 1
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "write"
+      ],
+      "scope": "all",
+      "permLevel": 1
+    }
+  ],
+  "listView": {
+    "titleField": "requested_for_name",
+    "searchFields": [
+      "name",
+      "requested_for_name"
+    ],
+    "filters": [
+      "workflow_state",
+      "request_type",
+      "system",
+      "source"
+    ],
+    "defaultSort": [
+      {
+        "field": "created",
+        "direction": "desc"
+      }
+    ]
+  },
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update",
+      "action"
+    ]
+  }
+}

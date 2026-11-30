@@ -1,0 +1,430 @@
+{
+  "name": "ITServiceRequest",
+  "version": 1,
+  "title": "IT Service Request",
+  "module": "ITSM",
+  "description": "Request for something from the IT catalog: device, software, account (ServiceNow sc_request / sc_req_item). Approved by the requester's line manager when the catalog item needs it.",
+  "naming": {
+    "pattern": "REQ-{YYYY}-{######}"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": true,
+    "allowCancel": true,
+    "allowAmend": true,
+    "allowDelete": true
+  },
+  "workflow": "ITServiceRequestApproval",
+  "fields": [
+    {
+      "name": "requested_by",
+      "type": "Link",
+      "label": "Requested by",
+      "requiredWhen": "true",
+      "linkTo": "Employee",
+      "default": "$employee",
+      "lookupDialog": true,
+      "readOnlyWhen": "workflow_state != 'Draft'",
+      "section": "Request",
+      "tab": "Request"
+    },
+    {
+      "name": "requested_for",
+      "type": "Link",
+      "label": "Requested for",
+      "requiredWhen": "true",
+      "inListView": true,
+      "linkTo": "Employee",
+      "default": "$employee",
+      "lookupDialog": true,
+      "readOnlyWhen": "workflow_state != 'Draft'",
+      "section": "Request",
+      "tab": "Request"
+    },
+    {
+      "name": "requester_name",
+      "type": "Data",
+      "label": "Name",
+      "readOnlyWhen": "true",
+      "inListView": true,
+      "fetchFrom": "requested_for.full_name",
+      "section": "Request",
+      "tab": "Request"
+    },
+    {
+      "name": "approver",
+      "type": "Data",
+      "label": "Approver",
+      "readOnlyWhen": "true",
+      "fetchFrom": "requested_for.reports_to",
+      "description": "Line manager of the employee the request is for",
+      "section": "Request",
+      "tab": "Request"
+    },
+    {
+      "name": "company",
+      "type": "Link",
+      "label": "Company",
+      "linkTo": "Company",
+      "fetchFrom": "requested_for.company",
+      "column": 2,
+      "section": "Request",
+      "tab": "Request"
+    },
+    {
+      "name": "required_by",
+      "type": "Date",
+      "label": "Needed by",
+      "column": 2,
+      "readOnlyWhen": "workflow_state != 'Draft'",
+      "section": "Request",
+      "tab": "Request"
+    },
+    {
+      "name": "catalog_item",
+      "type": "Link",
+      "label": "Catalog item",
+      "requiredWhen": "true",
+      "inListView": true,
+      "linkTo": "ITServiceCatalogItem",
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "lookupDialog": true,
+      "readOnlyWhen": "workflow_state != 'Draft'",
+      "section": "Item",
+      "tab": "Request"
+    },
+    {
+      "name": "item_name",
+      "type": "Data",
+      "label": "Item",
+      "readOnlyWhen": "true",
+      "fetchFrom": "catalog_item.item_name",
+      "section": "Item",
+      "tab": "Request"
+    },
+    {
+      "name": "requires_approval",
+      "type": "Check",
+      "label": "Needs approval",
+      "readOnlyWhen": "true",
+      "fetchFrom": "catalog_item.requires_approval",
+      "section": "Item",
+      "tab": "Request"
+    },
+    {
+      "name": "questions",
+      "type": "Text",
+      "label": "Questions",
+      "readOnlyWhen": "true",
+      "fetchFrom": "catalog_item.request_template",
+      "section": "Item",
+      "tab": "Request"
+    },
+    {
+      "name": "request_details",
+      "type": "Text",
+      "label": "Request details",
+      "readOnlyWhen": "workflow_state != 'Draft'",
+      "description": "Answer the questions above",
+      "section": "Item",
+      "tab": "Request"
+    },
+    {
+      "name": "justification",
+      "type": "Text",
+      "label": "Business justification",
+      "requiredWhen": "true",
+      "readOnlyWhen": "workflow_state != 'Draft'",
+      "section": "Item",
+      "tab": "Request"
+    },
+    {
+      "name": "quantity",
+      "type": "Int",
+      "label": "Quantity",
+      "requiredWhen": "true",
+      "default": 1,
+      "min": 1,
+      "column": 2,
+      "readOnlyWhen": "workflow_state != 'Draft'",
+      "section": "Item",
+      "tab": "Request"
+    },
+    {
+      "name": "unit_price",
+      "type": "Currency",
+      "label": "Unit price",
+      "readOnlyWhen": "true",
+      "fetchFrom": "catalog_item.price",
+      "column": 2,
+      "section": "Item",
+      "tab": "Request"
+    },
+    {
+      "name": "total",
+      "type": "Currency",
+      "label": "Estimated total",
+      "inListView": true,
+      "compute": "quantity * coalesce(unit_price, 0)",
+      "column": 2,
+      "section": "Item",
+      "tab": "Request"
+    },
+    {
+      "name": "assignment_group",
+      "type": "Link",
+      "label": "Fulfillment group",
+      "inListView": true,
+      "linkTo": "ITAssignmentGroup",
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "fetchFrom": "catalog_item.fulfillment_group",
+      "permLevel": 1,
+      "section": "Fulfillment",
+      "tab": "Fulfillment"
+    },
+    {
+      "name": "assigned_to",
+      "type": "Link",
+      "label": "Assigned to",
+      "linkTo": "Employee",
+      "permLevel": 1,
+      "section": "Fulfillment",
+      "tab": "Fulfillment"
+    },
+    {
+      "name": "asset",
+      "type": "Link",
+      "label": "Asset issued",
+      "linkTo": "ITAsset",
+      "permLevel": 1,
+      "section": "Fulfillment",
+      "tab": "Fulfillment"
+    },
+    {
+      "name": "purchase_request",
+      "type": "Link",
+      "label": "Purchase request",
+      "linkTo": "PurchaseRequest",
+      "permLevel": 1,
+      "column": 2,
+      "section": "Fulfillment",
+      "tab": "Fulfillment"
+    },
+    {
+      "name": "fulfillment_notes",
+      "type": "Text",
+      "label": "Fulfillment notes",
+      "permLevel": 1,
+      "column": 2,
+      "section": "Fulfillment",
+      "tab": "Fulfillment"
+    },
+    {
+      "name": "fulfilled_at",
+      "type": "Datetime",
+      "label": "Fulfilled at",
+      "readOnlyWhen": "true",
+      "permLevel": 1,
+      "column": 2,
+      "section": "Fulfillment",
+      "tab": "Fulfillment"
+    },
+    {
+      "name": "comments",
+      "type": "Table",
+      "label": "Comments (visible to requester)",
+      "childDocType": "ITWorkNote",
+      "section": "Comments",
+      "tab": "Activity"
+    },
+    {
+      "name": "work_notes",
+      "type": "Table",
+      "label": "Work notes (IT only)",
+      "childDocType": "ITWorkNote",
+      "permLevel": 1,
+      "section": "Work notes",
+      "tab": "Activity"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "IT-Admin",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Service-Desk",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Asset-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Change-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Employee",
+      "actions": [
+        "read",
+        "create",
+        "write"
+      ],
+      "scope": "match:requested_by=employee"
+    },
+    {
+      "role": "Employee",
+      "actions": [
+        "read",
+        "create",
+        "write"
+      ],
+      "scope": "match:requested_for=employee"
+    },
+    {
+      "role": "Employee",
+      "actions": [
+        "read"
+      ],
+      "scope": "match:approver=employee"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Employee",
+      "actions": [
+        "read"
+      ],
+      "scope": "all",
+      "permLevel": 1
+    },
+    {
+      "role": "IT-Service-Desk",
+      "actions": [
+        "read",
+        "write"
+      ],
+      "scope": "all",
+      "permLevel": 1
+    },
+    {
+      "role": "IT-Asset-Manager",
+      "actions": [
+        "read",
+        "write"
+      ],
+      "scope": "all",
+      "permLevel": 1
+    },
+    {
+      "role": "IT-Change-Manager",
+      "actions": [
+        "read"
+      ],
+      "scope": "all",
+      "permLevel": 1
+    },
+    {
+      "role": "IT-Admin",
+      "actions": [
+        "read",
+        "write"
+      ],
+      "scope": "all",
+      "permLevel": 1
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "write"
+      ],
+      "scope": "all",
+      "permLevel": 1
+    }
+  ],
+  "listView": {
+    "titleField": "item_name",
+    "searchFields": [
+      "name",
+      "item_name",
+      "requester_name"
+    ],
+    "filters": [
+      "workflow_state",
+      "catalog_item",
+      "assignment_group",
+      "required_by"
+    ],
+    "defaultSort": [
+      {
+        "field": "created",
+        "direction": "desc"
+      }
+    ]
+  },
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update",
+      "action"
+    ]
+  }
+}

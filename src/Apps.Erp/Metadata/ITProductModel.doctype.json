@@ -1,0 +1,242 @@
+{
+  "name": "ITProductModel",
+  "version": 1,
+  "title": "IT Product Model",
+  "module": "ITSM",
+  "description": "Manufacturer and model of hardware or software (ServiceNow cmdb_model): the template for assets and CIs.",
+  "naming": {
+    "pattern": "MDL-{#####}"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": false,
+    "allowCancel": false,
+    "allowAmend": false,
+    "allowDelete": true
+  },
+  "fields": [
+    {
+      "name": "model_name",
+      "type": "Data",
+      "label": "Model",
+      "requiredWhen": "true",
+      "inListView": true,
+      "section": "Model"
+    },
+    {
+      "name": "manufacturer",
+      "type": "Data",
+      "label": "Manufacturer",
+      "requiredWhen": "true",
+      "inListView": true,
+      "section": "Model"
+    },
+    {
+      "name": "model_number",
+      "type": "Data",
+      "label": "Model number",
+      "section": "Model"
+    },
+    {
+      "name": "model_type",
+      "type": "Select",
+      "label": "Type",
+      "requiredWhen": "true",
+      "inListView": true,
+      "default": "Hardware",
+      "options": [
+        "Hardware",
+        "Software",
+        "Consumable"
+      ],
+      "section": "Model"
+    },
+    {
+      "name": "model_category",
+      "type": "Select",
+      "label": "Category",
+      "inListView": true,
+      "options": [
+        "Laptop",
+        "Desktop",
+        "Server",
+        "Monitor",
+        "Network Device",
+        "Mobile Device",
+        "Printer",
+        "Peripheral",
+        "Software",
+        "Other"
+      ],
+      "section": "Model"
+    },
+    {
+      "name": "image",
+      "type": "Image",
+      "label": "Image",
+      "column": 2,
+      "section": "Model"
+    },
+    {
+      "name": "is_active",
+      "type": "Check",
+      "label": "Active",
+      "default": true,
+      "column": 2,
+      "section": "Model"
+    },
+    {
+      "name": "item",
+      "type": "Link",
+      "label": "Stock item",
+      "linkTo": "Item",
+      "section": "Lifecycle & cost"
+    },
+    {
+      "name": "standard_cost",
+      "type": "Currency",
+      "label": "Standard cost",
+      "min": 0,
+      "section": "Lifecycle & cost"
+    },
+    {
+      "name": "useful_life_months",
+      "type": "Int",
+      "label": "Useful life (months)",
+      "min": 0,
+      "section": "Lifecycle & cost"
+    },
+    {
+      "name": "end_of_sale",
+      "type": "Date",
+      "label": "End of sale",
+      "column": 2,
+      "section": "Lifecycle & cost"
+    },
+    {
+      "name": "end_of_support",
+      "type": "Date",
+      "label": "End of support",
+      "column": 2,
+      "section": "Lifecycle & cost"
+    },
+    {
+      "name": "description",
+      "type": "Text",
+      "label": "Description",
+      "column": 2,
+      "section": "Lifecycle & cost"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "IT-Asset-Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Configuration-Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Admin",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Service-Desk",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Problem-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Change-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Knowledge-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "titleField": "model_name",
+    "searchFields": [
+      "name",
+      "model_name",
+      "manufacturer",
+      "model_number"
+    ],
+    "filters": [
+      "model_type",
+      "model_category",
+      "is_active"
+    ],
+    "defaultSort": [
+      {
+        "field": "model_name",
+        "direction": "asc"
+      }
+    ]
+  },
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update"
+    ]
+  }
+}

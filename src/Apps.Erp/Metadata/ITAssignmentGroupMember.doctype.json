@@ -1,0 +1,38 @@
+{
+  "name": "ITAssignmentGroupMember",
+  "version": 1,
+  "title": "IT Assignment Group Member",
+  "module": "ITSM",
+  "description": "Member of an IT assignment group.",
+  "isChild": true,
+  "fields": [
+    {
+      "name": "employee",
+      "type": "Link",
+      "label": "Employee",
+      "requiredWhen": "true",
+      "linkTo": "Employee"
+    },
+    {
+      "name": "employee_name",
+      "type": "Data",
+      "label": "Name"
+    },
+    {
+      "name": "role_in_group",
+      "type": "Select",
+      "label": "Role in group",
+      "options": [
+        "Member",
+        "Lead"
+      ],
+      "default": "Member"
+    },
+    {
+      "name": "is_active",
+      "type": "Check",
+      "label": "Active",
+      "default": true
+    }
+  ]
+}

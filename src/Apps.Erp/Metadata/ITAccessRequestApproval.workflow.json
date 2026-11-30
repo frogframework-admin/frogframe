@@ -1,0 +1,143 @@
+{
+  "name": "ITAccessRequestApproval",
+  "docType": "ITAccessRequest",
+  "version": 1,
+  "initialState": "Draft",
+  "states": [
+    {
+      "name": "Draft",
+      "docStatus": 0,
+      "tone": "neutral"
+    },
+    {
+      "name": "Pending Manager",
+      "docStatus": 0,
+      "tone": "pending"
+    },
+    {
+      "name": "Pending Service Owner",
+      "docStatus": 0,
+      "tone": "pending"
+    },
+    {
+      "name": "In Fulfillment",
+      "docStatus": 0,
+      "tone": "pending"
+    },
+    {
+      "name": "Completed",
+      "docStatus": 1,
+      "tone": "positive"
+    },
+    {
+      "name": "Rejected",
+      "docStatus": 2,
+      "tone": "negative"
+    },
+    {
+      "name": "Cancelled",
+      "docStatus": 2,
+      "tone": "negative"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "Draft",
+      "to": "Pending Manager",
+      "action": "Submit for approval",
+      "allowedRoles": [
+        "Employee",
+        "IT-Service-Desk"
+      ],
+      "condition": "request_type != 'Revoke' && (requested_by == user.employee || requested_for == user.employee || has_role('IT-Service-Desk'))"
+    },
+    {
+      "from": "Draft",
+      "to": "In Fulfillment",
+      "action": "Submit revocation",
+      "allowedRoles": [
+        "IT-Service-Desk",
+        "HR-Employee-Management",
+        "Employee"
+      ],
+      "condition": "request_type == 'Revoke' && (has_role('IT-Service-Desk') || has_role('HR-Employee-Management') || requested_by == user.employee)"
+    },
+    {
+      "from": "Pending Manager",
+      "to": "Pending Service Owner",
+      "action": "Approve",
+      "allowedRoles": [
+        "Employee"
+      ],
+      "condition": "manager_approver == user.employee && requested_for != user.employee"
+    },
+    {
+      "from": "Pending Manager",
+      "to": "Rejected",
+      "action": "Reject",
+      "allowedRoles": [
+        "Employee"
+      ],
+      "condition": "manager_approver == user.employee && requested_for != user.employee",
+      "requireComment": true
+    },
+    {
+      "from": "Pending Manager",
+      "to": "Pending Service Owner",
+      "action": "Approve (no line manager)",
+      "allowedRoles": [
+        "IT-Admin"
+      ],
+      "condition": "empty(manager_approver) && requested_for != user.employee",
+      "requireComment": true
+    },
+    {
+      "from": "Pending Manager",
+      "to": "Cancelled",
+      "action": "Withdraw",
+      "allowedRoles": [
+        "Employee"
+      ],
+      "condition": "requested_by == user.employee"
+    },
+    {
+      "from": "Pending Service Owner",
+      "to": "In Fulfillment",
+      "action": "Approve",
+      "allowedRoles": [
+        "Employee",
+        "IT-Admin"
+      ],
+      "condition": "(system_owner == user.employee && requested_for != user.employee) || (empty(system_owner) && has_role('IT-Admin'))"
+    },
+    {
+      "from": "Pending Service Owner",
+      "to": "Rejected",
+      "action": "Reject",
+      "allowedRoles": [
+        "Employee",
+        "IT-Admin"
+      ],
+      "condition": "system_owner == user.employee || has_role('IT-Admin')",
+      "requireComment": true
+    },
+    {
+      "from": "In Fulfillment",
+      "to": "Completed",
+      "action": "Mark completed",
+      "allowedRoles": [
+        "IT-Service-Desk"
+      ],
+      "condition": "!empty(fulfillment_notes)"
+    },
+    {
+      "from": "In Fulfillment",
+      "to": "Cancelled",
+      "action": "Cancel",
+      "allowedRoles": [
+        "IT-Service-Desk"
+      ],
+      "requireComment": true
+    }
+  ]
+}

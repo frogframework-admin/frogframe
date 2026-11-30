@@ -1,0 +1,150 @@
+{
+  "name": "ITEscalationPolicy",
+  "version": 1,
+  "title": "IT Escalation Policy",
+  "module": "ITSM",
+  "description": "Who is notified, and which group takes over, as an SLA runs out.",
+  "naming": {
+    "pattern": "field:policy_name"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": false,
+    "allowCancel": false,
+    "allowAmend": false,
+    "allowDelete": true
+  },
+  "fields": [
+    {
+      "name": "policy_name",
+      "type": "Data",
+      "label": "Policy name",
+      "requiredWhen": "true",
+      "inListView": true
+    },
+    {
+      "name": "is_active",
+      "type": "Check",
+      "label": "Active",
+      "inListView": true,
+      "default": true
+    },
+    {
+      "name": "description",
+      "type": "Text",
+      "label": "Description"
+    },
+    {
+      "name": "steps",
+      "type": "Table",
+      "label": "Steps",
+      "childDocType": "ITEscalationStep",
+      "section": "Steps"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "IT-Admin",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Service-Desk",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Problem-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Change-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Asset-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Configuration-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Knowledge-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "titleField": "policy_name",
+    "searchFields": [
+      "name",
+      "policy_name"
+    ],
+    "filters": [
+      "is_active"
+    ],
+    "defaultSort": [
+      {
+        "field": "policy_name",
+        "direction": "asc"
+      }
+    ]
+  },
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update"
+    ]
+  }
+}

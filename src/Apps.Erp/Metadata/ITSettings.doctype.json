@@ -1,0 +1,231 @@
+{
+  "name": "ITSettings",
+  "version": 1,
+  "title": "IT Settings",
+  "module": "ITSM",
+  "description": "IT service management defaults: routing, auto-close and SLA behaviour.",
+  "isSingle": true,
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": false,
+    "allowCancel": false,
+    "allowAmend": false,
+    "allowDelete": false
+  },
+  "fields": [
+    {
+      "name": "default_incident_group",
+      "type": "Link",
+      "label": "Default incident group",
+      "linkTo": "ITAssignmentGroup",
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "description": "Used when no assignment rule matches an incident",
+      "section": "Routing"
+    },
+    {
+      "name": "default_request_group",
+      "type": "Link",
+      "label": "Default request group",
+      "linkTo": "ITAssignmentGroup",
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "section": "Routing"
+    },
+    {
+      "name": "default_access_group",
+      "type": "Link",
+      "label": "Default access request group",
+      "linkTo": "ITAssignmentGroup",
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "section": "Routing"
+    },
+    {
+      "name": "default_business_schedule",
+      "type": "Link",
+      "label": "Default business schedule",
+      "linkTo": "ITBusinessSchedule",
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "section": "Routing"
+    },
+    {
+      "name": "auto_close_resolved_days",
+      "type": "Int",
+      "label": "Auto-close resolved after (days)",
+      "default": 3,
+      "min": 0,
+      "description": "0 = never close automatically",
+      "section": "Incidents",
+      "column": 1
+    },
+    {
+      "name": "allow_requester_reopen",
+      "type": "Check",
+      "label": "Requester can reopen",
+      "default": true,
+      "section": "Incidents",
+      "column": 1
+    },
+    {
+      "name": "major_incident_priority",
+      "type": "Select",
+      "label": "Major incident from priority",
+      "options": [
+        "1 - Critical",
+        "2 - High",
+        "3 - Moderate",
+        "4 - Low",
+        "5 - Planning"
+      ],
+      "default": "1 - Critical",
+      "section": "Incidents",
+      "column": 1
+    },
+    {
+      "name": "priority_matrix",
+      "type": "HTML",
+      "label": "Priority matrix",
+      "content": "<p>Impact x urgency: High/High = 1 - Critical; High/Medium or Medium/High = 2 - High; High/Low, Medium/Medium or Low/High = 3 - Moderate; Medium/Low or Low/Medium = 4 - Low; Low/Low = 5 - Planning.</p>",
+      "section": "Incidents",
+      "column": 1
+    },
+    {
+      "name": "default_knowledge_base",
+      "type": "Link",
+      "label": "Default knowledge base",
+      "linkTo": "ITKnowledgeBase",
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "section": "Knowledge & notifications"
+    },
+    {
+      "name": "notify_on_sla_warning",
+      "type": "Check",
+      "label": "Notify on SLA warning",
+      "default": true,
+      "section": "Knowledge & notifications"
+    },
+    {
+      "name": "notify_on_sla_breach",
+      "type": "Check",
+      "label": "Notify on SLA breach",
+      "default": true,
+      "section": "Knowledge & notifications"
+    },
+    {
+      "name": "license_expiry_reminder_days",
+      "type": "Int",
+      "label": "License/contract expiry reminder (days)",
+      "default": 60,
+      "min": 0,
+      "section": "Knowledge & notifications"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "IT-Admin",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Service-Desk",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Problem-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Change-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Asset-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Configuration-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Knowledge-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ]
+}

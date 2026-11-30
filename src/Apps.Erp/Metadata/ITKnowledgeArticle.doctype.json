@@ -1,0 +1,281 @@
+{
+  "name": "ITKnowledgeArticle",
+  "version": 1,
+  "title": "IT Knowledge Article",
+  "module": "ITSM",
+  "description": "How-to, troubleshooting or known-error article for self-service and agents. Published articles are locked; retire and amend to make a new version.",
+  "naming": {
+    "pattern": "KB-{#######}"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": true,
+    "allowCancel": true,
+    "allowAmend": true,
+    "allowDelete": true
+  },
+  "workflow": "ITKnowledgeArticleReview",
+  "fields": [
+    {
+      "name": "title",
+      "type": "Data",
+      "label": "Title",
+      "requiredWhen": "true",
+      "inListView": true,
+      "maxLength": 200,
+      "section": "Article"
+    },
+    {
+      "name": "knowledge_base",
+      "type": "Link",
+      "label": "Knowledge base",
+      "requiredWhen": "true",
+      "inListView": true,
+      "linkTo": "ITKnowledgeBase",
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "section": "Article"
+    },
+    {
+      "name": "category",
+      "type": "Link",
+      "label": "Category",
+      "inListView": true,
+      "linkTo": "ITServiceCategory",
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "section": "Article"
+    },
+    {
+      "name": "article_type",
+      "type": "Select",
+      "label": "Type",
+      "inListView": true,
+      "default": "How-to",
+      "options": [
+        "How-to",
+        "Troubleshooting",
+        "FAQ",
+        "Known error",
+        "Policy",
+        "Reference"
+      ],
+      "section": "Article"
+    },
+    {
+      "name": "author",
+      "type": "Link",
+      "label": "Author",
+      "linkTo": "Employee",
+      "default": "$employee",
+      "column": 2,
+      "section": "Article"
+    },
+    {
+      "name": "valid_to",
+      "type": "Date",
+      "label": "Valid to",
+      "column": 2,
+      "section": "Article"
+    },
+    {
+      "name": "keywords",
+      "type": "Data",
+      "label": "Keywords",
+      "column": 2,
+      "section": "Article"
+    },
+    {
+      "name": "summary",
+      "type": "Text",
+      "label": "Summary",
+      "requiredWhen": "true",
+      "section": "Content"
+    },
+    {
+      "name": "content",
+      "type": "TextEditor",
+      "label": "Content",
+      "requiredWhen": "true",
+      "section": "Content"
+    },
+    {
+      "name": "attachment",
+      "type": "Attach",
+      "label": "Attachment",
+      "section": "Content"
+    },
+    {
+      "name": "source_problem",
+      "type": "Link",
+      "label": "From problem",
+      "linkTo": "ITProblem",
+      "section": "Links & feedback"
+    },
+    {
+      "name": "source_incident",
+      "type": "Link",
+      "label": "From incident",
+      "linkTo": "ITIncident",
+      "section": "Links & feedback"
+    },
+    {
+      "name": "view_count",
+      "type": "Int",
+      "label": "Views",
+      "readOnlyWhen": "true",
+      "default": 0,
+      "column": 2,
+      "section": "Links & feedback"
+    },
+    {
+      "name": "helpful_count",
+      "type": "Int",
+      "label": "Marked helpful",
+      "readOnlyWhen": "true",
+      "default": 0,
+      "column": 2,
+      "section": "Links & feedback"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "IT-Knowledge-Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Service-Desk",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Problem-Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Admin",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Change-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Asset-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Configuration-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Employee",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "titleField": "title",
+    "searchFields": [
+      "name",
+      "title",
+      "keywords",
+      "summary"
+    ],
+    "filters": [
+      "workflow_state",
+      "knowledge_base",
+      "category",
+      "article_type"
+    ],
+    "defaultSort": [
+      {
+        "field": "modified",
+        "direction": "desc"
+      }
+    ]
+  },
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update",
+      "action"
+    ]
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "name": "ITEscalationStep",
+  "version": 1,
+  "title": "IT Escalation Step",
+  "module": "ITSM",
+  "description": "One step of an escalation policy, fired when the SLA reaches a percentage.",
+  "isChild": true,
+  "fields": [
+    {
+      "name": "at_percent",
+      "type": "Percent",
+      "label": "At SLA %",
+      "requiredWhen": "true",
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "name": "notify",
+      "type": "Select",
+      "label": "Notify",
+      "requiredWhen": "true",
+      "options": [
+        "Assigned to",
+        "Group manager",
+        "Group members",
+        "On-call primary",
+        "Specific employee"
+      ]
+    },
+    {
+      "name": "employee",
+      "type": "Link",
+      "label": "Employee",
+      "linkTo": "Employee",
+      "visibleWhen": "notify == 'Specific employee'"
+    },
+    {
+      "name": "reassign_to_group",
+      "type": "Link",
+      "label": "Reassign to group",
+      "linkTo": "ITAssignmentGroup"
+    },
+    {
+      "name": "raise_priority",
+      "type": "Check",
+      "label": "Raise priority one level"
+    }
+  ]
+}

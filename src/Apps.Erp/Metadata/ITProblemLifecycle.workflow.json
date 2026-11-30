@@ -1,0 +1,115 @@
+{
+  "name": "ITProblemLifecycle",
+  "docType": "ITProblem",
+  "version": 1,
+  "initialState": "New",
+  "states": [
+    {
+      "name": "New",
+      "docStatus": 0,
+      "tone": "neutral"
+    },
+    {
+      "name": "Assess",
+      "docStatus": 0,
+      "tone": "pending"
+    },
+    {
+      "name": "Root Cause Analysis",
+      "docStatus": 0,
+      "tone": "pending"
+    },
+    {
+      "name": "Fix in Progress",
+      "docStatus": 0,
+      "tone": "pending"
+    },
+    {
+      "name": "Resolved",
+      "docStatus": 0,
+      "tone": "positive"
+    },
+    {
+      "name": "Closed",
+      "docStatus": 1,
+      "tone": "positive"
+    },
+    {
+      "name": "Cancelled",
+      "docStatus": 2,
+      "tone": "negative"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "New",
+      "to": "Assess",
+      "action": "Assess",
+      "allowedRoles": [
+        "IT-Problem-Manager",
+        "IT-Service-Desk"
+      ]
+    },
+    {
+      "from": "New",
+      "to": "Cancelled",
+      "action": "Cancel",
+      "allowedRoles": [
+        "IT-Problem-Manager"
+      ],
+      "requireComment": true
+    },
+    {
+      "from": "Assess",
+      "to": "Root Cause Analysis",
+      "action": "Confirm problem",
+      "allowedRoles": [
+        "IT-Problem-Manager"
+      ]
+    },
+    {
+      "from": "Assess",
+      "to": "Cancelled",
+      "action": "Cancel",
+      "allowedRoles": [
+        "IT-Problem-Manager"
+      ],
+      "requireComment": true
+    },
+    {
+      "from": "Root Cause Analysis",
+      "to": "Fix in Progress",
+      "action": "Root cause found",
+      "allowedRoles": [
+        "IT-Problem-Manager"
+      ],
+      "condition": "!empty(root_cause)"
+    },
+    {
+      "from": "Fix in Progress",
+      "to": "Resolved",
+      "action": "Mark resolved",
+      "allowedRoles": [
+        "IT-Problem-Manager"
+      ],
+      "condition": "!empty(fix_notes)"
+    },
+    {
+      "from": "Resolved",
+      "to": "Fix in Progress",
+      "action": "Reopen",
+      "allowedRoles": [
+        "IT-Problem-Manager"
+      ],
+      "requireComment": true
+    },
+    {
+      "from": "Resolved",
+      "to": "Closed",
+      "action": "Close",
+      "allowedRoles": [
+        "IT-Problem-Manager"
+      ]
+    }
+  ]
+}

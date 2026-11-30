@@ -403,6 +403,13 @@
       "scope": "all"
     },
     {
+      "role": "IT-Asset-Manager",
+      "actions": [
+        "read"
+      ],
+      "scope": "all"
+    },
+    {
       "role": "System Manager",
       "actions": [
         "read",

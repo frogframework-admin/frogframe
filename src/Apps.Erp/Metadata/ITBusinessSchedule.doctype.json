@@ -1,0 +1,230 @@
+{
+  "name": "ITBusinessSchedule",
+  "version": 1,
+  "title": "IT Business Schedule",
+  "module": "ITSM",
+  "description": "Working hours used to count SLA time (ServiceNow cmn_schedule).",
+  "naming": {
+    "pattern": "field:schedule_name"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": false,
+    "allowCancel": false,
+    "allowAmend": false,
+    "allowDelete": true
+  },
+  "fields": [
+    {
+      "name": "schedule_name",
+      "type": "Data",
+      "label": "Schedule name",
+      "requiredWhen": "true",
+      "inListView": true,
+      "section": "Schedule"
+    },
+    {
+      "name": "time_zone",
+      "type": "Data",
+      "label": "Time zone",
+      "default": "Asia/Jakarta",
+      "section": "Schedule"
+    },
+    {
+      "name": "start_time",
+      "type": "Time",
+      "label": "Start time",
+      "requiredWhen": "true",
+      "inListView": true,
+      "default": "08:00:00",
+      "section": "Schedule"
+    },
+    {
+      "name": "end_time",
+      "type": "Time",
+      "label": "End time",
+      "requiredWhen": "true",
+      "inListView": true,
+      "default": "17:00:00",
+      "section": "Schedule"
+    },
+    {
+      "name": "holiday_list",
+      "type": "Link",
+      "label": "Holiday list",
+      "linkTo": "HolidayList",
+      "column": 2,
+      "section": "Schedule"
+    },
+    {
+      "name": "is_active",
+      "type": "Check",
+      "label": "Active",
+      "default": true,
+      "column": 2,
+      "section": "Schedule"
+    },
+    {
+      "name": "monday",
+      "type": "Check",
+      "label": "Monday",
+      "default": true,
+      "section": "Working days"
+    },
+    {
+      "name": "tuesday",
+      "type": "Check",
+      "label": "Tuesday",
+      "default": true,
+      "section": "Working days"
+    },
+    {
+      "name": "wednesday",
+      "type": "Check",
+      "label": "Wednesday",
+      "default": true,
+      "section": "Working days"
+    },
+    {
+      "name": "thursday",
+      "type": "Check",
+      "label": "Thursday",
+      "default": true,
+      "section": "Working days"
+    },
+    {
+      "name": "friday",
+      "type": "Check",
+      "label": "Friday",
+      "default": true,
+      "section": "Working days"
+    },
+    {
+      "name": "saturday",
+      "type": "Check",
+      "label": "Saturday",
+      "column": 2,
+      "section": "Working days"
+    },
+    {
+      "name": "sunday",
+      "type": "Check",
+      "label": "Sunday",
+      "column": 2,
+      "section": "Working days"
+    }
+  ],
+  "rules": [
+    {
+      "name": "end_after_start",
+      "expr": "end_time > start_time",
+      "message": "End time must be after start time",
+      "field": "end_time"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "IT-Admin",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Service-Desk",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Problem-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Change-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Asset-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Configuration-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Knowledge-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "titleField": "schedule_name",
+    "searchFields": [
+      "name",
+      "schedule_name"
+    ],
+    "filters": [
+      "is_active"
+    ],
+    "defaultSort": [
+      {
+        "field": "schedule_name",
+        "direction": "asc"
+      }
+    ]
+  },
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update"
+    ]
+  }
+}

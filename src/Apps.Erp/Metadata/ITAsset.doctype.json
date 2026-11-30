@@ -1,0 +1,408 @@
+{
+  "name": "ITAsset",
+  "version": 1,
+  "title": "IT Asset",
+  "module": "ITSM",
+  "description": "Hardware asset and its lifecycle: stock, assigned, repair, retired (ServiceNow alm_hardware). Link to the Fixed Asset for depreciation.",
+  "naming": {
+    "pattern": "ITA-{######}"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": false,
+    "allowCancel": false,
+    "allowAmend": false,
+    "allowDelete": true
+  },
+  "fields": [
+    {
+      "name": "asset_tag",
+      "type": "Data",
+      "label": "Asset tag",
+      "requiredWhen": "true",
+      "inListView": true,
+      "maxLength": 60,
+      "section": "Asset"
+    },
+    {
+      "name": "asset_name",
+      "type": "Data",
+      "label": "Asset name",
+      "requiredWhen": "true",
+      "inListView": true,
+      "section": "Asset"
+    },
+    {
+      "name": "product_model",
+      "type": "Link",
+      "label": "Product model",
+      "requiredWhen": "true",
+      "inListView": true,
+      "linkTo": "ITProductModel",
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "section": "Asset"
+    },
+    {
+      "name": "model_category",
+      "type": "Data",
+      "label": "Category",
+      "readOnlyWhen": "true",
+      "fetchFrom": "product_model.model_category",
+      "section": "Asset"
+    },
+    {
+      "name": "serial_number",
+      "type": "Data",
+      "label": "Serial number",
+      "section": "Asset"
+    },
+    {
+      "name": "image",
+      "type": "Image",
+      "label": "Image",
+      "section": "Asset"
+    },
+    {
+      "name": "status",
+      "type": "Select",
+      "label": "Status",
+      "requiredWhen": "true",
+      "inListView": true,
+      "default": "In stock",
+      "options": [
+        "On order",
+        "In stock",
+        "In use",
+        "In repair",
+        "In transit",
+        "Retired",
+        "Disposed",
+        "Missing"
+      ],
+      "column": 2,
+      "section": "Asset"
+    },
+    {
+      "name": "substatus",
+      "type": "Select",
+      "label": "Substatus",
+      "column": 2,
+      "options": [
+        "Available",
+        "Reserved",
+        "Pending install",
+        "Pending disposal",
+        "Defective",
+        "Lost",
+        "Stolen"
+      ],
+      "section": "Asset"
+    },
+    {
+      "name": "company",
+      "type": "Link",
+      "label": "Company",
+      "linkTo": "Company",
+      "column": 2,
+      "section": "Asset"
+    },
+    {
+      "name": "assigned_to",
+      "type": "Link",
+      "label": "Assigned to",
+      "inListView": true,
+      "linkTo": "Employee",
+      "section": "Assignment"
+    },
+    {
+      "name": "assigned_to_name",
+      "type": "Data",
+      "label": "Employee name",
+      "readOnlyWhen": "true",
+      "fetchFrom": "assigned_to.full_name",
+      "section": "Assignment"
+    },
+    {
+      "name": "assigned_date",
+      "type": "Date",
+      "label": "Assigned on",
+      "section": "Assignment"
+    },
+    {
+      "name": "location",
+      "type": "Link",
+      "label": "Location",
+      "linkTo": "Location",
+      "column": 2,
+      "section": "Assignment"
+    },
+    {
+      "name": "cost_center",
+      "type": "Link",
+      "label": "Cost center",
+      "linkTo": "CostCenter",
+      "column": 2,
+      "section": "Assignment"
+    },
+    {
+      "name": "configuration_item",
+      "type": "Link",
+      "label": "Configuration item",
+      "linkTo": "ITConfigurationItem",
+      "column": 2,
+      "section": "Assignment"
+    },
+    {
+      "name": "vendor",
+      "type": "Link",
+      "label": "Vendor",
+      "linkTo": "Vendor",
+      "section": "Purchase",
+      "tab": "Finance & lifecycle"
+    },
+    {
+      "name": "purchase_order",
+      "type": "Link",
+      "label": "Purchase order",
+      "linkTo": "PurchaseOrder",
+      "readOnlyWhen": "!has_role('IT-Asset-Manager')",
+      "section": "Purchase",
+      "tab": "Finance & lifecycle"
+    },
+    {
+      "name": "goods_receipt",
+      "type": "Link",
+      "label": "Goods receipt",
+      "linkTo": "GoodsReceipt",
+      "section": "Purchase",
+      "tab": "Finance & lifecycle"
+    },
+    {
+      "name": "purchase_date",
+      "type": "Date",
+      "label": "Purchase date",
+      "column": 2,
+      "section": "Purchase",
+      "tab": "Finance & lifecycle"
+    },
+    {
+      "name": "purchase_cost",
+      "type": "Currency",
+      "label": "Purchase cost",
+      "min": 0,
+      "column": 2,
+      "section": "Purchase",
+      "tab": "Finance & lifecycle"
+    },
+    {
+      "name": "warranty_expiration",
+      "type": "Date",
+      "label": "Warranty until",
+      "column": 2,
+      "section": "Purchase",
+      "tab": "Finance & lifecycle"
+    },
+    {
+      "name": "fixed_asset",
+      "type": "Link",
+      "label": "Fixed asset",
+      "linkTo": "Asset",
+      "readOnlyWhen": "!has_role('IT-Asset-Manager')",
+      "description": "Fixed Asset record (Finance) that depreciates this device",
+      "section": "Accounting & disposal",
+      "tab": "Finance & lifecycle"
+    },
+    {
+      "name": "contract",
+      "type": "Link",
+      "label": "Contract",
+      "linkTo": "ITContract",
+      "section": "Accounting & disposal",
+      "tab": "Finance & lifecycle"
+    },
+    {
+      "name": "disposal_date",
+      "type": "Date",
+      "label": "Disposal date",
+      "column": 2,
+      "section": "Accounting & disposal",
+      "tab": "Finance & lifecycle"
+    },
+    {
+      "name": "disposal_reason",
+      "type": "Text",
+      "label": "Disposal reason",
+      "column": 2,
+      "section": "Accounting & disposal",
+      "tab": "Finance & lifecycle"
+    },
+    {
+      "name": "notes",
+      "type": "Text",
+      "label": "Notes",
+      "section": "Accounting & disposal",
+      "tab": "Finance & lifecycle"
+    }
+  ],
+  "rules": [
+    {
+      "name": "in_use_needs_owner",
+      "expr": "status != 'In use' || !empty(assigned_to)",
+      "message": "An asset in use must be assigned to an employee",
+      "field": "assigned_to"
+    },
+    {
+      "name": "disposed_needs_date",
+      "expr": "status != 'Disposed' || !empty(disposal_date)",
+      "message": "Enter the disposal date",
+      "field": "disposal_date"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "IT-Asset-Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Service-Desk",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Admin",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Configuration-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Problem-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Change-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Knowledge-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-Fixed-Assets",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Employee",
+      "actions": [
+        "read"
+      ],
+      "scope": "match:assigned_to=employee"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "titleField": "asset_name",
+    "searchFields": [
+      "name",
+      "asset_tag",
+      "asset_name",
+      "serial_number",
+      "assigned_to_name"
+    ],
+    "filters": [
+      "status",
+      "product_model",
+      "assigned_to",
+      "location"
+    ],
+    "defaultSort": [
+      {
+        "field": "modified",
+        "direction": "desc"
+      }
+    ]
+  },
+  "indexes": [
+    {
+      "fields": [
+        "asset_tag"
+      ]
+    },
+    {
+      "fields": [
+        "serial_number"
+      ]
+    }
+  ],
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update"
+    ]
+  }
+}

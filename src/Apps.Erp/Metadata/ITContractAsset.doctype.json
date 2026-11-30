@@ -1,0 +1,27 @@
+{
+  "name": "ITContractAsset",
+  "version": 1,
+  "title": "IT Contract Asset",
+  "module": "ITSM",
+  "description": "Asset covered by an IT contract (warranty, maintenance, lease).",
+  "isChild": true,
+  "fields": [
+    {
+      "name": "asset",
+      "type": "Link",
+      "label": "Asset",
+      "requiredWhen": "true",
+      "linkTo": "ITAsset"
+    },
+    {
+      "name": "asset_name",
+      "type": "Data",
+      "label": "Asset name"
+    },
+    {
+      "name": "serial_number",
+      "type": "Data",
+      "label": "Serial number"
+    }
+  ]
+}

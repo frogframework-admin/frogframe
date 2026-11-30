@@ -1,0 +1,257 @@
+{
+  "name": "ITTaskSLA",
+  "version": 1,
+  "title": "IT Task SLA",
+  "module": "ITSM",
+  "description": "SLA clock attached to one ticket: start, pause, target and breach (ServiceNow task_sla). Created and updated by the SLA job.",
+  "naming": {
+    "pattern": "TSLA-{YYYY}-{######}"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": false,
+    "allowCancel": false,
+    "allowAmend": false,
+    "allowDelete": true
+  },
+  "fields": [
+    {
+      "name": "ticket_type",
+      "type": "Select",
+      "label": "Ticket type",
+      "requiredWhen": "true",
+      "inListView": true,
+      "options": [
+        "ITIncident",
+        "ITServiceRequest",
+        "ITChangeRequest",
+        "ITProblem",
+        "ITTask",
+        "ITAccessRequest"
+      ],
+      "section": "Ticket"
+    },
+    {
+      "name": "ticket",
+      "type": "DynamicLink",
+      "label": "Ticket",
+      "requiredWhen": "true",
+      "inListView": true,
+      "linkToField": "ticket_type",
+      "section": "Ticket"
+    },
+    {
+      "name": "sla_definition",
+      "type": "Link",
+      "label": "SLA definition",
+      "requiredWhen": "true",
+      "inListView": true,
+      "linkTo": "ITSLADefinition",
+      "section": "Ticket"
+    },
+    {
+      "name": "metric",
+      "type": "Data",
+      "label": "Measures",
+      "readOnlyWhen": "true",
+      "fetchFrom": "sla_definition.metric",
+      "section": "Ticket"
+    },
+    {
+      "name": "assignment_group",
+      "type": "Link",
+      "label": "Assignment group",
+      "linkTo": "ITAssignmentGroup",
+      "column": 2,
+      "section": "Ticket"
+    },
+    {
+      "name": "assigned_to",
+      "type": "Link",
+      "label": "Assigned to",
+      "linkTo": "Employee",
+      "column": 2,
+      "section": "Ticket"
+    },
+    {
+      "name": "stage",
+      "type": "Select",
+      "label": "Stage",
+      "inListView": true,
+      "default": "In progress",
+      "options": [
+        "In progress",
+        "Paused",
+        "Achieved",
+        "Breached",
+        "Cancelled"
+      ],
+      "section": "Clock"
+    },
+    {
+      "name": "start_time",
+      "type": "Datetime",
+      "label": "Start",
+      "requiredWhen": "true",
+      "section": "Clock"
+    },
+    {
+      "name": "target_time",
+      "type": "Datetime",
+      "label": "Target",
+      "inListView": true,
+      "section": "Clock"
+    },
+    {
+      "name": "stop_time",
+      "type": "Datetime",
+      "label": "Stop",
+      "section": "Clock"
+    },
+    {
+      "name": "pause_duration",
+      "type": "Duration",
+      "label": "Paused for",
+      "column": 2,
+      "section": "Clock"
+    },
+    {
+      "name": "business_elapsed",
+      "type": "Duration",
+      "label": "Business time elapsed",
+      "column": 2,
+      "section": "Clock"
+    },
+    {
+      "name": "elapsed_percent",
+      "type": "Percent",
+      "label": "Elapsed %",
+      "inListView": true,
+      "column": 2,
+      "section": "Clock"
+    },
+    {
+      "name": "has_breached",
+      "type": "Check",
+      "label": "Breached",
+      "column": 2,
+      "section": "Clock"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "IT-Admin",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Service-Desk",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Problem-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Change-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Asset-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Configuration-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Knowledge-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "titleField": "ticket",
+    "searchFields": [
+      "name",
+      "ticket"
+    ],
+    "filters": [
+      "stage",
+      "ticket_type",
+      "has_breached",
+      "assignment_group"
+    ],
+    "defaultSort": [
+      {
+        "field": "target_time",
+        "direction": "asc"
+      }
+    ]
+  },
+  "indexes": [
+    {
+      "fields": [
+        "ticket_type",
+        "ticket"
+      ]
+    }
+  ],
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update"
+    ]
+  }
+}

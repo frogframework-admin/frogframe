@@ -1,0 +1,321 @@
+{
+  "name": "ITProblem",
+  "version": 1,
+  "title": "IT Problem",
+  "module": "ITSM",
+  "description": "Underlying cause of one or more incidents (ServiceNow problem): root cause analysis, workaround, known error and permanent fix.",
+  "naming": {
+    "pattern": "PRB-{YYYY}-{#####}"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": true,
+    "allowCancel": true,
+    "allowAmend": true,
+    "allowDelete": true
+  },
+  "workflow": "ITProblemLifecycle",
+  "fields": [
+    {
+      "name": "short_description",
+      "type": "Data",
+      "label": "Short description",
+      "requiredWhen": "true",
+      "inListView": true,
+      "maxLength": 160,
+      "section": "Problem",
+      "tab": "Problem"
+    },
+    {
+      "name": "description",
+      "type": "Text",
+      "label": "Description",
+      "requiredWhen": "true",
+      "section": "Problem",
+      "tab": "Problem"
+    },
+    {
+      "name": "category",
+      "type": "Link",
+      "label": "Category",
+      "inListView": true,
+      "linkTo": "ITServiceCategory",
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "section": "Problem",
+      "tab": "Problem"
+    },
+    {
+      "name": "business_service",
+      "type": "Link",
+      "label": "Affected service",
+      "linkTo": "ITBusinessService",
+      "section": "Problem",
+      "tab": "Problem"
+    },
+    {
+      "name": "configuration_item",
+      "type": "Link",
+      "label": "Configuration item",
+      "linkTo": "ITConfigurationItem",
+      "section": "Problem",
+      "tab": "Problem"
+    },
+    {
+      "name": "priority",
+      "type": "Select",
+      "label": "Priority",
+      "inListView": true,
+      "options": [
+        "1 - Critical",
+        "2 - High",
+        "3 - Moderate",
+        "4 - Low",
+        "5 - Planning"
+      ],
+      "default": "3 - Moderate",
+      "column": 2,
+      "section": "Problem",
+      "tab": "Problem"
+    },
+    {
+      "name": "problem_coordinator",
+      "type": "Link",
+      "label": "Problem coordinator",
+      "linkTo": "Employee",
+      "default": "$employee",
+      "column": 2,
+      "section": "Problem",
+      "tab": "Problem"
+    },
+    {
+      "name": "assignment_group",
+      "type": "Link",
+      "label": "Assignment group",
+      "inListView": true,
+      "linkTo": "ITAssignmentGroup",
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "column": 2,
+      "section": "Problem",
+      "tab": "Problem"
+    },
+    {
+      "name": "assigned_to",
+      "type": "Link",
+      "label": "Assigned to",
+      "inListView": true,
+      "linkTo": "Employee",
+      "column": 2,
+      "section": "Problem",
+      "tab": "Problem"
+    },
+    {
+      "name": "incidents",
+      "type": "Table",
+      "label": "Related incidents",
+      "childDocType": "ITProblemIncident",
+      "addFromLookup": {
+        "linkField": "incident",
+        "map": {
+          "short_description": "short_description",
+          "priority": "priority"
+        },
+        "multiple": true,
+        "buttonLabel": "Add incidents"
+      },
+      "section": "Incidents",
+      "tab": "Problem"
+    },
+    {
+      "name": "incident_count",
+      "type": "Int",
+      "label": "Number of incidents",
+      "compute": "len(incidents)",
+      "section": "Incidents",
+      "tab": "Problem"
+    },
+    {
+      "name": "root_cause",
+      "type": "Text",
+      "label": "Root cause",
+      "section": "Analysis",
+      "tab": "Analysis & fix"
+    },
+    {
+      "name": "workaround",
+      "type": "Text",
+      "label": "Workaround",
+      "section": "Analysis",
+      "tab": "Analysis & fix"
+    },
+    {
+      "name": "known_error",
+      "type": "Check",
+      "label": "Known error",
+      "description": "Root cause and workaround are documented; publish a Known error article",
+      "section": "Analysis",
+      "tab": "Analysis & fix"
+    },
+    {
+      "name": "knowledge_article",
+      "type": "Link",
+      "label": "Known error article",
+      "linkTo": "ITKnowledgeArticle",
+      "column": 2,
+      "section": "Analysis",
+      "tab": "Analysis & fix"
+    },
+    {
+      "name": "fix_change",
+      "type": "Link",
+      "label": "Fix change request",
+      "linkTo": "ITChangeRequest",
+      "section": "Fix",
+      "tab": "Analysis & fix"
+    },
+    {
+      "name": "fix_notes",
+      "type": "Text",
+      "label": "Fix notes",
+      "section": "Fix",
+      "tab": "Analysis & fix"
+    },
+    {
+      "name": "resolved_at",
+      "type": "Datetime",
+      "label": "Resolved at",
+      "readOnlyWhen": "true",
+      "column": 2,
+      "section": "Fix",
+      "tab": "Analysis & fix"
+    },
+    {
+      "name": "work_notes",
+      "type": "Table",
+      "label": "Work notes",
+      "childDocType": "ITWorkNote",
+      "section": "Work notes",
+      "tab": "Activity"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "IT-Problem-Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Service-Desk",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Admin",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Change-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Configuration-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Knowledge-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "titleField": "short_description",
+    "searchFields": [
+      "name",
+      "short_description"
+    ],
+    "filters": [
+      "workflow_state",
+      "priority",
+      "known_error",
+      "assignment_group",
+      "category"
+    ],
+    "defaultSort": [
+      {
+        "field": "created",
+        "direction": "desc"
+      }
+    ]
+  },
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update",
+      "action"
+    ]
+  }
+}

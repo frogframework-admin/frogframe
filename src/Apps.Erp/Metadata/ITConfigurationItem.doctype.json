@@ -1,0 +1,366 @@
+{
+  "name": "ITConfigurationItem",
+  "version": 1,
+  "title": "IT Configuration Item",
+  "module": "ITSM",
+  "description": "CMDB record of a server, device, application or database and how it is run (ServiceNow cmdb_ci). One DocType for all classes; class-specific attributes go in Attributes.",
+  "naming": {
+    "pattern": "CI-{######}"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": false,
+    "allowCancel": false,
+    "allowAmend": false,
+    "allowDelete": true
+  },
+  "fields": [
+    {
+      "name": "ci_name",
+      "type": "Data",
+      "label": "Name",
+      "requiredWhen": "true",
+      "inListView": true,
+      "maxLength": 140,
+      "section": "Configuration item"
+    },
+    {
+      "name": "ci_class",
+      "type": "Select",
+      "label": "Class",
+      "requiredWhen": "true",
+      "inListView": true,
+      "options": [
+        "Server",
+        "Virtual Machine",
+        "Computer",
+        "Laptop",
+        "Mobile Device",
+        "Network Device",
+        "Storage",
+        "Printer",
+        "Application",
+        "Database",
+        "Web Server",
+        "Cloud Service",
+        "Other"
+      ],
+      "section": "Configuration item"
+    },
+    {
+      "name": "operational_status",
+      "type": "Select",
+      "label": "Operational status",
+      "inListView": true,
+      "default": "Operational",
+      "options": [
+        "Operational",
+        "Non-Operational",
+        "Repair in Progress",
+        "DR Standby",
+        "Ready",
+        "Retired"
+      ],
+      "section": "Configuration item"
+    },
+    {
+      "name": "environment",
+      "type": "Select",
+      "label": "Environment",
+      "inListView": true,
+      "default": "Production",
+      "options": [
+        "Production",
+        "Staging",
+        "Test",
+        "Development",
+        "Disaster recovery"
+      ],
+      "section": "Configuration item"
+    },
+    {
+      "name": "criticality",
+      "type": "Select",
+      "label": "Business criticality",
+      "options": [
+        "1 - Most critical",
+        "2 - Somewhat critical",
+        "3 - Less critical",
+        "4 - Not critical"
+      ],
+      "default": "3 - Less critical",
+      "column": 2,
+      "section": "Configuration item"
+    },
+    {
+      "name": "owned_by",
+      "type": "Link",
+      "label": "Owner",
+      "linkTo": "Employee",
+      "column": 2,
+      "section": "Configuration item"
+    },
+    {
+      "name": "support_group",
+      "type": "Link",
+      "label": "Support group",
+      "inListView": true,
+      "linkTo": "ITAssignmentGroup",
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "column": 2,
+      "section": "Configuration item"
+    },
+    {
+      "name": "company",
+      "type": "Link",
+      "label": "Company",
+      "linkTo": "Company",
+      "column": 2,
+      "section": "Configuration item"
+    },
+    {
+      "name": "hostname",
+      "type": "Data",
+      "label": "Host name / FQDN",
+      "section": "Technical",
+      "tab": "Details"
+    },
+    {
+      "name": "ip_address",
+      "type": "Data",
+      "label": "IP address",
+      "section": "Technical",
+      "tab": "Details"
+    },
+    {
+      "name": "operating_system",
+      "type": "Data",
+      "label": "Operating system",
+      "section": "Technical",
+      "tab": "Details"
+    },
+    {
+      "name": "os_version",
+      "type": "Data",
+      "label": "OS version",
+      "section": "Technical",
+      "tab": "Details"
+    },
+    {
+      "name": "software_version",
+      "type": "Data",
+      "label": "Version",
+      "description": "For applications and databases",
+      "column": 2,
+      "section": "Technical",
+      "tab": "Details"
+    },
+    {
+      "name": "serial_number",
+      "type": "Data",
+      "label": "Serial number",
+      "column": 2,
+      "section": "Technical",
+      "tab": "Details"
+    },
+    {
+      "name": "product_model",
+      "type": "Link",
+      "label": "Product model",
+      "linkTo": "ITProductModel",
+      "column": 2,
+      "section": "Technical",
+      "tab": "Details"
+    },
+    {
+      "name": "asset",
+      "type": "Link",
+      "label": "Asset",
+      "linkTo": "ITAsset",
+      "column": 2,
+      "section": "Technical",
+      "tab": "Details"
+    },
+    {
+      "name": "location",
+      "type": "Link",
+      "label": "Location",
+      "linkTo": "Location",
+      "section": "Location & source",
+      "tab": "Details"
+    },
+    {
+      "name": "vendor",
+      "type": "Link",
+      "label": "Vendor",
+      "linkTo": "Vendor",
+      "section": "Location & source",
+      "tab": "Details"
+    },
+    {
+      "name": "install_date",
+      "type": "Date",
+      "label": "Installed on",
+      "section": "Location & source",
+      "tab": "Details"
+    },
+    {
+      "name": "discovery_source",
+      "type": "Select",
+      "label": "Source",
+      "default": "Manual",
+      "options": [
+        "Manual",
+        "Discovery",
+        "Import",
+        "Integration"
+      ],
+      "column": 2,
+      "section": "Location & source",
+      "tab": "Details"
+    },
+    {
+      "name": "last_discovered",
+      "type": "Datetime",
+      "label": "Last discovered",
+      "column": 2,
+      "section": "Location & source",
+      "tab": "Details"
+    },
+    {
+      "name": "description",
+      "type": "Text",
+      "label": "Description",
+      "column": 2,
+      "section": "Location & source",
+      "tab": "Details"
+    },
+    {
+      "name": "attributes",
+      "type": "JSON",
+      "label": "Attributes",
+      "description": "Class-specific attributes, e.g. {\"cpu_count\": 8, \"ram_gb\": 32}",
+      "section": "Location & source",
+      "tab": "Details"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "IT-Configuration-Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Asset-Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Admin",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Service-Desk",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Problem-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Change-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Knowledge-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "titleField": "ci_name",
+    "searchFields": [
+      "name",
+      "ci_name",
+      "hostname",
+      "ip_address",
+      "serial_number"
+    ],
+    "filters": [
+      "ci_class",
+      "operational_status",
+      "environment",
+      "support_group"
+    ],
+    "defaultSort": [
+      {
+        "field": "ci_name",
+        "direction": "asc"
+      }
+    ]
+  },
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update"
+    ]
+  }
+}

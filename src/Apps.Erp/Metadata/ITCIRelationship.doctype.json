@@ -1,0 +1,197 @@
+{
+  "name": "ITCIRelationship",
+  "version": 1,
+  "title": "IT CI Relationship",
+  "module": "ITSM",
+  "description": "Dependency between two configuration items, e.g. 'ERP App Runs on SRV-01' (ServiceNow cmdb_rel_ci). Used for impact analysis.",
+  "naming": {
+    "pattern": "REL-{######}"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": false,
+    "allowCancel": false,
+    "allowAmend": false,
+    "allowDelete": true
+  },
+  "fields": [
+    {
+      "name": "parent_ci",
+      "type": "Link",
+      "label": "Parent CI",
+      "requiredWhen": "true",
+      "inListView": true,
+      "linkTo": "ITConfigurationItem"
+    },
+    {
+      "name": "relationship_type",
+      "type": "Select",
+      "label": "Relationship",
+      "requiredWhen": "true",
+      "inListView": true,
+      "options": [
+        "Depends on",
+        "Runs on",
+        "Hosted on",
+        "Connected to",
+        "Contains",
+        "Uses",
+        "Backed up by",
+        "Member of",
+        "Cluster of"
+      ]
+    },
+    {
+      "name": "child_ci",
+      "type": "Link",
+      "label": "Child CI",
+      "requiredWhen": "true",
+      "inListView": true,
+      "linkTo": "ITConfigurationItem"
+    },
+    {
+      "name": "parent_name",
+      "type": "Data",
+      "label": "Parent name",
+      "readOnlyWhen": "true",
+      "fetchFrom": "parent_ci.ci_name",
+      "column": 2
+    },
+    {
+      "name": "child_name",
+      "type": "Data",
+      "label": "Child name",
+      "readOnlyWhen": "true",
+      "fetchFrom": "child_ci.ci_name",
+      "column": 2
+    },
+    {
+      "name": "is_active",
+      "type": "Check",
+      "label": "Active",
+      "default": true,
+      "column": 2
+    },
+    {
+      "name": "description",
+      "type": "Text",
+      "label": "Description"
+    }
+  ],
+  "rules": [
+    {
+      "name": "not_self",
+      "expr": "parent_ci != child_ci",
+      "message": "A CI cannot be related to itself",
+      "field": "child_ci"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "IT-Configuration-Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Admin",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Service-Desk",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Problem-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Change-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Asset-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Knowledge-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "searchFields": [
+      "name",
+      "parent_name",
+      "child_name"
+    ],
+    "filters": [
+      "parent_ci",
+      "child_ci",
+      "relationship_type",
+      "is_active"
+    ],
+    "defaultSort": [
+      {
+        "field": "modified",
+        "direction": "desc"
+      }
+    ]
+  },
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update"
+    ]
+  }
+}

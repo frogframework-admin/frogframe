@@ -1,0 +1,261 @@
+{
+  "name": "ITSoftwareLicense",
+  "version": 1,
+  "title": "IT Software License",
+  "module": "ITSM",
+  "description": "Software entitlement: seats bought, seats assigned and expiry (ServiceNow alm_license). Available seats below zero means over-deployed.",
+  "naming": {
+    "pattern": "LIC-{#####}"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": false,
+    "allowCancel": false,
+    "allowAmend": false,
+    "allowDelete": true
+  },
+  "fields": [
+    {
+      "name": "license_name",
+      "type": "Data",
+      "label": "License",
+      "requiredWhen": "true",
+      "inListView": true,
+      "section": "License"
+    },
+    {
+      "name": "publisher",
+      "type": "Data",
+      "label": "Publisher",
+      "requiredWhen": "true",
+      "inListView": true,
+      "section": "License"
+    },
+    {
+      "name": "product_model",
+      "type": "Link",
+      "label": "Software model",
+      "linkTo": "ITProductModel",
+      "linkFilters": [
+        {
+          "field": "model_type",
+          "op": "=",
+          "value": "Software"
+        }
+      ],
+      "section": "License"
+    },
+    {
+      "name": "license_type",
+      "type": "Select",
+      "label": "License type",
+      "requiredWhen": "true",
+      "inListView": true,
+      "default": "Per user",
+      "options": [
+        "Per user",
+        "Per device",
+        "Concurrent",
+        "Site",
+        "Subscription",
+        "Enterprise"
+      ],
+      "section": "License"
+    },
+    {
+      "name": "status",
+      "type": "Select",
+      "label": "Status",
+      "inListView": true,
+      "default": "Active",
+      "options": [
+        "Active",
+        "Expired",
+        "Cancelled"
+      ],
+      "column": 2,
+      "section": "License"
+    },
+    {
+      "name": "seats",
+      "type": "Int",
+      "label": "Seats purchased",
+      "requiredWhen": "true",
+      "min": 0,
+      "column": 2,
+      "section": "License"
+    },
+    {
+      "name": "used_seats",
+      "type": "Int",
+      "label": "Seats assigned",
+      "compute": "len(assignments)",
+      "column": 2,
+      "section": "License"
+    },
+    {
+      "name": "available_seats",
+      "type": "Int",
+      "label": "Seats available",
+      "inListView": true,
+      "compute": "seats - len(assignments)",
+      "column": 2,
+      "section": "License"
+    },
+    {
+      "name": "start_date",
+      "type": "Date",
+      "label": "Start date",
+      "section": "Term & cost"
+    },
+    {
+      "name": "end_date",
+      "type": "Date",
+      "label": "End date",
+      "inListView": true,
+      "section": "Term & cost"
+    },
+    {
+      "name": "vendor",
+      "type": "Link",
+      "label": "Vendor",
+      "linkTo": "Vendor",
+      "section": "Term & cost"
+    },
+    {
+      "name": "contract",
+      "type": "Link",
+      "label": "Contract",
+      "linkTo": "ITContract",
+      "column": 2,
+      "section": "Term & cost"
+    },
+    {
+      "name": "purchase_order",
+      "type": "Link",
+      "label": "Purchase order",
+      "linkTo": "PurchaseOrder",
+      "column": 2,
+      "section": "Term & cost"
+    },
+    {
+      "name": "currency",
+      "type": "Link",
+      "label": "Currency",
+      "linkTo": "Currency",
+      "default": "IDR",
+      "column": 2,
+      "section": "Term & cost"
+    },
+    {
+      "name": "cost",
+      "type": "Currency",
+      "label": "Cost",
+      "min": 0,
+      "column": 2,
+      "section": "Term & cost"
+    },
+    {
+      "name": "license_key",
+      "type": "Password",
+      "label": "License key",
+      "section": "Term & cost"
+    },
+    {
+      "name": "assignments",
+      "type": "Table",
+      "label": "Assigned seats",
+      "childDocType": "ITLicenseAssignment",
+      "section": "Assignments"
+    }
+  ],
+  "rules": [
+    {
+      "name": "end_after_start",
+      "expr": "empty(start_date) || empty(end_date) || end_date >= start_date",
+      "message": "End date must be on or after the start date",
+      "field": "end_date"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "IT-Asset-Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Admin",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Service-Desk",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Configuration-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "titleField": "license_name",
+    "searchFields": [
+      "name",
+      "license_name",
+      "publisher"
+    ],
+    "filters": [
+      "status",
+      "license_type",
+      "end_date"
+    ],
+    "defaultSort": [
+      {
+        "field": "end_date",
+        "direction": "asc"
+      }
+    ]
+  },
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update"
+    ]
+  }
+}

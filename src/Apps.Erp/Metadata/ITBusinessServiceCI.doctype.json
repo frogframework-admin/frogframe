@@ -1,0 +1,33 @@
+{
+  "name": "ITBusinessServiceCI",
+  "version": 1,
+  "title": "IT Business Service CI",
+  "module": "ITSM",
+  "description": "Configuration item that a business service depends on.",
+  "isChild": true,
+  "fields": [
+    {
+      "name": "configuration_item",
+      "type": "Link",
+      "label": "Configuration item",
+      "requiredWhen": "true",
+      "linkTo": "ITConfigurationItem"
+    },
+    {
+      "name": "ci_class",
+      "type": "Data",
+      "label": "Class"
+    },
+    {
+      "name": "role",
+      "type": "Select",
+      "label": "Role",
+      "options": [
+        "Primary",
+        "Supporting",
+        "Dependency"
+      ],
+      "default": "Supporting"
+    }
+  ]
+}

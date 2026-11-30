@@ -1,0 +1,33 @@
+{
+  "name": "ITLicenseAssignment",
+  "version": 1,
+  "title": "IT License Assignment",
+  "module": "ITSM",
+  "description": "Seat of a software license assigned to an employee or a device.",
+  "isChild": true,
+  "fields": [
+    {
+      "name": "employee",
+      "type": "Link",
+      "label": "Employee",
+      "linkTo": "Employee"
+    },
+    {
+      "name": "asset",
+      "type": "Link",
+      "label": "Device",
+      "linkTo": "ITAsset"
+    },
+    {
+      "name": "assigned_date",
+      "type": "Date",
+      "label": "Assigned on",
+      "default": "$today"
+    },
+    {
+      "name": "notes",
+      "type": "Data",
+      "label": "Notes"
+    }
+  ]
+}

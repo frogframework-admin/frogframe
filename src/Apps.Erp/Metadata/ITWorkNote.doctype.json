@@ -1,0 +1,35 @@
+{
+  "name": "ITWorkNote",
+  "version": 1,
+  "title": "IT Work Note",
+  "module": "ITSM",
+  "description": "Work note or comment on an IT ticket (ServiceNow journal field).",
+  "isChild": true,
+  "fields": [
+    {
+      "name": "note_date",
+      "type": "Date",
+      "label": "Date",
+      "requiredWhen": "true",
+      "default": "$today"
+    },
+    {
+      "name": "author",
+      "type": "Link",
+      "label": "Author",
+      "linkTo": "Employee",
+      "default": "$employee"
+    },
+    {
+      "name": "note",
+      "type": "Text",
+      "label": "Note",
+      "requiredWhen": "true"
+    },
+    {
+      "name": "attachment",
+      "type": "Attach",
+      "label": "Attachment"
+    }
+  ]
+}

@@ -55,6 +55,15 @@ public static class ErpRoles
     public const string StockKeeper = "Stock-Keeper";
     public const string StockOpname = "Stock-Opname";
 
+    // IT service management (ITSM module)
+    public const string ItAdmin = "IT-Admin";
+    public const string ItServiceDesk = "IT-Service-Desk";
+    public const string ItProblemManager = "IT-Problem-Manager";
+    public const string ItChangeManager = "IT-Change-Manager";
+    public const string ItAssetManager = "IT-Asset-Manager";
+    public const string ItConfigurationManager = "IT-Configuration-Manager";
+    public const string ItKnowledgeManager = "IT-Knowledge-Manager";
+
     // Former broad roles, now groups.
     public const string HrGroup = "HR";
     public const string PayrollGroup = "Payroll";
@@ -62,6 +71,7 @@ public static class ErpRoles
     public const string SalesGroup = "Sales";
     public const string PurchasingGroup = "Purchasing";
     public const string StockGroup = "Stock";
+    public const string ItGroup = "IT";
 
     /// <summary>Granular roles with a short description of what they own.</summary>
     public static readonly IReadOnlyList<(string Name, string Description)> All =
@@ -95,6 +105,13 @@ public static class ErpRoles
         (StockAdmin, "Warehouses and stock settings."),
         (StockKeeper, "Stock entries (receipts, issues, transfers) and goods receipts."),
         (StockOpname, "Physical stock counts (stock reconciliation)."),
+        (ItAdmin, "IT setup: IT settings, assignment groups and rules, service categories, catalog items, SLA definitions, business schedules, escalation policies and on-call schedules."),
+        (ItServiceDesk, "Service desk: works incidents, service requests, access requests and IT tasks; opens problems and changes."),
+        (ItProblemManager, "Problems: root cause analysis, known errors and permanent fixes."),
+        (ItChangeManager, "Changes: assesses, authorizes (CAB) and closes change requests. Cannot approve a change they requested."),
+        (ItAssetManager, "IT assets: hardware assets, product models, software licenses and installations, IT contracts."),
+        (ItConfigurationManager, "CMDB: configuration items, CI relationships and business services."),
+        (ItKnowledgeManager, "Knowledge: knowledge bases; reviews, publishes and retires knowledge articles."),
     ];
 
     /// <summary>Former broad roles and the granular roles they now stand for.</summary>
@@ -110,6 +127,7 @@ public static class ErpRoles
         [SalesGroup] = [CrmAdmin, CrmLeadManagement, CrmSales, CrmMarketing],
         [PurchasingGroup] = [ProcurementAdmin, ProcurementBuyer, ProcurementReceiving],
         [StockGroup] = [StockAdmin, StockKeeper, StockOpname],
+        [ItGroup] = [ItAdmin, ItServiceDesk, ItProblemManager, ItChangeManager, ItAssetManager, ItConfigurationManager, ItKnowledgeManager],
     };
 
     /// <summary>
@@ -131,6 +149,9 @@ public static class ErpRoles
     public static void Register()
     {
         RoleDefaults.RegisterAppRoles(All);
+        // The other group names (HR, Finance, Stock, …) are built-in roles of the framework; IT is new, so the ERP adds it
+        // to the role list here, so it can be assigned like the other groups.
+        RoleDefaults.RegisterAppRoles([(ItGroup, "IT department: every IT-* role (service desk, problems, changes, assets, CMDB, knowledge, IT setup).")]);
         foreach (var (group, members) in Groups) RoleGroups.Register(group, members);
         foreach (var (a, b, why) in Conflicts) RoleGroups.RegisterConflict(a, b, why);
         foreach (var r in Groups[FinanceGroup].Where(r => r != AccountingAudit))

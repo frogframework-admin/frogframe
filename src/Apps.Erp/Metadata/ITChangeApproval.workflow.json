@@ -1,0 +1,163 @@
+{
+  "name": "ITChangeApproval",
+  "docType": "ITChangeRequest",
+  "version": 1,
+  "initialState": "Draft",
+  "states": [
+    {
+      "name": "Draft",
+      "docStatus": 0,
+      "tone": "neutral"
+    },
+    {
+      "name": "Assess",
+      "docStatus": 0,
+      "tone": "pending"
+    },
+    {
+      "name": "Authorize",
+      "docStatus": 0,
+      "tone": "pending"
+    },
+    {
+      "name": "Scheduled",
+      "docStatus": 0,
+      "tone": "pending"
+    },
+    {
+      "name": "Implement",
+      "docStatus": 0,
+      "tone": "pending"
+    },
+    {
+      "name": "Review",
+      "docStatus": 0,
+      "tone": "pending"
+    },
+    {
+      "name": "Closed",
+      "docStatus": 1,
+      "tone": "positive"
+    },
+    {
+      "name": "Rejected",
+      "docStatus": 2,
+      "tone": "negative"
+    },
+    {
+      "name": "Cancelled",
+      "docStatus": 2,
+      "tone": "negative"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "Draft",
+      "to": "Assess",
+      "action": "Request assessment",
+      "allowedRoles": [
+        "IT-Service-Desk",
+        "IT-Configuration-Manager",
+        "IT-Change-Manager"
+      ],
+      "condition": "change_type == 'Normal'"
+    },
+    {
+      "from": "Draft",
+      "to": "Authorize",
+      "action": "Request emergency authorization",
+      "allowedRoles": [
+        "IT-Service-Desk",
+        "IT-Configuration-Manager",
+        "IT-Change-Manager"
+      ],
+      "condition": "change_type == 'Emergency' && !empty(implementation_plan) && !empty(backout_plan)"
+    },
+    {
+      "from": "Draft",
+      "to": "Scheduled",
+      "action": "Schedule standard change",
+      "allowedRoles": [
+        "IT-Service-Desk",
+        "IT-Configuration-Manager",
+        "IT-Change-Manager"
+      ],
+      "condition": "change_type == 'Standard' && !empty(planned_start) && !empty(planned_end)"
+    },
+    {
+      "from": "Assess",
+      "to": "Draft",
+      "action": "Return to requester",
+      "allowedRoles": [
+        "IT-Change-Manager"
+      ],
+      "requireComment": true
+    },
+    {
+      "from": "Assess",
+      "to": "Authorize",
+      "action": "Submit to CAB",
+      "allowedRoles": [
+        "IT-Change-Manager"
+      ],
+      "condition": "!empty(risk) && !empty(implementation_plan) && !empty(backout_plan) && !empty(planned_start) && !empty(planned_end)"
+    },
+    {
+      "from": "Authorize",
+      "to": "Scheduled",
+      "action": "Approve",
+      "allowedRoles": [
+        "IT-Change-Manager"
+      ],
+      "condition": "requested_by != user.employee"
+    },
+    {
+      "from": "Authorize",
+      "to": "Rejected",
+      "action": "Reject",
+      "allowedRoles": [
+        "IT-Change-Manager"
+      ],
+      "requireComment": true
+    },
+    {
+      "from": "Scheduled",
+      "to": "Implement",
+      "action": "Start implementation",
+      "allowedRoles": [
+        "IT-Service-Desk",
+        "IT-Configuration-Manager",
+        "IT-Change-Manager"
+      ]
+    },
+    {
+      "from": "Scheduled",
+      "to": "Cancelled",
+      "action": "Cancel",
+      "allowedRoles": [
+        "IT-Change-Manager"
+      ],
+      "requireComment": true
+    },
+    {
+      "from": "Implement",
+      "to": "Review",
+      "action": "Complete implementation",
+      "allowedRoles": [
+        "IT-Service-Desk",
+        "IT-Configuration-Manager",
+        "IT-Change-Manager"
+      ],
+      "condition": "!empty(close_code) && !empty(actual_start) && !empty(actual_end)"
+    },
+    {
+      "from": "Review",
+      "to": "Closed",
+      "action": "Close",
+      "allowedRoles": [
+        "IT-Change-Manager"
+      ],
+      "condition": "!empty(close_notes)"
+    }
+  ]
+}

@@ -1,0 +1,270 @@
+{
+  "name": "ITBusinessService",
+  "version": 1,
+  "title": "IT Business Service",
+  "module": "ITSM",
+  "description": "Service the business uses (Email, ERP, VPN) and the CIs behind it. Employees pick it when reporting an issue or asking for access.",
+  "naming": {
+    "pattern": "field:service_name"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": false,
+    "allowCancel": false,
+    "allowAmend": false,
+    "allowDelete": true
+  },
+  "fields": [
+    {
+      "name": "service_name",
+      "type": "Data",
+      "label": "Service",
+      "requiredWhen": "true",
+      "inListView": true,
+      "section": "Service"
+    },
+    {
+      "name": "service_type",
+      "type": "Select",
+      "label": "Type",
+      "inListView": true,
+      "default": "Business service",
+      "options": [
+        "Business service",
+        "Technical service",
+        "Application service"
+      ],
+      "section": "Service"
+    },
+    {
+      "name": "service_owner",
+      "type": "Link",
+      "label": "Service owner",
+      "inListView": true,
+      "linkTo": "Employee",
+      "section": "Service"
+    },
+    {
+      "name": "support_group",
+      "type": "Link",
+      "label": "Support group",
+      "linkTo": "ITAssignmentGroup",
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "section": "Service"
+    },
+    {
+      "name": "criticality",
+      "type": "Select",
+      "label": "Business criticality",
+      "options": [
+        "1 - Most critical",
+        "2 - Somewhat critical",
+        "3 - Less critical",
+        "4 - Not critical"
+      ],
+      "default": "3 - Less critical",
+      "column": 2,
+      "section": "Service"
+    },
+    {
+      "name": "operational_status",
+      "type": "Select",
+      "label": "Operational status",
+      "inListView": true,
+      "default": "Operational",
+      "options": [
+        "Operational",
+        "Non-Operational",
+        "Repair in Progress",
+        "DR Standby",
+        "Ready",
+        "Retired"
+      ],
+      "column": 2,
+      "section": "Service"
+    },
+    {
+      "name": "service_hours",
+      "type": "Link",
+      "label": "Service hours",
+      "linkTo": "ITBusinessSchedule",
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "column": 2,
+      "section": "Service"
+    },
+    {
+      "name": "employee_visible",
+      "type": "Check",
+      "label": "Offered in self-service",
+      "default": true,
+      "column": 2,
+      "section": "Service"
+    },
+    {
+      "name": "is_active",
+      "type": "Check",
+      "label": "Active",
+      "default": true,
+      "column": 2,
+      "section": "Service"
+    },
+    {
+      "name": "description",
+      "type": "Text",
+      "label": "Description",
+      "section": "Description"
+    },
+    {
+      "name": "cis",
+      "type": "Table",
+      "label": "Configuration items",
+      "childDocType": "ITBusinessServiceCI",
+      "addFromLookup": {
+        "linkField": "configuration_item",
+        "map": {
+          "ci_class": "ci_class"
+        },
+        "multiple": true,
+        "buttonLabel": "Add CIs"
+      },
+      "section": "Configuration items"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "IT-Configuration-Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Admin",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Service-Desk",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Problem-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Change-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Asset-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Knowledge-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Employee",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "HR-Employee-Management",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "titleField": "service_name",
+    "searchFields": [
+      "name",
+      "service_name"
+    ],
+    "filters": [
+      "service_type",
+      "operational_status",
+      "is_active"
+    ],
+    "defaultSort": [
+      {
+        "field": "service_name",
+        "direction": "asc"
+      }
+    ]
+  },
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update"
+    ]
+  }
+}

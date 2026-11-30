@@ -1,0 +1,295 @@
+{
+  "name": "ITTask",
+  "version": 1,
+  "title": "IT Task",
+  "module": "ITSM",
+  "description": "Piece of work under a request, change, incident, problem or access request, assigned to a group or person (ServiceNow sc_task / change_task).",
+  "naming": {
+    "pattern": "TASK-{YYYY}-{######}"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": false,
+    "allowCancel": false,
+    "allowAmend": false,
+    "allowDelete": true
+  },
+  "fields": [
+    {
+      "name": "short_description",
+      "type": "Data",
+      "label": "Short description",
+      "requiredWhen": "true",
+      "inListView": true,
+      "maxLength": 160,
+      "section": "Task"
+    },
+    {
+      "name": "task_type",
+      "type": "Select",
+      "label": "Task type",
+      "inListView": true,
+      "default": "Fulfillment",
+      "options": [
+        "Fulfillment",
+        "Change task",
+        "Incident task",
+        "Problem task",
+        "Access task"
+      ],
+      "section": "Task"
+    },
+    {
+      "name": "parent_type",
+      "type": "Select",
+      "label": "Parent type",
+      "options": [
+        "ITServiceRequest",
+        "ITChangeRequest",
+        "ITIncident",
+        "ITProblem",
+        "ITAccessRequest"
+      ],
+      "section": "Task"
+    },
+    {
+      "name": "parent_ticket",
+      "type": "DynamicLink",
+      "label": "Parent ticket",
+      "inListView": true,
+      "linkToField": "parent_type",
+      "section": "Task"
+    },
+    {
+      "name": "description",
+      "type": "Text",
+      "label": "Description",
+      "section": "Task"
+    },
+    {
+      "name": "status",
+      "type": "Select",
+      "label": "Status",
+      "requiredWhen": "true",
+      "inListView": true,
+      "default": "Open",
+      "column": 2,
+      "options": [
+        "Open",
+        "Work in progress",
+        "Pending",
+        "Closed complete",
+        "Closed incomplete",
+        "Closed skipped"
+      ],
+      "section": "Task"
+    },
+    {
+      "name": "priority",
+      "type": "Select",
+      "label": "Priority",
+      "options": [
+        "1 - Critical",
+        "2 - High",
+        "3 - Moderate",
+        "4 - Low",
+        "5 - Planning"
+      ],
+      "default": "4 - Low",
+      "column": 2,
+      "section": "Task"
+    },
+    {
+      "name": "assignment_group",
+      "type": "Link",
+      "label": "Assignment group",
+      "inListView": true,
+      "linkTo": "ITAssignmentGroup",
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "column": 2,
+      "section": "Task"
+    },
+    {
+      "name": "assigned_to",
+      "type": "Link",
+      "label": "Assigned to",
+      "inListView": true,
+      "linkTo": "Employee",
+      "column": 2,
+      "section": "Task"
+    },
+    {
+      "name": "due_date",
+      "type": "Datetime",
+      "label": "Due",
+      "column": 2,
+      "section": "Task"
+    },
+    {
+      "name": "close_notes",
+      "type": "Text",
+      "label": "Close notes",
+      "requiredWhen": "status in ['Closed complete', 'Closed incomplete', 'Closed skipped']",
+      "section": "Closure"
+    },
+    {
+      "name": "closed_at",
+      "type": "Datetime",
+      "label": "Closed at",
+      "readOnlyWhen": "true",
+      "column": 2,
+      "section": "Closure"
+    },
+    {
+      "name": "work_notes",
+      "type": "Table",
+      "label": "Work notes",
+      "childDocType": "ITWorkNote",
+      "section": "Work notes"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "IT-Admin",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Service-Desk",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Change-Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Problem-Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Configuration-Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Asset-Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Knowledge-Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Employee",
+      "actions": [
+        "read",
+        "write"
+      ],
+      "scope": "match:assigned_to=employee"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "titleField": "short_description",
+    "searchFields": [
+      "name",
+      "short_description",
+      "parent_ticket"
+    ],
+    "filters": [
+      "status",
+      "task_type",
+      "assignment_group",
+      "assigned_to"
+    ],
+    "defaultSort": [
+      {
+        "field": "due_date",
+        "direction": "asc"
+      }
+    ],
+    "boardField": "status"
+  },
+  "indexes": [
+    {
+      "fields": [
+        "parent_type",
+        "parent_ticket"
+      ]
+    }
+  ],
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update"
+    ]
+  }
+}

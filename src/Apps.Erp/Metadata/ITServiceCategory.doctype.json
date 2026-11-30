@@ -1,0 +1,204 @@
+{
+  "name": "ITServiceCategory",
+  "version": 1,
+  "title": "IT Service Category",
+  "module": "ITSM",
+  "description": "Category tree for incidents, requests, changes and knowledge (e.g. Hardware > Laptop).",
+  "naming": {
+    "pattern": "field:category_name"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": false,
+    "allowCancel": false,
+    "allowAmend": false,
+    "allowDelete": true
+  },
+  "fields": [
+    {
+      "name": "category_name",
+      "type": "Data",
+      "label": "Category",
+      "requiredWhen": "true",
+      "inListView": true,
+      "maxLength": 100
+    },
+    {
+      "name": "parent_category",
+      "type": "Link",
+      "label": "Parent category",
+      "linkTo": "ITServiceCategory",
+      "linkFilters": [
+        {
+          "field": "is_group",
+          "op": "=",
+          "value": true
+        }
+      ]
+    },
+    {
+      "name": "is_group",
+      "type": "Check",
+      "label": "Is group"
+    },
+    {
+      "name": "applies_to",
+      "type": "Select",
+      "label": "Used for",
+      "inListView": true,
+      "default": "All",
+      "options": [
+        "All",
+        "Incident",
+        "Service Request",
+        "Change",
+        "Problem",
+        "Knowledge"
+      ]
+    },
+    {
+      "name": "default_group",
+      "type": "Link",
+      "label": "Default assignment group",
+      "linkTo": "ITAssignmentGroup",
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "column": 2
+    },
+    {
+      "name": "is_active",
+      "type": "Check",
+      "label": "Active",
+      "default": true,
+      "column": 2
+    },
+    {
+      "name": "description",
+      "type": "Text",
+      "label": "Description",
+      "column": 2
+    }
+  ],
+  "permissions": [
+    {
+      "role": "IT-Admin",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Knowledge-Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Service-Desk",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Problem-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Change-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Asset-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Configuration-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Employee",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "titleField": "category_name",
+    "searchFields": [
+      "name",
+      "category_name"
+    ],
+    "filters": [
+      "applies_to",
+      "is_active"
+    ],
+    "defaultSort": [
+      {
+        "field": "category_name",
+        "direction": "asc"
+      }
+    ]
+  },
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update"
+    ]
+  }
+}

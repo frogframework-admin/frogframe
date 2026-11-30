@@ -1,0 +1,482 @@
+{
+  "name": "ITChangeRequest",
+  "version": 1,
+  "title": "IT Change Request",
+  "module": "ITSM",
+  "description": "Planned change to IT systems (ServiceNow change_request). Standard = pre-approved; Normal = assessed then CAB; Emergency = straight to authorization.",
+  "naming": {
+    "pattern": "CHG-{YYYY}-{#####}"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": true,
+    "allowCancel": true,
+    "allowAmend": true,
+    "allowDelete": true
+  },
+  "workflow": "ITChangeApproval",
+  "fields": [
+    {
+      "name": "requested_by",
+      "type": "Link",
+      "label": "Requested by",
+      "requiredWhen": "true",
+      "inListView": true,
+      "linkTo": "Employee",
+      "default": "$employee",
+      "lookupDialog": true,
+      "section": "Change",
+      "tab": "Change"
+    },
+    {
+      "name": "requester_name",
+      "type": "Data",
+      "label": "Name",
+      "readOnlyWhen": "true",
+      "fetchFrom": "requested_by.full_name",
+      "section": "Change",
+      "tab": "Change"
+    },
+    {
+      "name": "change_type",
+      "type": "Select",
+      "label": "Type",
+      "requiredWhen": "true",
+      "inListView": true,
+      "default": "Normal",
+      "options": [
+        "Standard",
+        "Normal",
+        "Emergency"
+      ],
+      "section": "Change",
+      "tab": "Change"
+    },
+    {
+      "name": "category",
+      "type": "Select",
+      "label": "Category",
+      "inListView": true,
+      "options": [
+        "Hardware",
+        "Software",
+        "Network",
+        "Application",
+        "Database",
+        "Security",
+        "Access",
+        "Other"
+      ],
+      "section": "Change",
+      "tab": "Change"
+    },
+    {
+      "name": "short_description",
+      "type": "Data",
+      "label": "Short description",
+      "requiredWhen": "true",
+      "inListView": true,
+      "maxLength": 160,
+      "column": 2,
+      "section": "Change",
+      "tab": "Change"
+    },
+    {
+      "name": "description",
+      "type": "Text",
+      "label": "Description",
+      "requiredWhen": "true",
+      "column": 2,
+      "section": "Change",
+      "tab": "Change"
+    },
+    {
+      "name": "justification",
+      "type": "Text",
+      "label": "Justification",
+      "column": 2,
+      "section": "Change",
+      "tab": "Change"
+    },
+    {
+      "name": "business_service",
+      "type": "Link",
+      "label": "Affected service",
+      "linkTo": "ITBusinessService",
+      "section": "Scope",
+      "tab": "Change"
+    },
+    {
+      "name": "configuration_item",
+      "type": "Link",
+      "label": "Main configuration item",
+      "linkTo": "ITConfigurationItem",
+      "section": "Scope",
+      "tab": "Change"
+    },
+    {
+      "name": "affected_cis",
+      "type": "Table",
+      "label": "Other affected CIs",
+      "childDocType": "ITChangeAffectedCI",
+      "addFromLookup": {
+        "linkField": "configuration_item",
+        "map": {
+          "ci_class": "ci_class"
+        },
+        "multiple": true,
+        "buttonLabel": "Add CIs"
+      },
+      "section": "Scope",
+      "tab": "Change"
+    },
+    {
+      "name": "assignment_group",
+      "type": "Link",
+      "label": "Assignment group",
+      "inListView": true,
+      "linkTo": "ITAssignmentGroup",
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "section": "Assignment",
+      "tab": "Change"
+    },
+    {
+      "name": "assigned_to",
+      "type": "Link",
+      "label": "Implementer",
+      "inListView": true,
+      "linkTo": "Employee",
+      "section": "Assignment",
+      "tab": "Change"
+    },
+    {
+      "name": "change_manager",
+      "type": "Link",
+      "label": "Change manager",
+      "linkTo": "Employee",
+      "column": 2,
+      "section": "Assignment",
+      "tab": "Change"
+    },
+    {
+      "name": "related_incident",
+      "type": "Link",
+      "label": "Related incident",
+      "linkTo": "ITIncident",
+      "column": 2,
+      "section": "Assignment",
+      "tab": "Change"
+    },
+    {
+      "name": "related_problem",
+      "type": "Link",
+      "label": "Related problem",
+      "linkTo": "ITProblem",
+      "column": 2,
+      "section": "Assignment",
+      "tab": "Change"
+    },
+    {
+      "name": "risk",
+      "type": "Select",
+      "label": "Risk",
+      "inListView": true,
+      "options": [
+        "High",
+        "Moderate",
+        "Low"
+      ],
+      "section": "Risk",
+      "tab": "Planning"
+    },
+    {
+      "name": "impact",
+      "type": "Select",
+      "label": "Impact",
+      "options": [
+        "1 - High",
+        "2 - Medium",
+        "3 - Low"
+      ],
+      "default": "3 - Low",
+      "section": "Risk",
+      "tab": "Planning"
+    },
+    {
+      "name": "risk_assessment",
+      "type": "Text",
+      "label": "Risk assessment",
+      "section": "Risk",
+      "tab": "Planning"
+    },
+    {
+      "name": "outage_required",
+      "type": "Check",
+      "label": "Service outage",
+      "column": 2,
+      "section": "Risk",
+      "tab": "Planning"
+    },
+    {
+      "name": "outage_duration",
+      "type": "Duration",
+      "label": "Expected outage",
+      "visibleWhen": "outage_required",
+      "column": 2,
+      "section": "Risk",
+      "tab": "Planning"
+    },
+    {
+      "name": "implementation_plan",
+      "type": "Text",
+      "label": "Implementation plan",
+      "section": "Plans",
+      "tab": "Planning"
+    },
+    {
+      "name": "backout_plan",
+      "type": "Text",
+      "label": "Backout plan",
+      "section": "Plans",
+      "tab": "Planning"
+    },
+    {
+      "name": "test_plan",
+      "type": "Text",
+      "label": "Test plan",
+      "section": "Plans",
+      "tab": "Planning"
+    },
+    {
+      "name": "planned_start",
+      "type": "Datetime",
+      "label": "Planned start",
+      "inListView": true,
+      "section": "Schedule",
+      "tab": "Planning"
+    },
+    {
+      "name": "planned_end",
+      "type": "Datetime",
+      "label": "Planned end",
+      "section": "Schedule",
+      "tab": "Planning"
+    },
+    {
+      "name": "cab_required",
+      "type": "Check",
+      "label": "CAB review",
+      "default": true,
+      "column": 2,
+      "section": "Schedule",
+      "tab": "Planning"
+    },
+    {
+      "name": "cab_date",
+      "type": "Date",
+      "label": "CAB date",
+      "visibleWhen": "cab_required",
+      "column": 2,
+      "section": "Schedule",
+      "tab": "Planning"
+    },
+    {
+      "name": "cab_recommendation",
+      "type": "Text",
+      "label": "CAB recommendation",
+      "visibleWhen": "cab_required",
+      "column": 2,
+      "section": "Schedule",
+      "tab": "Planning"
+    },
+    {
+      "name": "actual_start",
+      "type": "Datetime",
+      "label": "Actual start",
+      "section": "Closure",
+      "tab": "Closure"
+    },
+    {
+      "name": "actual_end",
+      "type": "Datetime",
+      "label": "Actual end",
+      "section": "Closure",
+      "tab": "Closure"
+    },
+    {
+      "name": "close_code",
+      "type": "Select",
+      "label": "Close code",
+      "column": 2,
+      "options": [
+        "Successful",
+        "Successful with issues",
+        "Unsuccessful",
+        "Rolled back"
+      ],
+      "section": "Closure",
+      "tab": "Closure"
+    },
+    {
+      "name": "close_notes",
+      "type": "Text",
+      "label": "Close notes",
+      "column": 2,
+      "section": "Closure",
+      "tab": "Closure"
+    },
+    {
+      "name": "work_notes",
+      "type": "Table",
+      "label": "Work notes",
+      "childDocType": "ITWorkNote",
+      "section": "Work notes",
+      "tab": "Closure"
+    }
+  ],
+  "rules": [
+    {
+      "name": "end_after_start",
+      "expr": "empty(planned_start) || empty(planned_end) || planned_end > planned_start",
+      "message": "Planned end must be after planned start",
+      "field": "planned_end"
+    },
+    {
+      "name": "actual_end_after_start",
+      "expr": "empty(actual_start) || empty(actual_end) || actual_end >= actual_start",
+      "message": "Actual end must be after actual start",
+      "field": "actual_end"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "IT-Change-Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Service-Desk",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Configuration-Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Admin",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Problem-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Asset-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Knowledge-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "titleField": "short_description",
+    "searchFields": [
+      "name",
+      "short_description",
+      "requester_name"
+    ],
+    "filters": [
+      "workflow_state",
+      "change_type",
+      "risk",
+      "assignment_group",
+      "planned_start"
+    ],
+    "defaultSort": [
+      {
+        "field": "planned_start",
+        "direction": "desc"
+      }
+    ],
+    "calendar": {
+      "startField": "planned_start",
+      "endField": "planned_end"
+    }
+  },
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update",
+      "action"
+    ]
+  }
+}

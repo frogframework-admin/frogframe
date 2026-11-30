@@ -1,0 +1,561 @@
+{
+  "name": "ITIncident",
+  "version": 1,
+  "title": "IT Incident",
+  "module": "ITSM",
+  "description": "Unplanned interruption or degradation of an IT service (ServiceNow incident). Employees report; the service desk assigns, works and resolves; the requester confirms.",
+  "naming": {
+    "pattern": "INC-{YYYY}-{######}"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": true,
+    "allowCancel": true,
+    "allowAmend": true,
+    "allowDelete": true
+  },
+  "workflow": "ITIncidentLifecycle",
+  "fields": [
+    {
+      "name": "requested_by",
+      "type": "Link",
+      "label": "Requested by",
+      "requiredWhen": "true",
+      "inListView": true,
+      "linkTo": "Employee",
+      "lookupDialog": true,
+      "default": "$employee",
+      "section": "Caller",
+      "tab": "Incident"
+    },
+    {
+      "name": "requester_name",
+      "type": "Data",
+      "label": "Name",
+      "readOnlyWhen": "true",
+      "inListView": true,
+      "fetchFrom": "requested_by.full_name",
+      "section": "Caller",
+      "tab": "Incident"
+    },
+    {
+      "name": "requester_email",
+      "type": "Email",
+      "label": "Email",
+      "readOnlyWhen": "true",
+      "fetchFrom": "requested_by.work_email",
+      "section": "Caller",
+      "tab": "Incident"
+    },
+    {
+      "name": "requester_unit",
+      "type": "Data",
+      "label": "Organization unit",
+      "readOnlyWhen": "true",
+      "fetchFrom": "requested_by.organization_unit",
+      "column": 2,
+      "section": "Caller",
+      "tab": "Incident"
+    },
+    {
+      "name": "requester_location",
+      "type": "Data",
+      "label": "Location",
+      "readOnlyWhen": "true",
+      "fetchFrom": "requested_by.location",
+      "column": 2,
+      "section": "Caller",
+      "tab": "Incident"
+    },
+    {
+      "name": "company",
+      "type": "Link",
+      "label": "Company",
+      "linkTo": "Company",
+      "fetchFrom": "requested_by.company",
+      "column": 2,
+      "section": "Caller",
+      "tab": "Incident"
+    },
+    {
+      "name": "contact_phone",
+      "type": "Phone",
+      "label": "Contact phone",
+      "column": 2,
+      "section": "Caller",
+      "tab": "Incident"
+    },
+    {
+      "name": "channel",
+      "type": "Select",
+      "label": "Reported via",
+      "default": "Self-service",
+      "options": [
+        "Self-service",
+        "Email",
+        "Phone",
+        "Walk-in",
+        "Chat",
+        "Monitoring"
+      ],
+      "column": 2,
+      "section": "Caller",
+      "tab": "Incident"
+    },
+    {
+      "name": "short_description",
+      "type": "Data",
+      "label": "Short description",
+      "requiredWhen": "true",
+      "inListView": true,
+      "maxLength": 160,
+      "readOnlyWhen": "!has_role('IT-Service-Desk') && workflow_state != 'New'",
+      "section": "Issue",
+      "tab": "Incident"
+    },
+    {
+      "name": "description",
+      "type": "Text",
+      "label": "Description",
+      "requiredWhen": "true",
+      "readOnlyWhen": "!has_role('IT-Service-Desk') && workflow_state != 'New'",
+      "section": "Issue",
+      "tab": "Incident"
+    },
+    {
+      "name": "business_service",
+      "type": "Link",
+      "label": "Affected service",
+      "linkTo": "ITBusinessService",
+      "linkFilters": [
+        {
+          "field": "employee_visible",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "readOnlyWhen": "!has_role('IT-Service-Desk') && workflow_state != 'New'",
+      "section": "Issue",
+      "tab": "Incident"
+    },
+    {
+      "name": "category",
+      "type": "Link",
+      "label": "Category",
+      "inListView": true,
+      "linkTo": "ITServiceCategory",
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "readOnlyWhen": "!has_role('IT-Service-Desk') && workflow_state != 'New'",
+      "section": "Issue",
+      "tab": "Incident"
+    },
+    {
+      "name": "attachment",
+      "type": "Attach",
+      "label": "Screenshot / file",
+      "column": 2,
+      "section": "Issue",
+      "tab": "Incident"
+    },
+    {
+      "name": "impact",
+      "type": "Select",
+      "label": "Impact",
+      "options": [
+        "1 - High",
+        "2 - Medium",
+        "3 - Low"
+      ],
+      "default": "3 - Low",
+      "column": 2,
+      "description": "How many people or how much of the business is affected",
+      "section": "Issue",
+      "tab": "Incident"
+    },
+    {
+      "name": "urgency",
+      "type": "Select",
+      "label": "Urgency",
+      "options": [
+        "1 - High",
+        "2 - Medium",
+        "3 - Low"
+      ],
+      "default": "3 - Low",
+      "column": 2,
+      "description": "How quickly it must be fixed",
+      "section": "Issue",
+      "tab": "Incident"
+    },
+    {
+      "name": "priority",
+      "type": "Select",
+      "label": "Priority",
+      "inListView": true,
+      "options": [
+        "1 - Critical",
+        "2 - High",
+        "3 - Moderate",
+        "4 - Low",
+        "5 - Planning"
+      ],
+      "default": "4 - Low",
+      "permLevel": 1,
+      "description": "Impact x urgency: High/High = 1 - Critical; High/Medium or Medium/High = 2 - High; High/Low, Medium/Medium or Low/High = 3 - Moderate; Medium/Low or Low/Medium = 4 - Low; Low/Low = 5 - Planning.",
+      "section": "Assignment",
+      "tab": "Incident"
+    },
+    {
+      "name": "is_major_incident",
+      "type": "Check",
+      "label": "Major incident",
+      "permLevel": 1,
+      "section": "Assignment",
+      "tab": "Incident"
+    },
+    {
+      "name": "parent_incident",
+      "type": "Link",
+      "label": "Parent incident",
+      "linkTo": "ITIncident",
+      "permLevel": 1,
+      "description": "Child incidents of a major incident are resolved with it",
+      "section": "Assignment",
+      "tab": "Incident"
+    },
+    {
+      "name": "assignment_group",
+      "type": "Link",
+      "label": "Assignment group",
+      "inListView": true,
+      "linkTo": "ITAssignmentGroup",
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "permLevel": 1,
+      "column": 2,
+      "section": "Assignment",
+      "tab": "Incident"
+    },
+    {
+      "name": "assigned_to",
+      "type": "Link",
+      "label": "Assigned to",
+      "inListView": true,
+      "linkTo": "Employee",
+      "permLevel": 1,
+      "column": 2,
+      "section": "Assignment",
+      "tab": "Incident"
+    },
+    {
+      "name": "configuration_item",
+      "type": "Link",
+      "label": "Configuration item",
+      "linkTo": "ITConfigurationItem",
+      "permLevel": 1,
+      "column": 2,
+      "section": "Assignment",
+      "tab": "Incident"
+    },
+    {
+      "name": "problem",
+      "type": "Link",
+      "label": "Problem",
+      "linkTo": "ITProblem",
+      "permLevel": 1,
+      "section": "Related records",
+      "tab": "Resolution"
+    },
+    {
+      "name": "caused_by_change",
+      "type": "Link",
+      "label": "Caused by change",
+      "linkTo": "ITChangeRequest",
+      "permLevel": 1,
+      "section": "Related records",
+      "tab": "Resolution"
+    },
+    {
+      "name": "change_request",
+      "type": "Link",
+      "label": "Fixed by change",
+      "linkTo": "ITChangeRequest",
+      "permLevel": 1,
+      "column": 2,
+      "section": "Related records",
+      "tab": "Resolution"
+    },
+    {
+      "name": "knowledge_article",
+      "type": "Link",
+      "label": "Knowledge article used",
+      "linkTo": "ITKnowledgeArticle",
+      "permLevel": 1,
+      "column": 2,
+      "section": "Related records",
+      "tab": "Resolution"
+    },
+    {
+      "name": "resolution_code",
+      "type": "Select",
+      "label": "Resolution code",
+      "permLevel": 1,
+      "options": [
+        "Solved (work around)",
+        "Solved (permanently)",
+        "Solved remotely",
+        "Not solved (not reproducible)",
+        "Not solved (too costly)",
+        "Duplicate",
+        "Resolved by caller"
+      ],
+      "section": "Resolution",
+      "tab": "Resolution"
+    },
+    {
+      "name": "resolution_notes",
+      "type": "Text",
+      "label": "Resolution notes",
+      "permLevel": 1,
+      "section": "Resolution",
+      "tab": "Resolution"
+    },
+    {
+      "name": "responded_at",
+      "type": "Datetime",
+      "label": "First response",
+      "readOnlyWhen": "true",
+      "permLevel": 1,
+      "section": "Resolution",
+      "tab": "Resolution"
+    },
+    {
+      "name": "resolved_at",
+      "type": "Datetime",
+      "label": "Resolved at",
+      "readOnlyWhen": "true",
+      "permLevel": 1,
+      "column": 2,
+      "section": "Resolution",
+      "tab": "Resolution"
+    },
+    {
+      "name": "closed_at",
+      "type": "Datetime",
+      "label": "Closed at",
+      "readOnlyWhen": "true",
+      "permLevel": 1,
+      "column": 2,
+      "section": "Resolution",
+      "tab": "Resolution"
+    },
+    {
+      "name": "reopen_count",
+      "type": "Int",
+      "label": "Times reopened",
+      "readOnlyWhen": "true",
+      "default": 0,
+      "permLevel": 1,
+      "column": 2,
+      "section": "Resolution",
+      "tab": "Resolution"
+    },
+    {
+      "name": "comments",
+      "type": "Table",
+      "label": "Comments (visible to requester)",
+      "childDocType": "ITWorkNote",
+      "section": "Comments",
+      "tab": "Activity"
+    },
+    {
+      "name": "work_notes",
+      "type": "Table",
+      "label": "Work notes (IT only)",
+      "childDocType": "ITWorkNote",
+      "permLevel": 1,
+      "section": "Work notes",
+      "tab": "Activity"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "IT-Admin",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Service-Desk",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Problem-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Change-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Configuration-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Employee",
+      "actions": [
+        "read",
+        "create",
+        "write"
+      ],
+      "scope": "match:requested_by=employee"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Employee",
+      "actions": [
+        "read"
+      ],
+      "scope": "all",
+      "permLevel": 1
+    },
+    {
+      "role": "IT-Service-Desk",
+      "actions": [
+        "read",
+        "write"
+      ],
+      "scope": "all",
+      "permLevel": 1
+    },
+    {
+      "role": "IT-Problem-Manager",
+      "actions": [
+        "read"
+      ],
+      "scope": "all",
+      "permLevel": 1
+    },
+    {
+      "role": "IT-Change-Manager",
+      "actions": [
+        "read"
+      ],
+      "scope": "all",
+      "permLevel": 1
+    },
+    {
+      "role": "IT-Configuration-Manager",
+      "actions": [
+        "read"
+      ],
+      "scope": "all",
+      "permLevel": 1
+    },
+    {
+      "role": "IT-Admin",
+      "actions": [
+        "read",
+        "write"
+      ],
+      "scope": "all",
+      "permLevel": 1
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "write"
+      ],
+      "scope": "all",
+      "permLevel": 1
+    }
+  ],
+  "listView": {
+    "titleField": "short_description",
+    "searchFields": [
+      "name",
+      "short_description",
+      "requester_name"
+    ],
+    "filters": [
+      "workflow_state",
+      "priority",
+      "assignment_group",
+      "assigned_to",
+      "category"
+    ],
+    "defaultSort": [
+      {
+        "field": "created",
+        "direction": "desc"
+      }
+    ]
+  },
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update",
+      "action"
+    ]
+  }
+}

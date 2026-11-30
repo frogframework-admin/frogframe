@@ -1,0 +1,322 @@
+{
+  "name": "ITSLADefinition",
+  "version": 1,
+  "title": "IT SLA Definition",
+  "module": "ITSM",
+  "description": "Service level target: which tickets it applies to, the clock (response or resolution), duration and schedule (ServiceNow contract_sla).",
+  "naming": {
+    "pattern": "field:sla_name"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": false,
+    "allowCancel": false,
+    "allowAmend": false,
+    "allowDelete": true
+  },
+  "fields": [
+    {
+      "name": "sla_name",
+      "type": "Data",
+      "label": "SLA name",
+      "requiredWhen": "true",
+      "inListView": true,
+      "section": "Definition"
+    },
+    {
+      "name": "sla_type",
+      "type": "Select",
+      "label": "Type",
+      "inListView": true,
+      "default": "SLA",
+      "options": [
+        "SLA",
+        "OLA",
+        "Underpinning contract"
+      ],
+      "section": "Definition"
+    },
+    {
+      "name": "metric",
+      "type": "Select",
+      "label": "Measures",
+      "requiredWhen": "true",
+      "inListView": true,
+      "default": "Resolution",
+      "options": [
+        "Response",
+        "Resolution"
+      ],
+      "section": "Definition"
+    },
+    {
+      "name": "duration",
+      "type": "Duration",
+      "label": "Target duration",
+      "requiredWhen": "true",
+      "inListView": true,
+      "section": "Definition"
+    },
+    {
+      "name": "business_schedule",
+      "type": "Link",
+      "label": "Business schedule",
+      "linkTo": "ITBusinessSchedule",
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "description": "Empty = 24x7",
+      "section": "Definition"
+    },
+    {
+      "name": "is_active",
+      "type": "Check",
+      "label": "Active",
+      "default": true,
+      "column": 2,
+      "section": "Definition"
+    },
+    {
+      "name": "warning_percent",
+      "type": "Percent",
+      "label": "Warn at %",
+      "default": 75,
+      "min": 1,
+      "max": 100,
+      "column": 2,
+      "section": "Definition"
+    },
+    {
+      "name": "escalation_policy",
+      "type": "Link",
+      "label": "Escalation policy",
+      "linkTo": "ITEscalationPolicy",
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "column": 2,
+      "section": "Definition"
+    },
+    {
+      "name": "applies_to",
+      "type": "Select",
+      "label": "Ticket type",
+      "requiredWhen": "true",
+      "inListView": true,
+      "options": [
+        "ITIncident",
+        "ITServiceRequest",
+        "ITChangeRequest",
+        "ITProblem",
+        "ITTask",
+        "ITAccessRequest"
+      ],
+      "default": "ITIncident",
+      "section": "Applies when"
+    },
+    {
+      "name": "priority",
+      "type": "Select",
+      "label": "Priority",
+      "inListView": true,
+      "options": [
+        "Any",
+        "1 - Critical",
+        "2 - High",
+        "3 - Moderate",
+        "4 - Low",
+        "5 - Planning"
+      ],
+      "default": "Any",
+      "section": "Applies when"
+    },
+    {
+      "name": "category",
+      "type": "Link",
+      "label": "Category",
+      "linkTo": "ITServiceCategory",
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "description": "Empty = any category",
+      "section": "Applies when"
+    },
+    {
+      "name": "assignment_group",
+      "type": "Link",
+      "label": "Assignment group",
+      "linkTo": "ITAssignmentGroup",
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "description": "Empty = any group",
+      "section": "Applies when"
+    },
+    {
+      "name": "company",
+      "type": "Link",
+      "label": "Company",
+      "linkTo": "Company",
+      "description": "Empty = every company",
+      "section": "Applies when"
+    },
+    {
+      "name": "start_on",
+      "type": "Select",
+      "label": "Starts when",
+      "default": "Ticket created",
+      "options": [
+        "Ticket created",
+        "Ticket assigned",
+        "Approved"
+      ],
+      "section": "Clock"
+    },
+    {
+      "name": "pause_states",
+      "type": "Data",
+      "label": "Pause in states",
+      "default": "On Hold",
+      "description": "Workflow states, comma separated, in which the clock pauses",
+      "section": "Clock"
+    },
+    {
+      "name": "stop_states",
+      "type": "Data",
+      "label": "Stop in states",
+      "default": "Resolved, Closed, Cancelled",
+      "description": "Workflow states, comma separated, that stop the clock (for Response: the first state after New)",
+      "section": "Clock"
+    },
+    {
+      "name": "description",
+      "type": "Text",
+      "label": "Description",
+      "section": "Clock"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "IT-Admin",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Service-Desk",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Problem-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Change-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Asset-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Configuration-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Knowledge-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "titleField": "sla_name",
+    "searchFields": [
+      "name",
+      "sla_name"
+    ],
+    "filters": [
+      "applies_to",
+      "metric",
+      "priority",
+      "is_active"
+    ],
+    "defaultSort": [
+      {
+        "field": "sla_name",
+        "direction": "asc"
+      }
+    ]
+  },
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update"
+    ]
+  }
+}

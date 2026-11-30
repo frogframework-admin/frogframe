@@ -41,6 +41,13 @@ Two cross-module roles are unchanged:
 | `Stock-Admin` | Warehouses and stock settings. |
 | `Stock-Keeper` | Stock entries (receipts, issues, transfers) and goods receipts. |
 | `Stock-Opname` | Physical stock counts (stock reconciliation). |
+| `IT-Admin` | IT setup: IT settings, assignment groups and rules, service categories, catalog items, SLA definitions, business schedules, escalation policies and on-call schedules. |
+| `IT-Service-Desk` | Service desk: works incidents, service requests, access requests and IT tasks; opens problems and changes. |
+| `IT-Problem-Manager` | Problems: root cause analysis, known errors and permanent fixes. |
+| `IT-Change-Manager` | Changes: assesses, authorizes (CAB) and closes change requests. Cannot approve a change they requested. |
+| `IT-Asset-Manager` | IT assets: hardware assets, product models, software licenses and installations, IT contracts. |
+| `IT-Configuration-Manager` | CMDB: configuration items, CI relationships and business services. |
+| `IT-Knowledge-Manager` | Knowledge: knowledge bases; reviews, publishes and retires knowledge articles. |
 
 Two of the roles proposed for CRM were not created:
 - **CRM-Opportunity** is part of **CRM-Sales**, because one sales rep owns the opportunity, the quotation and the order.
@@ -48,7 +55,7 @@ Two of the roles proposed for CRM were not created:
 
 ## Former broad roles are groups
 
-`HR`, `Payroll`, `Finance`, `Sales`, `Purchasing` and `Stock` are now **role groups** (`src/Apps.Erp/ErpRoles.cs`):
+`HR`, `Payroll`, `Finance`, `Sales`, `Purchasing` and `Stock` are now **role groups**, and `IT` is a new one (`src/Apps.Erp/ErpRoles.cs`):
 
 | Group | Grants |
 |---|---|
@@ -58,6 +65,7 @@ Two of the roles proposed for CRM were not created:
 | `Sales` | all CRM-* roles |
 | `Purchasing` | all Procurement-* roles |
 | `Stock` | all Stock-* roles |
+| `IT` | all IT-* roles (new with the ITSM module, see [IT service management](it-service-management.md)) |
 
 A group works in both directions when a user signs in:
 
@@ -284,6 +292,37 @@ Generated from the ERP metadata. *Own rows* means a row scope, for example a sal
 | `StockReconciliation` | Stock-Opname: create/write/submit | all Finance & Accounting roles, all CRM roles, all Procurement roles, other Stock roles, Manager | - |
 | `StockSettings` | Stock-Admin: write<br>Accounting-Admin: write | other Finance & Accounting roles, all Procurement roles, other Stock roles | - |
 | `Warehouse` | Stock-Admin: create/write | all Finance & Accounting roles, all CRM roles, all Procurement roles, other Stock roles, Employee | - |
+
+### IT service management
+
+| DocType | Can change | Read only | Restricted fields (level 1) |
+|---|---|---|---|
+| `ITAccessRequest` | IT-Admin: create/write/delete/submit/cancel/amend<br>IT-Service-Desk: create/write<br>HR-Employee-Management: create/write<br>Employee (own rows): create/write | IT-Configuration-Manager, Employee (own rows) | IT-Service-Desk: write<br>IT-Admin: write |
+| `ITAsset` | IT-Asset-Manager: create/write/delete<br>IT-Service-Desk: create/write | IT-Admin, IT-Configuration-Manager, IT-Problem-Manager, IT-Change-Manager, IT-Knowledge-Manager, Accounting-Fixed-Assets, Employee (own rows) | - |
+| `ITAssignmentGroup` | IT-Admin: create/write/delete | IT-Service-Desk, IT-Problem-Manager, IT-Change-Manager, IT-Asset-Manager, IT-Configuration-Manager, IT-Knowledge-Manager, Employee | - |
+| `ITAssignmentRule` | IT-Admin: create/write/delete | IT-Service-Desk, IT-Problem-Manager, IT-Change-Manager, IT-Asset-Manager, IT-Configuration-Manager, IT-Knowledge-Manager | - |
+| `ITBusinessSchedule` | IT-Admin: create/write/delete | IT-Service-Desk, IT-Problem-Manager, IT-Change-Manager, IT-Asset-Manager, IT-Configuration-Manager, IT-Knowledge-Manager | - |
+| `ITBusinessService` | IT-Configuration-Manager: create/write/delete | IT-Admin, IT-Service-Desk, IT-Problem-Manager, IT-Change-Manager, IT-Asset-Manager, IT-Knowledge-Manager, Employee, HR-Employee-Management | - |
+| `ITCIRelationship` | IT-Configuration-Manager: create/write/delete | IT-Admin, IT-Service-Desk, IT-Problem-Manager, IT-Change-Manager, IT-Asset-Manager, IT-Knowledge-Manager | - |
+| `ITChangeRequest` | IT-Change-Manager: create/write/delete/submit/cancel/amend<br>IT-Service-Desk: create/write<br>IT-Configuration-Manager: create/write | IT-Admin, IT-Problem-Manager, IT-Asset-Manager, IT-Knowledge-Manager | - |
+| `ITConfigurationItem` | IT-Configuration-Manager: create/write/delete<br>IT-Asset-Manager: create/write | IT-Admin, IT-Service-Desk, IT-Problem-Manager, IT-Change-Manager, IT-Knowledge-Manager | - |
+| `ITContract` | IT-Asset-Manager: create/write/delete | IT-Admin, IT-Service-Desk, IT-Configuration-Manager, Accounting-Fixed-Assets | - |
+| `ITEscalationPolicy` | IT-Admin: create/write/delete | IT-Service-Desk, IT-Problem-Manager, IT-Change-Manager, IT-Asset-Manager, IT-Configuration-Manager, IT-Knowledge-Manager | - |
+| `ITIncident` | IT-Admin: create/write/delete/submit/cancel/amend<br>IT-Service-Desk: create/write<br>Employee (own rows): create/write | IT-Problem-Manager, IT-Change-Manager, IT-Configuration-Manager | IT-Service-Desk: write<br>IT-Admin: write |
+| `ITKnowledgeArticle` | IT-Knowledge-Manager: create/write/delete/submit/cancel/amend<br>IT-Service-Desk: create/write<br>IT-Problem-Manager: create/write | IT-Admin, IT-Change-Manager, IT-Asset-Manager, IT-Configuration-Manager, Employee | - |
+| `ITKnowledgeBase` | IT-Knowledge-Manager: create/write/delete | IT-Admin, IT-Service-Desk, IT-Problem-Manager, IT-Change-Manager, IT-Asset-Manager, IT-Configuration-Manager, Employee | - |
+| `ITOnCallSchedule` | IT-Admin: create/write/delete | IT-Service-Desk, IT-Problem-Manager, IT-Change-Manager, IT-Asset-Manager, IT-Configuration-Manager, IT-Knowledge-Manager | - |
+| `ITProblem` | IT-Problem-Manager: create/write/delete/submit/cancel/amend<br>IT-Service-Desk: create/write | IT-Admin, IT-Change-Manager, IT-Configuration-Manager, IT-Knowledge-Manager | - |
+| `ITProductModel` | IT-Asset-Manager: create/write/delete<br>IT-Configuration-Manager: create/write | IT-Admin, IT-Service-Desk, IT-Problem-Manager, IT-Change-Manager, IT-Knowledge-Manager | - |
+| `ITSLADefinition` | IT-Admin: create/write/delete | IT-Service-Desk, IT-Problem-Manager, IT-Change-Manager, IT-Asset-Manager, IT-Configuration-Manager, IT-Knowledge-Manager | - |
+| `ITServiceCatalogItem` | IT-Admin: create/write/delete<br>IT-Service-Desk: create/write | IT-Problem-Manager, IT-Change-Manager, IT-Asset-Manager, IT-Configuration-Manager, IT-Knowledge-Manager, Employee | - |
+| `ITServiceCategory` | IT-Admin: create/write/delete<br>IT-Knowledge-Manager: create/write | IT-Service-Desk, IT-Problem-Manager, IT-Change-Manager, IT-Asset-Manager, IT-Configuration-Manager, Employee | - |
+| `ITServiceRequest` | IT-Admin: create/write/delete/submit/cancel/amend<br>IT-Service-Desk: create/write<br>Employee (own rows): create/write<br>Employee (own rows): create/write | IT-Asset-Manager, IT-Change-Manager, Employee (own rows) | IT-Service-Desk: write<br>IT-Asset-Manager: write<br>IT-Admin: write |
+| `ITSettings` | IT-Admin: create/write/delete | IT-Service-Desk, IT-Problem-Manager, IT-Change-Manager, IT-Asset-Manager, IT-Configuration-Manager, IT-Knowledge-Manager | - |
+| `ITSoftwareInstallation` | IT-Asset-Manager: create/write/delete<br>IT-Configuration-Manager: create/write | IT-Admin, IT-Service-Desk | - |
+| `ITSoftwareLicense` | IT-Asset-Manager: create/write/delete | IT-Admin, IT-Service-Desk, IT-Configuration-Manager | - |
+| `ITTask` | IT-Admin: create/write/delete<br>IT-Service-Desk: create/write<br>IT-Change-Manager: create/write<br>IT-Problem-Manager: create/write<br>IT-Configuration-Manager: create/write<br>IT-Asset-Manager: create/write<br>IT-Knowledge-Manager: create/write<br>Employee (own rows): write | - | - |
+| `ITTaskSLA` | IT-Admin: create/write/delete | IT-Service-Desk, IT-Problem-Manager, IT-Change-Manager, IT-Asset-Manager, IT-Configuration-Manager, IT-Knowledge-Manager | - |
 
 
 ## For developers

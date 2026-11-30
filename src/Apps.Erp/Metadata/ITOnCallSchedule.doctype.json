@@ -1,0 +1,186 @@
+{
+  "name": "ITOnCallSchedule",
+  "version": 1,
+  "title": "IT On-Call Schedule",
+  "module": "ITSM",
+  "description": "On-call roster of an assignment group: who answers urgent incidents outside working hours.",
+  "naming": {
+    "pattern": "field:schedule_name"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": false,
+    "allowCancel": false,
+    "allowAmend": false,
+    "allowDelete": true
+  },
+  "fields": [
+    {
+      "name": "schedule_name",
+      "type": "Data",
+      "label": "Schedule name",
+      "requiredWhen": "true",
+      "inListView": true,
+      "section": "Schedule"
+    },
+    {
+      "name": "assignment_group",
+      "type": "Link",
+      "label": "Assignment group",
+      "requiredWhen": "true",
+      "inListView": true,
+      "linkTo": "ITAssignmentGroup",
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "section": "Schedule"
+    },
+    {
+      "name": "coverage",
+      "type": "Select",
+      "label": "Coverage",
+      "inListView": true,
+      "default": "After hours",
+      "options": [
+        "24x7",
+        "Business hours",
+        "After hours"
+      ],
+      "section": "Schedule"
+    },
+    {
+      "name": "escalate_after_minutes",
+      "type": "Int",
+      "label": "Escalate to backup after (minutes)",
+      "default": 15,
+      "min": 1,
+      "column": 2,
+      "section": "Schedule"
+    },
+    {
+      "name": "is_active",
+      "type": "Check",
+      "label": "Active",
+      "default": true,
+      "column": 2,
+      "section": "Schedule"
+    },
+    {
+      "name": "rotations",
+      "type": "Table",
+      "label": "Rotation",
+      "childDocType": "ITOnCallRotation",
+      "section": "Rotation"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "IT-Admin",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Service-Desk",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Problem-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Change-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Asset-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Configuration-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "IT-Knowledge-Manager",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "titleField": "schedule_name",
+    "searchFields": [
+      "name",
+      "schedule_name"
+    ],
+    "filters": [
+      "assignment_group",
+      "is_active"
+    ],
+    "defaultSort": [
+      {
+        "field": "schedule_name",
+        "direction": "asc"
+      }
+    ]
+  },
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update"
+    ]
+  }
+}
