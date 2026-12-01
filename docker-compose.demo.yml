@@ -17,7 +17,28 @@ services:
       - Api__RateLimitPerMinute=10000
       - Api__WriteRateLimitPerMinute=10000
       - Api__HeavyRateLimitPerMinute=10000
-      - AllowedHosts=localhost;127.0.0.1;frogframe-app;app;host.docker.internal
+      - AllowedHosts=localhost;127.0.0.1;frogframe-app;app;host.docker.internal;.app.github.dev;*.app.github.dev
+    depends_on:
+      demo-seed:
+        condition: service_completed_successfully
+
+  demo-seed:
+    image: postgres:17-alpine
+    container_name: frogframe-demo-seed
+    environment:
+      PGHOST: postgres
+      PGDATABASE: frogframe
+      PGUSER: frogframe
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      TZ: Asia/Jakarta
+    entrypoint: [ "/bin/sh", "/opt/frogframe/seed-demo-data.sh" ]
+    volumes:
+      - ./deploy/docker/seed-demo-data.sh:/opt/frogframe/seed-demo-data.sh:ro
+      - ./deploy/sql:/opt/frogframe/sql:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: "no"
 
   postgres:
     ports:

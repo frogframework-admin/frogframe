@@ -10,7 +10,10 @@
       "enableNonRootDocker": "true"
     }
   },
-  "forwardPorts": [5080, 8080],
+  "forwardPorts": [
+    5080,
+    8080
+  ],
   "portsAttributes": {
     "5080": {
       "label": "FrogFrame Web App",
@@ -31,6 +34,5 @@
       ]
     }
   },
-  "postCreateCommand": "dotnet restore"
+  "postStartCommand": "docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --build"
 }
-
