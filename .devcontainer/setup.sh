@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+chmod +x scripts/codespaces-demo.sh deploy/docker/seed-demo-data.sh
+
 if [ ! -f .env ]; then
     cp .env.example .env
     chmod 600 .env

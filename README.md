@@ -84,6 +84,7 @@ Run and explore FrogFramework directly in your browser without local setup:
 
 Once the Codespace opens, start the demo from the terminal:
 ```bash
+chmod +x scripts/codespaces-demo.sh
 scripts/codespaces-demo.sh
 ```
 The script:
