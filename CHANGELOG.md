@@ -11,6 +11,13 @@ Releases are tagged `vMAJOR.MINOR.PATCH` on `main`. Add every user-visible chang
 ## [Unreleased]
 
 ### Added
+- **Trash (soft delete)** (`docs/guides/trash.md`): deleting a draft (form, list bulk delete or `DELETE /api/data/...`) now moves it to the Trash instead of erasing it.
+  - `/trash` page (sidebar *Trash*): search, DocType filter, **Restore** and **Delete Permanently**; only documents the user may delete are listed.
+  - API: `GET /api/trash`, `POST /api/trash/{doctype}/{name}/restore`, `DELETE /api/trash/{doctype}/{name}` (with `If-Match`).
+  - Restore keeps shares, followers, bookmarks and reopens the assignments that the deletion cancelled; it is refused when a linked document no longer exists or is itself in the Trash.
+  - Daily job `Framework.TrashPurge` deletes documents permanently after `Trash:RetentionDays` (default 30; 0 keeps them).
+  - New outbox / webhook events `document.restored` and `document.purged`. `document.deleted` now means *moved to the Trash*; cleanup of shares and followers moved to `document.purged`.
+  - Migration `047_soft_delete.sql` (columns `deleted_at`, `deleted_by`). Lists, reports, reporting views, link checks and ledger posting ignore documents in the Trash.
 - **Process modeling (BPMN)** (`docs/guides/process-modeling.md`), a first step towards a process suite in the style of SAP Signavio Process Manager:
   - New DocType **Process Model** (module `CORE`, menu *Business Processes › Process Models*) with process code, level (L1–L4), category, parent process (tree view), owner, organization unit, revision and a model summary (lanes, steps, modeling errors and warnings).
   - **Process designer** (`/process-models/{name}/designer`): swimlanes, start and end events, tasks (user, system, manual), sub-processes, exclusive (XOR) and parallel (AND) gateways, labeled sequence flows; drag to move and connect, double-click to add, undo, auto layout; per step an IT system and the FrogFrame DocType it works on.

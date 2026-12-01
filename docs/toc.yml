@@ -42,6 +42,8 @@
       href: guides/list-views-board-and-calendar.md
     - name: Row Sharing
       href: guides/row-sharing.md
+    - name: Trash (Soft Delete)
+      href: guides/trash.md
     - name: Tags, Bookmarks and Follow
       href: guides/tags-bookmarks-follow.md
     - name: Home Page

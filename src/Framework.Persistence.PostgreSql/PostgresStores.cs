@@ -36,7 +36,7 @@ public sealed class PostgresDocumentStore(NpgsqlDataSource db, IServiceProvider 
 
     private const string Columns =
         "d.tenant_id, d.doctype, d.name, d.owner, d.docstatus, d.workflow_state, d.created, d.modified, d.modified_by, " +
-        "d.version, d.schema_version, d.workflow_version, d.amended_from, d.data::text";
+        "d.version, d.schema_version, d.workflow_version, d.amended_from, d.data::text, d.deleted_at, d.deleted_by";
 
     private Document ReadDocument(NpgsqlDataReader r)
     {
@@ -49,6 +49,8 @@ public sealed class PostgresDocumentStore(NpgsqlDataSource db, IServiceProvider 
             Version = r.GetInt32(9), SchemaVersion = r.GetInt32(10), WorkflowVersion = r.IsDBNull(11) ? null : r.GetInt32(11),
             AmendedFrom = r.IsDBNull(12) ? null : r.GetString(12),
             Data = JsonCodec.Read(r.GetString(13), Meta(docType), Meta),
+            DeletedAt = r.IsDBNull(14) ? null : r.GetFieldValue<DateTimeOffset>(14),
+            DeletedBy = r.IsDBNull(15) ? null : r.GetString(15),
         };
     }
 
@@ -56,13 +58,21 @@ public sealed class PostgresDocumentStore(NpgsqlDataSource db, IServiceProvider 
     {
         // Inside a save operation the same master is often read several times: read it once (DocumentReadScope).
         if (DocumentReadScope.TryGet(tenantId, docType, name, out var cached)) return cached;
-        await using var cmd = db.CreateCommand($"SELECT {Columns} FROM frogframe_documents d WHERE d.tenant_id = $1 AND d.doctype = $2 AND d.name = $3");
+        await using var cmd = db.CreateCommand($"SELECT {Columns} FROM frogframe_documents d WHERE d.tenant_id = $1 AND d.doctype = $2 AND d.name = $3 AND d.deleted_at IS NULL");
         cmd.Parameters.AddWithValue(tenantId); cmd.Parameters.AddWithValue(docType); cmd.Parameters.AddWithValue(name);
         Document? doc;
         await using (var r = await cmd.ExecuteReaderAsync(ct))
             doc = await r.ReadAsync(ct) ? ReadDocument(r) : null;
         DocumentReadScope.Remember(tenantId, docType, name, doc);
         return doc;
+    }
+
+    public async Task<Document?> GetDeletedAsync(string tenantId, string docType, string name, CancellationToken ct = default)
+    {
+        await using var cmd = db.CreateCommand($"SELECT {Columns} FROM frogframe_documents d WHERE d.tenant_id = $1 AND d.doctype = $2 AND d.name = $3 AND d.deleted_at IS NOT NULL");
+        cmd.Parameters.AddWithValue(tenantId); cmd.Parameters.AddWithValue(docType); cmd.Parameters.AddWithValue(name);
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        return await r.ReadAsync(ct) ? ReadDocument(r) : null;
     }
 
     public async Task<QueryResult> QueryAsync(StoreQuery q, CancellationToken ct = default)
@@ -72,6 +82,7 @@ public sealed class PostgresDocumentStore(NpgsqlDataSource db, IServiceProvider 
         {
             $"d.tenant_id = {b.Param(q.TenantId, NpgsqlDbType.Text)}",
             $"d.doctype = {b.Param(q.DocType, NpgsqlDbType.Text)}",
+            "d.deleted_at IS NULL",
             b.Scope(q.Scope)
         };
         where.AddRange(q.Filters.Select(b.Filter));
@@ -111,6 +122,52 @@ public sealed class PostgresDocumentStore(NpgsqlDataSource db, IServiceProvider 
         return new QueryResult(items, total, capped);
     }
 
+    public async Task<QueryResult> QueryDeletedAsync(string tenantId, string? docType, string? search, int skip, int take, CancellationToken ct = default, DateTimeOffset? deletedBefore = null)
+    {
+        var where = new List<string> { "d.tenant_id = $1", "d.deleted_at IS NOT NULL" };
+        var args = new List<object> { tenantId };
+        if (!string.IsNullOrWhiteSpace(docType))
+        {
+            args.Add(docType.Trim());
+            where.Add($"d.doctype = ${args.Count}");
+        }
+        if (deletedBefore is { } before)
+        {
+            args.Add(before);
+            where.Add($"d.deleted_at < ${args.Count}");
+        }
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            args.Add($"%{search.Trim()}%");
+            var idx = args.Count;
+            where.Add($"(d.name ILIKE ${idx} OR d.doctype ILIKE ${idx} OR COALESCE(d.deleted_by, '') ILIKE ${idx})");
+        }
+        var whereSql = string.Join(" AND ", where);
+        var safeSkip = Math.Max(0, skip);
+        var safeTake = Math.Clamp(take, 1, 1000);
+
+        await using var conn = await db.OpenConnectionAsync(ct);
+        var items = new List<Document>();
+        await using (var cmd = new NpgsqlCommand(
+            $"SELECT {Columns} FROM frogframe_documents d WHERE {whereSql} ORDER BY d.deleted_at DESC, d.name ASC OFFSET {safeSkip} LIMIT {safeTake}", conn))
+        {
+            foreach (var a in args) cmd.Parameters.AddWithValue(a);
+            await using var r = await cmd.ExecuteReaderAsync(ct);
+            while (await r.ReadAsync(ct)) items.Add(ReadDocument(r));
+        }
+
+        int total;
+        await using (var count = new NpgsqlCommand(
+            $"SELECT count(*) FROM (SELECT 1 FROM frogframe_documents d WHERE {whereSql} LIMIT {QueryLimits.CountCap + 1}) AS capped", conn))
+        {
+            foreach (var a in args) count.Parameters.AddWithValue(a);
+            total = Convert.ToInt32(await count.ExecuteScalarAsync(ct));
+        }
+        var capped = total > QueryLimits.CountCap;
+        if (capped) total = QueryLimits.CountCap;
+        return new QueryResult(items, total, capped);
+    }
+
     public async Task<string> NextNameAsync(string tenantId, string docType, string pattern, DateTimeOffset now, CancellationToken ct = default)
     {
         var (prefix, width, suffix) = NamingPattern.Parse(pattern, docType, now);
@@ -132,6 +189,8 @@ public sealed class PostgresDocumentStore(NpgsqlDataSource db, IServiceProvider 
         try
         {
             var docTypes = uow.Upserts.Select(x => x.Doc.DocType)
+                .Concat(uow.SoftDeletes.Select(x => x.DocType))
+                .Concat(uow.Restores.Select(x => x.DocType))
                 .Concat(uow.Deletes.Select(x => x.DocType)).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
             // Shared DocType locks (in a fixed order) and the published schema versions, in one round trip.
             var schemaVersions = await LockAndReadSchemaVersions(conn, tx, docTypes, ct);
@@ -143,6 +202,25 @@ public sealed class PostgresDocumentStore(NpgsqlDataSource db, IServiceProvider 
                     throw new InvalidOperationException($"Schema dokumen versi {doc.SchemaVersion} tidak sesuai metadata aktif versi {activeVersion} untuk '{doc.DocType}'. Muat ulang aplikasi atau dokumen.");
                 if (expected is null) await InsertDocument(conn, tx, doc, ct);
                 else await UpdateDocument(conn, tx, doc, expected.Value, ct);
+            }
+            foreach (var (tenant, docType, name, expected, deletedAt, deletedBy) in uow.SoftDeletes)
+            {
+                await using var softDel = new NpgsqlCommand(
+                    "UPDATE frogframe_documents SET deleted_at = $1, deleted_by = $2, version = version + 1 " +
+                    "WHERE tenant_id = $3 AND doctype = $4 AND name = $5 AND version = $6 AND deleted_at IS NULL", conn, tx);
+                softDel.Parameters.AddWithValue(deletedAt); softDel.Parameters.AddWithValue(deletedBy);
+                softDel.Parameters.AddWithValue(tenant); softDel.Parameters.AddWithValue(docType); softDel.Parameters.AddWithValue(name); softDel.Parameters.AddWithValue(expected);
+                if (await softDel.ExecuteNonQueryAsync(ct) == 0)
+                    throw new ConcurrencyException(name, expected, await CurrentVersion(conn, tx, tenant, docType, name, ct));
+            }
+            foreach (var (tenant, docType, name, expected) in uow.Restores)
+            {
+                await using var restore = new NpgsqlCommand(
+                    "UPDATE frogframe_documents SET deleted_at = NULL, deleted_by = NULL, version = version + 1 " +
+                    "WHERE tenant_id = $1 AND doctype = $2 AND name = $3 AND version = $4 AND deleted_at IS NOT NULL", conn, tx);
+                restore.Parameters.AddWithValue(tenant); restore.Parameters.AddWithValue(docType); restore.Parameters.AddWithValue(name); restore.Parameters.AddWithValue(expected);
+                if (await restore.ExecuteNonQueryAsync(ct) == 0)
+                    throw new ConcurrencyException(name, expected, await CurrentVersion(conn, tx, tenant, docType, name, ct));
             }
             foreach (var (tenant, docType, name, expected) in uow.Deletes)
             {
@@ -378,7 +456,7 @@ public sealed class PostgresDocumentStore(NpgsqlDataSource db, IServiceProvider 
 
             await using var cmd = new NpgsqlCommand(
                 "SELECT doctype, name FROM frogframe_documents " +
-                "WHERE tenant_id = $1 AND doctype = $2 AND docstatus != 2 " +
+                "WHERE tenant_id = $1 AND doctype = $2 AND docstatus != 2 AND deleted_at IS NULL " +
                 "AND NOT (doctype = $3 AND name = $4) " +
                 "AND data @> $5::jsonb " +
                 "LIMIT 1", conn);

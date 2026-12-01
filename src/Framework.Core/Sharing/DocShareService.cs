@@ -165,10 +165,10 @@ public sealed class DocShareService(
     }
 }
 
-/// <summary>Removes the shares of a deleted document.</summary>
+/// <summary>Removes the shares of a permanently deleted document (kept while it is in the Trash, so a restore keeps them).</summary>
 public sealed class DocShareCleanupHandler(IDocShareStore shares) : IEventHandler
 {
-    public bool CanHandle(string eventType) => eventType == EventTypes.DocumentDeleted;
+    public bool CanHandle(string eventType) => eventType == EventTypes.DocumentPurged;
 
     public async Task HandleAsync(OutboxMessage message, CancellationToken ct)
     {

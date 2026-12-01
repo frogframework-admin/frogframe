@@ -50,7 +50,7 @@ public sealed class PostgresLedgerExtensionHandler : IPostgresUnitOfWorkExtensio
             foreach (var date in tenantGroup.Select(x => x.Line.PostingDate).Distinct())
             {
                 await using var q = new NpgsqlCommand(
-                    "SELECT name FROM frogframe_documents WHERE tenant_id = $1 AND doctype = $2 AND data->>'status' = ANY($4) " +
+                    "SELECT name FROM frogframe_documents WHERE tenant_id = $1 AND doctype = $2 AND deleted_at IS NULL AND data->>'status' = ANY($4) " +
                     "AND (data->>'start_date')::date <= $3 AND (data->>'end_date')::date >= $3 ORDER BY name LIMIT 1 FOR SHARE", conn, tx);
                 q.Parameters.AddWithValue(tenant); q.Parameters.AddWithValue(Ledger.PeriodDocType); q.Parameters.AddWithValue(date);
                 q.Parameters.AddWithValue(Ledger.OpenPeriodStatuses);
@@ -61,7 +61,7 @@ public sealed class PostgresLedgerExtensionHandler : IPostgresUnitOfWorkExtensio
             var accounts = tenantGroup.Select(x => x.Line.Account).Distinct().ToArray();
             var found = new Dictionary<string, (string? Group, string? Active)>();
             await using (var q = new NpgsqlCommand(
-                "SELECT name, data->>'is_group', data->>'is_active' FROM frogframe_documents WHERE tenant_id = $1 AND doctype = $2 AND name = ANY($3)", conn, tx))
+                "SELECT name, data->>'is_group', data->>'is_active' FROM frogframe_documents WHERE tenant_id = $1 AND doctype = $2 AND deleted_at IS NULL AND name = ANY($3)", conn, tx))
             {
                 q.Parameters.AddWithValue(tenant); q.Parameters.AddWithValue(Ledger.AccountDocType); q.Parameters.AddWithValue(accounts);
                 await using var r = await q.ExecuteReaderAsync(ct);

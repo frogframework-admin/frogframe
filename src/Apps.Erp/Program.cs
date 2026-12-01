@@ -72,6 +72,7 @@ builder.Services.AddScheduledJob<Framework.Integrations.AutoRepeatJob>();
 builder.Services.AddScheduledJob<Framework.Scripting.ServerScriptScheduledJob>();
 builder.Services.AddScheduledJob<Framework.Communication.EmailAccountPollJob>();
 builder.Services.AddScheduledJob<Framework.Assignments.AssignmentReminderJob>();
+builder.Services.AddScheduledJob<Framework.Documents.TrashPurgeJob>();
 
 // ESS mobile: refresh token bearer berlaku lebih lama (default 30 hari) supaya karyawan tidak login ulang setiap hari.
 builder.Services.Configure<Microsoft.AspNetCore.Authentication.BearerToken.BearerTokenOptions>(Microsoft.AspNetCore.Identity.IdentityConstants.BearerScheme,

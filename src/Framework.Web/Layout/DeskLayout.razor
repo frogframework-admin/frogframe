@@ -85,6 +85,11 @@
                             }
                         </BbSidebarMenuItem>
                         <BbSidebarMenuItem>
+                            <BbSidebarMenuButton AsChild="SidebarMenuButtonElement.Anchor" Href="/trash" Match="NavLinkMatch.Prefix" Tooltip="@(T["Trash"])">
+                                <LucideIcon Name="trash-2" Size="18" /><span>@T["Trash"]</span>
+                            </BbSidebarMenuButton>
+                        </BbSidebarMenuItem>
+                        <BbSidebarMenuItem>
                             <BbSidebarMenuButton AsChild="SidebarMenuButtonElement.Anchor" Href="/jobs" Match="NavLinkMatch.Prefix" Tooltip="@(T["Background jobs"])">
                                 <LucideIcon Name="loader" Size="18" /><span>@T["Background jobs"]</span>
                             </BbSidebarMenuButton>

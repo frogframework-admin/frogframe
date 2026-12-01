@@ -67,7 +67,7 @@ public sealed class PostgresTenantStore(NpgsqlDataSource db) : ITenantStore
     {
         await using var cmd = db.CreateCommand("""
             WITH u AS (SELECT tenant_id, count(*) AS users, count(*) FILTER (WHERE is_active) AS active FROM frogframe_users GROUP BY tenant_id),
-                 d AS (SELECT tenant_id, count(*) AS docs, max(modified) AS last FROM frogframe_documents GROUP BY tenant_id),
+                 d AS (SELECT tenant_id, count(*) AS docs, max(modified) AS last FROM frogframe_documents WHERE deleted_at IS NULL GROUP BY tenant_id),
                  ids AS (SELECT id AS tenant_id FROM frogframe_tenants UNION SELECT tenant_id FROM u UNION SELECT tenant_id FROM d)
             SELECT ids.tenant_id, COALESCE(u.users, 0), COALESCE(u.active, 0), COALESCE(d.docs, 0), d.last
             FROM ids LEFT JOIN u USING (tenant_id) LEFT JOIN d USING (tenant_id)

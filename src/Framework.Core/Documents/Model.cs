@@ -26,6 +26,8 @@ public sealed class Document
     public int SchemaVersion { get; set; }
     public int? WorkflowVersion { get; set; }
     public string? AmendedFrom { get; set; }
+    public DateTimeOffset? DeletedAt { get; set; }
+    public string? DeletedBy { get; set; }
     public Dictionary<string, object?> Data { get; set; } = new();
     /// <summary>Transient messages emitted by hooks (e.g. msgprint) during the operation lifecycle.</summary>
     public List<string> TransientMessages { get; } = [];
@@ -50,7 +52,7 @@ public sealed class Document
             DocType = DocType, Name = Name, TenantId = TenantId, Owner = Owner, DocStatus = DocStatus,
             WorkflowState = WorkflowState, Created = Created, Modified = Modified, ModifiedBy = ModifiedBy,
             Version = Version, SchemaVersion = SchemaVersion, WorkflowVersion = WorkflowVersion,
-            AmendedFrom = AmendedFrom, Data = DeepCopy(Data)
+            AmendedFrom = AmendedFrom, DeletedAt = DeletedAt, DeletedBy = DeletedBy, Data = DeepCopy(Data)
         };
         copy.TransientMessages.AddRange(TransientMessages);
         return copy;

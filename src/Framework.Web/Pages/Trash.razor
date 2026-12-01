@@ -1,0 +1,331 @@
+@page "/trash"
+@implements IDisposable
+@using Framework.Documents
+@using Framework.Metadata
+@using Framework.Preferences
+@using Framework.Security
+@using Framework.Web.Services
+@inject DocumentService Docs
+@inject IMetadataProvider Metadata
+@inject IPermissionService Perms
+@inject CurrentUser Current
+@inject DialogService Dialogs
+@inject ToastService Toasts
+@inject IUserPreferenceStore UserPrefs
+@inject UiText T
+
+<PageTitle>@T["Trash"] · FrogFrame</PageTitle>
+
+<header class="page-head">
+    <div>
+        <h1>@T["Trash"]</h1>
+        <p>@TrashDescription</p>
+    </div>
+    <div class="row" style="gap:.5rem;flex-wrap:wrap">
+        <BbButton Variant="ButtonVariant.Outline" Disabled="@(gridMgr.SelectedCount == 0 || busy)" OnClick="BulkRestoreAsync">
+            <LucideIcon Name="rotate-ccw" Size="16" /> @T["Restore"] @(gridMgr.SelectedCount > 0 ? $"({gridMgr.SelectedCount})" : "")
+        </BbButton>
+        <BbButton Variant="ButtonVariant.Destructive" Disabled="@(gridMgr.SelectedCount == 0 || busy)" OnClick="BulkPurgeAsync">
+            <LucideIcon Name="trash-2" Size="16" /> @T["Delete Permanently"] @(gridMgr.SelectedCount > 0 ? $"({gridMgr.SelectedCount})" : "")
+        </BbButton>
+        <BbButton Variant="ButtonVariant.Outline" Disabled="@(loading || busy)" OnClick="LoadAsync">
+            <LucideIcon Name="refresh-cw" Size="16" /> @T["Refresh"]
+        </BbButton>
+    </div>
+</header>
+
+@if (capped)
+{
+    <BbAlert Variant="AlertVariant.Default" Style="margin-bottom:1rem">
+        <BbAlertDescription>
+            @T["Only the most recent entries are scanned. Use the search or the DocType filter to find older ones."]
+        </BbAlertDescription>
+    </BbAlert>
+}
+
+@if (loading)
+{
+    <p class="muted">@T["Loading…"]</p>
+}
+else
+{
+    <BbDataGrid @key="gridMgr.RenderKey"
+                TData="Document"
+                Items="@items"
+                ShowSearch="true"
+                SearchPlaceholder="@T["Search by name, DocType, or user..."]"
+                ShowPagination="true"
+                InitialPageSize="15"
+                TableContainerClass="table-wrap"
+                RowClass="@(d => gridMgr.IsSelected(d) ? "selected" : "")"
+                Resizable="true"
+                AriaLabel="@T["Trash"]"
+                OnColumnResize="gridMgr.HandleResize"
+                StateChanged="gridMgr.HandleStateChanged">
+        <Toolbar>
+            <div style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;width:100%;justify-content:space-between">
+                <div style="min-width:210px">
+                    <BbSelect TValue="string" Value="@selectedDocType" ValueChanged="OnDocTypeChanged" Options="DocTypeOptions" AriaLabel="@T["DocType"]" />
+                </div>
+                <AdminGridToolbar TData="Document" Grid="gridMgr" Items="@items" FileName="trash" Columns="@ExportColumns" />
+            </div>
+        </Toolbar>
+        <Columns>
+            <AdminGridSelectColumn TData="Document" Grid="gridMgr" Items="@items" Title="" />
+
+            <BbDataGridPropertyColumn TData="Document" TProp="string" Property="d => d.Name" Id="name" Title="@T["Document"]"
+                                      Width="@gridMgr.GetWidth("name", "14rem")" Visible="@gridMgr.IsVisible("name")" Resizable="true" Sortable="true">
+                <CellTemplate Context="doc">
+                    <strong>@doc.Name</strong>
+                </CellTemplate>
+            </BbDataGridPropertyColumn>
+
+            <BbDataGridPropertyColumn TData="Document" TProp="string" Property="d => d.DocType" Id="doctype" Title="@T["DocType"]"
+                                      Width="@gridMgr.GetWidth("doctype", "12rem")" Visible="@gridMgr.IsVisible("doctype")" Resizable="true" Sortable="true" Filterable="true">
+                <CellTemplate Context="doc">
+                    <BbBadge Variant="BadgeVariant.Outline">@DocTypeLabel(doc.DocType)</BbBadge>
+                </CellTemplate>
+            </BbDataGridPropertyColumn>
+
+            <BbDataGridPropertyColumn TData="Document" TProp="string" Property="d => d.Owner" Id="owner" Title="@T["Owner"]"
+                                      Width="@gridMgr.GetWidth("owner", "10rem")" Visible="@gridMgr.IsVisible("owner")" Resizable="true" Sortable="true">
+                <CellTemplate Context="doc">
+                    <span class="muted">@doc.Owner</span>
+                </CellTemplate>
+            </BbDataGridPropertyColumn>
+
+            <BbDataGridPropertyColumn TData="Document" TProp="string" Property='@(d => d.DeletedBy ?? "")' Id="deleted_by" Title="@T["Deleted By"]"
+                                      Width="@gridMgr.GetWidth("deleted_by", "10rem")" Visible="@gridMgr.IsVisible("deleted_by")" Resizable="true" Sortable="true">
+                <CellTemplate Context="doc">
+                    <span class="muted">@(doc.DeletedBy ?? "—")</span>
+                </CellTemplate>
+            </BbDataGridPropertyColumn>
+
+            <BbDataGridPropertyColumn TData="Document" TProp="DateTimeOffset" Property='@(d => d.DeletedAt ?? DateTimeOffset.MinValue)' Id="deleted_at" Title="@T["Deleted At"]"
+                                      Width="@gridMgr.GetWidth("deleted_at", "12rem")" Visible="@gridMgr.IsVisible("deleted_at")" Resizable="true" Sortable="true">
+                <CellTemplate Context="doc">
+                    @(doc.DeletedAt?.ToLocalTime().ToString("yyyy-MM-dd HH:mm") ?? "—")
+                </CellTemplate>
+            </BbDataGridPropertyColumn>
+
+            <BbDataGridTemplateColumn TData="Document" Id="actions" Title="@T["Actions"]" Width="@gridMgr.GetWidth("actions", "14rem")" Visible="@gridMgr.IsVisible("actions")">
+                <ChildContent Context="doc">
+                    <div class="row" style="gap:.4rem;justify-content:flex-end;white-space:nowrap">
+                        <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" Disabled="@busy" OnClick="() => Restore(doc)">
+                            <LucideIcon Name="rotate-ccw" Size="14" /> @T["Restore"]
+                        </BbButton>
+                        <BbButton Variant="ButtonVariant.Destructive" Size="ButtonSize.Small" Disabled="@busy" OnClick="() => Purge(doc)">
+                            <LucideIcon Name="trash-2" Size="14" /> @T["Delete Permanently"]
+                        </BbButton>
+                    </div>
+                </ChildContent>
+            </BbDataGridTemplateColumn>
+        </Columns>
+        <EmptyTemplate>
+            <div style="padding:2.5rem 1rem">
+                <BbEmpty Title="@T["Trash is empty."]"
+                         Description="@T["Deleted documents you have permission to delete will appear here."]">
+                    <Icon><LucideIcon Name="trash-2" Size="28" /></Icon>
+                </BbEmpty>
+            </div>
+        </EmptyTemplate>
+    </BbDataGrid>
+}
+
+@code {
+    [Inject] private TrashRetentionOptions Retention { get; set; } = default!;
+
+    private DataGridPreferenceManager<Document> gridMgr = default!;
+    private IReadOnlyList<Document> items = [];
+    private IReadOnlyList<SelectOption<string>> DocTypeOptions = [];
+    private string selectedDocType = "";
+    private bool capped;
+    private bool loading = true;
+    private bool busy;
+
+    private static readonly IReadOnlyList<GridExportColumn<Document>> ExportColumns =
+    [
+        new("name", "Document", d => d.Name),
+        new("doctype", "DocType", d => d.DocType),
+        new("owner", "Owner", d => d.Owner),
+        new("deleted_by", "Deleted By", d => d.DeletedBy ?? ""),
+        new("deleted_at", "Deleted At", d => d.DeletedAt?.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") ?? "")
+    ];
+
+    private string TrashDescription => Retention.RetentionDays > 0
+        ? T.Format("Deleted documents stay here for {0} days. You can restore them or delete them permanently.", Retention.RetentionDays)
+        : T["Deleted documents stay here until they are deleted permanently. You can restore them or delete them permanently."];
+
+    protected override async Task OnInitializedAsync()
+    {
+        gridMgr = new(UserPrefs, Current, "grid:trash", StateHasChanged);
+        await gridMgr.InitializeAsync();
+
+        DocTypeOptions = new[] { new SelectOption<string>("", T["All DocTypes"]) }
+            .Concat(Metadata.Current.DocTypes.Values
+                .Where(m => !m.Def.IsChild && !m.Def.IsSingle && m.Def.Document.AllowDelete && Perms.Can(Current.Required, m, DocActions.Delete))
+                .OrderBy(m => T.Title(m), StringComparer.CurrentCultureIgnoreCase)
+                .Select(m => new SelectOption<string>(m.Name, T.Title(m))))
+            .ToList();
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        loading = true;
+        try
+        {
+            var res = await Docs.ListDeletedAsync(
+                Current.Required,
+                string.IsNullOrWhiteSpace(selectedDocType) ? null : selectedDocType,
+                null,
+                0,
+                DocumentService.TrashScanLimit);
+            items = res.Items;
+            capped = res.TotalCapped;
+            gridMgr.ClearSelection();
+        }
+        catch (Exception ex)
+        {
+            Toasts.Error(ex.Message, T["Failed to Load Trash"]);
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private async Task OnDocTypeChanged(string? value)
+    {
+        selectedDocType = value ?? "";
+        await LoadAsync();
+    }
+
+    private async Task Restore(Document doc)
+    {
+        if (busy) return;
+        busy = true;
+        try
+        {
+            await Docs.RestoreAsync(Current.Required, doc.DocType, doc.Name, doc.Version);
+            Toasts.Success(T.Format("{0} restored from Trash.", doc.Name), T["Restored"]);
+            await LoadAsync();
+        }
+        catch (ValidationFailedException ex)
+        {
+            Toasts.Error(string.Join(" ", ex.Errors.Select(e => T[e.Message])), T["Failed to Restore"]);
+        }
+        catch (Exception ex)
+        {
+            Toasts.Error(ex.Message, T["Failed to Restore"]);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task Purge(Document doc)
+    {
+        if (busy) return;
+        var confirm = await Dialogs.ConfirmAsync(
+            T.Format("Permanently delete {0}?", doc.Name),
+            T["This will permanently erase the document from the database and cannot be undone."],
+            new ConfirmDialogOptions { Destructive = true, ConfirmText = T["Delete Permanently"], CancelText = T["Cancel"] });
+        if (!confirm.Confirmed) return;
+
+        busy = true;
+        try
+        {
+            await Docs.PurgeAsync(Current.Required, doc.DocType, doc.Name, doc.Version);
+            Toasts.Success(T.Format("{0} permanently deleted.", doc.Name), T["Deleted"]);
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Toasts.Error(ex.Message, T["Failed to Delete"]);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task BulkRestoreAsync()
+    {
+        var selected = items.Where(gridMgr.IsSelected).ToList();
+        if (selected.Count == 0 || busy) return;
+        busy = true;
+        var ok = 0;
+        var errors = new List<string>();
+        try
+        {
+            foreach (var doc in selected)
+            {
+                try
+                {
+                    await Docs.RestoreAsync(Current.Required, doc.DocType, doc.Name, doc.Version);
+                    ok++;
+                }
+                catch (ValidationFailedException ex)
+                {
+                    errors.Add($"{doc.Name}: {string.Join(" ", ex.Errors.Select(e => T[e.Message]))}");
+                }
+                catch (Exception ex)
+                {
+                    errors.Add($"{doc.Name}: {ex.Message}");
+                }
+            }
+            if (ok > 0) Toasts.Success(T.Format("{0} document(s) restored.", ok), T["Restored"]);
+            if (errors.Count > 0) Toasts.Error(string.Join(" · ", errors.Take(3)), T["Failed to Restore"]);
+            await LoadAsync();
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task BulkPurgeAsync()
+    {
+        var selected = items.Where(gridMgr.IsSelected).ToList();
+        if (selected.Count == 0 || busy) return;
+        var confirm = await Dialogs.ConfirmAsync(
+            T.Format("Permanently delete {0} document(s)?", selected.Count),
+            T["This will permanently erase the document from the database and cannot be undone."],
+            new ConfirmDialogOptions { Destructive = true, ConfirmText = $"{T["Delete Permanently"]} ({selected.Count})", CancelText = T["Cancel"] });
+        if (!confirm.Confirmed) return;
+
+        busy = true;
+        var ok = 0;
+        var errors = new List<string>();
+        try
+        {
+            foreach (var doc in selected)
+            {
+                try
+                {
+                    await Docs.PurgeAsync(Current.Required, doc.DocType, doc.Name, doc.Version);
+                    ok++;
+                }
+                catch (Exception ex)
+                {
+                    errors.Add($"{doc.Name}: {ex.Message}");
+                }
+            }
+            if (ok > 0) Toasts.Success(T.Format("{0} document(s) permanently deleted.", ok), T["Deleted"]);
+            if (errors.Count > 0) Toasts.Error(string.Join(" · ", errors.Take(3)), T["Failed to Delete"]);
+            await LoadAsync();
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private string DocTypeLabel(string docType) =>
+        Metadata.Current.TryGet(docType, out var meta) ? T.Title(meta) : docType;
+
+    public void Dispose() => gridMgr?.Dispose();
+}

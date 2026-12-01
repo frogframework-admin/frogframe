@@ -77,6 +77,8 @@ public sealed class UnitOfWorkValidationException(IReadOnlyList<FieldError> erro
 public sealed class UnitOfWork
 {
     public List<(Document Doc, int? ExpectedVersion)> Upserts { get; } = [];
+    public List<(string TenantId, string DocType, string Name, int ExpectedVersion, DateTimeOffset DeletedAt, string DeletedBy)> SoftDeletes { get; } = [];
+    public List<(string TenantId, string DocType, string Name, int ExpectedVersion)> Restores { get; } = [];
     public List<(string TenantId, string DocType, string Name, int ExpectedVersion)> Deletes { get; } = [];
     public List<AuditEntry> Audits { get; } = [];
     public List<OutboxMessage> Outbox { get; } = [];
@@ -89,6 +91,9 @@ public interface IDocumentStore
 {
     Task<Document?> GetAsync(string tenantId, string docType, string name, CancellationToken ct = default);
     Task<QueryResult> QueryAsync(StoreQuery query, CancellationToken ct = default);
+    Task<Document?> GetDeletedAsync(string tenantId, string docType, string name, CancellationToken ct = default);
+    /// <summary>Documents in the Trash, newest first. <paramref name="deletedBefore"/> limits to entries moved there before that time.</summary>
+    Task<QueryResult> QueryDeletedAsync(string tenantId, string? docType, string? search, int skip, int take, CancellationToken ct = default, DateTimeOffset? deletedBefore = null);
     Task<string> NextNameAsync(string tenantId, string docType, string pattern, DateTimeOffset now, CancellationToken ct = default);
     /// <summary>Menyimpan dokumen, audit, dan outbox secara atomik dengan pemeriksaan versi.</summary>
     Task CommitAsync(UnitOfWork uow, CancellationToken ct = default);
@@ -142,14 +147,19 @@ public sealed class InMemoryDocumentStore(IEnumerable<IInMemoryUnitOfWorkExtensi
 
     public Task<Document?> GetAsync(string tenantId, string docType, string name, CancellationToken ct = default)
     {
-        lock (_gate) return Task.FromResult(_docs.TryGetValue((tenantId, docType, name), out var d) ? d.Clone() : null);
+        lock (_gate) return Task.FromResult(_docs.TryGetValue((tenantId, docType, name), out var d) && d.DeletedAt is null ? d.Clone() : null);
+    }
+
+    public Task<Document?> GetDeletedAsync(string tenantId, string docType, string name, CancellationToken ct = default)
+    {
+        lock (_gate) return Task.FromResult(_docs.TryGetValue((tenantId, docType, name), out var d) && d.DeletedAt is not null ? d.Clone() : null);
     }
 
     public Task<QueryResult> QueryAsync(StoreQuery q, CancellationToken ct = default)
     {
         List<Document> rows;
         lock (_gate)
-            rows = _docs.Values.Where(d => d.TenantId == q.TenantId && d.DocType == q.DocType).Select(d => d.Clone()).ToList();
+            rows = _docs.Values.Where(d => d.TenantId == q.TenantId && d.DocType == q.DocType && d.DeletedAt is null).Select(d => d.Clone()).ToList();
 
         IEnumerable<Document> result = rows.Where(d => MatchScope(d, q.Scope));
         foreach (var f in q.Filters) result = result.Where(d => Match(d.Get(f.Field), f.Op, f.Value));
@@ -168,6 +178,30 @@ public sealed class InMemoryDocumentStore(IEnumerable<IInMemoryUnitOfWorkExtensi
         }
         var list = (ordered ?? result).ToList();
         return Task.FromResult(new QueryResult(list.Skip(q.Skip).Take(q.Take).ToList(), list.Count));
+    }
+
+    public Task<QueryResult> QueryDeletedAsync(string tenantId, string? docType, string? search, int skip, int take, CancellationToken ct = default, DateTimeOffset? deletedBefore = null)
+    {
+        List<Document> rows;
+        lock (_gate)
+            rows = _docs.Values
+                .Where(d => d.TenantId == tenantId && d.DeletedAt is not null && (string.IsNullOrEmpty(docType) || d.DocType == docType)
+                            && (deletedBefore is null || d.DeletedAt < deletedBefore))
+                .Select(d => d.Clone())
+                .ToList();
+
+        IEnumerable<Document> result = rows;
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            result = result.Where(d =>
+                d.Name.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                d.DocType.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                (d.DeletedBy?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false));
+        }
+
+        var ordered = result.OrderByDescending(d => d.DeletedAt).ThenBy(d => d.Name, StringComparer.Ordinal).ToList();
+        return Task.FromResult(new QueryResult(ordered.Skip(Math.Max(0, skip)).Take(Math.Max(1, take)).ToList(), ordered.Count));
     }
 
     private static object? SortKey(object? v) => Values.IsNumber(v) ? Values.ToDecimal(v) : v;
@@ -229,7 +263,8 @@ public sealed class InMemoryDocumentStore(IEnumerable<IInMemoryUnitOfWorkExtensi
     {
         lock (_gate)
         {
-            var documents = _docs.Values.ToDictionary(d => (d.TenantId, d.DocType, d.Name), d => d.Clone());
+            // Extension handlers (e.g. the ledger) must not see documents in the Trash.
+            var documents = _docs.Values.Where(d => d.DeletedAt is null).ToDictionary(d => (d.TenantId, d.DocType, d.Name), d => d.Clone());
             foreach (var (doc, _) in uow.Upserts) documents[(doc.TenantId, doc.DocType, doc.Name)] = doc.Clone();
             foreach (var (tenant, docType, name, _) in uow.Deletes) documents.Remove((tenant, docType, name));
 
@@ -258,6 +293,16 @@ public sealed class InMemoryDocumentStore(IEnumerable<IInMemoryUnitOfWorkExtensi
                 if (expected is not null && (!exists || current!.Version != expected))
                     throw new ConcurrencyException(doc.Name, expected.Value, current?.Version ?? 0);
             }
+            foreach (var (tenant, docType, name, expected, _, _) in uow.SoftDeletes)
+            {
+                if (!_docs.TryGetValue((tenant, docType, name), out var current) || current.DeletedAt is not null || current.Version != expected)
+                    throw new ConcurrencyException(name, expected, current?.Version ?? 0);
+            }
+            foreach (var (tenant, docType, name, expected) in uow.Restores)
+            {
+                if (!_docs.TryGetValue((tenant, docType, name), out var current) || current.DeletedAt is null || current.Version != expected)
+                    throw new ConcurrencyException(name, expected, current?.Version ?? 0);
+            }
             foreach (var (tenant, docType, name, expected) in uow.Deletes)
             {
                 if (!_docs.TryGetValue((tenant, docType, name), out var current) || current.Version != expected)
@@ -265,6 +310,20 @@ public sealed class InMemoryDocumentStore(IEnumerable<IInMemoryUnitOfWorkExtensi
             }
             // Fase 2: terapkan.
             foreach (var (doc, _) in upserts) _docs[(doc.TenantId, doc.DocType, doc.Name)] = doc.Clone();
+            foreach (var (tenant, docType, name, expected, deletedAt, deletedBy) in uow.SoftDeletes)
+            {
+                var doc = _docs[(tenant, docType, name)];
+                doc.DeletedAt = deletedAt;
+                doc.DeletedBy = deletedBy;
+                doc.Version = expected + 1;
+            }
+            foreach (var (tenant, docType, name, expected) in uow.Restores)
+            {
+                var doc = _docs[(tenant, docType, name)];
+                doc.DeletedAt = null;
+                doc.DeletedBy = null;
+                doc.Version = expected + 1;
+            }
             foreach (var (tenant, docType, name, _) in uow.Deletes) _docs.Remove((tenant, docType, name));
             foreach (var a in uow.Audits) _audit.Add(a with { Id = ++_auditSeq });
             _outbox.AddRange(uow.Outbox);
@@ -316,6 +375,7 @@ public sealed class InMemoryDocumentStore(IEnumerable<IInMemoryUnitOfWorkExtensi
                 foreach (var doc in _docs.Values)
                 {
                     if (doc.TenantId != tenantId) continue;
+                    if (doc.DeletedAt is not null) continue;
                     if (doc.DocType != def.LinkingDocType) continue;
                     if (doc.DocStatus == DocStatus.Cancelled) continue;
                     if (doc.DocType == targetDocType && doc.Name == targetName) continue;

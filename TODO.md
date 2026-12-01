@@ -135,6 +135,8 @@ For full architectural context and runbooks, refer to [Production Readiness Guid
   - Flow designer canvas (drag states, draw transitions, conditions, roles, required comments; publish drafts). See `docs/guides/visual-workflow-editor.md`.
 - [x] **Database Role Segregation**:
   - Requests run as `frogframe_app` (data only, no DDL, ledger append-only); the owner runs migrations, indexes and reporting views. The migrate step creates and grants the role; startup warns when the runtime role is privileged. See `docs/guides/database-roles.md`.
+- [x] **Trash (Soft Delete) & Restore**:
+  - Deleted drafts move to `/trash` (restore, delete permanently, retention job `Trash:RetentionDays`). See `docs/guides/trash.md`.
 
 ### Priority 3: Specialized Views & Value-Add Enhancements (P3)
 

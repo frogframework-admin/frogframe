@@ -7,7 +7,12 @@ public static class EventTypes
 {
     public const string DocumentInserted = "document.inserted";
     public const string DocumentUpdated = "document.updated";
+    /// <summary>A document was moved to the Trash (soft delete). It can still be restored.</summary>
     public const string DocumentDeleted = "document.deleted";
+    /// <summary>A document was restored from the Trash.</summary>
+    public const string DocumentRestored = "document.restored";
+    /// <summary>A document was permanently deleted from the Trash. Cleanup handlers listen to this event.</summary>
+    public const string DocumentPurged = "document.purged";
     public const string DocumentAmended = "document.amended";
     public const string WorkflowTransitioned = "workflow.transitioned";
 
@@ -29,6 +34,8 @@ public static class EventTypes
         DocumentInserted,
         DocumentUpdated,
         DocumentDeleted,
+        DocumentRestored,
+        DocumentPurged,
         DocumentAmended,
         WorkflowTransitioned,
         DocumentSubmit,

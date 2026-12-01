@@ -1434,8 +1434,8 @@ else if (meta is not null)
 
         var count = selectedItems.Count;
         var confirm = await Dialogs.ConfirmAsync(
-            T.Format("Delete {0} {1} document(s)?", count, T.Title(meta).ToLower()),
-            T["Selected draft documents will be permanently deleted. This action cannot be undone."],
+            T.Format("Move {0} {1} document(s) to Trash?", count, T.Title(meta).ToLower()),
+            T["Selected draft documents will be moved to Trash. You can restore them from Trash later."],
             new ConfirmDialogOptions { Destructive = true, ConfirmText = $"{T["Delete"]} ({count})", CancelText = T["Cancel"] });
 
         if (!confirm.Confirmed) return;

@@ -99,7 +99,9 @@ else
             "dibuat" or "created" => "plus",
             "diubah" or "updated" or "modified" => "pencil",
             "amend" or "amended" => "copy",
-            "dihapus" or "deleted" => "trash-2",
+            "dihapus" or "deleted" or "moved to trash" => "trash-2",
+            "restored" => "rotate-ccw",
+            "permanently deleted" => "x-octagon",
             "dicetak" or "printed" => "printer",
             _ => "activity"
         };
@@ -118,6 +120,9 @@ else
             "diubah" or "updated" or "modified" => "updated document",
             "amend" or "amended" => "created amendment",
             "dihapus" or "deleted" => "deleted document",
+            "moved to trash" => "moved document to Trash",
+            "restored" => "restored document from Trash",
+            "permanently deleted" => "permanently deleted document",
             "dicetak" or "printed" => "printed document",
             _ => e.Action
         }];

@@ -202,13 +202,16 @@ public sealed class DocFollowNotifier(
         var docType = p.GetValueOrDefault("docType");
         var name = p.GetValueOrDefault("name");
         if (string.IsNullOrWhiteSpace(docType) || string.IsNullOrWhiteSpace(name)) return;
-        var deleted = message.Type == EventTypes.DocumentDeleted;
+        // Trashed or purged: the document cannot be read any more. Followers are only removed on purge,
+        // so a restored document keeps its followers and bookmarks.
+        var gone = message.Type is EventTypes.DocumentDeleted or EventTypes.DocumentPurged;
+        var purged = message.Type == EventTypes.DocumentPurged;
         try
         {
             var followers = await social.FollowersAsync(message.TenantId, docType, name, ct);
             if (followers.Count == 0 || !metadata.Current.TryGet(docType, out var meta)) return;
-            var doc = deleted ? null : await store.GetAsync(message.TenantId, docType, name, ct);
-            if (!deleted && doc is null) return; // deleted later; the delete event notifies
+            var doc = gone ? null : await store.GetAsync(message.TenantId, docType, name, ct);
+            if (!gone && doc is null) return; // deleted later; the delete event notifies
 
             var actor = p.GetValueOrDefault("actor");
             var actorName = p.GetValueOrDefault("actorName") ?? actor ?? "Someone";
@@ -227,14 +230,14 @@ public sealed class DocFollowNotifier(
                 if (doc is not null && !await permissions.InScopeAsync(shares, target, meta, DocActions.Read, doc, ct)) continue;
 
                 var id = new Guid(MD5.HashData(Encoding.UTF8.GetBytes($"{message.TenantId}|follow|{message.Id}|{target.Id.ToLowerInvariant()}")));
-                var n = new Notification(id, message.TenantId, target.Id, subject, body, docType, deleted ? null : name, clock.GetUtcNow());
+                var n = new Notification(id, message.TenantId, target.Id, subject, body, docType, gone ? null : name, clock.GetUtcNow());
                 inbox.Add(n);
                 if (liveFeed is not null) await liveFeed.PublishAsync(n, ct);
             }
         }
         finally
         {
-            if (deleted) await social.RemoveDocumentAsync(message.TenantId, docType, name, ct);
+            if (purged) await social.RemoveDocumentAsync(message.TenantId, docType, name, ct);
         }
     }
 
@@ -247,7 +250,9 @@ public sealed class DocFollowNotifier(
             EventTypes.DocumentUpdated => ($"{actorName} updated {doc}", $"Version {p.GetValueOrDefault("version")}. Open the document to see the changes in its history."),
             EventTypes.WorkflowTransitioned => ($"{actorName} moved {doc} to {p.GetValueOrDefault("workflowState") ?? "a new state"}", "Workflow state changed."),
             EventTypes.DocumentAmended => ($"{actorName} amended {doc}", "A new amendment was created."),
-            EventTypes.DocumentDeleted => ($"{actorName} deleted {doc}", "You no longer follow it."),
+            EventTypes.DocumentDeleted => ($"{actorName} moved {doc} to the Trash", "It can still be restored from the Trash."),
+            EventTypes.DocumentRestored => ($"{actorName} restored {doc} from the Trash", "The document is available again."),
+            EventTypes.DocumentPurged => ($"{actorName} permanently deleted {doc}", "You no longer follow it."),
             EventTypes.CommentAdded => ($"{actorName} commented on {doc}", Preview(p.GetValueOrDefault("comment"))),
             EventTypes.DocumentSubmit => ($"{actorName} submitted {doc}", "The document was submitted."),
             EventTypes.DocumentCancel => ($"{actorName} cancelled {doc}", "The document was cancelled."),

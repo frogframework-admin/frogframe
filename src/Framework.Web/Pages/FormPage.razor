@@ -1521,7 +1521,7 @@ else if (meta is not null && doc is not null)
     private async Task Delete()
     {
         var confirm = await Dialogs.ConfirmAsync(T.Format("Delete {0}?", Name),
-            HasStatus ? T["This draft will be deleted. Deletion history remains recorded."] : T["This document will be deleted. Deletion history remains recorded."],
+            HasStatus ? T["This draft will be moved to Trash. You can restore it from Trash later."] : T["This document will be moved to Trash. You can restore it from Trash later."],
             new ConfirmDialogOptions { Destructive = true, ConfirmText = HasStatus ? T["Delete draft"] : T["Delete"], CancelText = T["Cancel"] });
         if (!confirm.Confirmed) return;
         busy = true;

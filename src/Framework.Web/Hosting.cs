@@ -161,6 +161,11 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<Framework.Social.DocSocialService>();
         services.AddSingleton<IEventHandler, Framework.Social.DocFollowNotifier>();
         services.AddSingleton<IEventHandler, Framework.Sharing.DocShareCleanupHandler>();
+        // Trash: documents stay restorable for Trash:RetentionDays (default 30, 0 = keep) before TrashPurgeJob deletes them.
+        services.TryAddSingleton(sp => new Framework.Documents.TrashRetentionOptions
+        {
+            RetentionDays = sp.GetService<IConfiguration>()?.GetValue("Trash:RetentionDays", 30) ?? 30
+        });
         // Ad-hoc report builder (/reports/builder): saved reports in frogframe_adhoc_reports.
         services.TryAddSingleton<Framework.Reports.IAdHocReportStore, Framework.Reports.InMemoryAdHocReportStore>();
         services.AddSingleton<Framework.Reports.AdHocReportService>();

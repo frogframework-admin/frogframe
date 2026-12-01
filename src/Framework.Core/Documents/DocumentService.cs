@@ -969,14 +969,155 @@ public sealed class DocumentService(
         await hooks.RunAsync(DocHookStage.BeforeDelete, deleteContext, ct);
 
         var uow = new UnitOfWork();
-        uow.Deletes.Add((user.TenantId, docType, name, expectedVersion));
-        uow.Audits.Add(Audit(current, user, "Dihapus", []));
+        uow.SoftDeletes.Add((user.TenantId, docType, name, expectedVersion, clock.GetUtcNow(), user.Id));
+        uow.Audits.Add(Audit(current, user, "Moved to Trash", []));
         uow.Outbox.Add(Event(current, EventTypes.DocumentDeleted, user));
         uow.Outbox.AddRange(deleteEvents);
         await store.CommitAsync(uow, ct);
         FrogFrameTelemetry.DocumentOperations.Add(1, new KeyValuePair<string, object?>("doctype", docType), new KeyValuePair<string, object?>("operation", "Delete"));
 
         await hooks.RunAsync(DocHookStage.AfterDelete, deleteContext, ct);
+    }
+
+    /// <summary>Restores a soft-deleted document from the Trash.</summary>
+    public async Task<Document> RestoreAsync(UserContext user, string docType, string name, int expectedVersion, CancellationToken ct = default)
+    {
+        if (Meta.DocTypes.TryGetValue(docType, out var singleMeta) && singleMeta.Def.IsSingle)
+            throw new InvalidStateException($"{singleMeta.Title} is a single DocType and cannot be restored.");
+        using var activity = FrogFrameTelemetry.ActivitySource.StartActivity("frogframe.document.restore");
+        activity?.SetTag("frogframe.doctype", docType);
+        activity?.SetTag("frogframe.name", name);
+        activity?.SetTag("frogframe.tenant", user.TenantId);
+        activity?.SetTag("frogframe.user", user.Id);
+
+        var meta = TopLevel(docType);
+        permissions.Demand(user, meta, DocActions.Delete);
+        var current = await store.GetDeletedAsync(user.TenantId, docType, name, ct)
+            ?? throw new DocumentNotFoundException(docType, name);
+        if (!permissions.InScope(user, meta, DocActions.Delete, current.Owner, current.Data))
+            throw new PermissionDeniedException($"You are not allowed to restore {name}.");
+
+        var missing = await MissingLinksAsync(user.TenantId, meta, current, ct);
+        if (missing.Count > 0) throw new ValidationFailedException(missing);
+
+        var uow = new UnitOfWork();
+        uow.Restores.Add((user.TenantId, docType, name, expectedVersion));
+        uow.Audits.Add(Audit(current, user, "Restored", []));
+        uow.Outbox.Add(Event(current, EventTypes.DocumentRestored, user));
+        await store.CommitAsync(uow, ct);
+        FrogFrameTelemetry.DocumentOperations.Add(1, new KeyValuePair<string, object?>("doctype", docType), new KeyValuePair<string, object?>("operation", "Restore"));
+
+        return await LoadInScopeAsync(user, meta, name, ct);
+    }
+
+    /// <summary>Permanently deletes a soft-deleted document from the Trash.</summary>
+    public async Task PurgeAsync(UserContext user, string docType, string name, int expectedVersion, CancellationToken ct = default)
+    {
+        var meta = TopLevel(docType);
+        permissions.Demand(user, meta, DocActions.Delete);
+        var current = await store.GetDeletedAsync(user.TenantId, docType, name, ct)
+            ?? throw new DocumentNotFoundException(docType, name);
+        if (!permissions.InScope(user, meta, DocActions.Delete, current.Owner, current.Data))
+            throw new PermissionDeniedException($"You are not allowed to permanently delete {name}.");
+
+        var uow = new UnitOfWork();
+        uow.Deletes.Add((user.TenantId, docType, name, expectedVersion));
+        uow.Audits.Add(Audit(current, user, "Permanently Deleted", []));
+        // Cleanup handlers (shares, followers, bookmarks) listen to this event, not to the move to the Trash.
+        uow.Outbox.Add(Event(current, EventTypes.DocumentPurged, user));
+        await store.CommitAsync(uow, ct);
+        FrogFrameTelemetry.DocumentOperations.Add(1, new KeyValuePair<string, object?>("doctype", docType), new KeyValuePair<string, object?>("operation", "Purge"));
+    }
+
+    /// <summary>
+    /// Permanently deletes Trash entries moved there before <paramref name="deletedBefore"/> (retention job).
+    /// Runs as the system user without permission checks. Returns the number of purged documents.
+    /// </summary>
+    public async Task<int> PurgeExpiredTrashAsync(string tenantId, DateTimeOffset deletedBefore, int max = 500, CancellationToken ct = default)
+    {
+        var system = UserContext.System(tenantId);
+        var expired = await store.QueryDeletedAsync(tenantId, null, null, 0, max, ct, deletedBefore);
+        var purged = 0;
+        foreach (var doc in expired.Items)
+        {
+            var uow = new UnitOfWork();
+            uow.Deletes.Add((tenantId, doc.DocType, doc.Name, doc.Version));
+            uow.Audits.Add(Audit(doc, system, "Permanently Deleted", []) with { Comment = "Trash retention period expired" });
+            uow.Outbox.Add(Event(doc, EventTypes.DocumentPurged, system));
+            try
+            {
+                await store.CommitAsync(uow, ct);
+                purged++;
+            }
+            catch (ConcurrencyException)
+            {
+                // Restored or purged by someone else in the meantime.
+            }
+        }
+        return purged;
+    }
+
+    /// <summary>Lists soft-deleted documents in the Trash that the user is permitted to delete/restore.</summary>
+    public async Task<QueryResult> ListDeletedAsync(UserContext user, string? docType = null, string? search = null, int skip = 0, int take = 50, CancellationToken ct = default)
+    {
+        if (!string.IsNullOrWhiteSpace(docType))
+        {
+            var meta = TopLevel(docType);
+            permissions.Demand(user, meta, DocActions.Delete);
+        }
+
+        var raw = await store.QueryDeletedAsync(user.TenantId, string.IsNullOrWhiteSpace(docType) ? null : docType, search, 0, TrashScanLimit, ct);
+        // Filter by permission first, then page, so the total and the pages match what the user may see.
+        var visible = raw.Items
+            .Where(d => Meta.DocTypes.TryGetValue(d.DocType, out var m)
+                        && !m.Def.IsChild
+                        && permissions.Can(user, m, DocActions.Delete)
+                        && permissions.InScope(user, m, DocActions.Delete, d.Owner, d.Data))
+            .ToList();
+        var page = visible.Skip(Math.Max(0, skip)).Take(Math.Clamp(take, 1, 200)).ToList();
+        return new QueryResult(page, visible.Count, raw.Total > TrashScanLimit);
+    }
+
+    /// <summary>Most recent Trash entries scanned per request (newest first); older ones need a search or DocType filter.</summary>
+    public const int TrashScanLimit = 1000;
+
+    /// <summary>
+    /// Link fields (also in child tables) that point to a document that no longer exists or is in the Trash.
+    /// Used before a restore so a restored document never has dangling links.
+    /// </summary>
+    private async Task<List<FieldError>> MissingLinksAsync(string tenantId, CompiledDocType meta, Document doc, CancellationToken ct)
+    {
+        var errors = new List<FieldError>();
+        foreach (var f in meta.Def.Fields)
+        {
+            if (f.Type == "Link" && !string.IsNullOrEmpty(f.LinkTo) && !f.IgnoreLinks)
+            {
+                if (doc.Data.GetValueOrDefault(f.Name) is string value && value.Length > 0)
+                    await CheckLinkAsync(f.Name, string.IsNullOrEmpty(f.Label) ? f.Name : f.Label, f.LinkTo, value);
+            }
+            else if (f.Type == "Table" && !string.IsNullOrEmpty(f.ChildDocType)
+                     && Meta.DocTypes.TryGetValue(f.ChildDocType, out var child)
+                     && doc.Data.GetValueOrDefault(f.Name) is IEnumerable<Dictionary<string, object?>> rows)
+            {
+                var index = 0;
+                foreach (var row in rows)
+                {
+                    foreach (var cf in child.Def.Fields.Where(cf => cf.Type == "Link" && !string.IsNullOrEmpty(cf.LinkTo) && !cf.IgnoreLinks))
+                        if (row.GetValueOrDefault(cf.Name) is string value && value.Length > 0)
+                            await CheckLinkAsync($"{f.Name}[{index}].{cf.Name}", string.IsNullOrEmpty(cf.Label) ? cf.Name : cf.Label, cf.LinkTo!, value);
+                    index++;
+                }
+            }
+        }
+        return errors;
+
+        async Task CheckLinkAsync(string path, string label, string target, string value)
+        {
+            if (await store.GetAsync(tenantId, target, value, ct) is not null) return;
+            errors.Add(new FieldError(path, await store.GetDeletedAsync(tenantId, target, value, ct) is not null
+                ? $"{label} '{value}' is in the Trash. Restore it first."
+                : $"{label} '{value}' no longer exists."));
+        }
     }
 
     /// <summary>Menjalankan aksi workflow, atau submit/cancel/amend untuk DocType tanpa workflow.</summary>
@@ -1289,7 +1430,8 @@ public sealed class DocumentService(
 
         var baseName = source.AmendedFrom is null ? source.Name : source.Name[..source.Name.LastIndexOf('-')];
         var n = 1;
-        while (await store.GetAsync(user.TenantId, meta.Name, $"{baseName}-{n}", ct) is not null) n++;
+        // Names held by documents in the Trash are still taken (same primary key), so skip them too.
+        while (await NameTakenAsync(user.TenantId, meta.Name, $"{baseName}-{n}", ct)) n++;
         var now = clock.GetUtcNow();
         var doc = new Document
         {
@@ -1422,8 +1564,15 @@ public sealed class DocumentService(
             throw new ValidationFailedException([new FieldError(f.Name, $"{f.Label} may only contain letters, numbers, spaces, dots, underscores, or hyphens (max 64).")]);
         if (await store.GetAsync(user.TenantId, meta.Name, value, ct) is not null)
             throw new ValidationFailedException([new FieldError(f.Name, $"{f.Label} '{value}' is already in use.")]);
+        if (await store.GetDeletedAsync(user.TenantId, meta.Name, value, ct) is not null)
+            throw new ValidationFailedException([new FieldError(f.Name,
+                $"{f.Label} '{value}' belongs to a document in the Trash. Restore it, or delete it permanently from the Trash first.")]);
         return value;
     }
+
+    private async Task<bool> NameTakenAsync(string tenantId, string docType, string name, CancellationToken ct) =>
+        await store.GetAsync(tenantId, docType, name, ct) is not null
+        || await store.GetDeletedAsync(tenantId, docType, name, ct) is not null;
 
     /// <summary>Link ke DocType yang sama (pohon: induk departemen, atasan) tidak boleh menunjuk diri sendiri atau membentuk siklus.</summary>
     private static async Task CheckSelfLinkCyclesAsync(DocumentContext ctx, CancellationToken ct)

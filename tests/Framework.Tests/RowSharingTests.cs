@@ -133,16 +133,24 @@ sealed partial class Tests
         Assert.True(await sharing.UnshareAsync(ana, DT, n1.Name, "eve"), "owner stops sharing with eve");
         Assert.True(audit.Count < (await docs.GetAuditAsync(ana, DT, n1.Name)).Count, "unshares recorded");
 
-        // Cleanup when the document is deleted.
+        // Shares stay intact while in Trash (so Restore preserves them), and are cleaned up on permanent purge.
         var current = await docs.GetAsync(ana, DT, n1.Name);
         await docs.DeleteAsync(ana, DT, n1.Name, current.Version);
+        Assert.True((await Visible(budi)).SequenceEqual([b1.Name]), "trashed document hidden from budi's list");
+        var trashed = (await docs.ListDeletedAsync(ana, DT, n1.Name)).Items.Single();
+        var restored = await docs.RestoreAsync(ana, DT, n1.Name, trashed.Version);
+        Assert.True((await Visible(budi)).Contains(n1.Name), "share preserved after restore from Trash");
+
+        await docs.DeleteAsync(ana, DT, n1.Name, restored.Version);
+        var trashedAgain = (await docs.ListDeletedAsync(ana, DT, n1.Name)).Items.Single();
+        await docs.PurgeAsync(ana, DT, n1.Name, trashedAgain.Version);
         var cleanup = provider.GetServices<IEventHandler>().OfType<DocShareCleanupHandler>().Single();
         await cleanup.HandleAsync(new OutboxMessage
         {
-            TenantId = "acme", Type = Framework.Jobs.EventTypes.DocumentDeleted, IdempotencyKey = Guid.NewGuid().ToString(),
+            TenantId = "acme", Type = Framework.Jobs.EventTypes.DocumentPurged, IdempotencyKey = Guid.NewGuid().ToString(),
             Payload = new() { ["docType"] = DT, ["name"] = n1.Name },
         }, CancellationToken.None);
-        Assert.Equal(0, (await provider.GetRequiredService<IDocShareStore>().ForDocumentAsync("acme", DT, n1.Name)).Count, "shares removed with the document");
+        Assert.Equal(0, (await provider.GetRequiredService<IDocShareStore>().ForDocumentAsync("acme", DT, n1.Name)).Count, "shares removed on permanent purge");
         Assert.True((await Visible(budi)).SequenceEqual([b1.Name]), "budi's list is back to his own");
     }
 

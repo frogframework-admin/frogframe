@@ -409,6 +409,44 @@ public static class DocApi
             return Results.NoContent();
         }));
 
+        api.MapGet("/trash", (HttpContext http, string? doctype, string? search, int? skip, int? take) =>
+            Run(http, string.IsNullOrWhiteSpace(doctype) ? "doc:*:list" : $"doc:{doctype}:list", async (user, sp) =>
+            {
+                if (!string.IsNullOrWhiteSpace(doctype)) RequireApi(sp, doctype, "list");
+                var res = await Docs(sp).ListDeletedAsync(user, doctype, search, skip ?? 0, take ?? 50, http.RequestAborted);
+                return Results.Ok(new
+                {
+                    items = res.Items.Select(d => new
+                    {
+                        name = d.Name,
+                        doctype = d.DocType,
+                        owner = d.Owner,
+                        version = d.Version,
+                        deleted_at = d.DeletedAt,
+                        deleted_by = d.DeletedBy
+                    }),
+                    total = res.Total,
+                    capped = res.TotalCapped
+                });
+            }));
+
+        api.MapPost("/trash/{doctype}/{name}/restore", (HttpContext http, string doctype, string name) =>
+            Run(http, $"doc:{doctype}:delete", async (user, sp) =>
+            {
+                RequireApi(sp, doctype, "delete");
+                var doc = await Docs(sp).RestoreAsync(user, doctype, name, IfMatch(http), http.RequestAborted);
+                http.Response.Headers.ETag = $"\"{doc.Version}\"";
+                return Results.Ok(ToDto(doc));
+            }));
+
+        api.MapDelete("/trash/{doctype}/{name}", (HttpContext http, string doctype, string name) =>
+            Run(http, $"doc:{doctype}:delete", async (user, sp) =>
+            {
+                RequireApi(sp, doctype, "delete");
+                await Docs(sp).PurgeAsync(user, doctype, name, IfMatch(http), http.RequestAborted);
+                return Results.NoContent();
+            }));
+
         api.MapPost("/data/{doctype}/{name}/actions/{action}", (HttpContext http, string doctype, string name, string action, ActionBody? body) => Run(http, $"doc:{doctype}:action", async (user, sp) =>
         {
             RequireApi(sp, doctype, "action");

@@ -73,7 +73,7 @@ public sealed class ReportingSchemaSync(AnalyticsDataSource analytics, IMetadata
     }
 
     private const string TenantFilter =
-        "d.tenant_id = (SELECT s.tenant_id FROM public.frogframe_reporting_sessions s WHERE s.pid = pg_backend_pid())";
+        "d.deleted_at IS NULL AND d.tenant_id = (SELECT s.tenant_id FROM public.frogframe_reporting_sessions s WHERE s.pid = pg_backend_pid())";
 
     public async Task SyncAsync(CancellationToken ct = default)
     {

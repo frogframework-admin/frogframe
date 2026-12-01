@@ -138,15 +138,22 @@ sealed partial class Tests
         await Drain();
         Assert.Equal(before, FollowNotes(SocBudi).Count, "unfollowed: no notification");
 
-        // Delete: remaining followers are told, and tags, bookmarks and follows of the document are removed.
+        // Soft delete (Trash): followers are told it moved to Trash, hidden from bookmarks view, but social data is kept until purge.
         await social.SetFollowAsync(SocBudi, "SocTask", t1.Name, true);
         await docs.DeleteAsync(SocAna, "SocTask", t1.Name, (await docs.GetAsync(SocAna, "SocTask", t1.Name)).Version);
         await Drain();
-        Assert.True(inbox.ForUser("acme", "budi").Any(n => n.Subject == $"Ana deleted Task {t1.Name}" && n.DocName is null), "delete notification without a link");
+        Assert.True(inbox.ForUser("acme", "budi").Any(n => n.Subject == $"Ana moved Task {t1.Name} to the Trash" && n.DocName is null), "trash notification without a link");
+        Assert.Equal(0, (await social.BookmarksAsync(SocBudi)).Count, "trashed bookmark hidden from active list");
         var store = sp.GetRequiredService<IDocSocialStore>();
+        Assert.True((await store.FollowersAsync("acme", "SocTask", t1.Name)).Count > 0, "followers kept while in Trash");
+
+        // Permanent purge: followers are told and social data is removed.
+        var trashed = (await docs.ListDeletedAsync(SocAna, "SocTask", t1.Name)).Items.Single();
+        await docs.PurgeAsync(SocAna, "SocTask", t1.Name, trashed.Version);
+        await Drain();
+        Assert.True(inbox.ForUser("acme", "budi").Any(n => n.Subject == $"Ana permanently deleted Task {t1.Name}" && n.DocName is null), "purge notification without a link");
         Assert.True((await store.TagsAsync("acme", "SocTask", t1.Name)).Count == 0 && (await store.FollowersAsync("acme", "SocTask", t1.Name)).Count == 0
-                    && !await store.IsBookmarkedAsync("acme", "budi", "SocTask", t1.Name), "social data of the deleted document removed");
-        Assert.Equal(0, (await social.BookmarksAsync(SocBudi)).Count, "deleted bookmark gone");
+                    && !await store.IsBookmarkedAsync("acme", "budi", "SocTask", t1.Name), "social data of the purged document removed");
     }
 
     [Test]

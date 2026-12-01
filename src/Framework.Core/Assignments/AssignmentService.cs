@@ -616,10 +616,16 @@ public sealed class AssignmentNotifier(
     }
 }
 
-/// <summary>Automatically cancels open assignments when their parent document is deleted.</summary>
+/// <summary>
+/// Cancels open assignments when their document is moved to the Trash, and reopens exactly those assignments
+/// when the document is restored (they are recognised by <see cref="TrashCloseNote"/>).
+/// </summary>
 public sealed class AssignmentDocumentCleanupHandler(IAssignmentStore assignments, TimeProvider clock) : IEventHandler
 {
-    public bool CanHandle(string eventType) => eventType == EventTypes.DocumentDeleted;
+    /// <summary>Close note that marks assignments cancelled because their document went to the Trash.</summary>
+    public const string TrashCloseNote = "Document moved to Trash";
+
+    public bool CanHandle(string eventType) => eventType is EventTypes.DocumentDeleted or EventTypes.DocumentRestored;
 
     public async Task HandleAsync(OutboxMessage message, CancellationToken ct)
     {
@@ -627,6 +633,19 @@ public sealed class AssignmentDocumentCleanupHandler(IAssignmentStore assignment
         var docName = message.Payload.GetValueOrDefault("name");
         var actor = message.Payload.GetValueOrDefault("actor") ?? "system";
         if (string.IsNullOrWhiteSpace(docType) || string.IsNullOrWhiteSpace(docName)) return;
+
+        if (message.Type == EventTypes.DocumentRestored)
+        {
+            var cancelled = await assignments.QueryAsync(new AssignmentQuery(
+                message.TenantId,
+                Statuses: [AssignmentStatus.Cancelled],
+                DocType: docType,
+                DocName: docName,
+                Take: AssignmentLimits.MaxQueryTake), ct);
+            foreach (var a in cancelled.Where(a => a.CloseNote == TrashCloseNote))
+                await assignments.UpdateAsync(a with { Status = AssignmentStatus.Open, ClosedAt = null, ClosedBy = null, CloseNote = null }, a.Version, ct);
+            return;
+        }
 
         var open = await assignments.QueryAsync(new AssignmentQuery(
             message.TenantId,
@@ -643,7 +662,7 @@ public sealed class AssignmentDocumentCleanupHandler(IAssignmentStore assignment
                 Status = AssignmentStatus.Cancelled,
                 ClosedAt = now,
                 ClosedBy = actor,
-                CloseNote = "Document deleted"
+                CloseNote = TrashCloseNote
             }, a.Version, ct);
         }
     }

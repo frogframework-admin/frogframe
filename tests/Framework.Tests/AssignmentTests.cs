@@ -223,10 +223,17 @@ sealed partial class Tests
         var stored = await assignStore.QueryAsync(new AssignmentQuery("acme", DocType: PR, DocName: pr.Name));
         Assert.Equal(1, stored.Count, "assignment record remains in store for history");
         Assert.Equal(AssignmentStatus.Cancelled, stored[0].Status, "assignment automatically cancelled on document delete");
-        Assert.Equal("Document deleted", stored[0].CloseNote, "close note indicates document deletion");
+        Assert.Equal(AssignmentDocumentCleanupHandler.TrashCloseNote, stored[0].CloseNote, "close note indicates document moved to Trash");
 
         var after = await assignSvc.CountMyTasksAsync(budi);
         Assert.Equal(0, after.Open, "My Tasks count is 0 after document deletion");
+
+        var trashed = (await Docs.ListDeletedAsync(andi, PR, pr.Name)).Items.Single();
+        await Docs.RestoreAsync(andi, PR, pr.Name, trashed.Version);
+        while ((await processor.ProcessDueAsync()).Processed > 0) { }
+
+        var afterRestore = await assignSvc.CountMyTasksAsync(budi);
+        Assert.Equal(1, afterRestore.Open, "My Tasks count returns to 1 after restoring document from Trash");
     }
 
     [Test]
