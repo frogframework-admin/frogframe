@@ -30,6 +30,8 @@
       href: guides/release.md
     - name: Visual Workflow Editor
       href: guides/visual-workflow-editor.md
+    - name: Process Modeling (BPMN)
+      href: guides/process-modeling.md
     - name: DocType & Workflow Catalog
       href: guides/doctype-and-workflow-catalog.md
     - name: DocType Data Entry Sequence

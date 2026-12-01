@@ -1,0 +1,68 @@
+@using Framework.Persistence
+@inject DocumentService Docs
+@inject CurrentUser Current
+
+@* Form panel of ProcessDictionaryEntry: the process models that use this entry (lanes or steps). *@
+<section class="review-panel pm-panel" aria-label="Where used">
+    <header class="review-head">
+        <div class="review-title">
+            <LucideIcon Name="workflow" Size="18" />
+            <h2>Used in process models</h2>
+            @if (rows is not null) { <BbBadge Variant="BadgeVariant.Secondary">@(capped ? $"{rows.Count}+" : rows.Count.ToString())</BbBadge> }
+        </div>
+    </header>
+    @if (error is not null)
+    {
+        <p class="muted small" style="margin:0">@error</p>
+    }
+    else if (rows is null)
+    {
+        <BbSkeleton Height="2rem" />
+    }
+    else if (rows.Count == 0)
+    {
+        <p class="muted small" style="margin:0">No process model uses this entry yet. In the process designer, pick it on a lane or a step.</p>
+    }
+    else
+    {
+        <ul class="pm-usage">
+            @foreach (var r in rows)
+            {
+                <li>
+                    <a href="@($"/app/ProcessModel/{Uri.EscapeDataString(r.Name)}")">@r.Name</a>
+                    <span>@r.Title</span>
+                    @if (r.State is not null) { <BbBadge Variant="BadgeVariant.Outline">@r.State</BbBadge> }
+                </li>
+            }
+        </ul>
+        @if (capped) { <p class="muted small" style="margin:.4rem 0 0">Showing the first @PageSize. Filter the process model list for more.</p> }
+    }
+</section>
+
+@code {
+    [Parameter] public Document Doc { get; set; } = default!;
+    [Parameter] public CompiledDocType Meta { get; set; } = default!;
+
+    private const int PageSize = 50;
+    private sealed record Row(string Name, string? Title, string? State);
+    private List<Row>? rows;
+    private bool capped;
+    private string? error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Current.User is not { } u) return;
+        try
+        {
+            var res = await Docs.ListAsync(u, "ProcessModel", new ListRequest(
+                Filters: [new FilterClause("dictionary_refs", "like", ProcessGraph.ReferenceToken(Doc.Name))],
+                SortField: "process_code", SortDirection: "asc", PageSize: PageSize), allowAllReadableFields: true);
+            rows = res.Items.Select(i => new Row(
+                i.GetValueOrDefault(StandardFields.Name) as string ?? "",
+                i.GetValueOrDefault("process_name") as string,
+                i.GetValueOrDefault(StandardFields.WorkflowState) as string)).ToList();
+            capped = res.Total > rows.Count;
+        }
+        catch (PermissionDeniedException) { error = "You cannot read process models."; }
+    }
+}

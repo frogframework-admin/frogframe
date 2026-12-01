@@ -64,6 +64,10 @@ public static class ErpRoles
     public const string ItConfigurationManager = "IT-Configuration-Manager";
     public const string ItKnowledgeManager = "IT-Knowledge-Manager";
 
+    // Business process management (process models)
+    public const string BpmProcessModeler = "BPM-Process-Modeler";
+    public const string BpmProcessOwner = "BPM-Process-Owner";
+
     // Former broad roles, now groups.
     public const string HrGroup = "HR";
     public const string PayrollGroup = "Payroll";
@@ -112,6 +116,8 @@ public static class ErpRoles
         (ItAssetManager, "IT assets: hardware assets, product models, software licenses and installations, IT contracts."),
         (ItConfigurationManager, "CMDB: configuration items, CI relationships and business services."),
         (ItKnowledgeManager, "Knowledge: knowledge bases; reviews, publishes and retires knowledge articles."),
+        (BpmProcessModeler, "Process models: draws and edits process diagrams in the process designer and submits them for review."),
+        (BpmProcessOwner, "Process models: reviews, publishes, retires and revises process models (BPMN)."),
     ];
 
     /// <summary>Former broad roles and the granular roles they now stand for.</summary>

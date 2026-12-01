@@ -1,0 +1,131 @@
+@page "/processes"
+@using Apps.Erp.Processes
+@using BlazorBlueprint.Primitives
+@inject ProcessHubService Hub
+@inject CurrentUser Current
+
+<PageTitle>Process Hub · FrogFrame</PageTitle>
+
+<header class="page-head">
+    <div>
+        <h1>Process Hub</h1>
+        <p>How we work: the published processes of the company, who does what, with which system. Search finds a process by its name, a step, a role or a system.</p>
+    </div>
+    <div class="row">
+        <BbButton Variant="ButtonVariant.Outline" OnClick="@(() => Nav.NavigateTo("/processes/glossary"))"><LucideIcon Name="library" Size="16" /> Glossary</BbButton>
+    </div>
+</header>
+
+<div class="hub-filters">
+    <BbInput Value="@search" ValueChanged="OnSearch" UpdateTiming="UpdateTiming.Debounced" DebounceInterval="300"
+             Placeholder="Search processes, steps, roles, systems…" AriaLabel="Search processes" />
+    <BbSelect TValue="string" Value="@category" ValueChanged="v => { category = v ?? string.Empty; }" Options="CategoryOptions" AriaLabel="Category" />
+    <BbSelect TValue="string" Value="@level" ValueChanged="v => { level = v ?? string.Empty; }" Options="LevelOptions" AriaLabel="Level" />
+    @if (MyEmployee is not null)
+    {
+        <div class="label-row"><BbCheckbox Id="hub-mine" Checked="onlyMine" CheckedChanged="v => onlyMine = v" /><BbLabel For="hub-mine">Only processes I own</BbLabel></div>
+    }
+</div>
+
+@if (error is not null)
+{
+    <BbAlert Variant="AlertVariant.Danger"><BbAlertDescription>@error</BbAlertDescription></BbAlert>
+}
+else if (all is null)
+{
+    <div class="stack"><BbSkeleton Height="3rem" /><BbSkeleton Height="12rem" /></div>
+}
+else if (Shown.Count == 0)
+{
+    <BbEmpty Title="@(all.Count == 0 && string.IsNullOrWhiteSpace(search) ? "No published processes yet" : "No process matches")"
+             Description="@(all.Count == 0 && string.IsNullOrWhiteSpace(search) ? "Process owners publish process models; they appear here for everyone." : "Try another word, or clear the filters.")">
+        <Icon><LucideIcon Name="workflow" Size="28" /></Icon>
+    </BbEmpty>
+}
+else
+{
+    <p class="muted small">@Shown.Count process(es)@(Filtering ? "" : ", by hierarchy")</p>
+    @if (Filtering)
+    {
+        <div class="hub-grid">
+            @foreach (var p in Shown) { @Card(p) }
+        </div>
+    }
+    else
+    {
+        <ul class="hub-tree">
+            @foreach (var n in ProcessHubService.BuildTree(Shown)) { @TreeNode(n) }
+        </ul>
+    }
+}
+
+@code {
+    [Inject] private NavigationManager Nav { get; set; } = default!;
+
+    private IReadOnlyList<HubProcess>? all;
+    private string search = "", category = "", level = "";
+    private bool onlyMine;
+    private string? error;
+
+    private string? MyEmployee => Current.User?.Attributes.GetValueOrDefault("employee");
+    private bool Filtering => !string.IsNullOrWhiteSpace(search) || category.Length > 0 || level.Length > 0 || onlyMine;
+
+    private IReadOnlyList<HubProcess> Shown => (all ?? [])
+        .Where(p => category.Length == 0 || p.Category == category)
+        .Where(p => level.Length == 0 || p.Level == level)
+        .Where(p => !onlyMine || (MyEmployee is { } me && p.Owner == me))
+        .ToList();
+
+    private static readonly SelectOption<string>[] CategoryOptions =
+        [new("", "All categories"), new("Core", "Core"), new("Management", "Management"), new("Support", "Support")];
+    private static readonly SelectOption<string>[] LevelOptions =
+        [new("", "All levels"), new("L1 Value chain", "L1 Value chain"), new("L2 Process group", "L2 Process group"), new("L3 Process", "L3 Process"), new("L4 Activity", "L4 Activity")];
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task OnSearch(string? value)
+    {
+        search = value ?? "";
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        if (Current.User is not { } user) return;
+        try { all = await Hub.ListPublishedAsync(user, search); error = null; }
+        catch (PermissionDeniedException) { error = "You do not have access to process models. Ask your administrator."; }
+    }
+
+    private RenderFragment Card(HubProcess p) => __builder =>
+    {
+        <a class="hub-card" href="@p.Url">
+            <div class="hub-card-head">
+                <span class="hub-code">@p.Code</span>
+                @if (p.Level is { } l) { <BbBadge Variant="BadgeVariant.Outline">@l.Split(' ')[0]</BbBadge> }
+                @if (p.Category is { } c) { <BbBadge Variant="BadgeVariant.Secondary">@c</BbBadge> }
+            </div>
+            <strong>@p.Title</strong>
+            @if (!string.IsNullOrWhiteSpace(p.Description)) { <p>@Clip(p.Description!, 160)</p> }
+            <span class="muted small">@(p.OwnerName is { } o ? $"Owner: {o} · " : "")rev @p.Revision</span>
+        </a>
+    };
+
+    private RenderFragment TreeNode(HubNode n) => __builder =>
+    {
+        <li>
+            <a href="@n.Process.Url">
+                <span class="hub-code">@n.Process.Code</span>
+                <span>@n.Process.Title</span>
+                @if (n.Process.Level is { } l) { <BbBadge Variant="BadgeVariant.Outline">@l.Split(' ')[0]</BbBadge> }
+            </a>
+            @if (n.Children.Count > 0)
+            {
+                <ul>
+                    @foreach (var c in n.Children) { @TreeNode(c) }
+                </ul>
+            }
+        </li>
+    };
+
+    private static string Clip(string s, int max) => s.Length <= max ? s : s[..(max - 1)] + "…";
+}

@@ -30,6 +30,7 @@ public static class NavigationMenuDefaults
     public static string GroupCorePartiesId(string tenantId) => $"grp_{tenantId}_core_parties";
     public static string GroupCoreItemsId(string tenantId) => $"grp_{tenantId}_core_items";
     public static string GroupCoreSettingsId(string tenantId) => $"grp_{tenantId}_core_settings";
+    public static string GroupCoreProcessesId(string tenantId) => $"grp_{tenantId}_core_processes";
 
     public static string GroupHrEmployeesId(string tenantId) => $"grp_{tenantId}_hr_employees";
     public static string GroupHrOrgJobDesignId(string tenantId) => $"grp_{tenantId}_hr_org_job_design";
@@ -244,6 +245,7 @@ public static class NavigationMenuDefaults
         new() { Id = GroupCorePartiesId(tenantId), TenantId = tenantId, ModuleId = ModuleCoreId(tenantId), Name = "Company & Parties", Icon = "building", SortOrder = 10, IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
         new() { Id = GroupCoreItemsId(tenantId), TenantId = tenantId, ModuleId = ModuleCoreId(tenantId), Name = "Product Catalog", Icon = "tag", SortOrder = 20, IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
         new() { Id = GroupCoreSettingsId(tenantId), TenantId = tenantId, ModuleId = ModuleCoreId(tenantId), Name = "Settings & Regional", Icon = "sliders-horizontal", SortOrder = 30, IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+        new() { Id = GroupCoreProcessesId(tenantId), TenantId = tenantId, ModuleId = ModuleCoreId(tenantId), Name = "Business Processes", Icon = "workflow", SortOrder = 40, IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
 
         // HR
         new() { Id = GroupHrOrgJobDesignId(tenantId), TenantId = tenantId, ModuleId = ModuleHrId(tenantId), Name = "Organization and Job Design", Icon = "folder-tree", SortOrder = 10, IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
@@ -327,6 +329,11 @@ public static class NavigationMenuDefaults
             new() { Id = $"menu_{tenantId}_exchange_rate", TenantId = tenantId, Title = "Exchange Rate", Href = "app/CurrencyExchangeRate", Icon = "arrow-left-right", GroupId = GroupCoreSettingsId(tenantId), GroupName = "Settings & Regional", SortOrder = 20, AllowedRoles = ["Finance", "Employee", "System Manager"], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
             new() { Id = $"menu_{tenantId}_payment_term", TenantId = tenantId, Title = "Payment Terms", Href = "app/PaymentTerm", Icon = "calendar", GroupId = GroupCoreSettingsId(tenantId), GroupName = "Settings & Regional", SortOrder = 30, AllowedRoles = ["Sales", "Purchasing", "Finance", "System Manager"], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
             new() { Id = $"menu_{tenantId}_global_defaults", TenantId = tenantId, Title = "General Settings", Href = "app/GlobalDefaults", Icon = "settings", GroupId = GroupCoreSettingsId(tenantId), GroupName = "Settings & Regional", SortOrder = 50, AllowedRoles = ["System Manager", "Finance"], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_process_hub", TenantId = tenantId, Title = "Process Hub", Href = "processes", Icon = "book-open", GroupId = GroupCoreProcessesId(tenantId), GroupName = "Business Processes", SortOrder = 5, AllowedRoles = ["Employee", "BPM-Process-Modeler", "BPM-Process-Owner", "System Manager"], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_process_model", TenantId = tenantId, Title = "Process Models", Href = "app/ProcessModel", Icon = "workflow", GroupId = GroupCoreProcessesId(tenantId), GroupName = "Business Processes", SortOrder = 10, AllowedRoles = ["BPM-Process-Modeler", "BPM-Process-Owner", "System Manager"], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_process_dictionary", TenantId = tenantId, Title = "Process Dictionary", Href = "app/ProcessDictionaryEntry", Icon = "library", GroupId = GroupCoreProcessesId(tenantId), GroupName = "Business Processes", SortOrder = 20, AllowedRoles = ["BPM-Process-Modeler", "BPM-Process-Owner", "System Manager"], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_process_mining", TenantId = tenantId, Title = "Process Mining", Href = "process-mining", Icon = "chart-column", GroupId = GroupCoreProcessesId(tenantId), GroupName = "Business Processes", SortOrder = 30, AllowedRoles = ["BPM-Process-Modeler", "BPM-Process-Owner", "System Manager"], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_process_modeling_settings", TenantId = tenantId, Title = "Modeling Conventions", Href = "app/ProcessModelingSettings", Icon = "settings", GroupId = GroupCoreProcessesId(tenantId), GroupName = "Business Processes", SortOrder = 90, AllowedRoles = ["BPM-Process-Owner", "System Manager"], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
 
             // ==================== HUMAN RESOURCES ====================
             // Personnel Management

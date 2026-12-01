@@ -1,0 +1,73 @@
+{
+  "name": "ProcessModelReview",
+  "docType": "ProcessModel",
+  "version": 1,
+  "initialState": "Draft",
+  "states": [
+    {
+      "name": "Draft",
+      "docStatus": 0,
+      "tone": "neutral"
+    },
+    {
+      "name": "In Review",
+      "docStatus": 0,
+      "tone": "pending"
+    },
+    {
+      "name": "Published",
+      "docStatus": 1,
+      "tone": "positive"
+    },
+    {
+      "name": "Retired",
+      "docStatus": 2,
+      "tone": "negative"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "Draft",
+      "to": "In Review",
+      "action": "Submit for review",
+      "allowedRoles": [
+        "BPM-Process-Modeler",
+        "BPM-Process-Owner"
+      ]
+    },
+    {
+      "from": "Draft",
+      "to": "Published",
+      "action": "Publish",
+      "allowedRoles": [
+        "BPM-Process-Owner"
+      ]
+    },
+    {
+      "from": "In Review",
+      "to": "Draft",
+      "action": "Return to modeler",
+      "allowedRoles": [
+        "BPM-Process-Owner"
+      ],
+      "requireComment": true
+    },
+    {
+      "from": "In Review",
+      "to": "Published",
+      "action": "Publish",
+      "allowedRoles": [
+        "BPM-Process-Owner"
+      ]
+    },
+    {
+      "from": "Published",
+      "to": "Retired",
+      "action": "Retire",
+      "allowedRoles": [
+        "BPM-Process-Owner"
+      ],
+      "requireComment": true
+    }
+  ]
+}

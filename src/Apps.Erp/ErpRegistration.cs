@@ -74,6 +74,8 @@ public static class ErpRegistration
         services.TryAddSingleton<Home.CheckInDueService>();
         services.AddHomePanel<Components.Home.TeamPanel>("erp-team", Framework.Web.Home.HomeSlot.Main, 10,
             u => IsEmployee(u) || Home.TeamHomeService.IsHr(u));
+        services.AddHomePanel<Components.Home.WhoIsAwayPanel>("erp-who-is-away", Framework.Web.Home.HomeSlot.Side, 60,
+            u => IsEmployee(u) || Home.TeamHomeService.IsHr(u));
 
         // Order: self-service first (most users), then the transactions of each department.
         services.AddHomeQuickAction("LeaveApplication", "Apply for leave", "calendar-off", 10);
@@ -206,6 +208,11 @@ public static class ErpRegistration
         services.AddFormPanel<Components.Review.FaceRegistrationReview>("FaceRegistration");
         services.AddFormPanel<Components.Review.AttendanceCorrectionReview>("AttendanceCorrection");
         services.AddFormPanel<Components.Review.BiodataChangeReview>("BiodataChangeRequest");
+        services.AddFormPanel<Components.Process.ProcessModelPanel>("ProcessModel", order: 50);
+        services.TryAddScoped<Components.Process.ProcessModelExport>();
+        services.AddFormPanel<Components.Process.ProcessDictionaryUsagePanel>("ProcessDictionaryEntry", order: 50);
+        services.TryAddScoped<Processes.ProcessHubService>();
+        services.TryAddScoped<Processes.ProcessMiningService>();
         services.AddDocHook<LeaveApplication, EssApprovalNotifier>();
         services.AddDocHook<OvertimeRequest, EssApprovalNotifier>();
         services.AddDocHook<AttendanceCorrection, EssApprovalNotifier>();
@@ -244,6 +251,9 @@ public static class ErpRegistration
         services.AddDocHook<SuccessionPlan, SuccessionPlanHook>();
         services.AddDocHook<DevelopmentPlan, DevelopmentPlanHook>();
         services.AddDocHook<OkrObjective, OkrObjectiveHook>();
+        services.TryAddSingleton<ProcessConventionsService>();
+        services.AddDocHook<ProcessModel, ProcessModelHook>();
+        services.AddDocHook<ProcessDictionaryEntry, ProcessDictionaryEntryHook>();
         services.AddDocHook<OneOnOne, OneOnOneHook>();
         services.AddDocHook<CompensationCycle, CompensationCycleHook>();
         services.AddDocHook<CompensationWorksheet, CompensationWorksheetHook>();

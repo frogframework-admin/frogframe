@@ -262,6 +262,14 @@ async Task InitializeDatabaseAndSeedAsync(CancellationToken ct)
             {
                 app.Logger.LogWarning(ex, "Failed to seed WSM/OM sample data for tenant {Tenant}", t);
             }
+            try
+            {
+                await Apps.Erp.Hooks.ProcessDemoSeeder.EnsureSampleDataAsync(app.Services, t, ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                app.Logger.LogWarning(ex, "Failed to seed sample business process models for tenant {Tenant}", t);
+            }
         }
     }
 }

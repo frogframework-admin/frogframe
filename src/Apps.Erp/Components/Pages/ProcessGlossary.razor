@@ -1,0 +1,85 @@
+@page "/processes/glossary"
+@using Apps.Erp.Processes
+@using BlazorBlueprint.Primitives
+@inject ProcessHubService Hub
+@inject CurrentUser Current
+
+<PageTitle>Process glossary · Process Hub</PageTitle>
+
+<nav class="hub-crumbs" aria-label="Breadcrumb"><a href="/processes">Process Hub</a><span>›</span><span>Glossary</span></nav>
+<header class="page-head">
+    <div>
+        <h1>Process glossary</h1>
+        <p>The shared names of our processes: roles, organization units, IT systems, business objects, risks and controls, and the published processes that use them.</p>
+    </div>
+</header>
+
+<div class="hub-filters">
+    <BbInput Value="@search" ValueChanged="v => search = v ?? string.Empty" UpdateTiming="UpdateTiming.Debounced" DebounceInterval="200"
+             Placeholder="Search the glossary…" AriaLabel="Search the glossary" />
+    <BbSelect TValue="string" Value="@type" ValueChanged="v => type = v ?? string.Empty" Options="TypeOptions" AriaLabel="Type" />
+</div>
+
+@if (error is not null)
+{
+    <BbAlert Variant="AlertVariant.Danger"><BbAlertDescription>@error</BbAlertDescription></BbAlert>
+}
+else if (entries is null)
+{
+    <div class="stack"><BbSkeleton Height="3rem" /><BbSkeleton Height="12rem" /></div>
+}
+else if (!Shown.Any())
+{
+    <BbEmpty Title="No terms" Description="@(entries.Count == 0 ? "The process dictionary is empty." : "No term matches.")">
+        <Icon><LucideIcon Name="library" Size="28" /></Icon>
+    </BbEmpty>
+}
+else
+{
+    @foreach (var group in Shown.GroupBy(e => e.Entry.Type).OrderBy(g => ProcessDictionaryTypes.All.ToList().IndexOf(g.Key)))
+    {
+        <section class="hub-section">
+            <h2>@group.Key</h2>
+            <dl class="hub-glossary">
+                @foreach (var e in group)
+                {
+                    <dt id="@e.Entry.Name">@e.Entry.Title</dt>
+                    <dd>
+                        @if (!string.IsNullOrWhiteSpace(e.Description)) { <p>@e.Description</p> }
+                        @if (e.UsedIn.Count > 0)
+                        {
+                            <span class="muted small">Used in:</span>
+                            @foreach (var p in e.UsedIn) { <a class="hub-term" href="@p.Url">@p.Code @p.Title</a> }
+                        }
+                        else
+                        {
+                            <span class="muted small">Not used in a published process yet.</span>
+                        }
+                    </dd>
+                }
+            </dl>
+        </section>
+    }
+}
+
+@code {
+    private IReadOnlyList<(ProcessDictionaryItem Entry, string? Description, IReadOnlyList<HubProcess> UsedIn)>? entries;
+    private string search = "", type = "";
+    private string? error;
+
+    private IEnumerable<(ProcessDictionaryItem Entry, string? Description, IReadOnlyList<HubProcess> UsedIn)> Shown => (entries ?? [])
+        .Where(e => type.Length == 0 || e.Entry.Type == type)
+        .Where(e => search.Length == 0
+            || e.Entry.Title.Contains(search, StringComparison.OrdinalIgnoreCase)
+            || (e.Description?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false));
+
+    private static IEnumerable<SelectOption<string>> TypeOptions =>
+        new[] { new SelectOption<string>("", "All types") }.Concat(ProcessDictionaryTypes.All.Select(t => new SelectOption<string>(t, t)));
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Current.User is not { } user) return;
+        try { entries = await Hub.GlossaryAsync(user); }
+        catch (PermissionDeniedException) { error = "You do not have access to the process dictionary."; }
+    }
+}

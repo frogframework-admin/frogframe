@@ -127,7 +127,7 @@ public interface INotificationStore
 /// Satu lock global mensimulasikan transaksi serializable. Ganti dengan implementasi EF Core/Dapper untuk produksi.
 /// </summary>
 public sealed class InMemoryDocumentStore(IEnumerable<IInMemoryUnitOfWorkExtensionHandler>? extensionHandlers = null)
-    : IDocumentStore, IOutboxStore, IDatabaseHealthCheck
+    : IDocumentStore, IOutboxStore, IDatabaseHealthCheck, Framework.Mining.IAuditLogReader
 {
     private readonly IReadOnlyList<IInMemoryUnitOfWorkExtensionHandler> _extensionHandlers = extensionHandlers?.ToList() ?? [];
     public string ProviderName => "in-memory";
@@ -290,6 +290,16 @@ public sealed class InMemoryDocumentStore(IEnumerable<IInMemoryUnitOfWorkExtensi
             return Task.FromResult<IReadOnlyList<AuditEntry>>(_audit
                 .Where(a => a.TenantId == tenantId && a.DocType == docType && a.DocName == name)
                 .OrderByDescending(a => a.Id).ToList());
+    }
+
+    public Task<IReadOnlyList<AuditEntry>> ReadAuditAsync(string tenantId, string docType, IReadOnlyCollection<string> names,
+        DateTimeOffset? from, int limit, CancellationToken ct = default)
+    {
+        var wanted = names as IReadOnlySet<string> ?? names.ToHashSet(StringComparer.Ordinal);
+        lock (_gate)
+            return Task.FromResult<IReadOnlyList<AuditEntry>>(_audit
+                .Where(a => a.TenantId == tenantId && a.DocType == docType && wanted.Contains(a.DocName) && (from is null || a.At >= from))
+                .OrderBy(a => a.At).ThenBy(a => a.Id).Take(Math.Max(0, limit)).ToList());
     }
 
     public Task<DocumentLinkReference?> FindFirstLinkAsync(

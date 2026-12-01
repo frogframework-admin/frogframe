@@ -1,0 +1,109 @@
+{
+  "name": "ProcessModelingSettings",
+  "version": 1,
+  "title": "Process Modeling Settings",
+  "module": "CORE",
+  "isSingle": true,
+  "description": "Modeling conventions for all process models of the company. Rules switched on here are checked in the designer and before review and publishing.",
+  "naming": {
+    "pattern": "{doctype}-{#####}"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": false,
+    "allowCancel": false,
+    "allowAmend": false,
+    "allowDelete": false
+  },
+  "fields": [
+    {
+      "name": "require_task_type",
+      "type": "Check",
+      "label": "Every task has a task type",
+      "description": "User, system or manual.",
+      "section": "Modeling conventions",
+      "tab": "Conventions"
+    },
+    {
+      "name": "require_task_system",
+      "type": "Check",
+      "label": "Every user or system task names its IT system",
+      "description": "Free text or an IT system from the process dictionary. Manual tasks are exempt.",
+      "section": "Modeling conventions",
+      "tab": "Conventions"
+    },
+    {
+      "name": "require_task_documentation",
+      "type": "Check",
+      "label": "Every task and sub-process is documented",
+      "section": "Modeling conventions",
+      "tab": "Conventions"
+    },
+    {
+      "name": "require_lane_from_dictionary",
+      "type": "Check",
+      "label": "Every lane is a role or organization unit from the dictionary",
+      "section": "Modeling conventions",
+      "tab": "Conventions"
+    },
+    {
+      "name": "require_decision_labels",
+      "type": "Check",
+      "label": "Every branch out of an XOR decision is labeled",
+      "description": "Turns the warning into an error.",
+      "section": "Modeling conventions",
+      "tab": "Conventions"
+    },
+    {
+      "name": "require_event_names",
+      "type": "Check",
+      "label": "Start and end events are named",
+      "description": "The trigger and the outcome.",
+      "section": "Modeling conventions",
+      "tab": "Conventions"
+    },
+    {
+      "name": "max_steps",
+      "type": "Int",
+      "label": "Maximum steps per model",
+      "default": 0,
+      "min": 0,
+      "max": 500,
+      "description": "0 = no limit. Larger models get a warning to split them into sub-processes.",
+      "section": "Model size",
+      "tab": "Conventions"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "BPM-Process-Owner",
+      "actions": [
+        "read",
+        "write"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "BPM-Process-Modeler",
+      "actions": [
+        "read"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Employee",
+      "actions": [
+        "read"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "write"
+      ],
+      "scope": "all"
+    }
+  ]
+}

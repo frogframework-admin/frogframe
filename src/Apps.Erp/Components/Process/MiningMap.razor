@@ -1,0 +1,111 @@
+@using Framework.Mining
+@* Process map discovered from the event log (directly-follows graph): one box per activity with its number of
+   cases, one arrow per "A was directly followed by B" with how often or how long it took. Thicker = more often;
+   with ShowTime the arrows are coloured by median waiting time (darker = slower). With Allowed, arrows the process
+   model does not allow are dashed red. *@
+
+<div class="wf-diagram pm-diagram mine-map" role="img" aria-label="@($"Process map: {Result.Activities.Count} activities, {Result.Transitions.Count} paths")">
+    <svg viewBox="0 0 @F(width) @F(height)" width="100%" style="max-width:@(F(width))px" preserveAspectRatio="xMinYMin meet" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+            <marker id="mine-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" class="wf-arrowhead" />
+            </marker>
+            <marker id="mine-arrow-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" class="mine-arrowhead-bad" />
+            </marker>
+        </defs>
+        @foreach (var e in edges)
+        {
+            <g class="mine-edge @(e.Deviation ? "is-deviation" : "")">
+                <title>@e.Title</title>
+                <path d="@e.Path" style="stroke-width:@F(e.Width);@(e.Color is null ? "" : $"stroke:{e.Color}")"
+                      marker-end="@(e.Deviation ? "url(#mine-arrow-bad)" : "url(#mine-arrow)")" />
+                <rect x="@F(e.LabelX - e.LabelW / 2)" y="@F(e.LabelY - 9)" width="@F(e.LabelW)" height="18" rx="4" class="wf-label-bg" />
+                <text x="@F(e.LabelX)" y="@F(e.LabelY + 4)" text-anchor="middle" class="wf-label">@e.Label</text>
+            </g>
+        }
+        @foreach (var n in nodes)
+        {
+            <g class="mine-node @(n.IsStart ? "is-start" : "") @(n.IsEnd ? "is-end" : "") @(Unmodeled.Contains(n.Name) ? "is-unmodeled" : "")">
+                <title>@($"{n.Name}: {n.Events} event(s) in {n.Cases} case(s)")</title>
+                <rect x="@F(n.X)" y="@F(n.Y)" width="@NodeW" height="@NodeH" rx="8" />
+                <text x="@F(n.X + NodeW / 2.0)" y="@F(n.Y + 19)" text-anchor="middle" class="wf-node-name">@Trim(n.Name, 20)</text>
+                <text x="@F(n.X + NodeW / 2.0)" y="@F(n.Y + 34)" text-anchor="middle" class="wf-node-meta">@n.Cases case(s)@(n.Events > n.Cases ? $" · {n.Events}×" : "")</text>
+            </g>
+        }
+    </svg>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public MiningResult Result { get; set; } = default!;
+    /// <summary>Label arrows with the median waiting time instead of the number of times.</summary>
+    [Parameter] public bool ShowTime { get; set; }
+    /// <summary>Directly-follows pairs the process model allows (conformance); others are marked.</summary>
+    [Parameter] public IReadOnlySet<(string From, string To)>? Allowed { get; set; }
+    /// <summary>Activities the model does not know (shown dashed).</summary>
+    [Parameter] public IReadOnlySet<string> Unmodeled { get; set; } = new HashSet<string>();
+
+    public const int NodeW = 150, NodeH = 44;
+    private const int ColGap = 110, RowGap = 46, Pad = 24;
+    private sealed record Node(string Name, int Events, int Cases, bool IsStart, bool IsEnd, double X, double Y);
+    private sealed record Edge(string Path, double Width, string? Color, bool Deviation, string Label, double LabelX, double LabelY, double LabelW, string Title);
+    private List<Node> nodes = [];
+    private List<Edge> edges = [];
+    private double width = 400, height = 160;
+
+    protected override void OnParametersSet()
+    {
+        var layout = ProcessMining.MapLayout(Result);
+        var loops = Result.Transitions.Any(t => t.From == t.To) ? 30 : 0;
+        nodes = Result.Activities.Where(a => layout.ContainsKey(a.Name)).Select(a =>
+        {
+            var (col, row) = layout[a.Name];
+            return new Node(a.Name, a.Events, a.Cases, a.IsStart, a.IsEnd, Pad + col * (NodeW + ColGap), Pad + loops + row * (NodeH + RowGap));
+        }).ToList();
+        var byName = nodes.ToDictionary(n => n.Name, StringComparer.Ordinal);
+        width = nodes.Count == 0 ? 400 : nodes.Max(n => n.X) + NodeW + Pad;
+        height = nodes.Count == 0 ? 160 : nodes.Max(n => n.Y) + NodeH + Pad + 70;
+
+        var maxCount = Math.Max(1, Result.Transitions.Select(t => t.Count).DefaultIfEmpty(1).Max());
+        var maxWait = Math.Max(1e-9, Result.Transitions.Select(t => t.Wait.Median).DefaultIfEmpty(0).Max());
+        var back = 0;
+        edges = [];
+        foreach (var t in Result.Transitions)
+        {
+            if (!byName.TryGetValue(t.From, out var a) || !byName.TryGetValue(t.To, out var b)) continue;
+            string path; double lx, ly;
+            if (a.Name == b.Name)
+            {
+                double x = a.X + NodeW / 2.0, y = a.Y;
+                path = $"M {F(x - 14)} {F(y)} C {F(x - 24)} {F(y - 34)}, {F(x + 24)} {F(y - 34)}, {F(x + 14)} {F(y)}";
+                lx = x; ly = y - 30;
+            }
+            else if (b.X > a.X)
+            {
+                double x1 = a.X + NodeW, y1 = a.Y + NodeH / 2.0, x2 = b.X, y2 = b.Y + NodeH / 2.0, dx = (x2 - x1) / 2;
+                path = $"M {F(x1)} {F(y1)} C {F(x1 + dx)} {F(y1)}, {F(x2 - dx)} {F(y2)}, {F(x2 - 2)} {F(y2)}";
+                lx = (x1 + x2) / 2; ly = (y1 + y2) / 2 - 2;
+            }
+            else
+            {
+                // Back or same-column flow: curve under the nodes, deeper for each one so they do not overlap.
+                back++;
+                double x1 = a.X + NodeW / 2.0 + 14, y1 = a.Y + NodeH, x2 = b.X + NodeW / 2.0 - 14, y2 = b.Y + NodeH;
+                var depth = 34 + back * 12;
+                path = $"M {F(x1)} {F(y1)} C {F(x1)} {F(y1 + depth)}, {F(x2)} {F(y2 + depth)}, {F(x2)} {F(y2 + 2)}";
+                lx = (x1 + x2) / 2; ly = Math.Max(y1, y2) + depth * 0.75;
+                height = Math.Max(height, ly + 30);
+            }
+            var w = 1.2 + 5.0 * t.Count / maxCount;
+            var heat = t.Wait.Median / maxWait;
+            string? color = ShowTime && t.Wait.Median > 0 ? $"color-mix(in oklab, var(--tone-negative) {Math.Round(15 + 85 * heat)}%, var(--muted-foreground))" : null;
+            var deviation = Allowed is not null && !Allowed.Contains((t.From, t.To));
+            var label = ShowTime ? ProcessMining.FormatHours(t.Wait.Median) : t.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var title = $"{t.From} → {t.To}: {t.Count}× in {t.Cases} case(s); median wait {ProcessMining.FormatHours(t.Wait.Median)}, P90 {ProcessMining.FormatHours(t.Wait.P90)}{(deviation ? " — not in the process model" : "")}";
+            edges.Add(new Edge(path, w, color, deviation, label, lx, ly, label.Length * 6.4 + 12, title));
+        }
+    }
+
+    private static string F(double v) => v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+    private static string Trim(string s, int max) => s.Length <= max ? s : s[..(max - 1)] + "…";
+}

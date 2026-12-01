@@ -1,0 +1,227 @@
+@* Process model (BPMN subset) drawn as SVG: horizontal swimlanes, events (circles), tasks and sub-processes (rounded
+   boxes), gateways (diamonds) and orthogonal sequence flows. Read-only on the ProcessModel form; with Editable it is
+   the process designer canvas. Pointer handling reuses the workflow editor's script (frogframe.wfCanvas in desk.js):
+   drag a node to move it (its lane follows the drop position), drag the dot on its right edge onto another node to
+   add a flow, double-click empty lane space to add a node. *@
+@using Microsoft.JSInterop
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<div class="wf-diagram pm-diagram @(Editable ? "is-editable" : "")" role="@(Editable ? "application" : "img")"
+     aria-label="@($"Process diagram: {Model.Lanes.Count} lanes, {Model.Nodes.Count} steps, {Model.Flows.Count} flows")">
+    <svg @ref="svgRef" viewBox="0 0 @F(width) @F(height)" width="100%" style="@(Editable ? $"min-width:{F(width)}px" : $"max-width:{F(width)}px")"
+         preserveAspectRatio="xMinYMin meet" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+            <marker id="pm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" class="wf-arrowhead" />
+            </marker>
+            <marker id="pm-arrow-sel" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" class="wf-arrowhead selected" />
+            </marker>
+            @* The shared canvas script draws the line being connected with this marker id. *@
+            <marker id="wf-arrow-sel" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" class="wf-arrowhead selected" />
+            </marker>
+            @if (Editable)
+            {
+                <pattern id="pm-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+                    <circle cx="1" cy="1" r="1" class="wf-grid-dot" />
+                </pattern>
+            }
+        </defs>
+
+        @for (var i = 0; i < Model.Lanes.Count; i++)
+        {
+            var lane = Model.Lanes[i];
+            var top = ProcessGraph.LaneTop(i);
+            <g class="pm-lane @(lane.Id == SelectedLane ? "selected" : "") @(WarnLanes.Contains(lane.Id) ? "is-warn" : "")">
+                <rect class="pm-lane-body" data-wf-bg x="@F(ProcessGraph.LaneHeader)" y="@F(top)" width="@F(width - ProcessGraph.LaneHeader)" height="@F(ProcessGraph.LaneHeight)"
+                      fill="@(Editable ? "url(#pm-grid)" : null)" />
+                <g class="pm-lane-head" @onclick="() => OnSelectLane.InvokeAsync(lane.Id)">
+                    <rect x="0" y="@F(top)" width="@F(ProcessGraph.LaneHeader)" height="@F(ProcessGraph.LaneHeight)" />
+                    <text transform="@($"translate({F(ProcessGraph.LaneHeader / 2 + 4)} {F(top + ProcessGraph.LaneHeight / 2)}) rotate(-90)")" text-anchor="middle">
+                        @Trim(string.IsNullOrWhiteSpace(lane.Name) ? "(unnamed lane)" : lane.Name, 22)
+                    </text>
+                </g>
+            </g>
+        }
+
+        @foreach (var e in edges)
+        {
+            var flowId = e.Id;
+            <g class="wf-edge pm-flow @(e.Id == SelectedFlow ? "selected" : "") @(WarnFlows.Contains(e.Id) ? "is-warn" : "")" @onclick="() => OnSelectFlow.InvokeAsync(flowId)">
+                <path class="pm-hit" d="@e.Path" />
+                <path d="@e.Path" marker-end="@(e.Id == SelectedFlow ? "url(#pm-arrow-sel)" : "url(#pm-arrow)")" />
+                @if (!string.IsNullOrWhiteSpace(e.Label))
+                {
+                    <g>
+                        <rect x="@F(e.LabelX - e.LabelW / 2)" y="@F(e.LabelY - 9)" width="@F(e.LabelW)" height="18" rx="4" class="wf-label-bg" />
+                        <text x="@F(e.LabelX)" y="@F(e.LabelY + 4)" text-anchor="middle" class="wf-label">@e.Label</text>
+                    </g>
+                }
+            </g>
+        }
+
+        @foreach (var n in Model.Nodes)
+        {
+            var node = n;
+            var (w, h) = ProcessGraph.Size(n.Kind);
+            double cx = n.X + w / 2, cy = n.Y + h / 2;
+            <g class="wf-node pm-node pm-@n.Kind @(n.Id == SelectedNode ? "selected" : "") @(WarnNodes.Contains(n.Id) ? "is-warn" : "")"
+               data-wf-state="@(Editable ? n.Id : null)" data-x="@F(n.X)" data-y="@F(n.Y)"
+               tabindex="@(Editable ? "0" : null)" role="@(Editable ? "button" : null)"
+               aria-label="@(Editable ? $"{ProcessKinds.Label(n.Kind)} {n.Name}" : null)"
+               aria-pressed="@(Editable ? (n.Id == SelectedNode ? "true" : "false") : null)"
+               @onclick="() => OnSelectNode.InvokeAsync(node.Id)"
+               @onkeydown="@(e => OnNodeKeyAsync(e, node))">
+                @switch (n.Kind)
+                {
+                    case ProcessKinds.Start:
+                    case ProcessKinds.End:
+                        <g>
+                            <circle cx="@F(cx)" cy="@F(cy)" r="@F(w / 2)" class="pm-shape" />
+                            <text x="@F(cx)" y="@F(n.Y + h + 14)" text-anchor="middle" class="pm-caption">@Trim(n.Name, 22)</text>
+                        </g>
+                        break;
+                    case ProcessKinds.Exclusive:
+                    case ProcessKinds.Parallel:
+                        <polygon points="@($"{F(cx)},{F(n.Y)} {F(n.X + w)},{F(cy)} {F(cx)},{F(n.Y + h)} {F(n.X)},{F(cy)}")" class="pm-shape" />
+                        if (n.Kind == ProcessKinds.Exclusive)
+                        {
+                            <path d="@($"M {F(cx - 8)} {F(cy - 8)} L {F(cx + 8)} {F(cy + 8)} M {F(cx + 8)} {F(cy - 8)} L {F(cx - 8)} {F(cy + 8)}")" class="pm-mark" />
+                        }
+                        else
+                        {
+                            <path d="@($"M {F(cx)} {F(cy - 11)} L {F(cx)} {F(cy + 11)} M {F(cx - 11)} {F(cy)} L {F(cx + 11)} {F(cy)}")" class="pm-mark" />
+                        }
+                        if (!string.IsNullOrWhiteSpace(n.Name))
+                        {
+                            <g><text x="@F(cx)" y="@F(n.Y - 6)" text-anchor="middle" class="pm-caption">@Trim(n.Name, 26)</text></g>
+                        }
+                        break;
+                    default:
+                        <rect x="@F(n.X)" y="@F(n.Y)" width="@F(w)" height="@F(h)" rx="10" class="pm-shape" />
+                        if (n.TaskType is { } tt && n.Kind == ProcessKinds.Task)
+                        {
+                            <g><text x="@F(n.X + 6)" y="@F(n.Y + 12)" class="pm-type">@ProcessGraph.TaskTypeTag(tt)</text></g>
+                        }
+                        var lines = ProcessGraph.WrapLabel(n.Name, 17, 3); var first = cy - (lines.Count - 1) * 7 + 4;
+                        for (var li = 0; li < lines.Count; li++)
+                        {
+                            <g><text x="@F(cx)" y="@F(first + li * 14)" text-anchor="middle" class="wf-node-name pm-name">@lines[li]</text></g>
+                        }
+                        if (n.Kind == ProcessKinds.Subprocess)
+                        {
+                            <rect x="@F(cx - 6)" y="@F(n.Y + h - 14)" width="12" height="12" class="pm-submark" />
+                            <path d="@($"M {F(cx - 3)} {F(n.Y + h - 8)} L {F(cx + 3)} {F(n.Y + h - 8)} M {F(cx)} {F(n.Y + h - 11)} L {F(cx)} {F(n.Y + h - 5)}")" class="pm-mark thin" />
+                        }
+                        if (!string.IsNullOrWhiteSpace(n.DocType))
+                        {
+                            <g><text x="@F(n.X + w - 6)" y="@F(n.Y + h - 6)" text-anchor="end" class="pm-type">@Trim(n.DocType!, 16)</text></g>
+                        }
+                        break;
+                }
+                @if (WarnNodes.Contains(n.Id))
+                {
+                    <circle cx="@F(n.X + w - 2)" cy="@F(n.Y + 2)" r="4" class="wf-warn-dot" />
+                }
+                @if (Editable && n.Kind != ProcessKinds.End)
+                {
+                    <circle class="wf-handle" data-wf-connect="@n.Id" cx="@F(n.X + w)" cy="@F(cy)" r="6">
+                        <title>Drag to another step to add a flow</title>
+                    </circle>
+                }
+            </g>
+        }
+    </svg>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public ProcessDef Model { get; set; } = default!;
+    [Parameter] public bool Editable { get; set; }
+    [Parameter] public string? SelectedNode { get; set; }
+    [Parameter] public string? SelectedFlow { get; set; }
+    [Parameter] public string? SelectedLane { get; set; }
+    [Parameter] public EventCallback<string> OnSelectNode { get; set; }
+    [Parameter] public EventCallback<string> OnSelectFlow { get; set; }
+    [Parameter] public EventCallback<string> OnSelectLane { get; set; }
+    /// <summary>A node was dropped at a new top-left position (diagram units).</summary>
+    [Parameter] public EventCallback<(string Node, double X, double Y)> OnMoveNode { get; set; }
+    /// <summary>A flow was drawn from the first node to the second.</summary>
+    [Parameter] public EventCallback<(string From, string To)> OnConnect { get; set; }
+    /// <summary>Empty lane space was double-clicked at this point (centre of the new node).</summary>
+    [Parameter] public EventCallback<(double X, double Y)> OnAddNode { get; set; }
+    [Parameter] public IReadOnlySet<string> WarnNodes { get; set; } = new HashSet<string>();
+    [Parameter] public IReadOnlySet<string> WarnFlows { get; set; } = new HashSet<string>();
+    [Parameter] public IReadOnlySet<string> WarnLanes { get; set; } = new HashSet<string>();
+
+    private sealed record Edge(string Id, string Path, string? Label, double LabelX, double LabelY, double LabelW);
+    private List<Edge> edges = [];
+    private double width = ProcessGraph.MinWidth, height = ProcessGraph.LaneHeight;
+    private ElementReference svgRef;
+    private DotNetObjectReference<ProcessDiagram>? selfRef;
+    private bool jsReady;
+
+    protected override void OnParametersSet()
+    {
+        width = ProcessGraph.Width(Model) + (Editable ? 200 : 0);
+        height = ProcessGraph.Height(Model);
+        var byId = Model.Nodes.GroupBy(n => n.Id).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+        edges = [];
+        foreach (var f in Model.Flows)
+        {
+            if (!byId.TryGetValue(f.From, out var a) || !byId.TryGetValue(f.To, out var b)) continue;
+            var pts = ProcessGraph.Waypoints(a, b);
+            var path = "M " + string.Join(" L ", pts.Select(p => $"{F(p.X)} {F(p.Y)}"));
+            // Label on the middle of the longest segment.
+            var seg = Enumerable.Range(0, pts.Count - 1).OrderByDescending(i => Math.Abs(pts[i + 1].X - pts[i].X) + Math.Abs(pts[i + 1].Y - pts[i].Y)).First();
+            var lx = (pts[seg].X + pts[seg + 1].X) / 2; var ly = (pts[seg].Y + pts[seg + 1].Y) / 2 - 10;
+            var label = string.IsNullOrWhiteSpace(f.Label) ? null : Trim(f.Label!, 22);
+            edges.Add(new Edge(f.Id, path, label, lx, ly, (label?.Length ?? 0) * 6.2 + 12));
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!Editable || jsReady) return;
+        jsReady = true;
+        selfRef = DotNetObjectReference.Create(this);
+        try { await JS.InvokeVoidAsync("frogframe.wfCanvas.init", svgRef, selfRef); }
+        catch (JSDisconnectedException) { }
+        catch (InvalidOperationException) { jsReady = false; } // prerendering: try again on the interactive render
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (jsReady)
+        {
+            try { await JS.InvokeVoidAsync("frogframe.wfCanvas.dispose", svgRef); }
+            catch (JSDisconnectedException) { }
+            catch (InvalidOperationException) { }
+        }
+        selfRef?.Dispose();
+    }
+
+    // Called by frogframe.wfCanvas (the names are shared with the workflow editor canvas).
+    [JSInvokable] public Task SelectState(string id) => OnSelectNode.InvokeAsync(id);
+    [JSInvokable] public Task MoveState(string id, double x, double y) => OnMoveNode.InvokeAsync((id, x, y));
+    [JSInvokable] public Task Connect(string from, string to) => OnConnect.InvokeAsync((from, to));
+    [JSInvokable] public Task AddStateAt(double x, double y) => OnAddNode.InvokeAsync((x, y));
+
+    private async Task OnNodeKeyAsync(KeyboardEventArgs e, ProcessNodeDef n)
+    {
+        if (!Editable) return;
+        var step = e.ShiftKey ? 50 : ProcessGraph.Grid;
+        (double dx, double dy) = e.Key switch
+        {
+            "ArrowLeft" => (-step, 0d), "ArrowRight" => (step, 0d), "ArrowUp" => (0d, -step), "ArrowDown" => (0d, step), _ => (0d, 0d),
+        };
+        if (e.Key is "Enter" or " ") { await OnSelectNode.InvokeAsync(n.Id); return; }
+        if (dx == 0 && dy == 0) return;
+        if (n.Id != SelectedNode) await OnSelectNode.InvokeAsync(n.Id);
+        await OnMoveNode.InvokeAsync((n.Id, n.X + dx, n.Y + dy));
+    }
+
+    private static string F(double v) => v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+    private static string Trim(string s, int max) => s.Length <= max ? s : s[..(max - 1)] + "…";
+}

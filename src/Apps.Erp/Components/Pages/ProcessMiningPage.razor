@@ -1,0 +1,269 @@
+@page "/process-mining"
+@using System.Text
+@using Apps.Erp.Processes
+@using Apps.Erp.Components.Process
+@using BlazorBlueprint.Primitives
+@using Framework.Mining
+@using Framework.Reports
+@using Microsoft.JSInterop
+@inject ProcessMiningService Mining
+@inject ProcessHubService Hub
+@inject CurrentUser Current
+@inject ReportDownloads Downloads
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+@inject TimeProvider Clock
+
+<PageTitle>Process mining · FrogFrame</PageTitle>
+
+@if (Current.User is { } u && !ProcessMiningService.MayMine(u))
+{
+    <ErrorState StatusCode="403" Description="Process mining is for process owners, process modelers and system managers." />
+}
+else
+{
+    <header class="page-head">
+        <div>
+            <h1>Process mining</h1>
+            <p>How work really flows, from the history of FrogFrame documents: paths, variants, waiting times, rework, and how well reality follows the process model.</p>
+        </div>
+    </header>
+
+    <BbCard Class="props-block">
+        <BbCardContent>
+            <div class="mine-form">
+                <BbField>
+                    <BbFieldLabel>Documents (cases)</BbFieldLabel>
+                    <BbSelect TValue="string" Value="@docType" ValueChanged="SetDocType" Options="DocTypeOptions" AriaLabel="DocType" />
+                </BbField>
+                <BbField>
+                    <BbFieldLabel>Started in</BbFieldLabel>
+                    <BbSelect TValue="string" Value="@period" ValueChanged="v => period = v ?? PeriodAll" Options="PeriodOptions" AriaLabel="Period" />
+                </BbField>
+                <BbField>
+                    <BbFieldLabel>Status field (optional)</BbFieldLabel>
+                    <BbSelect TValue="string" Value="@statusField" ValueChanged="v => statusField = v ?? string.Empty" Options="StatusFieldOptions" AriaLabel="Status field" />
+                </BbField>
+                <BbField>
+                    <BbFieldLabel>Compare with process (optional)</BbFieldLabel>
+                    <BbSelect TValue="string" Value="@modelCode" ValueChanged="v => modelCode = v ?? string.Empty" Options="ModelOptions" AriaLabel="Process model" />
+                </BbField>
+                <div class="mine-run">
+                    <BbButton Disabled="@(string.IsNullOrEmpty(docType) || running)" OnClick="Run"><LucideIcon Name="search" Size="16" /> @(running ? "Analyzing…" : "Analyze")</BbButton>
+                </div>
+            </div>
+            <p class="muted small" style="margin:.5rem 0 0">
+                Each document is a case; its activities are its creation, every workflow state it reached (or submit and cancel), amendments, and the
+                values of the status field if one is chosen. Only documents you may read are included (up to @ProcessMiningService.MaxCases.ToString("N0"), most recently changed first).
+            </p>
+        </BbCardContent>
+    </BbCard>
+
+    @if (error is not null)
+    {
+        <BbAlert Variant="AlertVariant.Danger"><BbAlertDescription>@error</BbAlertDescription></BbAlert>
+    }
+    @if (run is { } r)
+    {
+        <div class="mine-results">
+        @{ var res = r.Result; }
+        @if (r.Note is not null) { <BbAlert Variant="AlertVariant.Info"><BbAlertDescription>@r.Note</BbAlertDescription></BbAlert> }
+        @if (r.Truncated) { <BbAlert Variant="AlertVariant.Warning"><BbAlertDescription>Limit reached: the analysis covers the most recently changed documents only. Choose a shorter period for complete figures.</BbAlertDescription></BbAlert> }
+
+        @if (res.CaseCount > 0)
+        {
+            <div class="mine-kpis">
+                <div><span>Cases</span><strong>@res.CaseCount.ToString("N0")</strong><small>@res.EventCount.ToString("N0") events</small></div>
+                <div><span>Completed</span><strong>@Pct(res.CompletedCases, res.CaseCount)</strong><small>@res.CompletedCases.ToString("N0") reached @(r.EndActivities.Count == 0 ? "the end" : string.Join(" / ", r.EndActivities))</small></div>
+                <div><span>Throughput (median)</span><strong>@ProcessMining.FormatHours(res.CompletedThroughput.Median)</strong><small>P90 @ProcessMining.FormatHours(res.CompletedThroughput.P90) · completed cases</small></div>
+                <div><span>Variants</span><strong>@res.Variants.Count@(res.Variants.Count == 50 ? "+" : "")</strong><small>top variant @Pct(res.Variants.FirstOrDefault()?.Cases ?? 0, res.CaseCount)</small></div>
+                <div><span>Rework</span><strong>@Pct(res.ReworkCases, res.CaseCount)</strong><small>@res.ReworkCases case(s) repeat a step</small></div>
+                @if (r.Conformance is { } c)
+                {
+                    <div class="@(c.Fitness >= 0.9 ? "tone-positive" : c.Fitness >= 0.7 ? "tone-pending" : "tone-negative")">
+                        <span>Follows the model</span><strong>@Pct(c.ConformingCases, c.Cases)</strong><small>@c.Deviations.Count kind(s) of deviation</small>
+                    </div>
+                }
+            </div>
+
+            <section class="hub-section">
+                <div class="mine-head">
+                    <h2>Process map</h2>
+                    <div class="row" style="gap:.4rem">
+                        <BbButton Variant="@(showTime ? ButtonVariant.Outline : ButtonVariant.Default)" Size="ButtonSize.Small" OnClick="() => showTime = false">Frequency</BbButton>
+                        <BbButton Variant="@(showTime ? ButtonVariant.Default : ButtonVariant.Outline)" Size="ButtonSize.Small" OnClick="() => showTime = true">Waiting time</BbButton>
+                        <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="DownloadCsv" Title="case_id, activity, timestamp: for Celonis, Disco, ProM, pm4py"><LucideIcon Name="download" Size="15" /> Event log (CSV)</BbButton>
+                    </div>
+                </div>
+                <MiningMap Result="res" ShowTime="showTime" Allowed="r.Conformance?.Allowed"
+                           Unmodeled="@(r.Conformance is { } cc ? cc.UnmodeledActivities.ToHashSet() : new HashSet<string>())" />
+                <p class="muted small" style="margin:.35rem 0 0">
+                    Thicker arrows are taken more often. @(showTime ? "Labels and colour show the median waiting time between the two activities." : "Labels show how many times one activity directly followed the other.")
+                    @if (r.Conformance is not null) { <span>Dashed red: not allowed by the process model.</span> }
+                </p>
+            </section>
+
+            <div class="mine-columns">
+                <section class="hub-section">
+                    <h2>Bottlenecks</h2>
+                    <table class="hub-steps">
+                        <thead><tr><th>From → to</th><th>Times</th><th>Median wait</th><th>P90</th></tr></thead>
+                        <tbody>
+                            @foreach (var t in res.Bottlenecks(8))
+                            {
+                                <tr><td>@t.From → @t.To</td><td>@t.Count</td><td>@ProcessMining.FormatHours(t.Wait.Median)</td><td>@ProcessMining.FormatHours(t.Wait.P90)</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                    <p class="muted small">Ranked by total waiting time (median × times).</p>
+                </section>
+                <section class="hub-section">
+                    <h2>Rework</h2>
+                    @if (res.Rework.Count == 0) { <p class="muted small">No case repeats a step.</p> }
+                    else
+                    {
+                        <table class="hub-steps">
+                            <thead><tr><th>Activity repeated</th><th>Cases</th><th>Repeats</th></tr></thead>
+                            <tbody>@foreach (var w in res.Rework.Take(8)) { <tr><td>@w.Activity</td><td>@w.Cases</td><td>@w.Repeats</td></tr> }</tbody>
+                        </table>
+                    }
+                </section>
+            </div>
+
+            <section class="hub-section">
+                <h2>Variants</h2>
+                <table class="hub-steps mine-variants">
+                    <thead><tr><th>#</th><th>Path</th><th>Cases</th><th>Median time</th><th>Examples</th></tr></thead>
+                    <tbody>
+                        @foreach (var v in res.Variants.Take(showAllVariants ? 50 : 10))
+                        {
+                            <tr>
+                                <td>@v.Rank</td>
+                                <td>
+                                    @for (var i = 0; i < v.Activities.Count; i++)
+                                    {
+                                        if (i > 0) { <span class="mine-sep">›</span> }
+                                        <span class="hub-term">@v.Activities[i]</span>
+                                    }
+                                </td>
+                                <td>@v.Cases <span class="muted">(@Pct(v.Cases, res.CaseCount))</span></td>
+                                <td>@ProcessMining.FormatHours(v.Throughput.Median)</td>
+                                <td>@foreach (var cs in v.SampleCases.Take(3)) { <a class="hub-sub" href="@($"/app/{r.Meta.Name}/{Uri.EscapeDataString(cs)}")">@cs</a> }</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                @if (res.Variants.Count > 10 && !showAllVariants) { <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="() => showAllVariants = true">Show @(res.Variants.Count - 10) more</BbButton> }
+            </section>
+
+            @if (r.Conformance is { } conf && r.Model is { } m)
+            {
+                <section class="hub-section">
+                    <h2>Conformance with <a href="@m.Process.Url">@m.Process.Code @m.Process.Title</a> (rev @m.Process.Revision)</h2>
+                    <p class="muted small">
+                        @conf.ConformingCases of @conf.Cases case(s) follow the model: they start at a modeled start, and every step is one the model allows next
+                        (through its decisions; steps without an activity are skipped). Cases still in progress are not counted as deviations.
+                    </p>
+                    @if (conf.Deviations.Count > 0)
+                    {
+                        <table class="hub-steps">
+                            <thead><tr><th>Deviation</th><th>Where</th><th>Cases</th><th>Examples</th></tr></thead>
+                            <tbody>
+                                @foreach (var d in conf.Deviations.Take(15))
+                                {
+                                    <tr>
+                                        <td>@d.Kind</td>
+                                        <td>@(d.Kind == ProcessMining.DeviationStart ? $"starts at {d.To}" : d.Kind == ProcessMining.DeviationEnd ? $"ends at {d.From}" : $"{d.From} → {d.To}")</td>
+                                        <td>@d.Cases</td>
+                                        <td>@foreach (var cs in d.SampleCases.Take(3)) { <a class="hub-sub" href="@($"/app/{r.Meta.Name}/{Uri.EscapeDataString(cs)}")">@cs</a> }</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+                    @if (conf.UnmodeledActivities.Count > 0)
+                    {
+                        <p class="small"><strong>Happens but is not in the model:</strong> @string.Join(", ", conf.UnmodeledActivities)</p>
+                    }
+                    @if (conf.UnobservedSteps.Count > 0)
+                    {
+                        <p class="small"><strong>In the model but never happened:</strong> @string.Join(", ", conf.UnobservedSteps.Select(s => $"{s.Name} ({s.Activity})"))</p>
+                    }
+                </section>
+            }
+        }
+        </div>
+    }
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "doctype")] public string? QueryDocType { get; set; }
+    [SupplyParameterFromQuery(Name = "model")] public string? QueryModel { get; set; }
+
+    private const string PeriodAll = "all";
+    private string docType = "", period = "90", statusField = "", modelCode = "";
+    private bool running, showTime, showAllVariants;
+    private string? error;
+    private MiningRun? run;
+    private IReadOnlyList<CompiledDocType> docTypes = [];
+    private IReadOnlyList<HubProcess> models = [];
+
+    private IEnumerable<SelectOption<string>> DocTypeOptions => new[] { new SelectOption<string>("", "Choose a DocType") }
+        .Concat(docTypes.Select(d => new SelectOption<string>(d.Name, $"{d.Title}{(d.Workflow is null ? "" : " · workflow")}")));
+    private static readonly SelectOption<string>[] PeriodOptions =
+        [new("30", "Last 30 days"), new("90", "Last 90 days"), new("365", "Last 12 months"), new(PeriodAll, "All time")];
+    private IEnumerable<SelectOption<string>> StatusFieldOptions => new[] { new SelectOption<string>("", "None") }
+        .Concat(string.IsNullOrEmpty(docType) ? Enumerable.Empty<SelectOption<string>>() : Mining.StatusFields(docType).Select(f => new SelectOption<string>(f.Name, f.Label)));
+    private IEnumerable<SelectOption<string>> ModelOptions => new[] { new SelectOption<string>("", "None") }
+        .Concat(models.Select(m => new SelectOption<string>(m.Code, $"{m.Code} · {m.Title}")));
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Current.User is not { } user || !ProcessMiningService.MayMine(user)) return;
+        docTypes = Mining.MinableDocTypes(user);
+        try { models = await Hub.ListPublishedAsync(user); } catch (PermissionDeniedException) { models = []; }
+        if (QueryModel is { Length: > 0 } qm && models.Any(m => m.Code == qm))
+        {
+            modelCode = qm;
+            // Preselect the DocType the model's mapped steps work on.
+            if (await Hub.GetAsync(user, qm) is { } view)
+                docType = view.Model.Nodes.Where(n => n.Activity is not null && n.DocType is not null).Select(n => n.DocType!)
+                    .FirstOrDefault(d => docTypes.Any(x => x.Name == d)) ?? "";
+        }
+        if (QueryDocType is { Length: > 0 } qd && docTypes.Any(d => d.Name == qd)) docType = qd;
+        if (docType.Length > 0 && QueryModel is { Length: > 0 }) await Run();
+    }
+
+    private void SetDocType(string? value)
+    {
+        docType = value ?? "";
+        statusField = "";
+        run = null;
+    }
+
+    private async Task Run()
+    {
+        if (Current.User is not { } user || docType.Length == 0) return;
+        running = true; error = null; showAllVariants = false;
+        try
+        {
+            var now = Clock.GetUtcNow();
+            DateTimeOffset? from = period == PeriodAll ? null : now.AddDays(-int.Parse(period, System.Globalization.CultureInfo.InvariantCulture));
+            run = await Mining.AnalyzeAsync(user, new MiningRequest(docType, from, null, statusField.Length == 0 ? null : statusField, modelCode.Length == 0 ? null : modelCode));
+        }
+        catch (Exception ex) when (ex is PermissionDeniedException or InvalidPayloadException) { error = ex.Message; run = null; }
+        finally { running = false; }
+    }
+
+    private async Task DownloadCsv()
+    {
+        if (run is null || Current.User is not { } user) return;
+        var csv = ProcessMining.ToCsv(run.Result);
+        var bytes = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(csv)).ToArray();
+        var output = new ReportOutput(bytes, $"event-log_{run.Meta.Name}_{Clock.GetUtcNow():yyyyMMdd}.csv", "text/csv", run.Result.EventCount);
+        var token = Downloads.Put(user.TenantId, user.Id, output);
+        await JS.InvokeVoidAsync("frogframe.downloadUrl", $"/report-downloads/{token}", output.FileName);
+    }
+
+    private static string Pct(int part, int whole) => whole == 0 ? "–" : $"{Math.Round(100.0 * part / whole)}%";
+}

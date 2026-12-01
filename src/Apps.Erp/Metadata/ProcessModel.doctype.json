@@ -1,0 +1,294 @@
+{
+  "name": "ProcessModel",
+  "version": 1,
+  "title": "Process Model",
+  "module": "CORE",
+  "description": "Business process model (BPMN): lanes, steps, decisions and flows, drawn in the process designer. Published models are locked; retire and amend to make a new revision.",
+  "naming": {
+    "pattern": "field:process_code"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": true,
+    "allowCancel": true,
+    "allowAmend": true,
+    "allowDelete": true
+  },
+  "workflow": "ProcessModelReview",
+  "fields": [
+    {
+      "name": "process_code",
+      "type": "Data",
+      "label": "Process code",
+      "description": "Short unique code, e.g. P2P-01 (Procure to pay, step 1). Becomes the document number.",
+      "requiredWhen": "true",
+      "inListView": true,
+      "maxLength": 40,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "patternMessage": "Use letters, digits, dot, dash or underscore",
+      "section": "Process",
+      "tab": "Details"
+    },
+    {
+      "name": "process_name",
+      "type": "Data",
+      "label": "Process name",
+      "requiredWhen": "true",
+      "inListView": true,
+      "maxLength": 140,
+      "section": "Process",
+      "tab": "Details"
+    },
+    {
+      "name": "process_level",
+      "type": "Select",
+      "label": "Level",
+      "inListView": true,
+      "default": "L3 Process",
+      "options": [
+        "L1 Value chain",
+        "L2 Process group",
+        "L3 Process",
+        "L4 Activity"
+      ],
+      "section": "Process",
+      "tab": "Details",
+      "column": 2
+    },
+    {
+      "name": "category",
+      "type": "Select",
+      "label": "Category",
+      "default": "Core",
+      "options": [
+        "Core",
+        "Management",
+        "Support"
+      ],
+      "section": "Process",
+      "tab": "Details",
+      "column": 2
+    },
+    {
+      "name": "parent_process",
+      "type": "Link",
+      "label": "Parent process",
+      "description": "The process this one details (process hierarchy).",
+      "linkTo": "ProcessModel",
+      "ignoreLinks": true,
+      "section": "Process",
+      "tab": "Details",
+      "column": 2
+    },
+    {
+      "name": "process_owner",
+      "type": "Link",
+      "label": "Process owner",
+      "linkTo": "Employee",
+      "inListView": true,
+      "section": "Ownership",
+      "tab": "Details"
+    },
+    {
+      "name": "process_owner_name",
+      "type": "Data",
+      "label": "Process owner name",
+      "fetchFrom": "process_owner.full_name",
+      "section": "Ownership",
+      "tab": "Details"
+    },
+    {
+      "name": "organization_unit",
+      "type": "Link",
+      "label": "Organization unit",
+      "linkTo": "OrganizationUnit",
+      "section": "Ownership",
+      "tab": "Details",
+      "column": 2
+    },
+    {
+      "name": "description",
+      "type": "Text",
+      "label": "Purpose and scope",
+      "description": "Why the process exists, where it starts and ends, and what is out of scope.",
+      "section": "Ownership",
+      "tab": "Details"
+    },
+    {
+      "name": "revision",
+      "type": "Int",
+      "label": "Revision",
+      "default": 1,
+      "readOnlyWhen": "true",
+      "inListView": true,
+      "section": "Revision",
+      "tab": "Revision"
+    },
+    {
+      "name": "published_on",
+      "type": "Datetime",
+      "label": "Published on",
+      "readOnlyWhen": "true",
+      "section": "Revision",
+      "tab": "Revision"
+    },
+    {
+      "name": "published_by",
+      "type": "Data",
+      "label": "Published by",
+      "readOnlyWhen": "true",
+      "section": "Revision",
+      "tab": "Revision",
+      "column": 2
+    },
+    {
+      "name": "lane_count",
+      "type": "Int",
+      "label": "Lanes",
+      "readOnlyWhen": "true",
+      "section": "Model summary",
+      "tab": "Revision"
+    },
+    {
+      "name": "step_count",
+      "type": "Int",
+      "label": "Steps",
+      "readOnlyWhen": "true",
+      "section": "Model summary",
+      "tab": "Revision"
+    },
+    {
+      "name": "error_count",
+      "type": "Int",
+      "label": "Modeling errors",
+      "readOnlyWhen": "true",
+      "section": "Model summary",
+      "tab": "Revision",
+      "column": 2
+    },
+    {
+      "name": "warning_count",
+      "type": "Int",
+      "label": "Modeling warnings",
+      "readOnlyWhen": "true",
+      "section": "Model summary",
+      "tab": "Revision",
+      "column": 2
+    },
+    {
+      "name": "dictionary_refs",
+      "type": "Text",
+      "label": "Dictionary references",
+      "description": "Process dictionary entries used by the diagram (kept by the system for where-used lookups).",
+      "readOnlyWhen": "true",
+      "visibleWhen": "false",
+      "section": "Diagram",
+      "tab": "Revision"
+    },
+    {
+      "name": "search_text",
+      "type": "Text",
+      "label": "Search text",
+      "description": "Lanes, steps, systems and dictionary terms of the diagram (kept by the system for the process hub search).",
+      "readOnlyWhen": "true",
+      "visibleWhen": "false",
+      "section": "Diagram",
+      "tab": "Revision"
+    },
+    {
+      "name": "diagram",
+      "type": "JSON",
+      "label": "Diagram",
+      "description": "Lanes, steps and flows. Edited in the process designer.",
+      "visibleWhen": "false",
+      "section": "Diagram",
+      "tab": "Revision"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "BPM-Process-Owner",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "BPM-Process-Modeler",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Employee",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "titleField": "process_name",
+    "searchFields": [
+      "name",
+      "process_code",
+      "process_name",
+      "description",
+      "search_text"
+    ],
+    "filters": [
+      "workflow_state",
+      "process_level",
+      "category",
+      "process_owner"
+    ],
+    "defaultSort": [
+      {
+        "field": "process_code",
+        "direction": "asc"
+      }
+    ],
+    "tree": {
+      "parentField": "parent_process"
+    }
+  },
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update",
+      "action"
+    ]
+  }
+}

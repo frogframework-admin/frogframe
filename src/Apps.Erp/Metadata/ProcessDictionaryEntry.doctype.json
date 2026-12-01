@@ -1,0 +1,175 @@
+{
+  "name": "ProcessDictionaryEntry",
+  "version": 1,
+  "title": "Process Dictionary Entry",
+  "module": "CORE",
+  "description": "Shared vocabulary of process models: roles, organization units, IT systems, business objects, risks and controls. Process models refer to entries, so a name is defined once and its use can be traced.",
+  "naming": {
+    "pattern": "PDE-{#####}"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": false,
+    "allowCancel": false,
+    "allowAmend": false,
+    "allowDelete": true
+  },
+  "fields": [
+    {
+      "name": "entry_name",
+      "type": "Data",
+      "label": "Name",
+      "requiredWhen": "true",
+      "inListView": true,
+      "maxLength": 140,
+      "section": "Entry",
+      "tab": "Details"
+    },
+    {
+      "name": "entry_type",
+      "type": "Select",
+      "label": "Type",
+      "requiredWhen": "true",
+      "inListView": true,
+      "default": "Role",
+      "options": [
+        "Role",
+        "Organization unit",
+        "IT system",
+        "Business object",
+        "Risk",
+        "Control"
+      ],
+      "section": "Entry",
+      "tab": "Details",
+      "column": 2
+    },
+    {
+      "name": "is_active",
+      "type": "Check",
+      "label": "Active",
+      "default": true,
+      "inListView": true,
+      "section": "Entry",
+      "tab": "Details",
+      "column": 2,
+      "description": "Inactive entries stay on existing models (with a warning) but are no longer offered in the designer."
+    },
+    {
+      "name": "description",
+      "type": "Text",
+      "label": "Description",
+      "section": "Entry",
+      "tab": "Details"
+    },
+    {
+      "name": "synonyms",
+      "type": "Data",
+      "label": "Synonyms",
+      "description": "Other names people use, comma separated (helps search).",
+      "section": "Entry",
+      "tab": "Details"
+    },
+    {
+      "name": "responsible_employee",
+      "type": "Link",
+      "label": "Responsible",
+      "linkTo": "Employee",
+      "section": "Ownership",
+      "tab": "Details"
+    },
+    {
+      "name": "organization_unit",
+      "type": "Link",
+      "label": "Organization unit",
+      "linkTo": "OrganizationUnit",
+      "section": "Ownership",
+      "tab": "Details",
+      "column": 2
+    },
+    {
+      "name": "linked_doctype",
+      "type": "Data",
+      "label": "FrogFrame DocType",
+      "maxLength": 100,
+      "description": "Business objects: the DocType that holds them in FrogFrame, e.g. PurchaseOrder.",
+      "section": "Ownership",
+      "tab": "Details",
+      "column": 2
+    }
+  ],
+  "permissions": [
+    {
+      "role": "BPM-Process-Owner",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "BPM-Process-Modeler",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Employee",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "titleField": "entry_name",
+    "searchFields": [
+      "name",
+      "entry_name",
+      "synonyms",
+      "description"
+    ],
+    "filters": [
+      "entry_type",
+      "is_active"
+    ],
+    "defaultSort": [
+      {
+        "field": "entry_name",
+        "direction": "asc"
+      }
+    ]
+  },
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update",
+      "delete"
+    ]
+  }
+}

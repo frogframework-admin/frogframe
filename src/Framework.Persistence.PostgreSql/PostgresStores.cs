@@ -17,7 +17,7 @@ namespace Framework.Persistence.PostgreSql;
 /// Store PostgreSQL untuk dokumen, audit, outbox, dan nomor seri. Satu CommitAsync = satu transaksi database:
 /// dokumen, audit, dan event outbox tersimpan bersama atau tidak sama sekali (RFC §6, §12).
 /// </summary>
-public sealed class PostgresDocumentStore(NpgsqlDataSource db, IServiceProvider services) : IDocumentStore, IOutboxStore, IDatabaseHealthCheck
+public sealed class PostgresDocumentStore(NpgsqlDataSource db, IServiceProvider services) : IDocumentStore, IOutboxStore, IDatabaseHealthCheck, Framework.Mining.IAuditLogReader
 {
     public string ProviderName => "postgresql";
 
@@ -303,6 +303,35 @@ public sealed class PostgresDocumentStore(NpgsqlDataSource db, IServiceProvider 
             "SELECT id, tenant_id, doctype, doc_name, action, actor, at, changes::text, comment, from_state, to_state, workflow_version, schema_version " +
             "FROM frogframe_audit WHERE tenant_id=$1 AND doctype=$2 AND doc_name=$3 ORDER BY id DESC");
         cmd.Parameters.AddWithValue(tenantId); cmd.Parameters.AddWithValue(docType); cmd.Parameters.AddWithValue(name);
+        var list = new List<AuditEntry>();
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        while (await r.ReadAsync(ct))
+            list.Add(new AuditEntry
+            {
+                Id = r.GetInt64(0), TenantId = r.GetString(1), DocType = r.GetString(2), DocName = r.GetString(3),
+                Action = r.GetString(4), Actor = r.GetString(5), At = r.GetFieldValue<DateTimeOffset>(6),
+                Changes = JsonSerializer.Deserialize<List<FieldChange>>(r.GetString(7)) ?? [],
+                Comment = r.IsDBNull(8) ? null : r.GetString(8), FromState = r.IsDBNull(9) ? null : r.GetString(9),
+                ToState = r.IsDBNull(10) ? null : r.GetString(10), WorkflowVersion = r.IsDBNull(11) ? null : r.GetInt32(11),
+                SchemaVersion = r.GetInt32(12),
+            });
+        return list;
+    }
+
+    public async Task<IReadOnlyList<AuditEntry>> ReadAuditAsync(string tenantId, string docType, IReadOnlyCollection<string> names,
+        DateTimeOffset? from, int limit, CancellationToken ct = default)
+    {
+        if (names.Count == 0 || limit <= 0) return [];
+        // Uses ix_audit_doctype_at (migration 046). Edits ("Diubah") are kept only for status-field mining; comments
+        // and prints are never activities.
+        await using var cmd = db.CreateCommand(
+            "SELECT id, tenant_id, doctype, doc_name, action, actor, at, changes::text, comment, from_state, to_state, workflow_version, schema_version " +
+            "FROM frogframe_audit WHERE tenant_id=$1 AND doctype=$2 AND doc_name = ANY($3) AND ($4::timestamptz IS NULL OR at >= $4) " +
+            "AND action NOT IN ('Comment', 'Dicetak', 'Dihapus') ORDER BY at, id LIMIT $5");
+        cmd.Parameters.AddWithValue(tenantId); cmd.Parameters.AddWithValue(docType);
+        cmd.Parameters.Add(new NpgsqlParameter { Value = names.ToArray(), NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Text });
+        cmd.Parameters.Add(new NpgsqlParameter { Value = (object?)from?.ToUniversalTime() ?? DBNull.Value, NpgsqlDbType = NpgsqlDbType.TimestampTz });
+        cmd.Parameters.AddWithValue(limit);
         var list = new List<AuditEntry>();
         await using var r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct))

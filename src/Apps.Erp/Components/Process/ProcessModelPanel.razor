@@ -1,0 +1,108 @@
+@using Apps.Erp.Hooks
+@inject CurrentUser Current
+@inject IPermissionService Perms
+@inject NavigationManager Nav
+@inject ProcessModelExport Export
+@inject ProcessConventionsService ConventionsSvc
+@inject ToastService Toasts
+
+@* Form panel of ProcessModel: the diagram (read only), the modeling checks, and links to the designer and BPMN export. *@
+<section class="review-panel pm-panel" aria-label="Process diagram">
+    <header class="review-head">
+        <div class="review-title">
+            <LucideIcon Name="workflow" Size="18" />
+            <h2>Process diagram</h2>
+            <BbBadge Variant="BadgeVariant.Secondary">rev @Revision</BbBadge>
+            @if (errors > 0) { <BbBadge Variant="BadgeVariant.SoftDestructive">@errors error(s)</BbBadge> }
+            else { <BbBadge Variant="BadgeVariant.SoftSuccess">Valid model</BbBadge> }
+            @if (warnings > 0) { <BbBadge Variant="BadgeVariant.Warning">@warnings warning(s)</BbBadge> }
+        </div>
+        <div class="row" style="gap:.4rem">
+            @if (CanDesign)
+            {
+                <BbButton Size="ButtonSize.Small" OnClick="OpenDesigner"><LucideIcon Name="pencil-ruler" Size="15" /> Open designer</BbButton>
+            }
+            else
+            {
+                <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="OpenDesigner"><LucideIcon Name="maximize-2" Size="15" /> Full screen</BbButton>
+            }
+            @if (Doc.WorkflowState == ProcessModelHook.StatePublished && Doc.Data.GetValueOrDefault("process_code") is string hubCode)
+            {
+                <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="@(() => Nav.NavigateTo(Apps.Erp.Processes.ProcessHubService.ProcessUrl(hubCode)))"><LucideIcon Name="book-open" Size="15" /> Process Hub</BbButton>
+            }
+            <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="DownloadBpmn"><LucideIcon Name="download" Size="15" /> BPMN</BbButton>
+            <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="DownloadSvg"><LucideIcon Name="image" Size="15" /> SVG</BbButton>
+            <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="DownloadPng"><LucideIcon Name="image" Size="15" /> PNG</BbButton>
+        </div>
+    </header>
+
+    @if (parseError is not null)
+    {
+        <BbAlert Variant="AlertVariant.Danger"><BbAlertDescription>@parseError</BbAlertDescription></BbAlert>
+    }
+    else if (model is not null)
+    {
+        <ProcessDiagram Model="model" WarnNodes="warnNodes" WarnFlows="warnFlows" WarnLanes="warnLanes" />
+        @if (issues.Count > 0)
+        {
+            <ul class="review-checks">
+                @foreach (var i in issues.Take(12))
+                {
+                    <li class="tone-@(i.Severity == ProcessGraph.Severity.Error ? "negative" : "pending")">
+                        <LucideIcon Name="@(i.Severity == ProcessGraph.Severity.Error ? "circle-x" : "triangle-alert")" Size="15" /><span>@i.Message</span>
+                    </li>
+                }
+                @if (issues.Count > 12) { <li class="tone-neutral"><span>… and @(issues.Count - 12) more (open the designer to see them all).</span></li> }
+            </ul>
+        }
+        @if (Doc.WorkflowState == ProcessModelHook.StatePublished)
+        {
+            <p class="muted small" style="margin:.5rem 0 0">Published models are locked. To change this process, retire it (with a comment) and amend it: the copy becomes revision @(Revision + 1).</p>
+        }
+    }
+</section>
+
+@code {
+    [Parameter] public Document Doc { get; set; } = default!;
+    [Parameter] public CompiledDocType Meta { get; set; } = default!;
+
+    private ProcessDef? model;
+    private string? parseError;
+    private IReadOnlyList<ProcessGraph.Issue> issues = [];
+    private int errors, warnings;
+    private IReadOnlySet<string> warnNodes = new HashSet<string>(), warnFlows = new HashSet<string>(), warnLanes = new HashSet<string>();
+
+    private long Revision => Doc.Data.GetValueOrDefault("revision") is { } r ? Convert.ToInt64(r, System.Globalization.CultureInfo.InvariantCulture) : 1;
+
+    private bool CanDesign => Current.User is { } u && ProcessDesignerRules.CanEdit(u, Doc, Perms, Meta);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            model = ProcessGraph.Parse(Doc.Data.GetValueOrDefault("diagram") as string);
+            var rules = Current.User is { } u ? await ConventionsSvc.LoadAsync(u.TenantId) : ProcessConventions.None;
+            issues = ProcessGraph.Check(model, rules);
+            errors = issues.Count(i => i.Severity == ProcessGraph.Severity.Error);
+            warnings = issues.Count - errors;
+            warnNodes = issues.Where(i => i.Node is not null).Select(i => i.Node!).ToHashSet();
+            warnFlows = issues.Where(i => i.Flow is not null).Select(i => i.Flow!).ToHashSet();
+            warnLanes = issues.Where(i => i.Lane is not null).Select(i => i.Lane!).ToHashSet();
+            parseError = null;
+        }
+        catch (System.Text.Json.JsonException ex) { parseError = $"The diagram could not be read: {ex.Message}"; model = null; }
+    }
+
+    private void OpenDesigner() => Nav.NavigateTo(ProcessDesignerRules.DesignerUrl(Doc.Name));
+
+    private Task DownloadSvg() => model is null ? Task.CompletedTask : Export.DownloadSvgAsync(Current.Required, Doc, model);
+
+    private async Task DownloadPng()
+    {
+        if (model is null) return;
+        try { await Export.DownloadPngAsync(Doc, model); }
+        catch (Microsoft.JSInterop.JSException ex) { Toasts.Error(ex.Message, "PNG not created"); }
+    }
+
+    private Task DownloadBpmn() => model is null ? Task.CompletedTask : Export.DownloadAsync(Current.Required, Doc, model);
+}

@@ -112,6 +112,40 @@ window.frogframe = window.frogframe || {};
         }, 500);
     };
 
+    // Converts a standalone SVG document (text) to a PNG and downloads it. Used by the process model export.
+    window.frogframe.downloadSvgAsPng = function (svgText, fileName, scale) {
+        return new Promise(function (resolve, reject) {
+            try {
+                var factor = scale || 2;
+                var doc = new DOMParser().parseFromString(svgText, 'image/svg+xml');
+                var root = doc.documentElement;
+                var w = parseFloat(root.getAttribute('width')) || 1200, h = parseFloat(root.getAttribute('height')) || 600;
+                var url = URL.createObjectURL(new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' }));
+                var img = new Image();
+                img.onload = function () {
+                    var canvas = document.createElement('canvas');
+                    canvas.width = Math.round(w * factor);
+                    canvas.height = Math.round(h * factor);
+                    var ctx = canvas.getContext('2d');
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    ctx.scale(factor, factor);
+                    ctx.drawImage(img, 0, 0, w, h);
+                    URL.revokeObjectURL(url);
+                    canvas.toBlob(function (blob) {
+                        if (!blob) { reject('PNG conversion failed'); return; }
+                        var pngUrl = URL.createObjectURL(blob);
+                        window.frogframe.downloadUrl(pngUrl, fileName);
+                        setTimeout(function () { URL.revokeObjectURL(pngUrl); }, 2000);
+                        resolve(true);
+                    }, 'image/png');
+                };
+                img.onerror = function () { URL.revokeObjectURL(url); reject('The diagram image could not be loaded'); };
+                img.src = url;
+            } catch (e) { reject(String(e)); }
+        });
+    };
+
     // Fix BbDataGrid column resize:
     // 1. Pre-measure all header cells in a single read pass and lock table.style.width
     //    in the capture phase BEFORE table-columns.js mutates <col> widths one by one.

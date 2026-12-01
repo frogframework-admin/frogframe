@@ -1,0 +1,235 @@
+@page "/processes/{Code}"
+@using Apps.Erp.Processes
+@using Apps.Erp.Components.Process
+@inject ProcessHubService Hub
+@inject ProcessModelExport Export
+@inject CurrentUser Current
+@inject IPermissionService Perms
+@inject IMetadataProvider Metadata
+@inject ToastService Toasts
+
+<PageTitle>@(view?.Process.Title ?? Code) · Process Hub</PageTitle>
+
+@if (notFound)
+{
+    <ErrorState StatusCode="404" Title="Process not published" Description="@($"There is no published process with code '{Code}'. It may still be in review, or it was retired.")" BackHref="/processes" BackLabel="Back to the Process Hub" />
+}
+else if (error is not null)
+{
+    <BbAlert Variant="AlertVariant.Danger"><BbAlertDescription>@error</BbAlertDescription></BbAlert>
+}
+else if (view is null)
+{
+    <div class="stack"><BbSkeleton Height="3rem" /><BbSkeleton Height="20rem" /></div>
+}
+else
+{
+    var p = view.Process;
+    <nav class="hub-crumbs" aria-label="Breadcrumb">
+        <a href="/processes">Process Hub</a>
+        @if (view.Parent is { } parent) { <span>›</span><a href="@parent.Url">@parent.Code @parent.Title</a> }
+        <span>›</span><span>@p.Code</span>
+    </nav>
+    <header class="page-head">
+        <div>
+            <h1>@p.Title <span class="muted" style="font-weight:500">· @p.Code</span></h1>
+            <p>
+                @if (p.Level is { } l) { <BbBadge Variant="BadgeVariant.Outline">@l</BbBadge> }
+                @if (p.Category is { } c) { <BbBadge Variant="BadgeVariant.Secondary">@c</BbBadge> }
+                <span class="muted">Revision @p.Revision@(PublishedOn is { } d ? $" · published {d}" : "")@(p.OwnerName is { } o ? $" · owner {o}" : "")</span>
+            </p>
+        </div>
+        <div class="row">
+            <BbButton Variant="ButtonVariant.Outline" OnClick="DownloadPng"><LucideIcon Name="image" Size="16" /> PNG</BbButton>
+            <BbButton Variant="ButtonVariant.Outline" OnClick="DownloadSvg"><LucideIcon Name="image" Size="16" /> SVG</BbButton>
+            <BbButton Variant="ButtonVariant.Outline" OnClick="DownloadBpmn"><LucideIcon Name="download" Size="16" /> BPMN</BbButton>
+            <BbButton Variant="ButtonVariant.Ghost" OnClick="@(() => Nav.NavigateTo(FormUrl))" Title="Comments, history and revisions"><LucideIcon Name="message-square" Size="16" /> Discuss</BbButton>
+            @if (Current.User is { } mu && ProcessMiningService.MayMine(mu) && view.Model.Nodes.Any(x => x.Activity is not null))
+            {
+                <BbButton Variant="ButtonVariant.Ghost" OnClick="@(() => Nav.NavigateTo($"/process-mining?model={Uri.EscapeDataString(p.Code)}"))" Title="Compare with what really happens"><LucideIcon Name="chart-column" Size="16" /> Analyze</BbButton>
+            }
+        </div>
+    </header>
+
+    @if (!string.IsNullOrWhiteSpace(p.Description))
+    {
+        <p class="hub-purpose">@p.Description</p>
+    }
+
+    <div class="hub-view">
+        <div>
+            <ProcessDiagram Model="view.Model" SelectedNode="selNode" OnSelectNode="id => selNode = id" />
+            <p class="muted small" style="margin:.35rem 0 0">Click a step to see who does it and how.</p>
+        </div>
+        <aside class="wf-inspector hub-step" aria-live="polite">
+            @if (SelectedNode is { } n)
+            {
+                <h3>@(string.IsNullOrWhiteSpace(n.Name) ? ProcessKinds.Label(n.Kind) : n.Name)</h3>
+                <dl class="hub-facts">
+                    <dt>Type</dt><dd>@ProcessKinds.Label(n.Kind)@(n.TaskType is { } tt ? $" · {ProcessGraph.TaskTypeTag(tt).ToLowerInvariant()}" : "")</dd>
+                    <dt>Who</dt><dd>@LaneName(n.Lane)</dd>
+                    @if (!string.IsNullOrWhiteSpace(n.System)) { <dt>System</dt><dd>@n.System</dd> }
+                    @if (n.DocType is { } dt)
+                    {
+                        <dt>Document</dt>
+                        <dd>@if (CanOpen(dt)) { <a href="@($"/app/{dt}")">@DocTitle(dt)</a> } else { @DocTitle(dt) }</dd>
+                    }
+                    @if (n.Kind == ProcessKinds.Subprocess && n.Process is { } code)
+                    {
+                        <dt>Detailed in</dt>
+                        <dd>@if (view.Linked.TryGetValue(code, out var sub)) { <a href="@sub.Url">@sub.Code @sub.Title</a> } else { <span>@(code) <span class="muted">(not published)</span></span> }</dd>
+                    }
+                    @if (n.Refs is { Count: > 0 } refs)
+                    {
+                        <dt>Uses</dt>
+                        <dd>
+                            @foreach (var r in refs)
+                            {
+                                <a class="hub-term" href="@($"/processes/glossary#{r}")">@RefTitle(r)</a>
+                            }
+                        </dd>
+                    }
+                </dl>
+                @if (!string.IsNullOrWhiteSpace(n.Documentation)) { <p class="hub-doc">@n.Documentation</p> }
+                @if (Outgoing(n.Id) is { Count: > 0 } outs)
+                {
+                    <div class="props-sub">Next</div>
+                    <ul class="hub-next">
+                        @foreach (var (label, target) in outs)
+                        {
+                            var t = target;
+                            <li><button type="button" @onclick="() => selNode = t.Id">@(label is null ? "" : $"{label}: ")@(string.IsNullOrWhiteSpace(t.Name) ? ProcessKinds.Label(t.Kind) : t.Name)</button></li>
+                        }
+                    </ul>
+                }
+            }
+            else
+            {
+                <h3>At a glance</h3>
+                <dl class="hub-facts">
+                    <dt>Starts</dt><dd>@Events(ProcessKinds.Start)</dd>
+                    <dt>Ends</dt><dd>@Events(ProcessKinds.End)</dd>
+                    <dt>Roles</dt><dd>@string.Join(", ", view.Model.Lanes.Select(l => l.Name).Where(x => !string.IsNullOrWhiteSpace(x)))</dd>
+                    <dt>Steps</dt><dd>@steps.Count</dd>
+                    @if (Systems.Count > 0) { <dt>Systems</dt><dd>@string.Join(", ", Systems)</dd> }
+                </dl>
+            }
+        </aside>
+    </div>
+
+    <section class="hub-section">
+        <h2>Who does what</h2>
+        <table class="hub-steps">
+            <thead><tr><th>#</th><th>Step</th><th>Who</th><th>System</th><th>How</th></tr></thead>
+            <tbody>
+                @foreach (var s in steps)
+                {
+                    var id = s.Node.Id;
+                    <tr class="@(id == selNode ? "selected" : "")" @onclick="() => selNode = id">
+                        <td>@s.Number</td>
+                        <td>
+                            @s.Node.Name
+                            @if (s.Node.Kind == ProcessKinds.Subprocess && s.Node.Process is { } code && view.Linked.TryGetValue(code, out var sub))
+                            {
+                                <a class="hub-sub" href="@sub.Url" @onclick:stopPropagation="true">→ @sub.Code</a>
+                            }
+                        </td>
+                        <td>@(s.Lane?.Name)</td>
+                        <td>@SystemOf(s.Node)</td>
+                        <td class="muted">@Clip(s.Node.Documentation, 140)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </section>
+
+    @if (view.Children.Count > 0)
+    {
+        <section class="hub-section">
+            <h2>Detailed by</h2>
+            <ul class="pm-usage">
+                @foreach (var child in view.Children)
+                {
+                    <li><a href="@child.Url">@child.Code</a><span>@child.Title</span>@if (child.Level is { } cl) { <BbBadge Variant="BadgeVariant.Outline">@cl</BbBadge> }</li>
+                }
+            </ul>
+        </section>
+    }
+}
+
+@code {
+    [Parameter] public string Code { get; set; } = "";
+    [Inject] private NavigationManager Nav { get; set; } = default!;
+
+    private HubProcessView? view;
+    private IReadOnlyList<ProcessStepRow> steps = [];
+    private string? selNode, error;
+    private bool notFound;
+
+    private ProcessNodeDef? SelectedNode => selNode is null ? null : view?.Model.Nodes.FirstOrDefault(n => n.Id == selNode);
+    private string FormUrl => $"/app/{ProcessHubService.DocType}/{Uri.EscapeDataString(view?.Process.Name ?? Code)}";
+
+    private string? PublishedOn => view?.Process.PublishedOn is { Length: >= 10 } d ? d[..10] : null;
+
+    private IReadOnlyList<string> Systems => view is null ? [] : view.Model.Nodes
+        .Select(SystemOf).Where(s => s.Length > 0).SelectMany(s => s.Split(", ")).Distinct().Order().ToList();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Current.User is not { } user) return;
+        selNode = null; notFound = false; error = null; view = null;
+        try
+        {
+            view = await Hub.GetAsync(user, Code);
+            if (view is null) { notFound = true; return; }
+            steps = ProcessGraph.Steps(view.Model);
+        }
+        catch (PermissionDeniedException) { error = "You do not have access to process models."; }
+        catch (System.Text.Json.JsonException) { error = "The diagram of this process could not be read."; }
+    }
+
+    private string LaneName(string laneId) => view!.Model.Lanes.FirstOrDefault(l => l.Id == laneId)?.Name ?? "";
+
+    private string RefTitle(string r) => view!.Conventions.Dictionary.TryGetValue(r, out var e) ? $"{e.Title} ({e.Type})" : r;
+
+    /// <summary>Free-text system plus referenced IT systems.</summary>
+    private string SystemOf(ProcessNodeDef n)
+    {
+        var names = new List<string>();
+        if (!string.IsNullOrWhiteSpace(n.System)) names.Add(n.System.Trim());
+        foreach (var r in n.Refs ?? [])
+            if (view!.Conventions.Dictionary.TryGetValue(r, out var e) && e.Type == ProcessDictionaryTypes.ItSystem && !names.Contains(e.Title)) names.Add(e.Title);
+        return string.Join(", ", names);
+    }
+
+    private string Events(string kind)
+    {
+        var names = view!.Model.Nodes.Where(n => n.Kind == kind).Select(n => string.IsNullOrWhiteSpace(n.Name) ? "(unnamed)" : n.Name).ToList();
+        return names.Count == 0 ? "–" : string.Join("; ", names);
+    }
+
+    private List<(string? Label, ProcessNodeDef Target)> Outgoing(string id)
+    {
+        var model = view!.Model;
+        var list = new List<(string? Label, ProcessNodeDef Target)>();
+        foreach (var f in model.Flows.Where(f => f.From == id))
+            if (model.Nodes.FirstOrDefault(n => n.Id == f.To) is { } target) list.Add((f.Label, target));
+        return list;
+    }
+
+    private string DocTitle(string docType) => Metadata.Current.TryGet(docType, out var m) ? m.Title : docType;
+
+    private bool CanOpen(string docType) => Current.User is { } u && Metadata.Current.TryGet(docType, out var m) && Perms.Can(u, m, DocActions.Read);
+
+    private Task DownloadBpmn() => view is null ? Task.CompletedTask : Export.DownloadAsync(Current.Required, view.Doc, view.Model);
+    private Task DownloadSvg() => view is null ? Task.CompletedTask : Export.DownloadSvgAsync(Current.Required, view.Doc, view.Model);
+
+    private async Task DownloadPng()
+    {
+        if (view is null) return;
+        try { await Export.DownloadPngAsync(view.Doc, view.Model); }
+        catch (Microsoft.JSInterop.JSException ex) { Toasts.Error(ex.Message, "PNG not created"); }
+    }
+
+    private static string Clip(string? s, int max) => s is null ? "" : s.Length <= max ? s : s[..(max - 1)] + "…";
+}

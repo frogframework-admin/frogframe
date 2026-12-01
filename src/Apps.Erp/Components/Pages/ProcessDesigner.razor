@@ -1,0 +1,537 @@
+@page "/process-models/{Name}/designer"
+@using Apps.Erp.Components.Process
+@using Apps.Erp.Hooks
+@using BlazorBlueprint.Primitives
+@implements IDisposable
+@inject DocumentService Docs
+@inject CurrentUser Current
+@inject IPermissionService Perms
+@inject IMetadataProvider Metadata
+@inject ToastService Toasts
+@inject NavigationManager Nav
+@inject ProcessModelExport Export
+@inject ProcessConventionsService ConventionsSvc
+@inject Apps.Erp.Processes.ProcessMiningService MiningSvc
+
+<PageTitle>Process designer @(doc?.Name) · FrogFrame</PageTitle>
+
+@if (loadError is not null)
+{
+    <ErrorState StatusCode="404" Title="Process model not found" Description="@loadError" BackHref="/app/ProcessModel" BackLabel="Back to process models" />
+}
+else if (doc is null || model is null)
+{
+    <div class="stack"><BbSkeleton Height="3rem" /><BbSkeleton Height="24rem" /></div>
+}
+else
+{
+    <header class="page-head">
+        <div>
+            <h1>@ProcessName <span class="muted" style="font-weight:500">· @doc.Name · rev @Revision</span></h1>
+            <p>
+                <BbBadge Variant="BadgeVariant.Outline">@(doc.WorkflowState ?? "Draft")</BbBadge>
+                @if (errorCount > 0) { <BbBadge Variant="BadgeVariant.SoftDestructive">@errorCount error(s)</BbBadge> }
+                else { <BbBadge Variant="BadgeVariant.SoftSuccess">Valid model</BbBadge> }
+                @if (issues.Count - errorCount > 0) { <BbBadge Variant="BadgeVariant.Warning">@(issues.Count - errorCount) warning(s)</BbBadge> }
+                @if (dirty) { <BbBadge Variant="BadgeVariant.Warning">Unsaved changes</BbBadge> }
+                @if (rules.AnyRule) { <a class="muted small" href="/app/ProcessModelingSettings" title="Company modeling conventions are checked">Conventions on</a> }
+                @if (!canEdit) { <span class="muted">Read only: @ReadOnlyReason</span> }
+            </p>
+        </div>
+        <div class="row">
+            <BbButton Variant="ButtonVariant.Ghost" OnClick="Back"><LucideIcon Name="arrow-left" Size="16" /> Back to form</BbButton>
+            <BbButton Variant="ButtonVariant.Outline" OnClick="DownloadBpmn" Title="BPMN 2.0 XML for Signavio, Camunda Modeler, bpmn.io"><LucideIcon Name="download" Size="16" /> BPMN</BbButton>
+            <BbButton Variant="ButtonVariant.Outline" OnClick="DownloadSvg" Title="Vector picture"><LucideIcon Name="image" Size="16" /> SVG</BbButton>
+            <BbButton Variant="ButtonVariant.Outline" OnClick="DownloadPng" Title="Picture for documents and slides"><LucideIcon Name="image" Size="16" /> PNG</BbButton>
+            @if (canEdit)
+            {
+                <BbButton Variant="ButtonVariant.Ghost" Disabled="@(!dirty || saving)" OnClick="Discard"><LucideIcon Name="rotate-ccw" Size="16" /> Discard</BbButton>
+                <BbButton Disabled="@(!dirty || saving)" OnClick="Save"><LucideIcon Name="save" Size="16" /> Save</BbButton>
+            }
+        </div>
+    </header>
+
+    <BbCard Class="props-block">
+        <BbCardHeader>
+            <BbCardTitle Class="card-title">Process designer</BbCardTitle>
+            <BbCardDescription>
+                @if (canEdit)
+                {
+                    <span>Pick a shape, then double-click inside a lane to place it (or use <strong>Add</strong>). Drag a step to move it; dropping it in another lane changes who does it. Drag the dot on a step's right edge onto another step to connect them. Click a lane title to rename or reorder it. Arrow keys move the selected step; Ctrl+Z undoes; Delete removes the selection.</span>
+                }
+                else
+                {
+                    <span>Click a step, flow or lane to see its details.</span>
+                }
+            </BbCardDescription>
+        </BbCardHeader>
+        <BbCardContent>
+            @if (canEdit)
+            {
+                <div class="wf-toolbar pm-palette" role="toolbar" aria-label="Shapes">
+                    @foreach (var k in ProcessKinds.All)
+                    {
+                        var kind = k;
+                        <BbButton Variant="@(tool == kind ? ButtonVariant.Default : ButtonVariant.Outline)" Size="ButtonSize.Small"
+                                  OnClick="() => tool = kind" Title="@($"Double-click in a lane to add: {ProcessKinds.Label(kind)}")">
+                            <span class="pm-swatch pm-swatch-@kind" aria-hidden="true"></span> @ShortLabel(kind)
+                        </BbButton>
+                    }
+                    <span class="pm-sep" aria-hidden="true"></span>
+                    <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="AddAtFreeSpot"><LucideIcon Name="plus" Size="15" /> Add</BbButton>
+                    <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="AddLane"><LucideIcon Name="plus" Size="15" /> Add lane</BbButton>
+                    <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" Disabled="@(history.Count == 0)" OnClick="Undo"><LucideIcon Name="undo-2" Size="15" /> Undo</BbButton>
+                    <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="AutoLayout" Title="Arrange the steps left to right, each in its lane"><LucideIcon Name="layout-grid" Size="15" /> Auto layout</BbButton>
+                </div>
+            }
+            <div class="wf-designer pm-designer" @onkeydown="OnKey">
+                <ProcessDiagram Model="model" Editable="canEdit"
+                                SelectedNode="selNode" SelectedFlow="selFlow" SelectedLane="selLane"
+                                OnSelectNode="SelectNode" OnSelectFlow="SelectFlow" OnSelectLane="SelectLane"
+                                OnMoveNode="MoveNode" OnConnect="Connect" OnAddNode="AddNodeAt"
+                                WarnNodes="warnNodes" WarnFlows="warnFlows" WarnLanes="warnLanes" />
+                <aside class="wf-inspector" aria-live="polite">
+                    @if (SelectedNodeDef is { } n)
+                    {
+                        <h3>@ProcessKinds.Label(n.Kind)</h3>
+                        <BbField>
+                            <BbFieldLabel>Name</BbFieldLabel>
+                            <BbInput Value="@n.Name" Disabled="!canEdit" ValueChanged="v => Mutate(() => n.Name = (v ?? string.Empty).Trim())" AriaLabel="Step name" />
+                            @if (n.Kind is ProcessKinds.Task or ProcessKinds.Subprocess) { <BbFieldDescription>Verb + object, e.g. "Approve purchase request".</BbFieldDescription> }
+                        </BbField>
+                        <BbField>
+                            <BbFieldLabel>Shape</BbFieldLabel>
+                            <BbSelect TValue="string" Value="@n.Kind" Disabled="!canEdit" ValueChanged="v => ChangeKind(n, v)" Options="KindOptions" AriaLabel="Shape" />
+                        </BbField>
+                        @if (n.Kind == ProcessKinds.Task)
+                        {
+                            <BbField>
+                                <BbFieldLabel>Task type</BbFieldLabel>
+                                <BbSelect TValue="string" Value="@(n.TaskType ?? "")" Disabled="!canEdit" ValueChanged="v => Mutate(() => n.TaskType = string.IsNullOrEmpty(v) ? null : v)" Options="TaskTypeOptions" AriaLabel="Task type" />
+                            </BbField>
+                        }
+                        <BbField>
+                            <BbFieldLabel>Lane (who)</BbFieldLabel>
+                            <BbSelect TValue="string" Value="@n.Lane" Disabled="!canEdit" ValueChanged="v => MoveToLane(n, v)" Options="LaneOptions" AriaLabel="Lane" />
+                        </BbField>
+                        @if (n.Kind == ProcessKinds.Subprocess)
+                        {
+                            <BbField>
+                                <BbFieldLabel>Detailed in process</BbFieldLabel>
+                                <BbSelect TValue="string" Value="@(n.Process ?? "")" Disabled="!canEdit" ValueChanged="v => Mutate(() => n.Process = Blank(v))" Options="ProcessOptions(n.Process)" AriaLabel="Linked process" />
+                                <BbFieldDescription>The process model that details this step. Linked by process code, so it follows new revisions; the Process Hub links to the published one.</BbFieldDescription>
+                            </BbField>
+                        }
+                        @if (!ProcessKinds.IsEvent(n.Kind) && !ProcessKinds.IsGateway(n.Kind))
+                        {
+                            <BbField>
+                                <BbFieldLabel>IT system</BbFieldLabel>
+                                <BbInput Value="@n.System" Disabled="!canEdit" ValueChanged="v => Mutate(() => n.System = Blank(v))" AriaLabel="IT system" Placeholder="e.g. FrogFrame ERP, Email" />
+                                <BbFieldDescription>Free text, or reference an IT system from the dictionary below.</BbFieldDescription>
+                            </BbField>
+                            <BbField>
+                                <BbFieldLabel>FrogFrame document</BbFieldLabel>
+                                <BbSelect TValue="string" Value="@(n.DocType ?? "")" Disabled="!canEdit" ValueChanged="v => Mutate(() => n.DocType = Blank(v))" Options="DocTypeOptions" AriaLabel="FrogFrame document" />
+                                <BbFieldDescription>The DocType this step creates or works on. Links the model to real data for later analysis.</BbFieldDescription>
+                            </BbField>
+                            @if (!string.IsNullOrWhiteSpace(n.DocType))
+                            {
+                                <BbField>
+                                    <BbFieldLabel>Activity (process mining)</BbFieldLabel>
+                                    <BbSelect TValue="string" Value="@(n.Activity ?? "")" Disabled="!canEdit" ValueChanged="v => Mutate(() => n.Activity = Blank(v))" Options="ActivityOptions(n)" AriaLabel="Activity" />
+                                    <BbFieldDescription>When this step is done in FrogFrame, e.g. the workflow state reached. Process mining compares the real document history with these steps.</BbFieldDescription>
+                                </BbField>
+                            }
+                        }
+                        @if (!ProcessKinds.IsGateway(n.Kind))
+                        {
+                            <BbField>
+                                <BbFieldLabel>Dictionary references</BbFieldLabel>
+                                <BbMultiSelect TValue="string" Values="@(n.Refs ?? [])" Disabled="!canEdit" ShowSelectAll="false" MaxDisplayTags="4"
+                                               ValuesChanged="@(v => Mutate(() => n.Refs = v is null || !v.Any() ? null : v.ToList()))"
+                                               Options="RefOptions(n.Refs, performers: false)" Placeholder="IT systems, business objects, risks, controls" />
+                                <BbFieldDescription><a href="/app/ProcessDictionaryEntry" target="_blank">Process dictionary</a>: shared names, traced in every model that uses them.</BbFieldDescription>
+                            </BbField>
+                        }
+                        <BbField>
+                            <BbFieldLabel>Documentation</BbFieldLabel>
+                            <BbTextarea Value="@n.Documentation" Disabled="!canEdit" UpdateTiming="UpdateTiming.OnChange" ValueChanged="v => Mutate(() => n.Documentation = Blank(v))" />
+                        </BbField>
+                        <p class="muted small" style="margin:0">
+                            @model.Flows.Count(f => f.To == n.Id) flow(s) in, @model.Flows.Count(f => f.From == n.Id) out.
+                        </p>
+                        @if (canEdit)
+                        {
+                            <div class="row" style="gap:.4rem">
+                                <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="DeleteSelection"><LucideIcon Name="trash-2" Size="14" /> Delete step</BbButton>
+                            </div>
+                        }
+                    }
+                    else if (SelectedFlowDef is { } f)
+                    {
+                        <h3>Sequence flow</h3>
+                        <p class="muted small" style="margin:0">@NodeName(f.From) → @NodeName(f.To)</p>
+                        <BbField>
+                            <BbFieldLabel>Label / condition</BbFieldLabel>
+                            <BbInput Value="@f.Label" Disabled="!canEdit" ValueChanged="v => Mutate(() => f.Label = Blank(v))" AriaLabel="Flow label" Placeholder="e.g. Approved, Amount > 50,000,000" />
+                            <BbFieldDescription>Expected on every branch out of an exclusive (XOR) decision.</BbFieldDescription>
+                        </BbField>
+                        @if (canEdit)
+                        {
+                            <div class="row" style="gap:.4rem">
+                                <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="DeleteSelection"><LucideIcon Name="trash-2" Size="14" /> Delete flow</BbButton>
+                            </div>
+                        }
+                    }
+                    else if (SelectedLaneDef is { } l)
+                    {
+                        <h3>Lane</h3>
+                        <BbField>
+                            <BbFieldLabel>Name (role, department or party)</BbFieldLabel>
+                            <BbInput Value="@l.Name" Disabled="!canEdit" ValueChanged="v => Mutate(() => l.Name = (v ?? string.Empty).Trim())" AriaLabel="Lane name" />
+                        </BbField>
+                        <BbField>
+                            <BbFieldLabel>Dictionary entry</BbFieldLabel>
+                            <BbSelect TValue="string" Value="@(l.Ref ?? "")" Disabled="!canEdit" ValueChanged="v => SetLaneRef(l, v)" Options="LaneRefOptions(l.Ref)" AriaLabel="Lane dictionary entry" />
+                            <BbFieldDescription>The role or organization unit this lane stands for. Picking one also names the lane.</BbFieldDescription>
+                        </BbField>
+                        <p class="muted small" style="margin:0">@model.Nodes.Count(x => x.Lane == l.Id) step(s) in this lane.</p>
+                        @if (canEdit)
+                        {
+                            <div class="row" style="gap:.4rem">
+                                <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" Disabled="@(model.Lanes.IndexOf(l) == 0)" OnClick="() => Mutate(() => ProcessGraph.MoveLane(model, l.Id, -1))"><LucideIcon Name="arrow-up" Size="14" /> Up</BbButton>
+                                <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" Disabled="@(model.Lanes.IndexOf(l) == model.Lanes.Count - 1)" OnClick="() => Mutate(() => ProcessGraph.MoveLane(model, l.Id, 1))"><LucideIcon Name="arrow-down" Size="14" /> Down</BbButton>
+                                <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" Disabled="@(model.Lanes.Count <= 1 || model.Nodes.Any(x => x.Lane == l.Id))"
+                                          Title="Only an empty lane can be deleted" OnClick="DeleteSelection"><LucideIcon Name="trash-2" Size="14" /> Delete lane</BbButton>
+                            </div>
+                        }
+                    }
+                    else
+                    {
+                        <h3>Nothing selected</h3>
+                        <p class="muted small" style="margin:0">Click a step, a flow or a lane title to edit it here.</p>
+                        <p class="muted small" style="margin:0">@model.Lanes.Count lane(s), @model.Nodes.Count step(s), @model.Flows.Count flow(s).</p>
+                    }
+
+                    @if (issues.Count > 0)
+                    {
+                        <div>
+                            <div class="props-sub" style="margin-bottom:.3rem">Modeling checks</div>
+                            <ul class="wf-warnings pm-issues">
+                                @foreach (var i in issues)
+                                {
+                                    var issue = i;
+                                    <li class="@(i.Severity == ProcessGraph.Severity.Error ? "is-error" : "")">
+                                        <button type="button" @onclick="() => Focus(issue)">@(i.Severity == ProcessGraph.Severity.Error ? "Error" : "Warning"): @i.Message</button>
+                                    </li>
+                                }
+                            </ul>
+                            <p class="muted small" style="margin:.3rem 0 0">Errors block review and publishing; warnings do not.</p>
+                        </div>
+                    }
+                </aside>
+            </div>
+        </BbCardContent>
+    </BbCard>
+}
+
+@code {
+    [Parameter] public string Name { get; set; } = "";
+
+    private Document? doc;
+    private CompiledDocType? meta;
+    private ProcessDef? model;
+    private string? loadError;
+    private bool canEdit, dirty, saving;
+    private string tool = ProcessKinds.Task;
+    private string? selNode, selFlow, selLane;
+    private readonly Stack<string> history = new();
+    private IReadOnlyList<ProcessGraph.Issue> issues = [];
+    private ProcessConventions rules = ProcessConventions.None;
+    private IReadOnlyList<(string Code, string Title)> processes = [];
+    private int errorCount;
+    private IReadOnlySet<string> warnNodes = new HashSet<string>(), warnFlows = new HashSet<string>(), warnLanes = new HashSet<string>();
+
+    private string ProcessName => doc?.Data.GetValueOrDefault("process_name") as string ?? doc?.Name ?? "";
+    private long Revision => doc?.Data.GetValueOrDefault("revision") is { } r ? Convert.ToInt64(r, System.Globalization.CultureInfo.InvariantCulture) : 1;
+    private ProcessNodeDef? SelectedNodeDef => selNode is null ? null : model?.Nodes.FirstOrDefault(n => n.Id == selNode);
+    private ProcessFlowDef? SelectedFlowDef => selFlow is null ? null : model?.Flows.FirstOrDefault(f => f.Id == selFlow);
+    private ProcessLaneDef? SelectedLaneDef => selLane is null ? null : model?.Lanes.FirstOrDefault(l => l.Id == selLane);
+
+    private string ReadOnlyReason => doc?.WorkflowState switch
+    {
+        ProcessModelHook.StatePublished => "published models are locked (retire and amend to revise).",
+        ProcessModelHook.StateInReview => "the model is in review; only a process owner can change it now.",
+        "Retired" => "the model is retired.",
+        _ => "you do not have write access.",
+    };
+
+    private IEnumerable<SelectOption<string>> KindOptions => ProcessKinds.All.Select(k => new SelectOption<string>(k, ProcessKinds.Label(k)));
+    private static readonly SelectOption<string>[] TaskTypeOptions =
+    [
+        new("", "Unspecified"), new(ProcessTaskTypes.User, "User task (a person, in a system)"),
+        new(ProcessTaskTypes.Service, "System task (automatic)"), new(ProcessTaskTypes.Manual, "Manual task (no system)"),
+    ];
+    private IEnumerable<SelectOption<string>> LaneOptions => model!.Lanes.Select(l => new SelectOption<string>(l.Id, string.IsNullOrWhiteSpace(l.Name) ? "(unnamed lane)" : l.Name));
+    private IEnumerable<SelectOption<string>> DocTypeOptions => new[] { new SelectOption<string>("", "None") }
+        .Concat(Metadata.Current.DocTypes.Values.Where(d => !d.Def.IsChild).OrderBy(d => d.Title).Select(d => new SelectOption<string>(d.Name, $"{d.Title} ({d.Name})")));
+
+    protected override void OnInitialized() => Current.Changed += OnUserChanged;
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private void OnUserChanged() => InvokeAsync(async () => { await LoadAsync(); StateHasChanged(); });
+
+    public void Dispose() => Current.Changed -= OnUserChanged;
+
+    private async Task LoadAsync()
+    {
+        if (Current.User is not { } user) return;
+        try
+        {
+            meta = Metadata.Current.Get(ProcessDesignerRules.DocType);
+            doc = await Docs.GetAsync(user, ProcessDesignerRules.DocType, Name);
+            model = ProcessGraph.Parse(doc.Data.GetValueOrDefault("diagram") as string);
+            rules = await ConventionsSvc.LoadAsync(user.TenantId);
+            processes = await ProcessCodesAsync(user);
+            canEdit = ProcessDesignerRules.CanEdit(user, doc, Perms, meta);
+            history.Clear(); dirty = false; selNode = selFlow = selLane = null;
+            Recheck();
+            loadError = null;
+        }
+        catch (DocumentNotFoundException) { loadError = $"Process model '{Name}' was not found."; }
+        catch (PermissionDeniedException) { loadError = $"You do not have access to process model '{Name}'."; }
+        catch (System.Text.Json.JsonException ex) { loadError = $"The diagram of '{Name}' could not be read: {ex.Message}"; }
+    }
+
+    private void Recheck()
+    {
+        issues = ProcessGraph.Check(model!, rules);
+        errorCount = issues.Count(i => i.Severity == ProcessGraph.Severity.Error);
+        warnNodes = issues.Where(i => i.Node is not null).Select(i => i.Node!).ToHashSet();
+        warnFlows = issues.Where(i => i.Flow is not null).Select(i => i.Flow!).ToHashSet();
+        warnLanes = issues.Where(i => i.Lane is not null).Select(i => i.Lane!).ToHashSet();
+    }
+
+    private void Mutate(Action change)
+    {
+        if (!canEdit || model is null) return;
+        history.Push(ProcessGraph.Serialize(model));
+        if (history.Count > 50) { var keep = history.Take(50).Reverse().ToList(); history.Clear(); foreach (var h in keep) history.Push(h); }
+        change();
+        dirty = true;
+        Recheck();
+    }
+
+    private void Undo()
+    {
+        if (history.Count == 0) return;
+        model = ProcessGraph.Parse(history.Pop());
+        if (SelectedNodeDef is null) selNode = null;
+        if (SelectedFlowDef is null) selFlow = null;
+        if (SelectedLaneDef is null) selLane = null;
+        dirty = true;
+        Recheck();
+    }
+
+    private void SelectNode(string id) { selNode = id; selFlow = null; selLane = null; }
+    private void SelectFlow(string id) { selFlow = id; selNode = null; selLane = null; }
+    private void SelectLane(string id) { selLane = id; selNode = null; selFlow = null; }
+
+    private void MoveNode((string Node, double X, double Y) m) => Mutate(() => ProcessGraph.MoveNode(model!, m.Node, m.X, m.Y));
+
+    private void Connect((string From, string To) c)
+    {
+        if (ProcessGraph.Connect(ProcessGraph.Clone(model!), c.From, c.To) is null)
+        {
+            Toasts.Error("Flows cannot loop on one step, enter a start event, leave an end event, or repeat an existing flow.", "Flow not added");
+            return;
+        }
+        ProcessFlowDef? flow = null;
+        Mutate(() => flow = ProcessGraph.Connect(model!, c.From, c.To));
+        if (flow is not null) SelectFlow(flow.Id);
+    }
+
+    private void AddNodeAt((double X, double Y) at)
+    {
+        ProcessNodeDef? node = null;
+        Mutate(() => node = ProcessGraph.AddNode(model!, tool, at.X, at.Y));
+        if (node is not null) SelectNode(node.Id);
+    }
+
+    private void AddAtFreeSpot()
+    {
+        // Right of the selected step (same lane), or after the right-most step of the first lane.
+        var anchor = SelectedNodeDef ?? model!.Nodes.Where(n => n.Lane == model.Lanes.FirstOrDefault()?.Id).OrderByDescending(n => n.X).FirstOrDefault();
+        var laneTop = ProcessGraph.LaneTop(anchor is null ? 0 : ProcessGraph.LaneIndex(model!, anchor.Lane));
+        var x = anchor is null ? ProcessGraph.LaneHeader + 120 : anchor.X + ProcessGraph.Size(anchor.Kind).W + 110;
+        var previous = SelectedNodeDef;
+        AddNodeAt((x, laneTop + ProcessGraph.LaneHeight / 2));
+        if (previous is not null && selNode is { } added && previous.Kind != ProcessKinds.End)
+        {
+            ProcessGraph.Connect(model!, previous.Id, added); // continue the flow from the selected step
+            Recheck();
+        }
+    }
+
+    private void AddLane()
+    {
+        ProcessLaneDef? lane = null;
+        Mutate(() => lane = ProcessGraph.AddLane(model!));
+        if (lane is not null) SelectLane(lane.Id);
+    }
+
+    private void AutoLayout() => Mutate(() => ProcessGraph.AutoLayout(model!));
+
+    private void ChangeKind(ProcessNodeDef n, string? kind)
+    {
+        if (kind is null || kind == n.Kind) return;
+        Mutate(() =>
+        {
+            var (ow, oh) = ProcessGraph.Size(n.Kind);
+            var (cx, cy) = (n.X + ow / 2, n.Y + oh / 2);
+            n.Kind = kind;
+            n.TaskType = kind == ProcessKinds.Task ? n.TaskType ?? ProcessTaskTypes.User : null;
+            if (kind == ProcessKinds.Start) model!.Flows.RemoveAll(f => f.To == n.Id);
+            if (kind == ProcessKinds.End) model!.Flows.RemoveAll(f => f.From == n.Id);
+            var (w, h) = ProcessGraph.Size(kind);
+            ProcessGraph.MoveNode(model!, n.Id, cx - w / 2, cy - h / 2);
+        });
+    }
+
+    private void MoveToLane(ProcessNodeDef n, string? laneId)
+    {
+        if (laneId is null || laneId == n.Lane) return;
+        Mutate(() =>
+        {
+            var (_, h) = ProcessGraph.Size(n.Kind);
+            var top = ProcessGraph.LaneTop(ProcessGraph.LaneIndex(model!, laneId));
+            ProcessGraph.MoveNode(model!, n.Id, n.X, top + (ProcessGraph.LaneHeight - h) / 2);
+        });
+    }
+
+    private void DeleteSelection()
+    {
+        if (selNode is { } n) { Mutate(() => ProcessGraph.RemoveNode(model!, n)); selNode = null; }
+        else if (selFlow is { } f) { Mutate(() => ProcessGraph.RemoveFlow(model!, f)); selFlow = null; }
+        else if (selLane is { } l)
+        {
+            if (model!.Lanes.Count <= 1 || model.Nodes.Any(x => x.Lane == l))
+            {
+                Toasts.Error("Move or delete its steps first; a process keeps at least one lane.", "Lane not deleted");
+                return;
+            }
+            Mutate(() => ProcessGraph.RemoveLane(model!, l));
+            selLane = null;
+        }
+    }
+
+    private void OnKey(KeyboardEventArgs e)
+    {
+        if (!canEdit) return;
+        if ((e.CtrlKey || e.MetaKey) && e.Key is "z" or "Z") Undo();
+        else if (e.Key == "Delete" && (selNode ?? selFlow) is not null) DeleteSelection();
+    }
+
+    private void Focus(ProcessGraph.Issue i)
+    {
+        if (i.Node is { } n && model!.Nodes.Any(x => x.Id == n)) SelectNode(n);
+        else if (i.Flow is { } f && model!.Flows.Any(x => x.Id == f)) SelectFlow(f);
+        else if (i.Lane is { } l) SelectLane(l);
+    }
+
+    private async Task Save()
+    {
+        if (doc is null || model is null || !canEdit) return;
+        saving = true;
+        try
+        {
+            doc = await Docs.UpdateAsync(Current.Required, ProcessDesignerRules.DocType, doc.Name, doc.Version,
+                new Dictionary<string, object?> { ["diagram"] = ProcessGraph.Serialize(model) });
+            dirty = false;
+            history.Clear();
+            Toasts.Success(errorCount == 0 ? "The model is valid." : $"Saved with {errorCount} modeling error(s); fix them before review.", $"{doc.Name} saved");
+        }
+        catch (ValidationFailedException ex) { Toasts.Error(string.Join(" ", ex.Errors.Select(e => e.Message)), "Not saved"); }
+        catch (ConcurrencyException) { Toasts.Error("Someone else changed this model. Discard your changes to load the latest version.", "Not saved"); }
+        catch (PermissionDeniedException ex) { Toasts.Error(ex.Message, "Not saved"); }
+        finally { saving = false; }
+    }
+
+    private async Task Discard() => await LoadAsync();
+
+    private void Back() => Nav.NavigateTo($"/app/{ProcessDesignerRules.DocType}/{Uri.EscapeDataString(Name)}");
+
+    private Task DownloadBpmn() => doc is null || model is null ? Task.CompletedTask : Export.DownloadAsync(Current.Required, doc, model);
+
+    /// <summary>Dictionary entries offered on a step (non-performers) or a lane (roles, organization units); inactive ones only when already used.</summary>
+    private IEnumerable<SelectOption<string>> RefOptions(IEnumerable<string>? current, bool performers)
+    {
+        var used = (current ?? []).ToHashSet(StringComparer.Ordinal);
+        var items = rules.Dictionary.Values
+            .Where(e => ProcessDictionaryTypes.IsPerformer(e.Type) == performers && (e.Active || used.Contains(e.Name)))
+            .OrderBy(e => e.Type).ThenBy(e => e.Title)
+            .Select(e => new SelectOption<string>(e.Name, $"{e.Title} · {e.Type}{(e.Active ? "" : " (inactive)")}"));
+        // Keep references to entries that no longer exist selectable, so they can be removed.
+        var missing = used.Where(u => !rules.Dictionary.ContainsKey(u)).Select(u => new SelectOption<string>(u, $"{u} (not in dictionary)"));
+        return items.Concat(missing).ToList();
+    }
+
+    private IEnumerable<SelectOption<string>> LaneRefOptions(string? current) =>
+        new[] { new SelectOption<string>("", "None (free text)") }.Concat(RefOptions(current is null ? null : new[] { current }, performers: true));
+
+    /// <summary>Process codes of all models the user can read (any state), for sub-process links.</summary>
+    private async Task<IReadOnlyList<(string Code, string Title)>> ProcessCodesAsync(UserContext user)
+    {
+        var res = await Docs.ListAsync(user, ProcessDesignerRules.DocType,
+            new ListRequest(SortField: "process_code", SortDirection: "asc", PageSize: 1000));
+        var own = doc?.Data.GetValueOrDefault("process_code") as string;
+        return res.Items
+            .Select(i => (Code: i.GetValueOrDefault("process_code") as string ?? "", Title: i.GetValueOrDefault("process_name") as string ?? ""))
+            .Where(x => x.Code.Length > 0 && x.Code != own)
+            .GroupBy(x => x.Code).Select(g => g.First()).ToList();
+    }
+
+    private IEnumerable<SelectOption<string>> ProcessOptions(string? current)
+    {
+        var list = new List<SelectOption<string>> { new("", "Not linked") };
+        list.AddRange(processes.Select(p => new SelectOption<string>(p.Code, $"{p.Code} · {p.Title}")));
+        if (current is not null && processes.All(p => p.Code != current)) list.Add(new(current, $"{current} (not found)"));
+        return list;
+    }
+
+    private IEnumerable<SelectOption<string>> ActivityOptions(ProcessNodeDef n)
+    {
+        var list = new List<SelectOption<string>> { new("", "Not mapped") };
+        var acts = MiningSvc.PossibleActivities(n.DocType!);
+        list.AddRange(acts.Select(a => new SelectOption<string>(a, a)));
+        if (n.Activity is { } cur && !acts.Contains(cur)) list.Add(new(cur, $"{cur} (status value or unknown)"));
+        return list;
+    }
+
+    private void SetLaneRef(ProcessLaneDef lane, string? value) => Mutate(() =>
+    {
+        lane.Ref = string.IsNullOrEmpty(value) ? null : value;
+        if (lane.Ref is { } r && rules.Dictionary.TryGetValue(r, out var e)) lane.Name = e.Title;
+    });
+
+    private Task DownloadSvg() => doc is null || model is null ? Task.CompletedTask : Export.DownloadSvgAsync(Current.Required, doc, model);
+
+    private async Task DownloadPng()
+    {
+        if (doc is null || model is null) return;
+        try { await Export.DownloadPngAsync(doc, model); }
+        catch (Microsoft.JSInterop.JSException ex) { Toasts.Error(ex.Message, "PNG not created"); }
+    }
+
+    private string NodeName(string id) => model!.Nodes.FirstOrDefault(n => n.Id == id) is { } n
+        ? (string.IsNullOrWhiteSpace(n.Name) ? ProcessKinds.Label(n.Kind) : n.Name) : id;
+
+    private static string? Blank(string? v) => string.IsNullOrWhiteSpace(v) ? null : v.Trim();
+
+    private static string ShortLabel(string kind) => kind switch
+    {
+        ProcessKinds.Start => "Start", ProcessKinds.End => "End", ProcessKinds.Task => "Task", ProcessKinds.Subprocess => "Sub-process",
+        ProcessKinds.Exclusive => "XOR", ProcessKinds.Parallel => "AND", _ => kind,
+    };
+}

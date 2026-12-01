@@ -13,7 +13,7 @@ namespace Apps.Erp.Home;
 public sealed record TeamMemberToday(string Employee, string FullName, string? Position, string Status, string Tone, string? Detail);
 
 /// <summary>Someone away: approved time off (leave) or a scheduled day off, for one day or a period.</summary>
-public sealed record AwayEntry(string Employee, string FullName, string? Unit, string Kind, string? Detail, DateOnly From, DateOnly To, bool HalfDay);
+public sealed record AwayEntry(string Employee, string FullName, string? Unit, string Kind, string? Detail, DateOnly From, DateOnly To, bool HalfDay, string? Photo = null);
 
 /// <summary>
 /// Data of the "My team" and "Who is away" home panels. <see cref="CompanyWide"/>: the reader is HR and sees the whole
@@ -127,7 +127,27 @@ public sealed class TeamHomeService(IDocumentStore store, TimeProvider clock, IS
         var dayOffCount = dayOff.Count;
         if (dayOffCount <= MaxDayOffNames) away.AddRange(dayOff.Values.OrderBy(a => a.FullName, StringComparer.CurrentCulture));
 
+        var photos = await PhotosAsync(m, directs, away.Concat(upcoming).Select(a => a.Employee), ct);
+        away = away.Select(a => a with { Photo = photos.GetValueOrDefault(a.Employee) }).ToList();
+        upcoming = upcoming.Select(a => a with { Photo = photos.GetValueOrDefault(a.Employee) }).ToList();
+
         return new(today, members, away, dayOffCount > MaxDayOffNames ? dayOffCount : 0, upcoming, companyWide);
+    }
+
+    private static async Task<Dictionary<string, string?>> PhotosAsync(
+        Masters m, IEnumerable<Document> knownEmployees, IEnumerable<string> neededIds, CancellationToken ct)
+    {
+        var photos = new Dictionary<string, string?>(StringComparer.Ordinal);
+        foreach (var e in knownEmployees)
+            photos[e.Name] = e.Data.Str("photo") ?? e.Data.Str("foto");
+
+        var missing = neededIds.Where(id => !photos.ContainsKey(id)).Distinct(StringComparer.Ordinal).ToList();
+        if (missing.Count > 0)
+        {
+            foreach (var e in await m.QueryAsync("Employee", [new FilterClause("name", "in", missing)], ct, take: missing.Count))
+                photos[e.Name] = e.Data.Str("photo") ?? e.Data.Str("foto");
+        }
+        return photos;
     }
 
     /// <summary>Why <paramref name="e"/> is off today, or null when it is a working day.</summary>
