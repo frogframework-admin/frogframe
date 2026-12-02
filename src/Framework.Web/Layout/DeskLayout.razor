@@ -2,8 +2,10 @@
 @implements IDisposable
 @using Framework.Navigation
 @using Framework.Notifications
+@using Framework.Preferences
 @using Framework.Social
 @using Framework.Web.AI
+@using Framework.Web.Home
 @inject CurrentUser Current
 @inject IMetadataProvider Metadata
 @inject IPermissionService Perms
@@ -15,6 +17,7 @@
 @inject NavigationManager Nav
 @inject IEnumerable<DeskMenuItem> MenuItems
 @inject INavigationMenuStore MenuStore
+@inject IUserPreferenceStore Prefs
 @inject ToastService Toasts
 @inject IJSRuntime JS
 @inject UiText T
@@ -88,21 +91,25 @@
                             <BbSidebarMenuButton AsChild="SidebarMenuButtonElement.Anchor" Href="/trash" Match="NavLinkMatch.Prefix" Tooltip="@(T["Trash"])">
                                 <LucideIcon Name="trash-2" Size="18" /><span>@T["Trash"]</span>
                             </BbSidebarMenuButton>
+                            @RenderShortcutPin("trash", "Trash", "trash-2")
                         </BbSidebarMenuItem>
                         <BbSidebarMenuItem>
                             <BbSidebarMenuButton AsChild="SidebarMenuButtonElement.Anchor" Href="/jobs" Match="NavLinkMatch.Prefix" Tooltip="@(T["Background jobs"])">
                                 <LucideIcon Name="loader" Size="18" /><span>@T["Background jobs"]</span>
                             </BbSidebarMenuButton>
+                            @RenderShortcutPin("jobs", "Background jobs", "loader")
                         </BbSidebarMenuItem>
                         <BbSidebarMenuItem>
                             <BbSidebarMenuButton AsChild="SidebarMenuButtonElement.Anchor" Href="/dashboard" Match="NavLinkMatch.Prefix" Tooltip="@(T["Dashboard"])">
                                 <LucideIcon Name="layout-dashboard" Size="18" /><span>@T["Dashboard"]</span>
                             </BbSidebarMenuButton>
+                            @RenderShortcutPin("dashboard", "Dashboard", "layout-dashboard")
                         </BbSidebarMenuItem>
                         <BbSidebarMenuItem>
                             <BbSidebarMenuButton AsChild="SidebarMenuButtonElement.Anchor" Href="/reports" Match="NavLinkMatch.Prefix" Tooltip="@(T["Reports"])">
                                 <LucideIcon Name="chart-column" Size="18" /><span>@T["Reports"]</span>
                             </BbSidebarMenuButton>
+                            @RenderShortcutPin("reports", "Reports", "chart-column")
                         </BbSidebarMenuItem>
                     </BbSidebarMenu>
                 </BbSidebarGroup>
@@ -133,10 +140,13 @@
                                 <BbSidebarMenu>
                                     @foreach (var d in moduleDocs)
                                     {
+                                        var docHref = $"app/{d.Name}";
+                                        var docIcon = IconFor(d);
                                         <BbSidebarMenuItem>
-                                            <BbSidebarMenuButton AsChild="SidebarMenuButtonElement.Anchor" Href="@($"app/{d.Name}")" Tooltip="@(T.Title(d))">
-                                                <LucideIcon Name="@IconFor(d)" Size="18" /><span>@T.Title(d)</span>
+                                            <BbSidebarMenuButton AsChild="SidebarMenuButtonElement.Anchor" Href="@docHref" Tooltip="@(T.Title(d))">
+                                                <LucideIcon Name="@docIcon" Size="18" /><span>@T.Title(d)</span>
                                             </BbSidebarMenuButton>
+                                            @RenderShortcutPin(docHref, d.Def.Title, docIcon)
                                         </BbSidebarMenuItem>
                                     }
                                 </BbSidebarMenu>
@@ -182,33 +192,44 @@
                                                 <BbSidebarMenuButton AsChild="SidebarMenuButtonElement.Anchor" Href="platform/tenants" Match="NavLinkMatch.Prefix" Tooltip="@(T["Manage tenants"])">
                                                     <LucideIcon Name="building-2" Size="18" /><span>@T["Manage tenants"]</span>
                                                 </BbSidebarMenuButton>
+                                                @RenderShortcutPin("platform/tenants", "Manage tenants", "building-2")
                                             </BbSidebarMenuItem>
                                         }
                                         @foreach (var d in grpDocTypes)
                                         {
+                                            var docHref = $"app/{d.Name}";
+                                            var docIcon = IconFor(d);
                                             <BbSidebarMenuItem>
-                                                <BbSidebarMenuButton AsChild="SidebarMenuButtonElement.Anchor" Href="@($"app/{d.Name}")" Tooltip="@(T.Title(d))">
-                                                    <LucideIcon Name="@IconFor(d)" Size="18" /><span>@T.Title(d)</span>
+                                                <BbSidebarMenuButton AsChild="SidebarMenuButtonElement.Anchor" Href="@docHref" Tooltip="@(T.Title(d))">
+                                                    <LucideIcon Name="@docIcon" Size="18" /><span>@T.Title(d)</span>
                                                 </BbSidebarMenuButton>
+                                                @RenderShortcutPin(docHref, d.Def.Title, docIcon)
                                             </BbSidebarMenuItem>
                                         }
                                         @foreach (var item in grpDeskItems)
                                         {
+                                            var itemHref = item.Href.TrimStart('/');
                                             <BbSidebarMenuItem>
-                                                <BbSidebarMenuButton AsChild="SidebarMenuButtonElement.Anchor" Href="@item.Href.TrimStart('/')" Tooltip="@(T[item.Title])">
+                                                <BbSidebarMenuButton AsChild="SidebarMenuButtonElement.Anchor" Href="@itemHref" Tooltip="@(T[item.Title])">
                                                     <LucideIcon Name="@item.Icon" Size="18" /><span>@T[item.Title]</span>
                                                 </BbSidebarMenuButton>
+                                                @RenderShortcutPin(itemHref, item.Title, item.Icon)
                                             </BbSidebarMenuItem>
                                         }
                                         @foreach (var item in grpMenus)
                                         {
+                                            var itemHref = item.Href.TrimStart('/');
                                             <BbSidebarMenuItem>
-                                                <BbSidebarMenuButton AsChild="SidebarMenuButtonElement.Anchor" Href="@item.Href.TrimStart('/')" Match="@(string.IsNullOrEmpty(item.Href) ? NavLinkMatch.All : NavLinkMatch.Prefix)" Tooltip="@(T[item.Title])">
+                                                <BbSidebarMenuButton AsChild="SidebarMenuButtonElement.Anchor" Href="@itemHref" Match="@(string.IsNullOrEmpty(item.Href) ? NavLinkMatch.All : NavLinkMatch.Prefix)" Tooltip="@(T[item.Title])">
                                                     <LucideIcon Name="@item.Icon" Size="18" /><span>@T[item.Title]</span>
                                                 </BbSidebarMenuButton>
                                                 @if (item.BadgeKey == NavigationMenuDefaults.BadgeInboxUnread && unread > 0)
                                                 {
                                                     <BbSidebarMenuBadge>@unread</BbSidebarMenuBadge>
+                                                }
+                                                else
+                                                {
+                                                    @RenderShortcutPin(itemHref, item.Title, item.Icon)
                                                 }
                                             </BbSidebarMenuItem>
                                         }
@@ -615,6 +636,8 @@
     private IReadOnlyList<NavigationModule> navModules = [];
     private IReadOnlyList<NavigationMenuGroup> navGroups = [];
     private IReadOnlyList<NavigationMenuItem> navMenus = [];
+    private HashSet<string> pinnedShortcutHrefs = new(StringComparer.OrdinalIgnoreCase);
+    private bool togglingShortcut;
     private bool isModulePickerOpen;
     private string? moduleSearchQuery;
     private bool isProfileOpen;
@@ -717,6 +740,7 @@
     {
         Current.Changed += OnUserChanged;
         Current.ModuleChanged += OnModuleChanged;
+        Current.ShortcutsChanged += OnShortcutsChanged;
         MenuStore.Changed += OnMenusChanged;
         T.Changed += OnLanguageChanged;
         Nav.LocationChanged += OnLocationChanged;
@@ -726,6 +750,7 @@
         RefreshUnread();
         _ = RefreshOpenTasksAsync();
         _ = RefreshBookmarksCountAsync();
+        _ = LoadShortcutsAsync();
         SubscribeLiveNotifications();
         _ = LoadMenusAsync();
         timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
@@ -919,6 +944,7 @@
             RefreshUnread();
             _ = RefreshOpenTasksAsync();
             _ = RefreshBookmarksCountAsync();
+            _ = LoadShortcutsAsync();
             _ = LoadMenusAsync();
         }
     }
@@ -1486,6 +1512,7 @@
     {
         Current.Changed -= OnUserChanged;
         Current.ModuleChanged -= OnModuleChanged;
+        Current.ShortcutsChanged -= OnShortcutsChanged;
         MenuStore.Changed -= OnMenusChanged;
         T.Changed -= OnLanguageChanged;
         Nav.LocationChanged -= OnLocationChanged;
@@ -1496,4 +1523,74 @@
     }
 
     private void OnLanguageChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private void OnShortcutsChanged() => _ = LoadShortcutsAsync();
+
+    private bool IsShortcutPinned(string? href) =>
+        !string.IsNullOrWhiteSpace(href) && pinnedShortcutHrefs.Contains(HomePreferences.NormalizeHref(href));
+
+    private async Task LoadShortcutsAsync()
+    {
+        if (Current.User is not { } u)
+        {
+            pinnedShortcutHrefs.Clear();
+            return;
+        }
+        try
+        {
+            var list = await HomePreferences.GetShortcutsAsync(Prefs, u);
+            pinnedShortcutHrefs = list.Select(s => s.Href).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (Exception ex)
+        {
+            Connectivity.ReportException(ex);
+        }
+    }
+
+    private async Task ToggleShortcutAsync(string href, string title, string icon)
+    {
+        if (togglingShortcut || Current.User is not { } u) return;
+        togglingShortcut = true;
+        try
+        {
+            var result = await HomePreferences.ToggleShortcutAsync(Prefs, u, new HomeShortcut(href, title, icon));
+            pinnedShortcutHrefs = result.Shortcuts.Select(s => s.Href).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (result.LimitReached)
+            {
+                Toasts.Warning(
+                    T.Format("You can pin up to {0} shortcuts on Home. Remove one first.", HomePreferences.MaxShortcuts),
+                    T["Shortcut limit reached"]);
+                return;
+            }
+            Current.NotifyShortcutsChanged();
+            if (result.Added)
+                Toasts.Success(T.Format("Added '{0}' to Home shortcuts ({1}/{2}).", T[title], result.Shortcuts.Count, HomePreferences.MaxShortcuts), T["Home shortcut"]);
+            else
+                Toasts.Info(T.Format("Removed '{0}' from Home shortcuts.", T[title]), T["Home shortcut"]);
+        }
+        finally
+        {
+            togglingShortcut = false;
+        }
+    }
+
+    private RenderFragment RenderShortcutPin(string href, string title, string icon) => builder =>
+    {
+        var pinned = IsShortcutPinned(href);
+        var label = pinned ? T["Remove shortcut from Home"] : T["Pin shortcut to Home"];
+        builder.OpenElement(0, "button");
+        builder.AddAttribute(1, "type", "button");
+        builder.AddAttribute(2, "class", pinned ? "sidebar-pin-btn pinned" : "sidebar-pin-btn");
+        builder.AddAttribute(3, "title", label);
+        builder.AddAttribute(4, "aria-label", label);
+        builder.AddAttribute(5, "aria-pressed", pinned);
+        builder.AddAttribute(6, "onclick", EventCallback.Factory.Create<MouseEventArgs>(this, () => ToggleShortcutAsync(href, title, icon)));
+        builder.AddEventStopPropagationAttribute(7, "onclick", true);
+        builder.OpenComponent<LucideIcon>(8);
+        builder.AddAttribute(9, nameof(LucideIcon.Name), "pin");
+        builder.AddAttribute(10, nameof(LucideIcon.Size), 14);
+        builder.CloseComponent();
+        builder.CloseElement();
+    };
 }

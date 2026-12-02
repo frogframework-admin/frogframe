@@ -69,8 +69,10 @@ public sealed class CurrentUser
     public string? ActiveModuleId { get; private set; }
     public event Action? Changed;
     public event Action? ModuleChanged;
+    public event Action? ShortcutsChanged;
     public UserContext Required => User ?? throw new PermissionDeniedException("Not authenticated.");
     public void Set(UserContext? user) { User = user; Changed?.Invoke(); }
+    public void NotifyShortcutsChanged() => ShortcutsChanged?.Invoke();
     public void SetActiveModule(string? moduleId)
     {
         if (ActiveModuleId == moduleId) return;

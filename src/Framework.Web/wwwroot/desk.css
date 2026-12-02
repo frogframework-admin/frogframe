@@ -796,6 +796,65 @@ aside[data-state][data-collapsible] [data-sidebar="header"] {
   color: var(--brand-ink-hover) !important;
 }
 
+/* Sidebar Home-shortcut pin button (shown on hover, always visible when pinned) */
+[data-sidebar="menu-item"] {
+  position: relative;
+}
+[data-sidebar="menu-item"]:hover:has(.sidebar-pin-btn) [data-sidebar="menu-button"],
+[data-sidebar="menu-item"]:focus-within:has(.sidebar-pin-btn) [data-sidebar="menu-button"],
+[data-sidebar="menu-item"]:has(.sidebar-pin-btn.pinned) [data-sidebar="menu-button"] {
+  padding-right: 2rem !important;
+}
+.sidebar-pin-btn {
+  position: absolute;
+  right: 0.35rem;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 1.45rem;
+  height: 1.45rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 0.4rem;
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+  z-index: 2;
+}
+[data-sidebar="menu-item"]:hover .sidebar-pin-btn,
+[data-sidebar="menu-item"]:focus-within .sidebar-pin-btn {
+  opacity: 1;
+  pointer-events: auto;
+}
+.sidebar-pin-btn:hover {
+  background-color: var(--brand-soft);
+  color: var(--brand-ink-hover);
+}
+.sidebar-pin-btn.pinned {
+  opacity: 1;
+  pointer-events: auto;
+  color: var(--brand);
+  background-color: color-mix(in oklch, var(--brand) 14%, transparent);
+}
+.sidebar-pin-btn.pinned svg {
+  fill: currentColor;
+}
+.sidebar-pin-btn.pinned:hover {
+  color: var(--destructive);
+  background-color: color-mix(in oklch, var(--destructive) 12%, transparent);
+}
+[data-state="collapsed"] .sidebar-pin-btn,
+[data-state="collapsed"] [data-sidebar="menu-item"]:has(.sidebar-pin-btn) [data-sidebar="menu-button"] {
+  padding-right: 0.5rem !important;
+}
+[data-state="collapsed"] .sidebar-pin-btn {
+  display: none !important;
+}
+
 /* Tombol Modul Aktif (mis. Administration) */
 .module-switch-btn {
   background-color: var(--brand-soft) !important;
@@ -7682,7 +7741,7 @@ aside[data-state="collapsed"] .sidebar-user-chevron {
 
 /* ------------------------------------------------------------------ Home page (/) */
 .home-hero { min-height: 0; padding: 1.5rem 2rem; }
-.home-hero .desk-hero-content { max-width: 44rem; }
+.home-hero .desk-hero-content { max-width: 50%; }
 .home-hero h1 { font-size: 1.6rem; }
 .home-date { font-size: .8rem; font-weight: 600; color: var(--muted-foreground); text-transform: capitalize; margin-bottom: .25rem; }
 .home-chips, .home-quick { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .85rem; }
@@ -7695,12 +7754,34 @@ aside[data-state="collapsed"] .sidebar-user-chevron {
 .home-chip.danger { color: var(--destructive); border-color: color-mix(in oklch, var(--destructive) 40%, var(--border)); background: color-mix(in oklch, var(--destructive) 7%, var(--card)); }
 .home-chip.warning { color: #b45309; border-color: color-mix(in oklch, #d97706 40%, var(--border)); background: color-mix(in oklch, #f59e0b 8%, var(--card)); }
 .home-chip.muted { color: var(--muted-foreground); }
-.home-quick { margin-top: .75rem; }
+.home-quick { margin-top: .75rem; align-items: center; }
 .home-quick-btn {
   display: inline-flex; align-items: center; gap: .35rem; height: 2rem; padding: 0 .8rem; border-radius: var(--radius);
   font-size: .8rem; font-weight: 600; text-decoration: none; color: var(--foreground); background: var(--card); border: 1px solid var(--border);
 }
 .home-quick-btn:hover { border-color: color-mix(in oklch, var(--brand) 45%, var(--border)); color: var(--brand); }
+.home-shortcut-pill {
+  position: relative; display: inline-flex; align-items: center;
+}
+.home-shortcut-link {
+  border-color: color-mix(in oklch, var(--brand) 30%, var(--border));
+  background: color-mix(in oklch, var(--brand) 6%, var(--card));
+}
+.home-shortcut-remove {
+  position: absolute; top: -0.35rem; right: -0.35rem;
+  width: 1.1rem; height: 1.1rem; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--card); color: var(--muted-foreground);
+  display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer; opacity: 0; pointer-events: none;
+  transition: opacity 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+.home-shortcut-pill:hover .home-shortcut-remove,
+.home-shortcut-pill:focus-within .home-shortcut-remove {
+  opacity: 1; pointer-events: auto;
+}
+.home-shortcut-remove:hover {
+  color: var(--destructive); border-color: color-mix(in oklch, var(--destructive) 50%, var(--border));
+}
 
 .home-banner {
   display: flex; align-items: center; gap: .85rem; padding: .85rem 1rem; border-radius: .85rem;
@@ -7788,6 +7869,7 @@ aside[data-state="collapsed"] .sidebar-user-chevron {
 .home-progress > span { display: block; height: 100%; background: var(--brand); }
 
 @media (max-width: 1024px) {
+  .home-hero .desk-hero-content { max-width: 100%; }
   .home-grid { grid-template-columns: minmax(0, 1fr); }
   .home-side { padding-top: 0; }
 }

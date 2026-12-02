@@ -187,4 +187,38 @@ sealed partial class Tests
         Assert.True(!ErpHomeService.WebPunchAllowed(profile with { AttendanceMode = EssAttendanceMode.AssignedLocation }, new EssAttendancePolicy { BindDevice = false }).Allowed, "location must be verified");
         Assert.True(!ErpHomeService.WebPunchAllowed(profile, new EssAttendancePolicy { BindDevice = false, RequirePhoto = true }).Allowed, "selfie required");
     }
+
+    [Test]
+    public async Task Home_shortcuts_toggle_enforces_max_five_and_per_user_isolation()
+    {
+        var prefs = new Framework.Preferences.InMemoryUserPreferenceStore();
+        var userA = MatrixUser("STAFF-A");
+        var userB = MatrixUser("MGR-A");
+
+        for (var i = 1; i <= HomePreferences.MaxShortcuts; i++)
+        {
+            var res = await HomePreferences.ToggleShortcutAsync(prefs, userA, new HomeShortcut($"/app/Doc{i}", $"Doc {i}", "file-text"));
+            Assert.True(res.Added && !res.LimitReached, $"shortcut {i} added");
+            Assert.Equal(i, res.Shortcuts.Count, $"count is {i}");
+        }
+
+        // 6th shortcut is rejected due to max 5 cap.
+        var sixth = await HomePreferences.ToggleShortcutAsync(prefs, userA, new HomeShortcut("app/Doc6", "Doc 6", "file-text"));
+        Assert.True(!sixth.Added && sixth.LimitReached, "6th shortcut blocked at limit");
+        Assert.Equal(HomePreferences.MaxShortcuts, sixth.Shortcuts.Count, "count stays 5");
+
+        // Re-clicking an existing shortcut removes it (normalizing leading slash).
+        var toggledOff = await HomePreferences.ToggleShortcutAsync(prefs, userA, new HomeShortcut("app/Doc3", "Doc 3", "file-text"));
+        Assert.True(!toggledOff.Added && !toggledOff.LimitReached, "existing shortcut removed on re-click");
+        Assert.Equal(4, toggledOff.Shortcuts.Count, "count drops to 4");
+        Assert.True(!toggledOff.Shortcuts.Any(s => s.Href == "app/Doc3"), "Doc3 removed");
+
+        // Now adding Doc6 succeeds.
+        var addedAfterFree = await HomePreferences.ToggleShortcutAsync(prefs, userA, new HomeShortcut("app/Doc6", "Doc 6", "file-text"));
+        Assert.True(addedAfterFree.Added && !addedAfterFree.LimitReached, "Doc6 added after slot freed");
+        Assert.Equal(5, addedAfterFree.Shortcuts.Count, "count back to 5");
+
+        // User B's shortcuts are isolated from User A.
+        Assert.Equal(0, (await HomePreferences.GetShortcutsAsync(prefs, userB)).Count, "userB has no shortcuts");
+    }
 }

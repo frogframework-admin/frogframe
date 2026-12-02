@@ -48,12 +48,24 @@
                     }
                 </div>
             }
-            @if (quickActions.Count > 0)
+            @if (quickActions.Count > 0 || shortcuts.Count > 0)
             {
                 <div class="home-quick" aria-label="@T["Create new"]">
                     @foreach (var a in quickActions)
                     {
                         <a class="home-quick-btn" href="@a.Href"><LucideIcon Name="@a.Icon" Size="14" /> @T[a.Label]</a>
+                    }
+                    @foreach (var s in shortcuts)
+                    {
+                        var item = s;
+                        <span class="home-shortcut-pill">
+                            <a class="home-quick-btn home-shortcut-link" href="@ShortcutHref(item.Href)">
+                                <LucideIcon Name="@item.Icon" Size="14" /> @T[item.Title]
+                            </a>
+                            <button type="button" class="home-shortcut-remove" title="@T["Remove shortcut"]" aria-label="@T["Remove shortcut"]" @onclick="() => RemoveShortcutAsync(item)">
+                                <LucideIcon Name="x" Size="12" />
+                            </button>
+                        </span>
                     }
                 </div>
             }
@@ -298,6 +310,7 @@
     private IReadOnlyList<(CompiledDocType Meta, Document Doc, IReadOnlyList<string> Actions)>? recentDocs;
     private AssignmentCounts taskCounts = new(0, 0, 0);
     private IReadOnlyList<HomeQuickAction> quickActions = [];
+    private List<HomeShortcut> shortcuts = [];
     private IReadOnlyList<HomeKpi> kpis = [];
     private IReadOnlyList<BackgroundTask> jobs = [];
     private HashSet<string> dismissed = new(StringComparer.Ordinal);
@@ -317,6 +330,7 @@
     protected override async Task OnInitializedAsync()
     {
         MenuStore.Changed += OnMenusChanged;
+        Current.ShortcutsChanged += OnShortcutsChanged;
         if (Current.User is { } u)
         {
             liveSub = LiveNotifications.Subscribe(u.TenantId, u.Id, _ => InvokeAsync(async () =>
@@ -346,9 +360,11 @@
         var jobsTask = Feed.ActiveJobsAsync(u);
         var kpiTask = Feed.KpisAsync(u);
         var nudgeTask = TwoFactorNudgeAsync(u);
+        var shortcutsTask = HomePreferences.GetShortcutsAsync(Prefs, u);
 
         await module;
         await tasks;
+        shortcuts = await shortcutsTask;
         queue = await queueTask;
         loaded = true;
         StateHasChanged();
@@ -398,6 +414,25 @@
     }
 
     private void OnMenusChanged() => _ = InvokeAsync(async () => { await LoadDataAsync(); StateHasChanged(); });
+
+    private void OnShortcutsChanged() => _ = InvokeAsync(async () =>
+    {
+        if (Current.User is { } u)
+            shortcuts = await HomePreferences.GetShortcutsAsync(Prefs, u);
+        else
+            shortcuts = [];
+        StateHasChanged();
+    });
+
+    private static string ShortcutHref(string href) => "/" + HomePreferences.NormalizeHref(href);
+
+    private async Task RemoveShortcutAsync(HomeShortcut item)
+    {
+        if (Current.User is not { } u) return;
+        shortcuts = await HomePreferences.RemoveShortcutAsync(Prefs, u, item.Href);
+        Current.NotifyShortcutsChanged();
+        Toasts.Info(T.Format("Removed '{0}' from Home shortcuts.", T[item.Title]), T["Home shortcut"]);
+    }
 
     private string HomeDate()
     {
@@ -510,5 +545,6 @@
     {
         liveSub?.Dispose();
         MenuStore.Changed -= OnMenusChanged;
+        Current.ShortcutsChanged -= OnShortcutsChanged;
     }
 }

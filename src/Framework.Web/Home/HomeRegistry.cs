@@ -78,11 +78,23 @@ public sealed class HomeRegistry(IEnumerable<HomePanel> panels, IEnumerable<Home
     }
 }
 
+/// <summary>A user-pinned sidebar menu item shown as a quick-link shortcut on the Home page.</summary>
+public sealed record HomeShortcut(string Href, string Title, string Icon = "bookmark");
+
+/// <summary>Outcome of toggling a user shortcut on the Home page.</summary>
+public sealed record HomeShortcutToggleResult(bool Added, bool LimitReached, IReadOnlyList<HomeShortcut> Shortcuts);
+
 /// <summary>Per-user home page state kept in <see cref="Framework.Preferences.IUserPreferenceStore"/>.</summary>
 public static class HomePreferences
 {
     /// <summary>Ids of banners and panels the user has hidden (for example "two-factor" or "erp-setup").</summary>
     public const string DismissedKey = "home.dismissed";
+
+    /// <summary>User-pinned sidebar shortcuts displayed as quick links on the Home page.</summary>
+    public const string ShortcutsKey = "home.shortcuts";
+
+    /// <summary>Maximum number of pinned shortcuts allowed per user.</summary>
+    public const int MaxShortcuts = 5;
 
     public static async Task<HashSet<string>> DismissedAsync(Framework.Preferences.IUserPreferenceStore prefs, UserContext user, CancellationToken ct = default) =>
         (await prefs.GetAsync<List<string>>(user.TenantId, user.Id, DismissedKey, ct))?.ToHashSet(StringComparer.Ordinal) ?? new(StringComparer.Ordinal);
@@ -91,5 +103,76 @@ public static class HomePreferences
     {
         var set = await DismissedAsync(prefs, user, ct);
         if (set.Add(id)) await prefs.SetAsync(user.TenantId, user.Id, DismissedKey, set.OrderBy(x => x, StringComparer.Ordinal).ToList(), ct);
+    }
+
+    public static string NormalizeHref(string? href) =>
+        (href ?? string.Empty).Trim().TrimStart('/');
+
+    public static async Task<List<HomeShortcut>> GetShortcutsAsync(Framework.Preferences.IUserPreferenceStore prefs, UserContext user, CancellationToken ct = default)
+    {
+        var saved = await prefs.GetAsync<List<HomeShortcut>>(user.TenantId, user.Id, ShortcutsKey, ct);
+        if (saved is null || saved.Count == 0) return [];
+        var list = new List<HomeShortcut>(MaxShortcuts);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in saved)
+        {
+            var href = NormalizeHref(item.Href);
+            if (string.IsNullOrEmpty(href) || !seen.Add(href)) continue;
+            list.Add(item with
+            {
+                Href = href,
+                Title = string.IsNullOrWhiteSpace(item.Title) ? href : item.Title.Trim(),
+                Icon = string.IsNullOrWhiteSpace(item.Icon) ? "bookmark" : item.Icon.Trim()
+            });
+            if (list.Count >= MaxShortcuts) break;
+        }
+        return list;
+    }
+
+    public static async Task<HomeShortcutToggleResult> ToggleShortcutAsync(
+        Framework.Preferences.IUserPreferenceStore prefs,
+        UserContext user,
+        HomeShortcut shortcut,
+        CancellationToken ct = default)
+    {
+        var href = NormalizeHref(shortcut.Href);
+        var list = await GetShortcutsAsync(prefs, user, ct);
+        var existingIndex = list.FindIndex(s => string.Equals(s.Href, href, StringComparison.OrdinalIgnoreCase));
+        if (existingIndex >= 0)
+        {
+            list.RemoveAt(existingIndex);
+            await prefs.SetAsync(user.TenantId, user.Id, ShortcutsKey, list, ct);
+            return new HomeShortcutToggleResult(false, false, list);
+        }
+
+        if (string.IsNullOrEmpty(href))
+            return new HomeShortcutToggleResult(false, false, list);
+
+        if (list.Count >= MaxShortcuts)
+            return new HomeShortcutToggleResult(false, true, list);
+
+        var normalized = shortcut with
+        {
+            Href = href,
+            Title = string.IsNullOrWhiteSpace(shortcut.Title) ? href : shortcut.Title.Trim(),
+            Icon = string.IsNullOrWhiteSpace(shortcut.Icon) ? "bookmark" : shortcut.Icon.Trim()
+        };
+        list.Add(normalized);
+        await prefs.SetAsync(user.TenantId, user.Id, ShortcutsKey, list, ct);
+        return new HomeShortcutToggleResult(true, false, list);
+    }
+
+    public static async Task<List<HomeShortcut>> RemoveShortcutAsync(
+        Framework.Preferences.IUserPreferenceStore prefs,
+        UserContext user,
+        string href,
+        CancellationToken ct = default)
+    {
+        var normalizedHref = NormalizeHref(href);
+        var list = await GetShortcutsAsync(prefs, user, ct);
+        var removed = list.RemoveAll(s => string.Equals(s.Href, normalizedHref, StringComparison.OrdinalIgnoreCase)) > 0;
+        if (removed)
+            await prefs.SetAsync(user.TenantId, user.Id, ShortcutsKey, list, ct);
+        return list;
     }
 }
