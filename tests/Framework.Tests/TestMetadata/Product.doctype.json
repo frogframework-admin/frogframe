@@ -7,6 +7,7 @@
   "naming": {
     "pattern": "PRD-{####}"
   },
+  "document": { "allowRename": true },
   "fields": [
     {
       "name": "gambar",

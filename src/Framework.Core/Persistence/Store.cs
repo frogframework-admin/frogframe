@@ -87,6 +87,41 @@ public sealed class UnitOfWork
 
 public sealed record UnitOfWorkExtension(Document Document, IUnitOfWorkExtension Payload);
 
+/// <summary>
+/// Everything a store needs to rename a document and follow every reference to it, in one transaction.
+/// The audit entry and outbox event ride along so they commit with the rename rather than after it.
+/// </summary>
+/// <param name="NamingFieldName">
+/// For a DocType named <c>field:x</c>, the name of that field. Its stored value is the name, and it is
+/// read-only after the first save, so the rename has to carry it or the document contradicts itself.
+/// </param>
+public sealed record RenameCommand(
+    string TenantId,
+    string DocType,
+    string OldName,
+    string NewName,
+    int ExpectedVersion,
+    IReadOnlyList<DocTypeLinkDef> LinkDefs,
+    string? NamingFieldName,
+    string ModifiedBy,
+    DateTimeOffset ModifiedAt,
+    AuditEntry Audit,
+    IReadOnlyList<OutboxMessage> Events);
+
+/// <summary>What a rename touched. Counts are for the audit trail and the caller's summary, not control flow.</summary>
+public sealed record RenameOutcome(int LinkedDocumentsUpdated, int SupportingRowsUpdated);
+
+/// <summary>
+/// Vetoes a rename that would corrupt something the document service cannot see. Implementations live with
+/// the subsystem they protect — the accounting ledger registers one, because a posted voucher's name is
+/// inside its hash chain.
+/// </summary>
+public interface IDocumentRenameGuard
+{
+    /// <summary>Returns a reason to refuse, or null to allow.</summary>
+    Task<string?> VetoAsync(string tenantId, string docType, string name, CancellationToken ct = default);
+}
+
 public interface IDocumentStore
 {
     Task<Document?> GetAsync(string tenantId, string docType, string name, CancellationToken ct = default);
@@ -100,6 +135,11 @@ public interface IDocumentStore
     Task<IReadOnlyList<AuditEntry>> GetAuditAsync(string tenantId, string docType, string name, CancellationToken ct = default);
     /// <summary>Mencari apakah ada dokumen aktif lain yang menaut ke dokumen target melalui field Link / child table.</summary>
     Task<DocumentLinkReference?> FindFirstLinkAsync(string tenantId, string targetDocType, string targetName, IReadOnlyList<DocTypeLinkDef> linkDefs, CancellationToken ct = default);
+    /// <summary>
+    /// Renames a document and rewrites every reference to it — Link fields in parent and child tables,
+    /// <c>amended_from</c>, and the supporting tables keyed by document name — atomically.
+    /// </summary>
+    Task<RenameOutcome> RenameAsync(RenameCommand command, CancellationToken ct = default);
 }
 
 public interface IOutboxStore
@@ -422,6 +462,99 @@ public sealed class InMemoryDocumentStore(IEnumerable<IInMemoryUnitOfWorkExtensi
             return Task.FromResult<DocumentLinkReference?>(null);
         }
     }
+
+    public Task<RenameOutcome> RenameAsync(RenameCommand c, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            var key = (c.TenantId, c.DocType, c.OldName);
+            if (!_docs.TryGetValue(key, out var doc) || doc.DeletedAt is not null)
+                throw new DocumentNotFoundException(c.DocType, c.OldName);
+            if (doc.Version != c.ExpectedVersion)
+                throw new ConcurrencyException(c.OldName, c.ExpectedVersion, doc.Version);
+            if (_docs.ContainsKey((c.TenantId, c.DocType, c.NewName)))
+                throw new InvalidStateException($"{c.DocType} '{c.NewName}' already exists.");
+
+            var renamed = doc.Clone();
+            renamed = new Document
+            {
+                DocType = renamed.DocType, Name = c.NewName, TenantId = renamed.TenantId, Owner = renamed.Owner,
+                DocStatus = renamed.DocStatus, WorkflowState = renamed.WorkflowState, Created = renamed.Created,
+                Modified = c.ModifiedAt, ModifiedBy = c.ModifiedBy, Version = renamed.Version + 1,
+                SchemaVersion = renamed.SchemaVersion, WorkflowVersion = renamed.WorkflowVersion,
+                AmendedFrom = renamed.AmendedFrom, Data = renamed.Data
+            };
+            // A field-named DocType stores the name in a field too; leaving it behind would make the
+            // document disagree with its own key.
+            if (c.NamingFieldName is not null) renamed.Data[c.NamingFieldName] = c.NewName;
+
+            _docs.Remove(key);
+            _docs[(c.TenantId, c.DocType, c.NewName)] = renamed;
+
+            var touched = new HashSet<(string, string)>();
+            foreach (var other in _docs.Values)
+            {
+                if (other.TenantId != c.TenantId || other.DeletedAt is not null) continue;
+
+                // Amendment chains point at a document name but are not Link fields, so IncomingLinks misses them.
+                if (other.DocType == c.DocType && other.AmendedFrom == c.OldName)
+                {
+                    other.AmendedFrom = c.NewName;
+                    touched.Add((other.DocType, other.Name));
+                }
+
+                foreach (var def in c.LinkDefs)
+                {
+                    if (other.DocType != def.LinkingDocType) continue;
+                    if (other.DocType == c.DocType && other.Name == c.NewName) continue;
+
+                    if (!def.IsChildTable)
+                    {
+                        if (other.Data.TryGetValue(def.FieldName, out var val) &&
+                            string.Equals(Convert.ToString(val, CultureInfo.InvariantCulture), c.OldName, StringComparison.Ordinal))
+                        {
+                            other.Data[def.FieldName] = c.NewName;
+                            touched.Add((other.DocType, other.Name));
+                        }
+                    }
+                    else if (def.TableFieldName is not null && other.Data.TryGetValue(def.TableFieldName, out var tableVal))
+                    {
+                        foreach (var row in Rows(tableVal))
+                        {
+                            if (row.TryGetValue(def.FieldName, out var v) &&
+                                string.Equals(Convert.ToString(v, CultureInfo.InvariantCulture), c.OldName, StringComparison.Ordinal))
+                            {
+                                row[def.FieldName] = c.NewName;
+                                touched.Add((other.DocType, other.Name));
+                            }
+                        }
+                    }
+                }
+            }
+
+            var supporting = 0;
+            for (var i = 0; i < _audit.Count; i++)
+            {
+                if (_audit[i].TenantId == c.TenantId && _audit[i].DocType == c.DocType && _audit[i].DocName == c.OldName)
+                {
+                    _audit[i] = _audit[i] with { DocName = c.NewName };
+                    supporting++;
+                }
+            }
+
+            _audit.Add(c.Audit with { Id = ++_auditSeq });
+            _outbox.AddRange(c.Events);
+            return Task.FromResult(new RenameOutcome(touched.Count, supporting));
+        }
+    }
+
+    /// <summary>Child rows arrive either already typed or as a plain object list, depending on how they were set.</summary>
+    private static IEnumerable<Dictionary<string, object?>> Rows(object? tableValue) => tableValue switch
+    {
+        IEnumerable<Dictionary<string, object?>> typed => typed,
+        IEnumerable<object> objects => objects.OfType<Dictionary<string, object?>>(),
+        _ => []
+    };
 
     public Task<IReadOnlyList<OutboxMessage>> FetchDueAsync(DateTimeOffset now, int max, CancellationToken ct = default)
     {

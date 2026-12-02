@@ -6,6 +6,7 @@
   "naming": {
     "pattern": "field:code"
   },
+  "document": { "allowRename": true },
   "fields": [
     {
       "name": "code",

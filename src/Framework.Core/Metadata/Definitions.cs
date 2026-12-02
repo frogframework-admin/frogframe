@@ -143,6 +143,12 @@ public sealed class DocumentDef
     public bool AllowCancel { get; set; }
     public bool AllowAmend { get; set; }
     public bool AllowDelete { get; set; } = true;
+    /// <summary>
+    /// Allows <c>DocumentService.RenameAsync</c> to change a document's name and rewrite every reference to it.
+    /// Off by default: renaming rewrites rows across the whole tenant and cannot be undone by a second rename
+    /// once other systems have seen the new name, so a DocType opts in deliberately.
+    /// </summary>
+    public bool AllowRename { get; set; }
 }
 
 /// <summary>

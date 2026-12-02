@@ -72,7 +72,8 @@ public sealed class DocumentService(
     HookRunner hooks,
     OutboxWakeSignal? outboxWake = null,
     Framework.Sharing.IDocShareStore? shares = null,
-    Framework.Social.IDocSocialStore? social = null)
+    Framework.Social.IDocSocialStore? social = null,
+    IEnumerable<IDocumentRenameGuard>? renameGuards = null)
 {
     private sealed class TenantLookup(IDocumentStore store, string tenantId) : IDocumentLookup
     {
@@ -977,6 +978,115 @@ public sealed class DocumentService(
         FrogFrameTelemetry.DocumentOperations.Add(1, new KeyValuePair<string, object?>("doctype", docType), new KeyValuePair<string, object?>("operation", "Delete"));
 
         await hooks.RunAsync(DocHookStage.AfterDelete, deleteContext, ct);
+    }
+
+    /// <summary>
+    /// Renames a document and rewrites every reference to it: Link fields in parent and child tables,
+    /// amendment chains, and the supporting tables keyed by document name. All of it in one transaction.
+    /// </summary>
+    /// <remarks>
+    /// Deliberately narrow. A rename is not reversible in any useful sense — once the new name has left the
+    /// system in a webhook, an export or a printed document, renaming back does not un-send it — so the
+    /// preconditions are strict rather than convenient:
+    /// <list type="bullet">
+    /// <item>the DocType opts in with <c>document.allowRename</c>;</item>
+    /// <item>the document is a draft, because submitting is what writes the name into places this cannot
+    /// reach, starting with the accounting ledger;</item>
+    /// <item>any registered <see cref="IDocumentRenameGuard"/> agrees.</item>
+    /// </list>
+    /// References held by systems outside this database are not rewritten and cannot be: the event emitted
+    /// here carries both names so that subscribers can follow the change themselves.
+    /// </remarks>
+    public async Task<Document> RenameAsync(UserContext user, string docType, string oldName, string newName,
+        int expectedVersion, CancellationToken ct = default)
+    {
+        using var activity = FrogFrameTelemetry.ActivitySource.StartActivity("frogframe.document.rename");
+        activity?.SetTag("frogframe.doctype", docType);
+        activity?.SetTag("frogframe.name", oldName);
+        activity?.SetTag("frogframe.tenant", user.TenantId);
+        activity?.SetTag("frogframe.user", user.Id);
+
+        newName = (newName ?? "").Trim();
+        var meta = TopLevel(docType);
+
+        if (meta.Def.IsSingle)
+            throw new InvalidStateException($"{meta.Title} is a single DocType and has no name to change.");
+        if (!meta.Def.Document.AllowRename)
+            throw new InvalidStateException($"{meta.Title} cannot be renamed. Set document.allowRename on the DocType to allow it.");
+        if (!SafeName.IsMatch(newName))
+            throw new ValidationFailedException([new FieldError(StandardFields.Name,
+                "A name may only contain letters, numbers, spaces, dots, underscores, or hyphens (max 64).")]);
+        if (string.Equals(oldName, newName, StringComparison.Ordinal))
+            throw new ValidationFailedException([new FieldError(StandardFields.Name, "The new name is the same as the current one.")]);
+
+        using var readScope = DocumentReadScope.Begin();
+        using var hookScope = hooks.EnterDocument(docType, oldName);
+
+        // Renaming rewrites references across the tenant, so it asks for more than Write alone: whoever does
+        // it must also be trusted with the destructive operation on this DocType.
+        permissions.Demand(user, meta, DocActions.Write);
+        permissions.Demand(user, meta, DocActions.Delete);
+        var current = await LoadInScopeAsync(user, meta, oldName, ct);
+        if (!permissions.InScope(user, meta, DocActions.Write, current.Owner, current.Data))
+            throw new PermissionDeniedException($"You are not allowed to rename {oldName}.");
+        if (current.DocStatus != DocStatus.Draft)
+            throw new InvalidStateException("Only draft documents can be renamed.");
+
+        if (await store.GetAsync(user.TenantId, docType, newName, ct) is not null)
+            throw new ValidationFailedException([new FieldError(StandardFields.Name, $"{meta.Title} '{newName}' already exists.")]);
+        if (await store.GetDeletedAsync(user.TenantId, docType, newName, ct) is not null)
+            throw new ValidationFailedException([new FieldError(StandardFields.Name,
+                $"'{newName}' belongs to a document in the Trash. Restore it, or delete it permanently, first.")]);
+
+        foreach (var guard in renameGuards ?? [])
+            if (await guard.VetoAsync(user.TenantId, docType, oldName, ct) is { } reason)
+                throw new InvalidStateException(reason);
+
+        var renamed = current.Clone();
+        var afterRename = new Document
+        {
+            DocType = renamed.DocType, Name = newName, TenantId = renamed.TenantId, Owner = renamed.Owner,
+            DocStatus = renamed.DocStatus, WorkflowState = renamed.WorkflowState, Created = renamed.Created,
+            Modified = clock.GetUtcNow(), ModifiedBy = user.Id, Version = renamed.Version + 1,
+            SchemaVersion = renamed.SchemaVersion, WorkflowVersion = renamed.WorkflowVersion,
+            AmendedFrom = renamed.AmendedFrom, Data = renamed.Data
+        };
+        var namingField = NamingField(meta)?.Name;
+        if (namingField is not null) afterRename.Data[namingField] = newName;
+
+        var events = new List<OutboxMessage>();
+        var hookCtx = CreateHookContext(meta, user, afterRename, current, events, action: "Rename");
+        await hooks.RunAsync(DocHookStage.BeforeRename, hookCtx, ct);
+
+        var changes = new List<FieldChange> { new(StandardFields.Name, oldName, newName) };
+        if (namingField is not null) changes.Add(new FieldChange(namingField, oldName, newName));
+
+        // The audit row is written against the NEW name, because the supporting-table rewrite moves this
+        // document's whole history with it; the name change itself is recorded in the entry's changes.
+        // Subscribers that only ever saw the old name need it to recognise what moved, so it rides along
+        // beside the standard payload.
+        var renamedEvent = Event(afterRename, EventTypes.DocumentRenamed, user);
+        renamedEvent.Payload["previousName"] = oldName;
+
+        // The rename event first, then anything a BeforeRename hook queued; all committed with the rename.
+        var allEvents = new List<OutboxMessage> { renamedEvent };
+        allEvents.AddRange(events);
+
+        IReadOnlyList<DocTypeLinkDef> linkDefs =
+            Meta.IncomingLinks.TryGetValue(docType, out var defs) ? defs : Array.Empty<DocTypeLinkDef>();
+
+        var outcome = await store.RenameAsync(new RenameCommand(
+            user.TenantId, docType, oldName, newName, expectedVersion, linkDefs,
+            namingField, user.Id, afterRename.Modified,
+            Audit(afterRename, user, "Renamed", changes),
+            allEvents), ct);
+
+        FrogFrameTelemetry.DocumentOperations.Add(1,
+            new KeyValuePair<string, object?>("doctype", docType), new KeyValuePair<string, object?>("operation", "Rename"));
+        activity?.SetTag("frogframe.rename.linked_documents", outcome.LinkedDocumentsUpdated);
+
+        await hooks.RunAsync(DocHookStage.AfterRename, hookCtx, ct);
+        return await LoadInScopeAsync(user, meta, newName, ct);
     }
 
     /// <summary>Restores a soft-deleted document from the Trash.</summary>

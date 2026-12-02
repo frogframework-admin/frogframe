@@ -455,6 +455,18 @@ public static class DocApi
             return Results.Ok(ToDto(doc));
         }));
 
+        // Rename is gated by the DocType's document.allowRename and needs both write and delete permission;
+        // "write" here is only the API-surface gate, matching the other data-modifying endpoints.
+        api.MapPost("/data/{doctype}/{name}/rename", (HttpContext http, string doctype, string name, RenameBody body) => Run(http, $"doc:{doctype}:write", async (user, sp) =>
+        {
+            RequireApi(sp, doctype, "write");
+            var doc = await Docs(sp).RenameAsync(user, doctype, name, body.NewName ?? "", IfMatch(http), http.RequestAborted);
+            http.Response.Headers.ETag = $"\"{doc.Version}\"";
+            // The document now lives at a different URL, and a client holding the old one has to follow it.
+            http.Response.Headers.Location = $"/api/data/{Uri.EscapeDataString(doctype)}/{Uri.EscapeDataString(doc.Name)}";
+            return Results.Ok(ToDto(doc));
+        }));
+
         api.MapGet("/data/{doctype}/{name}/audit", (HttpContext http, string doctype, string name) => Run(http, $"doc:{doctype}:read", async (user, sp) =>
         {
             RequireApi(sp, doctype, "read");
@@ -676,6 +688,7 @@ public static class DocApi
     }
 
     public sealed record ActionBody(string? Comment);
+    public sealed record RenameBody(string? NewName);
     public sealed record TagBody(string? Tag);
     public sealed record BulkJobBody(string? Action, IReadOnlyList<string>? Names, string? Comment);
     public sealed record AssignBody(IReadOnlyList<string>? Assignees, string? DueDate, string? Priority, string? Description);

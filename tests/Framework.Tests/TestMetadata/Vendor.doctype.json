@@ -4,6 +4,7 @@
   "title": "Pemasok",
   "module": "PROCUREMENT",
   "naming": { "pattern": "VND-{####}" },
+  "document": { "allowRename": true },
   "fields": [
     { "name": "vendor_name", "type": "Data", "label": "Nama pemasok", "requiredWhen": "true", "inListView": true },
     { "name": "category", "type": "Select", "label": "Kategori", "options": ["Perangkat keras", "Perangkat lunak", "ATK", "Jasa"], "inListView": true, "column": 2 },

@@ -10,8 +10,9 @@ namespace Framework.Persistence;
 /// of asking the database, each caller getting its own copy.
 /// <para>
 /// Scopes nest: an operation started inside another one (a hook saving another document) uses the outer scope.
-/// Documents written through <see cref="IDocumentStore.CommitAsync"/> are removed from the cache, so a document is
-/// never read back older than what this operation saved. Outside a scope nothing is cached.
+/// Documents written, moved to the Trash, restored or permanently deleted through
+/// <see cref="IDocumentStore.CommitAsync"/> are removed from the cache, so a document is never read back older
+/// than what this operation saved. Outside a scope nothing is cached.
 /// </para>
 /// </summary>
 public static class DocumentReadScope
@@ -49,11 +50,24 @@ public static class DocumentReadScope
         if (Current.Value is { } cache) cache.Docs[(tenantId, docType, name)] = doc?.Clone();
     }
 
-    /// <summary>Forgets the documents written or deleted by a unit of work.</summary>
+    /// <summary>
+    /// Forgets the documents a unit of work writes, moves to the Trash, restores or deletes permanently.
+    /// Soft deletes and restores change whether a document is readable at all, so they must drop the cached
+    /// read as well: otherwise an AfterDelete hook, or a link check running later in the same operation, keeps
+    /// seeing a trashed document as live (or a restored one as still trashed).
+    /// </summary>
+    /// <summary>Forgets one document, for an operation that changes what a name resolves to (a rename).</summary>
+    public static void Forget(string tenantId, string docType, string name)
+    {
+        if (Current.Value is { } cache) cache.Docs.TryRemove((tenantId, docType, name), out _);
+    }
+
     public static void Forget(UnitOfWork uow)
     {
         if (Current.Value is not { } cache) return;
         foreach (var (doc, _) in uow.Upserts) cache.Docs.TryRemove((doc.TenantId, doc.DocType, doc.Name), out _);
+        foreach (var (tenant, docType, name, _, _, _) in uow.SoftDeletes) cache.Docs.TryRemove((tenant, docType, name), out _);
+        foreach (var (tenant, docType, name, _) in uow.Restores) cache.Docs.TryRemove((tenant, docType, name), out _);
         foreach (var (tenant, docType, name, _) in uow.Deletes) cache.Docs.TryRemove((tenant, docType, name), out _);
     }
 

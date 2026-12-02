@@ -13,6 +13,11 @@ public static class EventTypes
     public const string DocumentRestored = "document.restored";
     /// <summary>A document was permanently deleted from the Trash. Cleanup handlers listen to this event.</summary>
     public const string DocumentPurged = "document.purged";
+    /// <summary>
+    /// A document was renamed. The payload carries both names, so a subscriber holding the old one can follow it.
+    /// Anything already sent out under the old name (webhooks, exports, printed documents) keeps it.
+    /// </summary>
+    public const string DocumentRenamed = "document.renamed";
     public const string DocumentAmended = "document.amended";
     public const string WorkflowTransitioned = "workflow.transitioned";
 

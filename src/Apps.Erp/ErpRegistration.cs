@@ -101,6 +101,8 @@ public static class ErpRegistration
         services.TryAddSingleton<ILedgerReader>(sp => sp.GetService<NpgsqlDataSource>() is { } db
             ? new PostgresLedgerReader(db)
             : new InMemoryLedgerReader(sp.GetRequiredService<IDocumentStore>()));
+        // A posted voucher's name is inside the ledger's hash chain, so it must not be renamed.
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IDocumentRenameGuard, LedgerRenameGuard>());
         return services;
     }
 

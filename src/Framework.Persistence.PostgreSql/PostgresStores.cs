@@ -479,6 +479,181 @@ public sealed class PostgresDocumentStore(NpgsqlDataSource db, IServiceProvider 
         return null;
     }
 
+    /// <summary>
+    /// Tables keyed by (tenant, doctype, document name) that must follow a rename.
+    /// <para>
+    /// Three tables that also store a document name are deliberately absent: <c>frogframe_webhook_deliveries</c>,
+    /// <c>frogframe_server_script_runs</c> and <c>frogframe_auto_repeat_runs</c>. None of them records a
+    /// doctype, so an update could only match on the name and would corrupt rows belonging to a different
+    /// DocType that happens to use the same one. They are also append-only logs of what already happened —
+    /// a webhook really was delivered carrying the old name, and rewriting that would falsify the record.
+    /// </para>
+    /// </summary>
+    private static readonly (string Table, string DocTypeColumn, string NameColumn)[] RenameFollowTables =
+    [
+        ("frogframe_attachments",   "doctype",           "doc_name"),
+        ("frogframe_files",         "doctype",           "doc_name"),
+        ("frogframe_audit",         "doctype",           "doc_name"),
+        ("frogframe_assignments",   "doctype",           "doc_name"),
+        ("frogframe_bookmarks",     "doctype",           "doc_name"),
+        ("frogframe_doc_follows",   "doctype",           "doc_name"),
+        ("frogframe_doc_shares",    "doctype",           "doc_name"),
+        ("frogframe_doc_tags",      "doctype",           "doc_name"),
+        ("frogframe_notifications", "doctype",           "doc_name"),
+        ("frogframe_auto_repeats",  "reference_doctype", "reference_docname"),
+        ("frogframe_communications","reference_doctype", "reference_name")
+    ];
+
+    public async Task<RenameOutcome> RenameAsync(RenameCommand c, CancellationToken ct = default)
+    {
+        // A rename changes what BOTH names resolve to, so neither may survive in this operation's read cache.
+        DocumentReadScope.Forget(c.TenantId, c.DocType, c.OldName);
+        DocumentReadScope.Forget(c.TenantId, c.DocType, c.NewName);
+
+        await using var conn = await db.OpenConnectionAsync(ct);
+        await using var tx = await conn.BeginTransactionAsync(ct);
+        try
+        {
+            // The document row. Matching on version takes the row lock and enforces optimistic concurrency
+            // in one statement, so nothing can save over the document while its references are being rewritten.
+            await using (var cmd = new NpgsqlCommand(
+                "UPDATE frogframe_documents SET name = $1, version = version + 1, modified = $2, modified_by = $3 " +
+                "WHERE tenant_id = $4 AND doctype = $5 AND name = $6 AND version = $7 AND deleted_at IS NULL", conn, tx))
+            {
+                cmd.Parameters.AddWithValue(c.NewName); cmd.Parameters.AddWithValue(c.ModifiedAt);
+                cmd.Parameters.AddWithValue(c.ModifiedBy); cmd.Parameters.AddWithValue(c.TenantId);
+                cmd.Parameters.AddWithValue(c.DocType); cmd.Parameters.AddWithValue(c.OldName);
+                cmd.Parameters.AddWithValue(c.ExpectedVersion);
+                if (await cmd.ExecuteNonQueryAsync(ct) == 0)
+                    throw new ConcurrencyException(c.OldName, c.ExpectedVersion,
+                        await CurrentVersion(conn, tx, c.TenantId, c.DocType, c.OldName, ct));
+            }
+
+            // A DocType named "field:x" keeps the name in that field as well. It is read-only after the first
+            // save, so unless the rename carries it the document ends up disagreeing with its own key.
+            if (c.NamingFieldName is not null)
+            {
+                await using var cmd = new NpgsqlCommand(
+                    "UPDATE frogframe_documents SET data = jsonb_set(data, ARRAY[$1]::text[], to_jsonb($2::text)) " +
+                    "WHERE tenant_id = $3 AND doctype = $4 AND name = $2", conn, tx);
+                cmd.Parameters.AddWithValue(c.NamingFieldName); cmd.Parameters.AddWithValue(c.NewName);
+                cmd.Parameters.AddWithValue(c.TenantId); cmd.Parameters.AddWithValue(c.DocType);
+                await cmd.ExecuteNonQueryAsync(ct);
+            }
+
+            var touched = new HashSet<(string DocType, string Name)>();
+
+            // Amendment chains point at a document name but are not Link fields, so IncomingLinks never sees them.
+            await using (var cmd = new NpgsqlCommand(
+                "UPDATE frogframe_documents SET amended_from = $1 " +
+                "WHERE tenant_id = $2 AND doctype = $3 AND amended_from = $4 RETURNING doctype, name", conn, tx))
+            {
+                cmd.Parameters.AddWithValue(c.NewName); cmd.Parameters.AddWithValue(c.TenantId);
+                cmd.Parameters.AddWithValue(c.DocType); cmd.Parameters.AddWithValue(c.OldName);
+                await using var r = await cmd.ExecuteReaderAsync(ct);
+                while (await r.ReadAsync(ct)) touched.Add((r.GetString(0), r.GetString(1)));
+            }
+
+            foreach (var def in c.LinkDefs)
+            {
+                // Unlike the delete check, cancelled and trashed documents ARE rewritten. The old name stops
+                // existing, so any reference left behind becomes a dangling link — and a trashed document
+                // carrying one cannot be restored, because restore verifies its links resolve.
+                if (!def.IsChildTable)
+                {
+                    var pattern = JsonSerializer.Serialize(new Dictionary<string, string> { [def.FieldName] = c.OldName });
+                    await using var cmd = new NpgsqlCommand(
+                        "UPDATE frogframe_documents SET data = jsonb_set(data, ARRAY[$1]::text[], to_jsonb($2::text)) " +
+                        "WHERE tenant_id = $3 AND doctype = $4 AND data @> $5::jsonb AND data->>$1 = $6 " +
+                        "RETURNING doctype, name", conn, tx);
+                    cmd.Parameters.AddWithValue(def.FieldName); cmd.Parameters.AddWithValue(c.NewName);
+                    cmd.Parameters.AddWithValue(c.TenantId); cmd.Parameters.AddWithValue(def.LinkingDocType);
+                    cmd.Parameters.AddWithValue(pattern); cmd.Parameters.AddWithValue(c.OldName);
+                    await using var r = await cmd.ExecuteReaderAsync(ct);
+                    while (await r.ReadAsync(ct)) touched.Add((r.GetString(0), r.GetString(1)));
+                }
+                else if (def.TableFieldName is not null)
+                {
+                    var pattern = JsonSerializer.Serialize(new Dictionary<string, object>
+                    {
+                        [def.TableFieldName] = new[] { new Dictionary<string, string> { [def.FieldName] = c.OldName } }
+                    });
+                    // WITH ORDINALITY plus the ORDER BY is load-bearing: child row order is meaningful, and
+                    // jsonb_agg over an unordered subquery is free to return the rows rearranged.
+                    await using var cmd = new NpgsqlCommand(
+                        "UPDATE frogframe_documents SET data = jsonb_set(data, ARRAY[$1]::text[], (" +
+                        "  SELECT jsonb_agg(CASE WHEN elem->>$2 = $3 " +
+                        "                        THEN jsonb_set(elem, ARRAY[$2]::text[], to_jsonb($4::text)) " +
+                        "                        ELSE elem END ORDER BY ord) " +
+                        "    FROM jsonb_array_elements(data->$1) WITH ORDINALITY AS t(elem, ord))) " +
+                        "WHERE tenant_id = $5 AND doctype = $6 AND jsonb_typeof(data->$1) = 'array' " +
+                        "  AND data @> $7::jsonb RETURNING doctype, name", conn, tx);
+                    cmd.Parameters.AddWithValue(def.TableFieldName); cmd.Parameters.AddWithValue(def.FieldName);
+                    cmd.Parameters.AddWithValue(c.OldName); cmd.Parameters.AddWithValue(c.NewName);
+                    cmd.Parameters.AddWithValue(c.TenantId); cmd.Parameters.AddWithValue(def.LinkingDocType);
+                    cmd.Parameters.AddWithValue(pattern);
+                    await using var r = await cmd.ExecuteReaderAsync(ct);
+                    while (await r.ReadAsync(ct)) touched.Add((r.GetString(0), r.GetString(1)));
+                }
+            }
+
+            var supporting = 0;
+            foreach (var (table, docTypeCol, nameCol) in RenameFollowTables)
+            {
+                await using var cmd = new NpgsqlCommand(
+                    $"UPDATE {table} SET {nameCol} = $1 WHERE tenant_id = $2 AND {docTypeCol} = $3 AND {nameCol} = $4",
+                    conn, tx);
+                cmd.Parameters.AddWithValue(c.NewName); cmd.Parameters.AddWithValue(c.TenantId);
+                cmd.Parameters.AddWithValue(c.DocType); cmd.Parameters.AddWithValue(c.OldName);
+                supporting += await cmd.ExecuteNonQueryAsync(ct);
+            }
+
+            await using (var batch = new NpgsqlBatch(conn, tx))
+            {
+                var a = c.Audit;
+                var ins = new NpgsqlBatchCommand(
+                    "INSERT INTO frogframe_audit (tenant_id, doctype, doc_name, action, actor, at, changes, comment, from_state, to_state, workflow_version, schema_version) " +
+                    "VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,$10,$11,$12)");
+                ins.Parameters.AddWithValue(a.TenantId); ins.Parameters.AddWithValue(a.DocType); ins.Parameters.AddWithValue(a.DocName);
+                ins.Parameters.AddWithValue(a.Action); ins.Parameters.AddWithValue(a.Actor); ins.Parameters.AddWithValue(a.At);
+                ins.Parameters.AddWithValue(JsonSerializer.Serialize(a.Changes));
+                ins.Parameters.AddWithValue((object?)a.Comment ?? DBNull.Value); ins.Parameters.AddWithValue((object?)a.FromState ?? DBNull.Value);
+                ins.Parameters.AddWithValue((object?)a.ToState ?? DBNull.Value); ins.Parameters.AddWithValue((object?)a.WorkflowVersion ?? DBNull.Value);
+                ins.Parameters.AddWithValue(a.SchemaVersion);
+                batch.BatchCommands.Add(ins);
+
+                foreach (var m in c.Events)
+                {
+                    var evt = new NpgsqlBatchCommand(
+                        "INSERT INTO frogframe_outbox (id, tenant_id, type, payload, idempotency_key, created_at) VALUES ($1,$2,$3,$4::jsonb,$5,$6) " +
+                        "ON CONFLICT (idempotency_key) DO NOTHING");
+                    evt.Parameters.AddWithValue(m.Id); evt.Parameters.AddWithValue(m.TenantId); evt.Parameters.AddWithValue(m.Type);
+                    evt.Parameters.AddWithValue(JsonSerializer.Serialize(m.Payload)); evt.Parameters.AddWithValue(m.IdempotencyKey);
+                    evt.Parameters.AddWithValue(m.CreatedAt);
+                    batch.BatchCommands.Add(evt);
+                }
+
+                await batch.ExecuteNonQueryAsync(ct);
+            }
+
+            await tx.CommitAsync(ct);
+            return new RenameOutcome(touched.Count, supporting);
+        }
+        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation)
+        {
+            await SafeRollbackAsync(tx);
+            // The pre-check in DocumentService covers the ordinary case; this catches the race where another
+            // session takes the name in between, and a trashed document still holding the primary key.
+            throw new InvalidStateException(
+                $"{c.DocType} '{c.NewName}' already exists, or a document in the Trash still holds that name.");
+        }
+        catch
+        {
+            await SafeRollbackAsync(tx);
+            throw;
+        }
+    }
+
     // ---------------- Outbox ----------------
 
     private const string OutboxColumns = "id, tenant_id, type, payload::text, idempotency_key, created_at, attempts, next_attempt_at, processed_at, last_error, dead_lettered";

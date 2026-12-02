@@ -127,8 +127,20 @@ For full architectural context and runbooks, refer to [Production Readiness Guid
   - Per-document shares to users or roles from the **Share** button (`037_doc_shares`). See `docs/guides/row-sharing.md`.
 - [x] **Advanced Authentication (SSO & 2FA)**:
   - Authenticator-app 2FA with recovery codes, required per role if configured; Google and Microsoft Entra ID sign-in for existing accounts. See `docs/guides/two-factor-and-sso.md`.
-- [ ] **Generic Document Rename** (postponed):
-  - Rename document keys with automated cascading updates across all foreign Link references in parent and child tables.
+- [x] **Generic Document Rename**:
+  - `DocumentService.RenameAsync` changes a document's key and rewrites every reference in one transaction:
+    Link fields in parent documents and inside child table rows (row order preserved), `amended_from`, the
+    naming field of a `field:`-named DocType, and the supporting tables (attachments, files, audit,
+    assignments, bookmarks, follows, shares, tags, notifications, auto-repeats, communications).
+  - Opt-in per DocType via `document.allowRename`, drafts only, and needs write **and** delete permission.
+    `POST /api/data/{doctype}/{name}/rename` with `If-Match`.
+  - `LedgerRenameGuard` refuses any document the general ledger has posted against: `Ledger.CanonicalOf`
+    hashes the voucher name, and each entry's hash is the next one's `prev_hash`, so a rename would break
+    the chain from that entry onward — irreparably, since the ledger is append-only.
+  - Deliberately not rewritten: webhook delivery, server-script run and auto-repeat run logs (they record a
+    name but no doctype, so matching on the name alone would corrupt other DocTypes' rows — and they are
+    records of what was actually sent), and anything outside this database. The `document.renamed` event
+    carries `previousName` so subscribers can follow it. See `docs/guides/document-rename.md`.
 - [x] **Ad-Hoc Background Jobs (`frappe.enqueue`)**:
   - `BackgroundTaskService.EnqueueAsync` + `IBackgroundTaskHandler`; imports and bulk actions; `/jobs` with live progress, cancel and run again. See `docs/guides/background-jobs.md`.
 - [x] **Dynamic Visual Workflows**:

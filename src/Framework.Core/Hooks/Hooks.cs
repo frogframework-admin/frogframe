@@ -111,7 +111,9 @@ public enum DocHookStage
     BeforeDelete,
     AfterDelete,
     OnCancel,
-    OnAmend
+    OnAmend,
+    BeforeRename,
+    AfterRename
 }
 
 public interface IServerScriptHookRunner
