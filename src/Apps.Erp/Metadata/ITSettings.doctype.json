@@ -153,65 +153,42 @@
       "role": "IT-Admin",
       "actions": [
         "read",
-        "create",
-        "write",
-        "delete",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "IT-Service-Desk",
-      "actions": [
-        "read",
-        "report",
-        "export"
+        "write"
       ],
       "scope": "all"
     },
     {
       "role": "IT-Problem-Manager",
       "actions": [
-        "read",
-        "report",
-        "export"
+        "read"
       ],
       "scope": "all"
     },
     {
       "role": "IT-Change-Manager",
       "actions": [
-        "read",
-        "report",
-        "export"
+        "read"
       ],
       "scope": "all"
     },
     {
       "role": "IT-Asset-Manager",
       "actions": [
-        "read",
-        "report",
-        "export"
+        "read"
       ],
       "scope": "all"
     },
     {
       "role": "IT-Configuration-Manager",
       "actions": [
-        "read",
-        "report",
-        "export"
+        "read"
       ],
       "scope": "all"
     },
     {
       "role": "IT-Knowledge-Manager",
       "actions": [
-        "read",
-        "report",
-        "export"
+        "read"
       ],
       "scope": "all"
     },
@@ -219,11 +196,7 @@
       "role": "System Manager",
       "actions": [
         "read",
-        "create",
-        "write",
-        "delete",
-        "report",
-        "export"
+        "write"
       ],
       "scope": "all"
     }

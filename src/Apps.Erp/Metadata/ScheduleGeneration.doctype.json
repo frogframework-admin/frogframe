@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Schedule Generation",
   "module": "HR",
-  "description": "Batch generator run that materializes Employee Daily Schedules 1–3 months ahead from effective Shift Assignments, Holiday Lists, and Approved Leaves.",
+  "description": "Batch generator run that materializes Employee Daily Schedules 1â€“3 months ahead from effective Shift Assignments, Holiday Lists, and Approved Leaves.",
   "naming": {
     "pattern": "SGEN-{YYYY}-{#####}"
   },
@@ -144,15 +144,6 @@
       "scope": "all"
     },
     {
-      "role": "HR-Recruitment",
-      "actions": [
-        "read",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
       "role": "HR-Employee-Management",
       "actions": [
         "read",
@@ -168,15 +159,6 @@
         "create",
         "write",
         "delete",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "HR-Talent",
-      "actions": [
-        "read",
         "report",
         "export"
       ],

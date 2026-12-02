@@ -2,7 +2,7 @@
   "name": "AssetCategory",
   "version": 1,
   "title": "Asset Category",
-  "module": "FINANCE",
+  "module": "ACCOUNTING",
   "description": "Asset class (SAP Asset Class / NetSuite FAM Asset Type): method, life, and accounts.",
   "naming": {
     "pattern": "field:category_name"

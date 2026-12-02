@@ -434,14 +434,6 @@
       "scope": "all"
     },
     {
-      "role": "CRM-Admin",
-      "actions": [
-        "read",
-        "report"
-      ],
-      "scope": "all"
-    },
-    {
       "role": "CRM-Lead-Management",
       "actions": [
         "read",
@@ -464,13 +456,6 @@
         "report"
       ],
       "scope": "all"
-    },
-    {
-      "role": "CRM-Admin",
-      "actions": [
-        "read"
-      ],
-      "scope": "match:account_owner=employee"
     },
     {
       "role": "CRM-Lead-Management",
@@ -501,8 +486,8 @@
       "role": "Manager",
       "actions": [
         "read",
-        "write",
-        "report"
+        "report",
+        "export"
       ],
       "scope": "all"
     }

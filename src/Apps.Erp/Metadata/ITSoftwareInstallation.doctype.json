@@ -116,15 +116,6 @@
       "scope": "all"
     },
     {
-      "role": "IT-Service-Desk",
-      "actions": [
-        "read",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
       "role": "System Manager",
       "actions": [
         "read",

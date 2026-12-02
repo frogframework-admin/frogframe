@@ -220,7 +220,7 @@
     {
       "name": "salary_range",
       "expr": "empty(salary_min) || empty(salary_max) || salary_max >= salary_min",
-      "message": "The salary range end must be ≥ the start",
+      "message": "The salary range end must be â‰¥ the start",
       "field": "salary_max"
     }
   ],
@@ -267,24 +267,6 @@
     },
     {
       "role": "HR-Employee-Management",
-      "actions": [
-        "read",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "HR-Time-Attendance",
-      "actions": [
-        "read",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "HR-Talent",
       "actions": [
         "read",
         "report",

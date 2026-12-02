@@ -114,11 +114,11 @@
     {
       "name": "weighted_hours",
       "type": "Float",
-      "label": "Paid hours (× multipliers)",
+      "label": "Paid hours (Ã— multipliers)",
       "readOnlyWhen": "true",
       "inListView": true,
       "section": "Calculation",
-      "description": "Working day: 1st hour 1.5×, next 2×. Rest day 6-day week: 7 h 2×, 8th 3×, 9–11th 4×; holiday on shortest day: 5 h 2×, 6th 3×, 7–9th 4×; rest day 5-day week: 8 h 2×, 9th 3×, 10–12th 4×"
+      "description": "Working day: 1st hour 1.5Ã—, next 2Ã—. Rest day 6-day week: 7 h 2Ã—, 8th 3Ã—, 9â€“11th 4Ã—; holiday on shortest day: 5 h 2Ã—, 6th 3Ã—, 7â€“9th 4Ã—; rest day 5-day week: 8 h 2Ã—, 9th 3Ã—, 10â€“12th 4Ã—"
     },
     {
       "name": "period",
@@ -166,15 +166,6 @@
       "scope": "all"
     },
     {
-      "role": "HR-Recruitment",
-      "actions": [
-        "read",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
       "role": "HR-Employee-Management",
       "actions": [
         "read",
@@ -191,15 +182,6 @@
         "write",
         "cancel",
         "amend",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "HR-Talent",
-      "actions": [
-        "read",
         "report",
         "export"
       ],

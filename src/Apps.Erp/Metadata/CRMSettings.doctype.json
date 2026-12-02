@@ -77,20 +77,24 @@
   ],
   "permissions": [
     {
-      "role": "Manager",
+      "role": "CRM-Admin",
       "actions": [
         "read",
         "write"
-      ],
-      "scope": "all"
+      ]
+    },
+    {
+      "role": "Manager",
+      "actions": [
+        "read"
+      ]
     },
     {
       "role": "System Manager",
       "actions": [
         "read",
         "write"
-      ],
-      "scope": "all"
+      ]
     }
   ],
   "api": {

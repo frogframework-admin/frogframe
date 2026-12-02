@@ -2,7 +2,7 @@
   "name": "AssetDisposal",
   "version": 1,
   "title": "Asset Disposal",
-  "module": "FINANCE",
+  "module": "ACCOUNTING",
   "description": "Asset sale/write-off (SAP ABAVN). Submit: closes cost & accumulated depreciation, recognizes gain/loss.",
   "naming": {
     "pattern": "ADSP-{YYYY}-{#####}"
@@ -134,51 +134,6 @@
       "scope": "all"
     },
     {
-      "role": "Finance-Cashier",
-      "actions": [
-        "read",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "Finance-Receivable",
-      "actions": [
-        "read",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "Finance-Payable",
-      "actions": [
-        "read",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "Finance-Treasury",
-      "actions": [
-        "read",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "Finance-Tax",
-      "actions": [
-        "read",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
       "role": "Accounting-Admin",
       "actions": [
         "read",
@@ -205,15 +160,6 @@
         "submit",
         "cancel",
         "amend",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "Accounting-Budget-Costing",
-      "actions": [
-        "read",
         "report",
         "export"
       ],

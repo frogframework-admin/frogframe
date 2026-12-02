@@ -252,15 +252,6 @@
       "scope": "all"
     },
     {
-      "role": "HR-Recruitment",
-      "actions": [
-        "read",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
       "role": "HR-Employee-Management",
       "actions": [
         "read",
@@ -276,15 +267,6 @@
         "create",
         "write",
         "delete",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "HR-Talent",
-      "actions": [
-        "read",
         "report",
         "export"
       ],

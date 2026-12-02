@@ -112,7 +112,7 @@
       "tab": "Pay",
       "section": "Days",
       "column": 2,
-      "description": "Working days within employment dates − unpaid leave − absence. Regular earnings are prorated by payable ÷ working days"
+      "description": "Working days within employment dates âˆ’ unpaid leave âˆ’ absence. Regular earnings are prorated by payable Ã· working days"
     },
     {
       "name": "att_on_time_days",
@@ -608,43 +608,7 @@
       "scope": "all"
     },
     {
-      "role": "Finance-Cashier",
-      "actions": [
-        "read",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "Finance-Receivable",
-      "actions": [
-        "read",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "Finance-Payable",
-      "actions": [
-        "read",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
       "role": "Finance-Treasury",
-      "actions": [
-        "read",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "Finance-Tax",
       "actions": [
         "read",
         "report",
@@ -663,33 +627,6 @@
     },
     {
       "role": "Accounting-General-Ledger",
-      "actions": [
-        "read",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "Accounting-Fixed-Assets",
-      "actions": [
-        "read",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "Accounting-Budget-Costing",
-      "actions": [
-        "read",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "Accounting-Closing",
       "actions": [
         "read",
         "report",

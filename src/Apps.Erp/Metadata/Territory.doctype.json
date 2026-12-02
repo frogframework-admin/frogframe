@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Territory",
   "module": "CRM",
-  "description": "Sales territory tree (Salesforce Territory / NetSuite Sales Territory), e.g. Indonesia → Java → Jabodetabek.",
+  "description": "Sales territory tree (Salesforce Territory / NetSuite Sales Territory), e.g. Indonesia â†’ Java â†’ Jabodetabek.",
   "naming": {
     "pattern": "field:territory_name"
   },
@@ -65,11 +65,7 @@
     {
       "role": "Manager",
       "actions": [
-        "read",
-        "create",
-        "write",
-        "report",
-        "export"
+        "read"
       ],
       "scope": "all"
     },

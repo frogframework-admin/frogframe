@@ -97,11 +97,7 @@
     {
       "role": "Manager",
       "actions": [
-        "read",
-        "create",
-        "write",
-        "report",
-        "export"
+        "read"
       ],
       "scope": "all"
     },

@@ -159,8 +159,7 @@
         "read",
         "report",
         "export"
-      ],
-      "scope": "match:sales_rep=employee"
+      ]
     },
     {
       "role": "CRM-Lead-Management",
@@ -195,100 +194,10 @@
       "role": "Manager",
       "actions": [
         "read",
-        "create",
-        "write",
         "report",
         "export"
       ],
       "scope": "match:organization_unit=department"
-    },
-    {
-      "role": "Finance-Admin",
-      "actions": [
-        "read",
-        "report"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "Finance-Cashier",
-      "actions": [
-        "read",
-        "report"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "Finance-Receivable",
-      "actions": [
-        "read",
-        "report"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "Finance-Payable",
-      "actions": [
-        "read",
-        "report"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "Finance-Treasury",
-      "actions": [
-        "read",
-        "report"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "Finance-Tax",
-      "actions": [
-        "read",
-        "report"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "Accounting-Admin",
-      "actions": [
-        "read",
-        "report"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "Accounting-General-Ledger",
-      "actions": [
-        "read",
-        "report"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "Accounting-Fixed-Assets",
-      "actions": [
-        "read",
-        "report"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "Accounting-Budget-Costing",
-      "actions": [
-        "read",
-        "report"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "Accounting-Closing",
-      "actions": [
-        "read",
-        "report"
-      ],
-      "scope": "all"
     },
     {
       "role": "Accounting-Audit",

@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Quotation",
   "module": "CRM",
-  "description": "Price quotation (Salesforce Quote). Workflow: Draft → Sent → Accepted/Rejected/Expired → Billed. Revisions via amend (versions -1, -2).",
+  "description": "Price quotation (Salesforce Quote). Workflow: Draft Ã¢â€ â€™ Sent Ã¢â€ â€™ Accepted/Rejected/Expired Ã¢â€ â€™ Billed. Revisions via amend (versions -1, -2).",
   "naming": {
     "pattern": "QTN-{YYYY}-{######}"
   },
@@ -251,8 +251,7 @@
         "read",
         "report",
         "export"
-      ],
-      "scope": "match:sales_rep=employee"
+      ]
     },
     {
       "role": "CRM-Lead-Management",
@@ -290,13 +289,8 @@
       "role": "Manager",
       "actions": [
         "read",
-        "create",
-        "write",
         "report",
-        "export",
-        "submit",
-        "cancel",
-        "amend"
+        "export"
       ],
       "scope": "match:organization_unit=department"
     },

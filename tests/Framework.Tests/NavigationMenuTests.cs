@@ -225,4 +225,28 @@ sealed partial class Tests
         await NavMenus.DeleteModuleAsync(customMod.Id, tenantId);
         Assert.True(await NavMenus.GetModuleAsync(customMod.Id, tenantId) is null, "Custom module deleted after removing child groups");
     }
+
+    [Test]
+    public async Task NavigationMenu_AllErpDocTypesMapped_AndUsesGranularRoles()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var items = NavigationMenuDefaults.CreateDefaultItems("acme", now);
+        var mappedHrefs = items.Select(i => i.Href).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        await using var provider = BuildErpProvider();
+        var snapshot = provider.GetRequiredService<Framework.Metadata.IMetadataProvider>().Current;
+        var unmapped = snapshot.DocTypes.Values
+            .Where(d => !d.Def.IsChild && !mappedHrefs.Contains($"app/{d.Name}"))
+            .Select(d => d.Name)
+            .OrderBy(n => n)
+            .ToList();
+        Assert.Equal("", string.Join(", ", unmapped), "every non-child ERP DocType should be mapped in NavigationMenuDefaults");
+
+        var broadGroups = Apps.Erp.ErpRoles.Groups.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var menuGroupUses = items
+            .Where(i => i.AllowedRoles.Any(broadGroups.Contains))
+            .Select(i => $"{i.Title}: {string.Join(",", i.AllowedRoles.Where(broadGroups.Contains))}")
+            .ToList();
+        Assert.Equal("", string.Join("; ", menuGroupUses), "default sidebar menus should use granular roles instead of broad role groups");
+    }
 }

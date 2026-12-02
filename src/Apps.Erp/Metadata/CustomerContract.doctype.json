@@ -191,8 +191,7 @@
         "read",
         "report",
         "export"
-      ],
-      "scope": "match:sales_rep=employee"
+      ]
     },
     {
       "role": "CRM-Lead-Management",
@@ -230,13 +229,8 @@
       "role": "Manager",
       "actions": [
         "read",
-        "create",
-        "write",
         "report",
-        "export",
-        "submit",
-        "cancel",
-        "amend"
+        "export"
       ],
       "scope": "match:organization_unit=department"
     },

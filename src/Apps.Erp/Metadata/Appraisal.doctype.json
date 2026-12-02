@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Appraisal",
   "module": "HR",
-  "description": "Goal-based performance review: employee self-scores, manager scores and completes (Workday Performance Review). Weighted score 1–5 sets the rating.",
+  "description": "Goal-based performance review: employee self-scores, manager scores and completes (Workday Performance Review). Weighted score 1â€“5 sets the rating.",
   "naming": {
     "pattern": "APR-{YYYY}-{#####}"
   },
@@ -83,12 +83,12 @@
       "label": "Competencies",
       "childDocType": "AppraisalCompetency",
       "section": "Competencies",
-      "description": "Optional behavioral and technical competency evaluation (1–5)"
+      "description": "Optional behavioral and technical competency evaluation (1â€“5)"
     },
     {
       "name": "competency_score",
       "type": "Float",
-      "label": "Competency score (1–5)",
+      "label": "Competency score (1â€“5)",
       "readOnlyWhen": "true",
       "section": "Result",
       "column": 2,
@@ -97,7 +97,7 @@
     {
       "name": "final_score",
       "type": "Float",
-      "label": "Final score (1–5)",
+      "label": "Final score (1â€“5)",
       "compute": "sum(goals.weighted_score)",
       "inListView": true,
       "section": "Result",
@@ -118,7 +118,7 @@
       "inListView": true,
       "section": "Result",
       "column": 2,
-      "description": "From the final score (hook): ≥4.5, ≥3.5, ≥2.5, ≥1.5, below"
+      "description": "From the final score (hook): â‰¥4.5, â‰¥3.5, â‰¥2.5, â‰¥1.5, below"
     },
     {
       "name": "self_comments",
@@ -175,25 +175,7 @@
       "scope": "all"
     },
     {
-      "role": "HR-Recruitment",
-      "actions": [
-        "read",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
       "role": "HR-Employee-Management",
-      "actions": [
-        "read",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "HR-Time-Attendance",
       "actions": [
         "read",
         "report",

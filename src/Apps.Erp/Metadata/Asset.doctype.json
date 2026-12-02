@@ -2,7 +2,7 @@
   "name": "Asset",
   "version": 1,
   "title": "Fixed Asset",
-  "module": "FINANCE",
+  "module": "ACCOUNTING",
   "description": "Fixed asset register (SAP Asset Master / NetSuite FAM Asset). Submit = asset in use; depreciation via Depreciation Run.",
   "naming": {
     "pattern": "AST-{YYYY}-{#####}"
@@ -265,51 +265,6 @@
       "scope": "all"
     },
     {
-      "role": "Finance-Cashier",
-      "actions": [
-        "read",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "Finance-Receivable",
-      "actions": [
-        "read",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "Finance-Payable",
-      "actions": [
-        "read",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "Finance-Treasury",
-      "actions": [
-        "read",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "Finance-Tax",
-      "actions": [
-        "read",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
       "role": "Accounting-Admin",
       "actions": [
         "read",
@@ -336,15 +291,6 @@
         "submit",
         "cancel",
         "amend",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "Accounting-Budget-Costing",
-      "actions": [
-        "read",
         "report",
         "export"
       ],

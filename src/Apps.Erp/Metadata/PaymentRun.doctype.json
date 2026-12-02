@@ -180,15 +180,6 @@
       "scope": "all"
     },
     {
-      "role": "Finance-Tax",
-      "actions": [
-        "read",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
       "role": "Accounting-Admin",
       "actions": [
         "read",
@@ -199,24 +190,6 @@
     },
     {
       "role": "Accounting-General-Ledger",
-      "actions": [
-        "read",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "Accounting-Fixed-Assets",
-      "actions": [
-        "read",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "Accounting-Budget-Costing",
       "actions": [
         "read",
         "report",

@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Job Offer",
   "module": "HR",
-  "description": "Offer to a candidate (Workday Offer). Workflow: Draft → Sent → Accepted/Declined/Expired. 'Create employee' turns an accepted offer into an Employee.",
+  "description": "Offer to a candidate (Workday Offer). Workflow: Draft â†’ Sent â†’ Accepted/Declined/Expired. 'Create employee' turns an accepted offer into an Employee.",
   "naming": {
     "pattern": "OFR-{YYYY}-{#####}"
   },
@@ -180,24 +180,6 @@
     },
     {
       "role": "HR-Employee-Management",
-      "actions": [
-        "read",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "HR-Time-Attendance",
-      "actions": [
-        "read",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "HR-Talent",
       "actions": [
         "read",
         "report",

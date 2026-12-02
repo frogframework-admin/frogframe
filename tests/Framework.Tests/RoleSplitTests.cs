@@ -134,5 +134,18 @@ sealed partial class Tests
         Assert.Equal(1, ErpRoles.ConflictsOf([ErpRoles.FinancePayable, ErpRoles.FinanceTreasury]).Count, "Payable + Treasury conflict");
         Assert.Equal(0, ErpRoles.ConflictsOf([ErpRoles.FinancePayable, ErpRoles.FinanceReceivable]).Count, "Payable + Receivable fine");
         Assert.True(ErpRoles.ConflictsOf([ErpRoles.AccountingAudit, ErpRoles.AccountingGeneralLedger]).Count > 0, "auditor with a write role");
+
+        // Cleaned-up least-privilege & bug fixes.
+        Assert.True(Can("CRMSettings", DocActions.Write, ErpRoles.CrmAdmin), "CRM-Admin writes CRMSettings");
+        Assert.True(!Can("CRMSettings", DocActions.Write, ErpRoles.Manager) && Can("CRMSettings", DocActions.Read, ErpRoles.Manager), "Manager reads but does not edit CRMSettings");
+        Assert.True(!Can("SalesStage", DocActions.Write, ErpRoles.Manager) && Can("SalesStage", DocActions.Write, ErpRoles.CrmAdmin), "only CRM-Admin edits CRM setup masters");
+        Assert.True(!Can("ITSettings", DocActions.Create, ErpRoles.ItAdmin) && !Can("ITSettings", DocActions.Delete, ErpRoles.ItAdmin) && Can("ITSettings", DocActions.Write, ErpRoles.ItAdmin), "ITSettings is single: write without create/delete");
+        Assert.True(!Can("Attendance", DocActions.Read, ErpRoles.HrRecruitment), "HR-Recruitment does not read Attendance");
+        Assert.True(!Can("JobApplicant", DocActions.Read, ErpRoles.HrTimeAttendance), "HR-Time-Attendance does not read JobApplicant");
+        Assert.True(!Can("Payslip", DocActions.Read, ErpRoles.FinanceCashier), "Finance-Cashier does not read Payslip");
+        Assert.True(!Can("Lead", DocActions.Read, ErpRoles.FinancePayable), "Finance-Payable does not read pre-sales Lead");
+        Assert.True(!Can("ITContract", DocActions.Read, ErpRoles.ItServiceDesk) && Can("ITContract", DocActions.Write, ErpRoles.ItAssetManager), "ITContract is for IT-Asset-Manager, not IT-Service-Desk");
+        Assert.True(!Can("Lead", DocActions.Create, ErpRoles.Manager) && !Can("Quotation", DocActions.Create, ErpRoles.Manager), "generic Manager cannot create CRM Leads or Quotations");
+        Assert.Equal("ACCOUNTING", meta.Get("Asset").Def.Module, "Fixed Assets live under ACCOUNTING module");
     }
 }

@@ -5,25 +5,25 @@
 @inject CurrentUser Current
 @inject UiText T
 
-@* Home page, main column: the manager's direct reports with today's status and 1:1 check-ins due. Rules: TeamHomeService. *@
+@* Home page, side column (under Company info): the manager's direct reports with today's status and 1:1 check-ins due. Rules: TeamHomeService. *@
 @if (dueCheckIns.Count > 0)
 {
-    <section class="home-section" aria-label="@T["1:1 check-ins due"]">
+    <section class="home-card" aria-label="@T["1:1 check-ins due"]">
         <div class="section-head-row">
             <h2>@T["1:1 check-ins due"]</h2>
             <span class="home-tab-count">@dueCheckIns.Count</span>
         </div>
-        <div class="desk-table-card">
+        <div class="home-away-list">
             @foreach (var c in dueCheckIns)
             {
-                <div class="home-approval-row">
+                var sub = (c.DaysSinceCheckIn is { } days ? T.Format("Last 1:1 {0} days ago", days) : T["No 1:1 yet"])
+                    + (c.OverdueActions > 0 ? " · " + T.Format("{0} overdue action items", c.OverdueActions) : "");
+                <div class="home-away-row">
                     <div class="home-approval-main">
                         <div class="home-approval-title">
                             <a class="doc-code" href="/app/Employee/@Uri.EscapeDataString(c.Employee)">@c.FullName</a>
                         </div>
-                        <div class="home-approval-sub">
-                            @(c.DaysSinceCheckIn is { } days ? T.Format("Last 1:1 {0} days ago", days) : T["No 1:1 yet"])@(c.OverdueActions > 0 ? " · " + T.Format("{0} overdue action items", c.OverdueActions) : "")
-                        </div>
+                        <div class="home-approval-sub" title="@sub">@sub</div>
                     </div>
                     <span class="desk-status-pill tone-pending">
                         <span class="dot" aria-hidden="true"></span>
@@ -39,15 +39,15 @@
 {
     if (d.DirectReports.Count > 0)
     {
-        <section class="home-section" aria-label="@T["My team today"]">
+        <section class="home-card" aria-label="@T["My team today"]">
             <div class="section-head-row">
                 <h2>@T["My team today"]</h2>
                 <span class="home-tab-count">@d.DirectReports.Count</span>
             </div>
-            <div class="desk-table-card">
+            <div class="home-away-list">
                 @foreach (var r in d.DirectReports)
                 {
-                    <div class="home-approval-row">
+                    <div class="home-away-row">
                         <div class="home-approval-main">
                             <div class="home-approval-title">
                                 <a class="doc-code" href="/app/Employee/@Uri.EscapeDataString(r.Employee)">@r.FullName</a>
@@ -58,7 +58,7 @@
                             </div>
                             @if (r.Detail is { } detail)
                             {
-                                <div class="home-approval-sub">@detail</div>
+                                <div class="home-approval-sub" title="@detail">@detail</div>
                             }
                         </div>
                         <span class="desk-status-pill tone-@r.Tone">

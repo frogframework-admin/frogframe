@@ -146,7 +146,7 @@ Generated from the ERP metadata. *Own rows* means a row scope, for example a sal
 | `Contact` | Finance-Admin: create/write<br>Finance-Receivable: create/write<br>Finance-Payable: create/write<br>Procurement-Admin: create/write<br>Procurement-Buyer: create/write<br>CRM-Lead-Management: create/write<br>CRM-Sales: create/write | other Finance & Accounting roles, other CRM roles, other Procurement roles | - |
 | `Currency` | Finance-Admin: create/write | other Finance & Accounting roles, Employee | - |
 | `CurrencyExchangeRate` | Finance-Admin: create/write<br>Finance-Treasury: create/write | other Finance & Accounting roles, all CRM roles, all Procurement roles | - |
-| `Customer` | Finance-Admin: create/write<br>Finance-Receivable: create/write<br>CRM-Lead-Management (own rows): create/write<br>CRM-Sales (own rows): create/write<br>Manager: write | other Finance & Accounting roles, other CRM roles, CRM-Admin (own rows), CRM-Lead-Management, CRM-Marketing (own rows), CRM-Sales | - |
+| `Customer` | Finance-Admin: create/write<br>Finance-Receivable: create/write<br>CRM-Lead-Management (own rows): create/write<br>CRM-Sales (own rows): create/write | other Finance & Accounting roles, other CRM roles, CRM-Admin, CRM-Lead-Management, CRM-Marketing (own rows), CRM-Sales, Manager | - |
 | `CustomerGroup` | Finance-Admin: create/write | other Finance & Accounting roles, all CRM roles | - |
 | `GlobalDefaults` | Finance-Admin: write<br>Accounting-Admin: write | other Finance & Accounting roles, Employee | - |
 | `HolidayList` | HR-Admin: create/write<br>HR-Time-Attendance: create/write<br>Finance-Admin: create/write | other Finance & Accounting roles, other HR roles, Employee | - |
@@ -219,47 +219,43 @@ Generated from the ERP metadata. *Own rows* means a row scope, for example a sal
 
 | DocType | Can change | Read only | Restricted fields (level 1) |
 |---|---|---|---|
-| `Activity` | CRM-Lead-Management (own rows): create/write<br>CRM-Sales (own rows): create/write<br>Manager (own rows): create/write | all Finance & Accounting roles, CRM-Admin (own rows), CRM-Marketing (own rows) | - |
-| `CRMSettings` | Manager: write | - | - |
-| `Campaign` | CRM-Marketing (own rows): create/write<br>Manager (own rows): create/write | all Finance & Accounting roles, CRM-Admin (own rows), CRM-Lead-Management (own rows), CRM-Sales (own rows) | - |
+| `Activity` | CRM-Lead-Management (own rows): create/write<br>CRM-Sales (own rows): create/write | CRM-Admin, CRM-Marketing (own rows), Manager (own rows), Accounting-Audit | - |
+| `CRMSettings` | CRM-Admin: write | Manager | - |
+| `Campaign` | CRM-Marketing (own rows): create/write | CRM-Admin, CRM-Lead-Management (own rows), CRM-Sales (own rows), Manager (own rows), Accounting-Audit | - |
 | `CommissionPlan` | Finance-Admin: create/write | other Finance & Accounting roles, all CRM roles, Manager | - |
 | `CommissionStatement` | Finance-Payable: create/write/submit | other Finance & Accounting roles, CRM-Admin (own rows), CRM-Lead-Management (own rows), CRM-Marketing (own rows), CRM-Sales (own rows), Manager | - |
-| `CustomerContract` | CRM-Sales (own rows): create/write/submit<br>Manager (own rows): create/write/submit | all Finance & Accounting roles, CRM-Admin (own rows), CRM-Lead-Management (own rows), CRM-Marketing (own rows) | - |
-| `Industry` | Manager: create/write<br>CRM-Admin: create/write | other CRM roles | - |
-| `Lead` | CRM-Lead-Management (own rows): create/write<br>CRM-Marketing (own rows): create/write<br>Manager (own rows): create/write | all Finance & Accounting roles, CRM-Admin (own rows), CRM-Sales (own rows) | - |
-| `LeadSource` | Manager: create/write<br>CRM-Admin: create/write | other CRM roles | - |
-| `LostReason` | Manager: create/write<br>CRM-Admin: create/write | other CRM roles | - |
-| `Opportunity` | CRM-Lead-Management (own rows): create/write<br>CRM-Sales (own rows): create/write<br>Manager (own rows): create/write | all Finance & Accounting roles, CRM-Admin (own rows), CRM-Marketing (own rows) | - |
-| `Quotation` | CRM-Sales (own rows): create/write/submit<br>Manager (own rows): create/write/submit | all Finance & Accounting roles, CRM-Admin (own rows), CRM-Lead-Management (own rows), CRM-Marketing (own rows) | - |
-| `SalesOrder` | CRM-Sales (own rows): create/write/submit<br>Manager (own rows): create/write/submit | all Finance & Accounting roles, CRM-Admin (own rows), CRM-Lead-Management (own rows), CRM-Marketing (own rows) | - |
-| `SalesStage` | Manager: create/write<br>CRM-Admin: create/write | other CRM roles | - |
-| `Territory` | Manager: create/write<br>CRM-Admin: create/write | other CRM roles | - |
+| `CustomerContract` | CRM-Sales (own rows): create/write/submit | all Finance & Accounting roles, CRM-Admin, CRM-Lead-Management (own rows), CRM-Marketing (own rows), Manager (own rows) | - |
+| `Industry` | CRM-Admin: create/write | other CRM roles, Manager | - |
+| `Lead` | CRM-Lead-Management (own rows): create/write<br>CRM-Marketing (own rows): create/write | CRM-Admin, CRM-Sales (own rows), Manager (own rows), Accounting-Audit | - |
+| `LeadSource` | CRM-Admin: create/write | other CRM roles, Manager | - |
+| `LostReason` | CRM-Admin: create/write | other CRM roles, Manager | - |
+| `Opportunity` | CRM-Lead-Management (own rows): create/write<br>CRM-Sales (own rows): create/write | CRM-Admin, CRM-Marketing (own rows), Manager (own rows), Accounting-Audit | - |
+| `Quotation` | CRM-Sales (own rows): create/write/submit | all Finance & Accounting roles, CRM-Admin, CRM-Lead-Management (own rows), CRM-Marketing (own rows), Manager (own rows) | - |
+| `SalesOrder` | CRM-Sales (own rows): create/write/submit | all Finance & Accounting roles, CRM-Admin, CRM-Lead-Management (own rows), CRM-Marketing (own rows), Manager (own rows) | - |
+| `SalesStage` | CRM-Admin: create/write | other CRM roles, Manager | - |
+| `Territory` | CRM-Admin: create/write | other CRM roles, Manager | - |
 
 ### Finance
 
 | DocType | Can change | Read only | Restricted fields (level 1) |
 |---|---|---|---|
-| `Asset` | Accounting-Fixed-Assets: create/write/submit | other Finance & Accounting roles, Manager | - |
-| `AssetCategory` | Accounting-Fixed-Assets: create/write | other Finance & Accounting roles, Employee | - |
-| `AssetDisposal` | Accounting-Fixed-Assets: create/write/submit | other Finance & Accounting roles, Manager | - |
-| `BankAccount` | Finance-Treasury: create/write | other Finance & Accounting roles | - |
-| `BankReconciliation` | Finance-Treasury: create/write/submit | other Finance & Accounting roles | - |
-| `BankStatement` | Finance-Treasury: create/write/submit | other Finance & Accounting roles | - |
-| `DepreciationRun` | Accounting-Fixed-Assets: create/write/submit | other Finance & Accounting roles, Manager | - |
+| `BankAccount` | Finance-Treasury: create/write | Finance-Admin, Finance-Cashier, Finance-Payable, Finance-Receivable, Accounting-Admin, Accounting-General-Ledger, Accounting-Closing, Accounting-Audit | - |
+| `BankReconciliation` | Finance-Treasury: create/write/submit | Finance-Admin, Finance-Cashier, Finance-Payable, Finance-Receivable, Accounting-Admin, Accounting-General-Ledger, Accounting-Closing, Accounting-Audit | - |
+| `BankStatement` | Finance-Treasury: create/write/submit | Finance-Admin, Finance-Cashier, Finance-Payable, Finance-Receivable, Accounting-Admin, Accounting-General-Ledger, Accounting-Closing, Accounting-Audit | - |
 | `EmployeeAdvance` | Employee (own rows): create/write<br>Finance-Payable: write | other Finance & Accounting roles, Employee (own rows) | - |
 | `ExpenseClaim` | Employee (own rows): create/write<br>Finance-Payable: write | other Finance & Accounting roles, Employee (own rows) | - |
 | `ExpenseClaimType` | Finance-Admin: create/write | other Finance & Accounting roles, Employee | - |
 | `FinanceSettings` | Finance-Admin: write | other Finance & Accounting roles | - |
 | `PaymentEntry` | Finance-Cashier: create/write/submit<br>Finance-Receivable: create/write/submit<br>Finance-Treasury: create/write/submit | other Finance & Accounting roles, Manager | - |
 | `PaymentReconciliation` | Finance-Receivable: create/write/submit<br>Finance-Payable: create/write/submit | other Finance & Accounting roles | - |
-| `PaymentRun` | Finance-Treasury: create/write/submit | other Finance & Accounting roles | - |
+| `PaymentRun` | Finance-Treasury: create/write/submit | Finance-Admin, Finance-Cashier, Finance-Payable, Finance-Receivable, Accounting-Admin, Accounting-General-Ledger, Accounting-Closing, Accounting-Audit | - |
 | `PurchaseDebitNote` | Finance-Payable: create/write/submit | other Finance & Accounting roles, all Procurement roles, Manager | - |
 | `PurchaseInvoice` | Finance-Payable: create/write/submit | other Finance & Accounting roles, all Procurement roles, Manager | - |
 | `SalesCreditNote` | Finance-Receivable: create/write/submit | other Finance & Accounting roles, Manager | - |
 | `SalesInvoice` | Finance-Receivable: create/write/submit | other Finance & Accounting roles, Manager | - |
 | `TaxCode` | Finance-Tax: create/write | other Finance & Accounting roles, Employee | - |
-| `TaxInvoice` | Finance-Tax: create/write/submit | other Finance & Accounting roles | - |
-| `WithholdingCertificate` | Finance-Tax: create/write/submit | other Finance & Accounting roles | - |
+| `TaxInvoice` | Finance-Tax: create/write/submit | Finance-Admin, Finance-Payable, Finance-Receivable, Accounting-Admin, Accounting-General-Ledger, Accounting-Closing, Accounting-Audit | - |
+| `WithholdingCertificate` | Finance-Tax: create/write/submit | Finance-Admin, Finance-Payable, Finance-Receivable, Accounting-Admin, Accounting-General-Ledger, Accounting-Closing, Accounting-Audit | - |
 
 ### Accounting
 
@@ -269,11 +265,15 @@ Generated from the ERP metadata. *Own rows* means a row scope, for example a sal
 | `AccountingDimension` | Accounting-Admin: create/write | other Finance & Accounting roles | - |
 | `AccountingPeriod` | Accounting-Closing: create/write | other Finance & Accounting roles, Employee | - |
 | `AccountingSettings` | Accounting-Admin: write | other Finance & Accounting roles | - |
-| `Budget` | Accounting-Budget-Costing: create/write/submit | other Finance & Accounting roles, Manager | - |
+| `Asset` | Accounting-Fixed-Assets: create/write/submit | Accounting-Admin, Accounting-General-Ledger, Accounting-Closing, Accounting-Audit, Finance-Admin, Manager, IT-Asset-Manager | - |
+| `AssetCategory` | Accounting-Fixed-Assets: create/write | other Finance & Accounting roles, Employee | - |
+| `AssetDisposal` | Accounting-Fixed-Assets: create/write/submit | Accounting-Admin, Accounting-General-Ledger, Accounting-Closing, Accounting-Audit, Finance-Admin, Manager | - |
+| `Budget` | Accounting-Budget-Costing: create/write/submit | Accounting-Admin, Accounting-General-Ledger, Accounting-Closing, Accounting-Audit, Finance-Admin, Manager | - |
 | `CostCenter` | Accounting-Budget-Costing: create/write | other Finance & Accounting roles, Employee | - |
+| `DepreciationRun` | Accounting-Fixed-Assets: create/write/submit | Accounting-Admin, Accounting-General-Ledger, Accounting-Closing, Accounting-Audit, Finance-Admin, Manager | - |
 | `FiscalYear` | Accounting-Admin: create/write | other Finance & Accounting roles, Employee | - |
 | `JournalEntry` | Accounting-General-Ledger: create/write/submit | other Finance & Accounting roles, Manager | - |
-| `PeriodClosingVoucher` | Accounting-Closing: create/write/submit | other Finance & Accounting roles, Manager | - |
+| `PeriodClosingVoucher` | Accounting-Closing: create/write/submit | Accounting-Admin, Accounting-General-Ledger, Accounting-Audit, Finance-Admin, Manager | - |
 | `Project` | Accounting-Budget-Costing: create/write | other Finance & Accounting roles, Employee, Manager | - |
 
 ### Procurement
@@ -300,27 +300,27 @@ Generated from the ERP metadata. *Own rows* means a row scope, for example a sal
 | `ITAccessRequest` | IT-Admin: create/write/delete/submit/cancel/amend<br>IT-Service-Desk: create/write<br>HR-Employee-Management: create/write<br>Employee (own rows): create/write | IT-Configuration-Manager, Employee (own rows) | IT-Service-Desk: write<br>IT-Admin: write |
 | `ITAsset` | IT-Asset-Manager: create/write/delete<br>IT-Service-Desk: create/write | IT-Admin, IT-Configuration-Manager, IT-Problem-Manager, IT-Change-Manager, IT-Knowledge-Manager, Accounting-Fixed-Assets, Employee (own rows) | - |
 | `ITAssignmentGroup` | IT-Admin: create/write/delete | IT-Service-Desk, IT-Problem-Manager, IT-Change-Manager, IT-Asset-Manager, IT-Configuration-Manager, IT-Knowledge-Manager, Employee | - |
-| `ITAssignmentRule` | IT-Admin: create/write/delete | IT-Service-Desk, IT-Problem-Manager, IT-Change-Manager, IT-Asset-Manager, IT-Configuration-Manager, IT-Knowledge-Manager | - |
-| `ITBusinessSchedule` | IT-Admin: create/write/delete | IT-Service-Desk, IT-Problem-Manager, IT-Change-Manager, IT-Asset-Manager, IT-Configuration-Manager, IT-Knowledge-Manager | - |
+| `ITAssignmentRule` | IT-Admin: create/write/delete | IT-Problem-Manager, IT-Change-Manager, IT-Asset-Manager, IT-Configuration-Manager, IT-Knowledge-Manager | - |
+| `ITBusinessSchedule` | IT-Admin: create/write/delete | IT-Problem-Manager, IT-Change-Manager, IT-Asset-Manager, IT-Configuration-Manager, IT-Knowledge-Manager | - |
 | `ITBusinessService` | IT-Configuration-Manager: create/write/delete | IT-Admin, IT-Service-Desk, IT-Problem-Manager, IT-Change-Manager, IT-Asset-Manager, IT-Knowledge-Manager, Employee, HR-Employee-Management | - |
-| `ITCIRelationship` | IT-Configuration-Manager: create/write/delete | IT-Admin, IT-Service-Desk, IT-Problem-Manager, IT-Change-Manager, IT-Asset-Manager, IT-Knowledge-Manager | - |
+| `ITCIRelationship` | IT-Configuration-Manager: create/write/delete | IT-Admin, IT-Problem-Manager, IT-Change-Manager, IT-Asset-Manager, IT-Knowledge-Manager | - |
 | `ITChangeRequest` | IT-Change-Manager: create/write/delete/submit/cancel/amend<br>IT-Service-Desk: create/write<br>IT-Configuration-Manager: create/write | IT-Admin, IT-Problem-Manager, IT-Asset-Manager, IT-Knowledge-Manager | - |
 | `ITConfigurationItem` | IT-Configuration-Manager: create/write/delete<br>IT-Asset-Manager: create/write | IT-Admin, IT-Service-Desk, IT-Problem-Manager, IT-Change-Manager, IT-Knowledge-Manager | - |
-| `ITContract` | IT-Asset-Manager: create/write/delete | IT-Admin, IT-Service-Desk, IT-Configuration-Manager, Accounting-Fixed-Assets | - |
-| `ITEscalationPolicy` | IT-Admin: create/write/delete | IT-Service-Desk, IT-Problem-Manager, IT-Change-Manager, IT-Asset-Manager, IT-Configuration-Manager, IT-Knowledge-Manager | - |
+| `ITContract` | IT-Asset-Manager: create/write/delete | IT-Admin, IT-Configuration-Manager, Accounting-Fixed-Assets | - |
+| `ITEscalationPolicy` | IT-Admin: create/write/delete | IT-Problem-Manager, IT-Change-Manager, IT-Asset-Manager, IT-Configuration-Manager, IT-Knowledge-Manager | - |
 | `ITIncident` | IT-Admin: create/write/delete/submit/cancel/amend<br>IT-Service-Desk: create/write<br>Employee (own rows): create/write | IT-Problem-Manager, IT-Change-Manager, IT-Configuration-Manager | IT-Service-Desk: write<br>IT-Admin: write |
 | `ITKnowledgeArticle` | IT-Knowledge-Manager: create/write/delete/submit/cancel/amend<br>IT-Service-Desk: create/write<br>IT-Problem-Manager: create/write | IT-Admin, IT-Change-Manager, IT-Asset-Manager, IT-Configuration-Manager, Employee | - |
-| `ITKnowledgeBase` | IT-Knowledge-Manager: create/write/delete | IT-Admin, IT-Service-Desk, IT-Problem-Manager, IT-Change-Manager, IT-Asset-Manager, IT-Configuration-Manager, Employee | - |
+| `ITKnowledgeBase` | IT-Knowledge-Manager: create/write/delete | IT-Admin, IT-Problem-Manager, IT-Change-Manager, IT-Asset-Manager, IT-Configuration-Manager, Employee | - |
 | `ITOnCallSchedule` | IT-Admin: create/write/delete | IT-Service-Desk, IT-Problem-Manager, IT-Change-Manager, IT-Asset-Manager, IT-Configuration-Manager, IT-Knowledge-Manager | - |
 | `ITProblem` | IT-Problem-Manager: create/write/delete/submit/cancel/amend<br>IT-Service-Desk: create/write | IT-Admin, IT-Change-Manager, IT-Configuration-Manager, IT-Knowledge-Manager | - |
-| `ITProductModel` | IT-Asset-Manager: create/write/delete<br>IT-Configuration-Manager: create/write | IT-Admin, IT-Service-Desk, IT-Problem-Manager, IT-Change-Manager, IT-Knowledge-Manager | - |
+| `ITProductModel` | IT-Asset-Manager: create/write/delete<br>IT-Configuration-Manager: create/write | IT-Admin, IT-Problem-Manager, IT-Change-Manager, IT-Knowledge-Manager | - |
 | `ITSLADefinition` | IT-Admin: create/write/delete | IT-Service-Desk, IT-Problem-Manager, IT-Change-Manager, IT-Asset-Manager, IT-Configuration-Manager, IT-Knowledge-Manager | - |
 | `ITServiceCatalogItem` | IT-Admin: create/write/delete<br>IT-Service-Desk: create/write | IT-Problem-Manager, IT-Change-Manager, IT-Asset-Manager, IT-Configuration-Manager, IT-Knowledge-Manager, Employee | - |
 | `ITServiceCategory` | IT-Admin: create/write/delete<br>IT-Knowledge-Manager: create/write | IT-Service-Desk, IT-Problem-Manager, IT-Change-Manager, IT-Asset-Manager, IT-Configuration-Manager, Employee | - |
 | `ITServiceRequest` | IT-Admin: create/write/delete/submit/cancel/amend<br>IT-Service-Desk: create/write<br>Employee (own rows): create/write<br>Employee (own rows): create/write | IT-Asset-Manager, IT-Change-Manager, Employee (own rows) | IT-Service-Desk: write<br>IT-Asset-Manager: write<br>IT-Admin: write |
-| `ITSettings` | IT-Admin: create/write/delete | IT-Service-Desk, IT-Problem-Manager, IT-Change-Manager, IT-Asset-Manager, IT-Configuration-Manager, IT-Knowledge-Manager | - |
-| `ITSoftwareInstallation` | IT-Asset-Manager: create/write/delete<br>IT-Configuration-Manager: create/write | IT-Admin, IT-Service-Desk | - |
-| `ITSoftwareLicense` | IT-Asset-Manager: create/write/delete | IT-Admin, IT-Service-Desk, IT-Configuration-Manager | - |
+| `ITSettings` | IT-Admin: write | IT-Problem-Manager, IT-Change-Manager, IT-Asset-Manager, IT-Configuration-Manager, IT-Knowledge-Manager | - |
+| `ITSoftwareInstallation` | IT-Asset-Manager: create/write/delete<br>IT-Configuration-Manager: create/write | IT-Admin | - |
+| `ITSoftwareLicense` | IT-Asset-Manager: create/write/delete | IT-Admin, IT-Configuration-Manager | - |
 | `ITTask` | IT-Admin: create/write/delete<br>IT-Service-Desk: create/write<br>IT-Change-Manager: create/write<br>IT-Problem-Manager: create/write<br>IT-Configuration-Manager: create/write<br>IT-Asset-Manager: create/write<br>IT-Knowledge-Manager: create/write<br>Employee (own rows): write | - | - |
 | `ITTaskSLA` | IT-Admin: create/write/delete | IT-Service-Desk, IT-Problem-Manager, IT-Change-Manager, IT-Asset-Manager, IT-Configuration-Manager, IT-Knowledge-Manager | - |
 

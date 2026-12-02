@@ -72,7 +72,7 @@ public static class ErpRegistration
         // Managers: direct reports with today's status; managers and HR: who is away (time off / day off). See TeamHomeService.
         services.TryAddSingleton<Home.TeamHomeService>();
         services.TryAddSingleton<Home.CheckInDueService>();
-        services.AddHomePanel<Components.Home.TeamPanel>("erp-team", Framework.Web.Home.HomeSlot.Main, 10,
+        services.AddHomePanel<Components.Home.TeamPanel>("erp-team", Framework.Web.Home.HomeSlot.Side, 55,
             u => IsEmployee(u) || Home.TeamHomeService.IsHr(u));
         services.AddHomePanel<Components.Home.WhoIsAwayPanel>("erp-who-is-away", Framework.Web.Home.HomeSlot.Side, 60,
             u => IsEmployee(u) || Home.TeamHomeService.IsHr(u));

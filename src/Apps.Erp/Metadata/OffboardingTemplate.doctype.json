@@ -83,17 +83,6 @@
       "scope": "all"
     },
     {
-      "role": "HR-Recruitment",
-      "actions": [
-        "read",
-        "create",
-        "write",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
       "role": "HR-Employee-Management",
       "actions": [
         "read",

@@ -54,7 +54,7 @@
       ],
       "default": "Annual budget",
       "section": "Control",
-      "description": "Year-to-date = annual × months elapsed / 12 up to the posting month"
+      "description": "Year-to-date = annual Ã— months elapsed / 12 up to the posting month"
     },
     {
       "name": "action_if_exceeded",
@@ -104,51 +104,6 @@
       "scope": "all"
     },
     {
-      "role": "Finance-Cashier",
-      "actions": [
-        "read",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "Finance-Receivable",
-      "actions": [
-        "read",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "Finance-Payable",
-      "actions": [
-        "read",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "Finance-Treasury",
-      "actions": [
-        "read",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "Finance-Tax",
-      "actions": [
-        "read",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
       "role": "Accounting-Admin",
       "actions": [
         "read",
@@ -159,15 +114,6 @@
     },
     {
       "role": "Accounting-General-Ledger",
-      "actions": [
-        "read",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "Accounting-Fixed-Assets",
       "actions": [
         "read",
         "report",

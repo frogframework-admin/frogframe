@@ -467,12 +467,17 @@ public sealed class PostgresNavigationMenuStore(NpgsqlDataSource db, TimeProvide
             else if (!string.IsNullOrWhiteSpace(defMod.ApplicationId))
             {
                 await using var updModApp = db.CreateCommand(
-                    "UPDATE frogframe_navigation_modules SET application_id = $2 WHERE tenant_id = $1 AND (id = $3 OR name = $4 OR code = $5) AND (application_id IS NULL OR application_id = '' OR (is_system = true AND application_id <> $2))");
+                    "UPDATE frogframe_navigation_modules SET application_id = $2, allowed_roles = $6, description = $7, updated_at = $8 " +
+                    "WHERE tenant_id = $1 AND (id = $3 OR name = $4 OR code = $5) AND is_system = true " +
+                    "AND (application_id IS DISTINCT FROM $2 OR allowed_roles IS DISTINCT FROM $6 OR description IS DISTINCT FROM $7)");
                 updModApp.Parameters.AddWithValue(tenantId);
                 updModApp.Parameters.AddWithValue(defMod.ApplicationId);
                 updModApp.Parameters.AddWithValue(defMod.Id);
                 updModApp.Parameters.AddWithValue(defMod.Name);
                 updModApp.Parameters.AddWithValue(defMod.Code);
+                updModApp.Parameters.AddWithValue(defMod.AllowedRoles.ToArray());
+                updModApp.Parameters.AddWithValue((object?)defMod.Description ?? DBNull.Value);
+                updModApp.Parameters.AddWithValue(now);
                 if (await updModApp.ExecuteNonQueryAsync(ct) > 0) added = true;
             }
         }
@@ -502,39 +507,65 @@ public sealed class PostgresNavigationMenuStore(NpgsqlDataSource db, TimeProvide
                 groupIdByName[defGrp.Name] = defGrp.Id;
                 added = true;
             }
+            else if (defGrp.IsSystem && existingGrpIds.Contains(defGrp.Id))
+            {
+                await using var updGrpCmd = db.CreateCommand(
+                    "UPDATE frogframe_navigation_menu_groups SET module_id = $3, name = $4, icon = $5, sort_order = $6, updated_at = $7 " +
+                    "WHERE tenant_id = $1 AND id = $2 AND is_system = true " +
+                    "AND (module_id IS DISTINCT FROM $3 OR name <> $4 OR icon <> $5 OR sort_order <> $6)");
+                updGrpCmd.Parameters.AddWithValue(tenantId);
+                updGrpCmd.Parameters.AddWithValue(defGrp.Id);
+                updGrpCmd.Parameters.AddWithValue(defGrp.ModuleId);
+                updGrpCmd.Parameters.AddWithValue(defGrp.Name);
+                updGrpCmd.Parameters.AddWithValue(defGrp.Icon);
+                updGrpCmd.Parameters.AddWithValue(defGrp.SortOrder);
+                updGrpCmd.Parameters.AddWithValue(now);
+                if (await updGrpCmd.ExecuteNonQueryAsync(ct) > 0) added = true;
+            }
         }
 
         // 3. Seed default menu items
+        var existingItemIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var existingHrefs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        await using (var chkMenu = db.CreateCommand("SELECT href FROM frogframe_navigation_menus WHERE tenant_id = $1"))
+        await using (var chkMenu = db.CreateCommand("SELECT id, href FROM frogframe_navigation_menus WHERE tenant_id = $1"))
         {
             chkMenu.Parameters.AddWithValue(tenantId);
             await using var r = await chkMenu.ExecuteReaderAsync(ct);
-            while (await r.ReadAsync(ct)) existingHrefs.Add(r.GetString(0));
+            while (await r.ReadAsync(ct))
+            {
+                existingItemIds.Add(r.GetString(0));
+                existingHrefs.Add(r.GetString(1));
+            }
         }
 
         foreach (var defItem in NavigationMenuDefaults.CreateDefaultItems(tenantId, now))
         {
-            if (!existingHrefs.Contains(defItem.Href))
+            if (!existingItemIds.Contains(defItem.Id))
             {
                 if (string.IsNullOrWhiteSpace(defItem.GroupId) && !string.IsNullOrWhiteSpace(defItem.GroupName) && groupIdByName.TryGetValue(defItem.GroupName, out var gid))
                 {
                     defItem.GroupId = gid;
                 }
                 await SaveMenuInternalAsync(defItem, ct);
+                existingItemIds.Add(defItem.Id);
                 existingHrefs.Add(defItem.Href);
                 added = true;
             }
             else if (defItem.IsSystem)
             {
-                await using var updTitleCmd = db.CreateCommand(
-                    "UPDATE frogframe_navigation_menus SET title = $3, sort_order = $4, updated_at = $5 WHERE tenant_id = $1 AND href = $2 AND is_system = true AND (title <> $3 OR sort_order <> $4)");
-                updTitleCmd.Parameters.AddWithValue(tenantId);
-                updTitleCmd.Parameters.AddWithValue(defItem.Href);
-                updTitleCmd.Parameters.AddWithValue(defItem.Title);
-                updTitleCmd.Parameters.AddWithValue(defItem.SortOrder);
-                updTitleCmd.Parameters.AddWithValue(now);
-                if (await updTitleCmd.ExecuteNonQueryAsync(ct) > 0) added = true;
+                await using var updMenuCmd = db.CreateCommand(
+                    "UPDATE frogframe_navigation_menus SET title = $3, group_id = $4, group_name = $5, sort_order = $6, allowed_roles = $7, updated_at = $8 " +
+                    "WHERE tenant_id = $1 AND id = $2 AND is_system = true " +
+                    "AND (title <> $3 OR group_id IS DISTINCT FROM $4 OR group_name <> $5 OR sort_order <> $6 OR allowed_roles IS DISTINCT FROM $7)");
+                updMenuCmd.Parameters.AddWithValue(tenantId);
+                updMenuCmd.Parameters.AddWithValue(defItem.Id);
+                updMenuCmd.Parameters.AddWithValue(defItem.Title);
+                updMenuCmd.Parameters.AddWithValue((object?)defItem.GroupId ?? DBNull.Value);
+                updMenuCmd.Parameters.AddWithValue(defItem.GroupName);
+                updMenuCmd.Parameters.AddWithValue(defItem.SortOrder);
+                updMenuCmd.Parameters.AddWithValue(defItem.AllowedRoles.ToArray());
+                updMenuCmd.Parameters.AddWithValue(now);
+                if (await updMenuCmd.ExecuteNonQueryAsync(ct) > 0) added = true;
             }
         }
 
@@ -686,226 +717,15 @@ public sealed class PostgresNavigationMenuStore(NpgsqlDataSource db, TimeProvide
             if (await fixGroupIconsCmd.ExecuteNonQueryAsync(ct) > 0) added = true;
         }
 
-        // 12. Rename 'Employees & Structure' to 'Personnel Management' and move organization/job design items to 'Organization and Job Design'
-        await using (var renameHrEmpGrpCmd = db.CreateCommand(
-            "UPDATE frogframe_navigation_menu_groups SET name = 'Personnel Management', updated_at = $3 " +
-            "WHERE tenant_id = $1 AND id = $2 AND is_system = true AND name <> 'Personnel Management'"))
+        // 12. Remove legacy Finance Fixed Assets group once all system items have moved to Accounting Fixed Assets
+        await using (var delOldFinAssetsGrp = db.CreateCommand(
+            "DELETE FROM frogframe_navigation_menu_groups g " +
+            "WHERE g.tenant_id = $1 AND g.id = $2 AND g.is_system = true " +
+            "AND NOT EXISTS (SELECT 1 FROM frogframe_navigation_menus m WHERE m.tenant_id = $1 AND m.group_id = g.id)"))
         {
-            renameHrEmpGrpCmd.Parameters.AddWithValue(tenantId);
-            renameHrEmpGrpCmd.Parameters.AddWithValue(NavigationMenuDefaults.GroupHrEmployeesId(tenantId));
-            renameHrEmpGrpCmd.Parameters.AddWithValue(now);
-            if (await renameHrEmpGrpCmd.ExecuteNonQueryAsync(ct) > 0) added = true;
-        }
-
-        await using (var updateHrEmpMenuGroupNameCmd = db.CreateCommand(
-            "UPDATE frogframe_navigation_menus SET group_name = 'Personnel Management', updated_at = $3 " +
-            "WHERE tenant_id = $1 AND group_id = $2 AND is_system = true AND group_name <> 'Personnel Management'"))
-        {
-            updateHrEmpMenuGroupNameCmd.Parameters.AddWithValue(tenantId);
-            updateHrEmpMenuGroupNameCmd.Parameters.AddWithValue(NavigationMenuDefaults.GroupHrEmployeesId(tenantId));
-            updateHrEmpMenuGroupNameCmd.Parameters.AddWithValue(now);
-            if (await updateHrEmpMenuGroupNameCmd.ExecuteNonQueryAsync(ct) > 0) added = true;
-        }
-
-        await using (var moveOrgJobCmd = db.CreateCommand(
-            "UPDATE frogframe_navigation_menus " +
-            "SET group_id = $2, group_name = 'Organization and Job Design', updated_at = $3 " +
-            "WHERE tenant_id = $1 AND is_system = true " +
-            "AND href IN ('app/OrganizationUnitType', 'app/OrganizationUnit', 'hr/organizational-chart', 'app/JobFamilyGroup', 'app/JobFamily', 'app/JobProfile', 'app/Position', 'app/Grade') " +
-            "AND (group_id IS DISTINCT FROM $2 OR group_name <> 'Organization and Job Design')"))
-        {
-            moveOrgJobCmd.Parameters.AddWithValue(tenantId);
-            moveOrgJobCmd.Parameters.AddWithValue(NavigationMenuDefaults.GroupHrOrgJobDesignId(tenantId));
-            moveOrgJobCmd.Parameters.AddWithValue(now);
-            if (await moveOrgJobCmd.ExecuteNonQueryAsync(ct) > 0) added = true;
-        }
-
-        // 13. Split 'Time & Attendance' into 'Attendance & Daily Tracking', 'Leave & Time Off', and 'Shift & Roster Management'
-        await using (var renameAttGrpCmd = db.CreateCommand(
-            "UPDATE frogframe_navigation_menu_groups SET name = 'Attendance & Daily Tracking', icon = 'clock', updated_at = $3 " +
-            "WHERE tenant_id = $1 AND id = $2 AND is_system = true AND (name <> 'Attendance & Daily Tracking' OR icon <> 'clock')"))
-        {
-            renameAttGrpCmd.Parameters.AddWithValue(tenantId);
-            renameAttGrpCmd.Parameters.AddWithValue(NavigationMenuDefaults.GroupHrAttendanceId(tenantId));
-            renameAttGrpCmd.Parameters.AddWithValue(now);
-            if (await renameAttGrpCmd.ExecuteNonQueryAsync(ct) > 0) added = true;
-        }
-
-        await using (var moveAttItemsCmd = db.CreateCommand(
-            "UPDATE frogframe_navigation_menus " +
-            "SET group_id = $2, group_name = 'Attendance & Daily Tracking', updated_at = $3 " +
-            "WHERE tenant_id = $1 AND is_system = true " +
-            "AND href IN ('app/Attendance', 'app/AttendanceCorrection', 'app/EmployeeDailySchedule', 'hr/attendance-recap', 'app/FaceRegistration') " +
-            "AND (group_id IS DISTINCT FROM $2 OR group_name <> 'Attendance & Daily Tracking')"))
-        {
-            moveAttItemsCmd.Parameters.AddWithValue(tenantId);
-            moveAttItemsCmd.Parameters.AddWithValue(NavigationMenuDefaults.GroupHrAttendanceId(tenantId));
-            moveAttItemsCmd.Parameters.AddWithValue(now);
-            if (await moveAttItemsCmd.ExecuteNonQueryAsync(ct) > 0) added = true;
-        }
-
-        await using (var moveLeaveItemsCmd = db.CreateCommand(
-            "UPDATE frogframe_navigation_menus " +
-            "SET group_id = $2, group_name = 'Leave & Time Off', updated_at = $3 " +
-            "WHERE tenant_id = $1 AND is_system = true " +
-            "AND href IN ('app/LeaveApplication', 'app/LeaveAllocation', 'app/HolidayList', 'app/LeaveType', 'app/LeavePolicy') " +
-            "AND (group_id IS DISTINCT FROM $2 OR group_name <> 'Leave & Time Off')"))
-        {
-            moveLeaveItemsCmd.Parameters.AddWithValue(tenantId);
-            moveLeaveItemsCmd.Parameters.AddWithValue(NavigationMenuDefaults.GroupHrLeaveId(tenantId));
-            moveLeaveItemsCmd.Parameters.AddWithValue(now);
-            if (await moveLeaveItemsCmd.ExecuteNonQueryAsync(ct) > 0) added = true;
-        }
-
-        await using (var moveShiftItemsCmd = db.CreateCommand(
-            "UPDATE frogframe_navigation_menus " +
-            "SET group_id = $2, group_name = 'Shift & Roster Management', updated_at = $3 " +
-            "WHERE tenant_id = $1 AND is_system = true " +
-            "AND href IN ('hr/roster-calendar', 'app/OvertimeRequest', 'app/ShiftSwapRequest', 'app/ShiftOverride', 'app/ShiftPreference', 'app/ShiftAssignment', 'app/ScheduleGeneration', 'app/ScheduleOptimization', 'app/ShiftType', 'app/ShiftPattern', 'app/ShiftGroup', 'app/ShiftRequirement', 'app/WorkScheduleRule') " +
-            "AND (group_id IS DISTINCT FROM $2 OR group_name <> 'Shift & Roster Management')"))
-        {
-            moveShiftItemsCmd.Parameters.AddWithValue(tenantId);
-            moveShiftItemsCmd.Parameters.AddWithValue(NavigationMenuDefaults.GroupHrShiftRosterId(tenantId));
-            moveShiftItemsCmd.Parameters.AddWithValue(now);
-            if (await moveShiftItemsCmd.ExecuteNonQueryAsync(ct) > 0) added = true;
-        }
-
-        // 14. Split 'Talent & Recruitment' into 'Recruitment' and 'Talent Management'
-        await using (var renameRecGrpCmd = db.CreateCommand(
-            "UPDATE frogframe_navigation_menu_groups SET name = 'Recruitment', updated_at = $3 " +
-            "WHERE tenant_id = $1 AND id = $2 AND is_system = true AND name = 'Talent & Recruitment'"))
-        {
-            renameRecGrpCmd.Parameters.AddWithValue(tenantId);
-            renameRecGrpCmd.Parameters.AddWithValue(NavigationMenuDefaults.GroupHrRecruitmentId(tenantId));
-            renameRecGrpCmd.Parameters.AddWithValue(now);
-            if (await renameRecGrpCmd.ExecuteNonQueryAsync(ct) > 0) added = true;
-        }
-
-        await using (var moveRecItemsCmd = db.CreateCommand(
-            "UPDATE frogframe_navigation_menus " +
-            "SET group_id = $2, group_name = 'Recruitment', updated_at = $3, sort_order = CASE href " +
-            "  WHEN 'app/JobRequisition' THEN 10 " +
-            "  WHEN 'app/JobPosting' THEN 20 " +
-            "  WHEN 'app/JobApplicant' THEN 30 " +
-            "  WHEN 'app/Interview' THEN 40 " +
-            "  WHEN 'app/JobOffer' THEN 50 " +
-            "  ELSE sort_order END " +
-            "WHERE tenant_id = $1 AND is_system = true " +
-            "AND href IN ('app/JobRequisition', 'app/JobPosting', 'app/JobApplicant', 'app/Interview', 'app/JobOffer') " +
-            "AND (group_id IS DISTINCT FROM $2 OR group_name <> 'Recruitment' OR sort_order IS DISTINCT FROM CASE href " +
-            "  WHEN 'app/JobRequisition' THEN 10 " +
-            "  WHEN 'app/JobPosting' THEN 20 " +
-            "  WHEN 'app/JobApplicant' THEN 30 " +
-            "  WHEN 'app/Interview' THEN 40 " +
-            "  WHEN 'app/JobOffer' THEN 50 " +
-            "  ELSE sort_order END)"))
-        {
-            moveRecItemsCmd.Parameters.AddWithValue(tenantId);
-            moveRecItemsCmd.Parameters.AddWithValue(NavigationMenuDefaults.GroupHrRecruitmentId(tenantId));
-            moveRecItemsCmd.Parameters.AddWithValue(now);
-            if (await moveRecItemsCmd.ExecuteNonQueryAsync(ct) > 0) added = true;
-        }
-
-        await using (var moveTalentItemsCmd = db.CreateCommand(
-            "UPDATE frogframe_navigation_menus " +
-            "SET group_id = $2, group_name = 'Talent Management', updated_at = $3, sort_order = CASE href " +
-            "  WHEN 'app/Competency' THEN 10 " +
-            "  WHEN 'app/AppraisalCycle' THEN 20 " +
-            "  WHEN 'app/Appraisal' THEN 30 " +
-            "  WHEN 'app/TalentReview' THEN 40 " +
-            "  WHEN 'app/SuccessionPlan' THEN 50 " +
-            "  WHEN 'app/DevelopmentPlan' THEN 60 " +
-            "  WHEN 'app/TrainingProgram' THEN 70 " +
-            "  WHEN 'app/TrainingRequest' THEN 80 " +
-            "  WHEN 'app/TrainingEvent' THEN 90 " +
-            "  ELSE sort_order END " +
-            "WHERE tenant_id = $1 AND is_system = true " +
-            "AND href IN ('app/Competency', 'app/AppraisalCycle', 'app/Appraisal', 'app/TalentReview', 'app/SuccessionPlan', 'app/DevelopmentPlan', 'app/TrainingProgram', 'app/TrainingRequest', 'app/TrainingEvent') " +
-            "AND (group_id IS DISTINCT FROM $2 OR group_name <> 'Talent Management' OR sort_order IS DISTINCT FROM CASE href " +
-            "  WHEN 'app/Competency' THEN 10 " +
-            "  WHEN 'app/AppraisalCycle' THEN 20 " +
-            "  WHEN 'app/Appraisal' THEN 30 " +
-            "  WHEN 'app/TalentReview' THEN 40 " +
-            "  WHEN 'app/SuccessionPlan' THEN 50 " +
-            "  WHEN 'app/DevelopmentPlan' THEN 60 " +
-            "  WHEN 'app/TrainingProgram' THEN 70 " +
-            "  WHEN 'app/TrainingRequest' THEN 80 " +
-            "  WHEN 'app/TrainingEvent' THEN 90 " +
-            "  ELSE sort_order END)"))
-        {
-            moveTalentItemsCmd.Parameters.AddWithValue(tenantId);
-            moveTalentItemsCmd.Parameters.AddWithValue(NavigationMenuDefaults.GroupHrTalentId(tenantId));
-            moveTalentItemsCmd.Parameters.AddWithValue(now);
-            if (await moveTalentItemsCmd.ExecuteNonQueryAsync(ct) > 0) added = true;
-        }
-
-        // 15. HR Settings is placed under Documents (remove explicit menu item so DeskLayout renders it in Documents)
-        await using (var delHrSettingsCmd = db.CreateCommand(
-            "DELETE FROM frogframe_navigation_menus WHERE tenant_id = $1 AND is_system = true AND (href = 'app/HRSettings' OR id = $2)"))
-        {
-            delHrSettingsCmd.Parameters.AddWithValue(tenantId);
-            delHrSettingsCmd.Parameters.AddWithValue($"menu_{tenantId}_hr_settings");
-            if (await delHrSettingsCmd.ExecuteNonQueryAsync(ct) > 0) added = true;
-        }
-
-        // 16. Move OnboardingTemplate, OffboardingTemplate, and KpiDefinition to Documents; move Location to Organization and Job Design; reorder HR groups
-        await using (var delDocsMenusCmd = db.CreateCommand(
-            "DELETE FROM frogframe_navigation_menus WHERE tenant_id = $1 AND is_system = true " +
-            "AND (href IN ('app/OnboardingTemplate', 'app/OffboardingTemplate', 'app/KpiDefinition') OR id IN ($2, $3, $4))"))
-        {
-            delDocsMenusCmd.Parameters.AddWithValue(tenantId);
-            delDocsMenusCmd.Parameters.AddWithValue($"menu_{tenantId}_onboarding_template");
-            delDocsMenusCmd.Parameters.AddWithValue($"menu_{tenantId}_offboarding_template");
-            delDocsMenusCmd.Parameters.AddWithValue($"menu_{tenantId}_kpi_definition");
-            if (await delDocsMenusCmd.ExecuteNonQueryAsync(ct) > 0) added = true;
-        }
-
-        await using (var moveLocationCmd = db.CreateCommand(
-            "UPDATE frogframe_navigation_menus " +
-            "SET group_id = $2, group_name = 'Organization and Job Design', sort_order = 90, updated_at = $3 " +
-            "WHERE tenant_id = $1 AND is_system = true AND href = 'app/Location' " +
-            "AND (group_id IS DISTINCT FROM $2 OR group_name <> 'Organization and Job Design' OR sort_order IS DISTINCT FROM 90)"))
-        {
-            moveLocationCmd.Parameters.AddWithValue(tenantId);
-            moveLocationCmd.Parameters.AddWithValue(NavigationMenuDefaults.GroupHrOrgJobDesignId(tenantId));
-            moveLocationCmd.Parameters.AddWithValue(now);
-            if (await moveLocationCmd.ExecuteNonQueryAsync(ct) > 0) added = true;
-        }
-
-        await using (var reorderHrGroupsCmd = db.CreateCommand(
-            "UPDATE frogframe_navigation_menu_groups SET sort_order = CASE id " +
-            "  WHEN $2 THEN 10 " +
-            "  WHEN $3 THEN 20 " +
-            "  WHEN $4 THEN 30 " +
-            "  WHEN $5 THEN 40 " +
-            "  WHEN $6 THEN 50 " +
-            "  WHEN $7 THEN 60 " +
-            "  WHEN $8 THEN 70 " +
-            "  WHEN $9 THEN 80 " +
-            "  ELSE sort_order END, updated_at = $10 " +
-            "WHERE tenant_id = $1 AND is_system = true AND id IN ($2, $3, $4, $5, $6, $7, $8, $9) " +
-            "AND sort_order IS DISTINCT FROM CASE id " +
-            "  WHEN $2 THEN 10 " +
-            "  WHEN $3 THEN 20 " +
-            "  WHEN $4 THEN 30 " +
-            "  WHEN $5 THEN 40 " +
-            "  WHEN $6 THEN 50 " +
-            "  WHEN $7 THEN 60 " +
-            "  WHEN $8 THEN 70 " +
-            "  WHEN $9 THEN 80 " +
-            "  ELSE sort_order END"))
-        {
-            reorderHrGroupsCmd.Parameters.AddWithValue(tenantId);
-            reorderHrGroupsCmd.Parameters.AddWithValue(NavigationMenuDefaults.GroupHrOrgJobDesignId(tenantId));
-            reorderHrGroupsCmd.Parameters.AddWithValue(NavigationMenuDefaults.GroupHrRecruitmentId(tenantId));
-            reorderHrGroupsCmd.Parameters.AddWithValue(NavigationMenuDefaults.GroupHrEmployeesId(tenantId));
-            reorderHrGroupsCmd.Parameters.AddWithValue(NavigationMenuDefaults.GroupHrShiftRosterId(tenantId));
-            reorderHrGroupsCmd.Parameters.AddWithValue(NavigationMenuDefaults.GroupHrLeaveId(tenantId));
-            reorderHrGroupsCmd.Parameters.AddWithValue(NavigationMenuDefaults.GroupHrAttendanceId(tenantId));
-            reorderHrGroupsCmd.Parameters.AddWithValue(NavigationMenuDefaults.GroupHrPayrollId(tenantId));
-            reorderHrGroupsCmd.Parameters.AddWithValue(NavigationMenuDefaults.GroupHrTalentId(tenantId));
-            reorderHrGroupsCmd.Parameters.AddWithValue(now);
-            if (await reorderHrGroupsCmd.ExecuteNonQueryAsync(ct) > 0) added = true;
+            delOldFinAssetsGrp.Parameters.AddWithValue(tenantId);
+            delOldFinAssetsGrp.Parameters.AddWithValue(NavigationMenuDefaults.GroupFinAssetsId(tenantId));
+            if (await delOldFinAssetsGrp.ExecuteNonQueryAsync(ct) > 0) added = true;
         }
 
         seededTenants[tenantId] = true;

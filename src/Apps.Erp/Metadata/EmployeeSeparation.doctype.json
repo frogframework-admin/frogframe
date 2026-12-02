@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Employee Separation",
   "module": "HR",
-  "description": "Exit event (Workday Terminate). Submit: Employee → Left, Position → Vacant, user account disabled (hook).",
+  "description": "Exit event (Workday Terminate). Submit: Employee â†’ Left, Position â†’ Vacant, user account disabled (hook).",
   "naming": {
     "pattern": "SEP-{YYYY}-{#####}"
   },
@@ -174,15 +174,6 @@
       "scope": "all"
     },
     {
-      "role": "HR-Recruitment",
-      "actions": [
-        "read",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
       "role": "HR-Employee-Management",
       "actions": [
         "read",
@@ -191,24 +182,6 @@
         "submit",
         "cancel",
         "amend",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "HR-Time-Attendance",
-      "actions": [
-        "read",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "HR-Talent",
-      "actions": [
-        "read",
         "report",
         "export"
       ],

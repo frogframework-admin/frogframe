@@ -98,7 +98,7 @@
       "requiredWhen": "calculation_type == 'Formula'",
       "visibleWhen": "calculation_type == 'Formula'",
       "section": "Calculation",
-      "description": "Examples: GAPOK * 10 / 100 · lookup_range('MASA_KERJA', emp.years_of_service) · att.present_days * lookup('BENSIN', emp.grade_level) · GAPOK / 21 * att.absent_days"
+      "description": "Examples: GAPOK * 10 / 100 Â· lookup_range('MASA_KERJA', emp.years_of_service) Â· att.present_days * lookup('BENSIN', emp.grade_level) Â· GAPOK / 21 * att.absent_days"
     },
     {
       "name": "is_taxable",
@@ -187,43 +187,7 @@
       "scope": "all"
     },
     {
-      "role": "Finance-Cashier",
-      "actions": [
-        "read",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "Finance-Receivable",
-      "actions": [
-        "read",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "Finance-Payable",
-      "actions": [
-        "read",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
       "role": "Finance-Treasury",
-      "actions": [
-        "read",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "Finance-Tax",
       "actions": [
         "read",
         "report",
@@ -244,33 +208,6 @@
     },
     {
       "role": "Accounting-General-Ledger",
-      "actions": [
-        "read",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "Accounting-Fixed-Assets",
-      "actions": [
-        "read",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "Accounting-Budget-Costing",
-      "actions": [
-        "read",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "Accounting-Closing",
       "actions": [
         "read",
         "report",

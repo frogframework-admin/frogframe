@@ -115,9 +115,14 @@
                         .ThenBy(g => g.Name)
                         .ToList();
 
+                    var configuredDocHrefs = navMenus
+                        .Where(m => m.IsActive && !string.IsNullOrWhiteSpace(m.Href))
+                        .Select(m => m.Href.Trim().TrimStart('/'))
+                        .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
                     var moduleDocs = ReadableDocTypes(u)
                         .Where(d => !d.Def.IsChild && BelongsToModule(d, activeMod, visibleModules))
-                        .Where(d => !moduleGroups.Any(grp => visibleMenus.Any(m => (m.GroupId == grp.Id || (string.IsNullOrWhiteSpace(m.GroupId) && string.Equals(m.GroupName, grp.Name, StringComparison.OrdinalIgnoreCase))) && string.Equals(m.Href?.TrimStart('/'), $"app/{d.Name}", StringComparison.OrdinalIgnoreCase))))
+                        .Where(d => !configuredDocHrefs.Contains($"app/{d.Name}"))
                         .OrderBy(d => d.Def.Title)
                         .ToList();
                     if (moduleDocs.Count > 0)
@@ -1089,7 +1094,13 @@
     private List<NavigationModule> GetVisibleModules(UserContext u)
     {
         var visibleMenus = GetVisibleMenus(u);
-        var readableDocs = ReadableDocTypes(u).ToList();
+        var configuredDocHrefs = navMenus
+            .Where(m => m.IsActive && !string.IsNullOrWhiteSpace(m.Href))
+            .Select(m => m.Href.Trim().TrimStart('/'))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var unmappedReadableDocs = ReadableDocTypes(u)
+            .Where(d => !configuredDocHrefs.Contains($"app/{d.Name}"))
+            .ToList();
         var candidates = navModules.Where(m => m.IsVisibleFor(u)).OrderBy(m => m.SortOrder).ThenBy(m => m.Name).ToList();
         return candidates.Where(mod =>
         {
@@ -1101,7 +1112,7 @@
             {
                 return true;
             }
-            return readableDocs.Any(d => BelongsToModule(d, mod, candidates));
+            return unmappedReadableDocs.Any(d => BelongsToModule(d, mod, candidates));
         }).ToList();
     }
 
