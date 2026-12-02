@@ -127,6 +127,12 @@ public sealed class ExpenseClaimHook(ILedgerReader ledger, IDocumentStore store,
         }
         var company = await CompanyInfo.LoadAsync(m, emp.Data.Str("company"), ct);
         d.SetIfEmpty("payable_account", company.Default("default_payable_account"));
+        var project = await m.GetAsync("Project", d.Str("project"), ct);
+        var defaultCostCenter = d.Str("cost_center")
+            ?? project?.Data.Str("cost_center")
+            ?? emp.Data.Str("cost_center")
+            ?? company.Default("default_cost_center");
+        var allocatePerItem = d.Bool("allocate_cost_center_per_item");
         var rows = d.Rows("items");
         decimal total = 0;
         for (var i = 0; i < rows.Count; i++)
@@ -134,8 +140,12 @@ public sealed class ExpenseClaimHook(ILedgerReader ledger, IDocumentStore store,
             var r = rows[i]; var p = $"items[{i}]";
             var type = await m.GetAsync("ExpenseClaimType", r.Str("expense_type"), ct);
             if (type is null) continue;
-            r.SetIfEmpty("account", type.Data.Str("default_account"));
-            r.SetIfEmpty("cost_center", emp.Data.Str("cost_center") ?? company.Default("default_cost_center"));
+            // Always derive GL account from ExpenseClaimType (single source of truth).
+            r["account"] = type.Data.Str("default_account");
+            if (allocatePerItem)
+                r.SetIfEmpty("cost_center", defaultCostCenter);
+            else
+                r["cost_center"] = defaultCostCenter;
             if (type.Data.Bool("requires_receipt") && r.Str("receipt") is null) errors.Add($"{p}.receipt", $"{type.Name} requires a receipt");
             var max = type.Data.Dec("max_amount_per_item");
             if (max > 0 && r.Dec("amount") > max) errors.Add($"{p}.amount", $"Exceeds the {type.Name} limit ({max:N2})");

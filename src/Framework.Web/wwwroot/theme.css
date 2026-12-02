@@ -156,6 +156,7 @@ html:not(.dark)[data-theme="blue"],
   --alert-info-foreground: #1e3a8a;
   --alert-info-bg: #eff6ff;
   --wave-image: url('/_content/Framework.Web/img/bottom-wave-blue.png');
+  --hero-image: url('/_content/Framework.Web/img/desk-hero-blue.webp');
 }
 
 /* ── Tema 2: Maroon (Wine Red) — Light Mode Only ─────────────────────────── */
@@ -196,6 +197,7 @@ html:not(.dark)[data-theme="maroon"],
   --alert-info-foreground: #7f1d1d;
   --alert-info-bg: #fff1f2;
   --wave-image: url('/_content/Framework.Web/img/bottom-wave-maroon.png');
+  --hero-image: url('/_content/Framework.Web/img/desk-hero-maroon.webp');
 }
 
 /* ── Tema 3: Green (Forest / Emerald) — Light Mode Only ─────────────────── */
@@ -236,6 +238,7 @@ html:not(.dark)[data-theme="green"],
   --alert-info-foreground: #14532d;
   --alert-info-bg: #f0fdf4;
   --wave-image: url('/_content/Framework.Web/img/bottom-wave-green.png');
+  --hero-image: url('/_content/Framework.Web/img/desk-hero-green.webp');
 }
 
 /* ── Tema 4: Purple (Royal Indigo / Violet) — Light Mode Only ───────────── */
@@ -276,6 +279,7 @@ html:not(.dark)[data-theme="purple"],
   --alert-info-foreground: #4c1d95;
   --alert-info-bg: #f5f3ff;
   --wave-image: url('/_content/Framework.Web/img/bottom-wave-purple.png');
+  --hero-image: url('/_content/Framework.Web/img/desk-hero-purple.webp');
 }
 
 /* ==========================================================================
@@ -340,4 +344,5 @@ html.dark[data-theme],
   --dk-solid: #2563eb;
   --wave-image: url('/_content/Framework.Web/img/bottom-wave-dark.png');
   --wave-image-dark: url('/_content/Framework.Web/img/bottom-wave-dark.png');
+  --hero-image: url('/_content/Framework.Web/img/desk-hero-dark.webp');
 }

@@ -98,6 +98,14 @@
       "section": "Details"
     },
     {
+      "name": "allocate_cost_center_per_item",
+      "type": "Check",
+      "label": "Allocate cost center per item",
+      "default": false,
+      "section": "Details",
+      "description": "Enable to assign a different cost center on each expense row. Otherwise cost center is derived automatically from Claim header, Project, Employee, or Company."
+    },
+    {
       "name": "total_claimed",
       "type": "Currency",
       "label": "Total claimed",
@@ -137,6 +145,22 @@
       "section": "Total",
       "column": 2,
       "description": "Negative = employee returns the unused advance"
+    },
+    {
+      "name": "cost_center",
+      "type": "Link",
+      "label": "Cost center",
+      "linkTo": "CostCenter",
+      "linkFilters": [
+        {
+          "field": "is_group",
+          "op": "=",
+          "value": false
+        }
+      ],
+      "tab": "Accounting",
+      "section": "Account",
+      "description": "Optional override. Empty = derived from Project, Employee, or Company default"
     },
     {
       "name": "payable_account",

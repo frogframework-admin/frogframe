@@ -34,6 +34,20 @@ public sealed record ListResponse(IReadOnlyList<Dictionary<string, object?>> Ite
 
 public sealed record LinkOption(string Name, string? Title);
 
+/// <summary>An approver person or role expected to act on the document's active workflow state.</summary>
+public sealed record PendingApproverTarget(string DisplayName, string? Detail, string Kind);
+
+/// <summary>One milestone in a document's workflow progression bar.</summary>
+public sealed record WorkflowStepView(string State, string Tone, bool IsCurrent, bool IsCompleted, bool IsNegative, int DocStatus);
+
+/// <summary>Resolved workflow progress and pending approver information for a document.</summary>
+public sealed record PendingApprovalInfo(
+    bool HasWorkflow,
+    bool IsFinalized,
+    string? CurrentState,
+    IReadOnlyList<PendingApproverTarget> WaitingOn,
+    IReadOnlyList<WorkflowStepView> Steps);
+
 public sealed class WorkflowEngine(DocumentEvaluator evaluator)
 {
     public static string? CurrentState(CompiledDocType meta, Document doc) =>
@@ -73,7 +87,8 @@ public sealed class DocumentService(
     OutboxWakeSignal? outboxWake = null,
     Framework.Sharing.IDocShareStore? shares = null,
     Framework.Social.IDocSocialStore? social = null,
-    IEnumerable<IDocumentRenameGuard>? renameGuards = null)
+    IEnumerable<IDocumentRenameGuard>? renameGuards = null,
+    IUserAccountRepository? users = null)
 {
     private sealed class TenantLookup(IDocumentStore store, string tenantId) : IDocumentLookup
     {
@@ -725,6 +740,217 @@ public sealed class DocumentService(
         if (meta.Def.Document.AllowAmend && stored.DocStatus == DocStatus.Cancelled && permissions.Can(user, meta, DocActions.Create))
             actions.Add(new ActionView(DocActions.Amend, "Draft", false, "neutral"));
         return actions;
+    }
+
+    private static readonly Regex EmployeeFieldConditionRegex = new(
+        @"\b([a-zA-Z_][a-zA-Z0-9_]*)\s*==\s*user\.employee\b",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+    private static readonly Regex EmptyClauseRegex = new(
+        @"(!?)\s*empty\(\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*\)",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// Resolves who is currently expected to act on a document (specific person fields or fallback roles) along with
+    /// an ordered workflow progress stepper. Safe to call on any readable document; non-workflow submitted documents
+    /// report <see cref="PendingApprovalInfo.IsFinalized"/> = true with no pending approvers.
+    /// </summary>
+    public async Task<PendingApprovalInfo> GetPendingApprovalAsync(UserContext user, Document doc, CancellationToken ct = default)
+    {
+        var meta = TopLevel(doc.DocType);
+        if (meta.Workflow is null)
+        {
+            var isFinalized = doc.DocStatus == DocStatus.Submitted;
+            return new PendingApprovalInfo(false, isFinalized, null, [], []);
+        }
+
+        var wf = meta.Workflow;
+        var currentState = WorkflowEngine.CurrentState(meta, doc);
+        var waitingOn = await ResolveWaitingOnAsync(meta, wf, currentState, doc, ct);
+        var steps = BuildWorkflowSteps(wf, currentState, doc);
+        var finalized = doc.DocStatus == DocStatus.Submitted && waitingOn.Count == 0;
+        return new PendingApprovalInfo(true, finalized, currentState, waitingOn, steps);
+    }
+
+    /// <summary>Formats a compact one-line summary of pending approvers for list/home widgets.</summary>
+    public static string? FormatWaitingOnSummary(PendingApprovalInfo info)
+    {
+        if (info.WaitingOn.Count == 0) return null;
+        return string.Join(", ", info.WaitingOn.Select(w =>
+            string.IsNullOrWhiteSpace(w.Detail) ? w.DisplayName : $"{w.DisplayName} ({w.Detail})"));
+    }
+
+    private async Task<List<PendingApproverTarget>> ResolveWaitingOnAsync(
+        CompiledDocType meta, CompiledWorkflow wf, string? currentState, Document doc, CancellationToken ct)
+    {
+        var targets = new List<PendingApproverTarget>();
+        if (string.IsNullOrEmpty(currentState) || currentState == wf.Def.InitialState) return targets;
+        if (!wf.States.TryGetValue(currentState, out var stateInfo) || stateInfo.DocStatus == DocStatus.Cancelled || stateInfo.Tone == "negative")
+            return targets;
+
+        var outgoing = wf.Transitions
+            .Where(t => t.Def.From == currentState
+                && t.Def.To != wf.Def.InitialState
+                && !(wf.States.TryGetValue(t.Def.To, out var to) && to.DocStatus == DocStatus.Cancelled))
+            .ToList();
+        if (outgoing.Count == 0) return targets;
+
+        var scope = ScopeData(doc);
+        var seenKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        IReadOnlyList<UserAccount>? cachedTenantUsers = null;
+
+        foreach (var t in outgoing)
+        {
+            var personFields = ExtractPersonConditionFields(t.Def.Condition);
+            if (personFields.Count > 0)
+            {
+                foreach (var fieldName in personFields)
+                {
+                    var empId = doc.Data.GetValueOrDefault(fieldName)?.ToString()?.Trim();
+                    if (string.IsNullOrEmpty(empId)) continue;
+
+                    var probe = new UserContext("_probe", "_probe", doc.TenantId,
+                        t.Def.AllowedRoles.ToHashSet(StringComparer.OrdinalIgnoreCase),
+                        new Dictionary<string, string> { ["employee"] = empId });
+                    if (!evaluator.Bool(t.Condition, true, scope, probe)) continue;
+
+                    if (!seenKeys.Add($"person:{empId}")) continue;
+                    var (display, detail) = await ResolveEmployeeLabelAsync(doc.TenantId, empId, ct);
+                    targets.Add(new PendingApproverTarget(display, detail, "person"));
+                }
+                continue;
+            }
+
+            var roleProbe = new UserContext("_probe", "_probe", doc.TenantId,
+                t.Def.AllowedRoles.ToHashSet(StringComparer.OrdinalIgnoreCase),
+                new Dictionary<string, string>());
+            if (!evaluator.Bool(t.Condition, true, scope, roleProbe)) continue;
+
+            foreach (var role in t.Def.AllowedRoles)
+            {
+                if (role is UserContext.SystemManager or UserContext.Administrator or "Employee") continue;
+                if (!seenKeys.Add($"role:{role}")) continue;
+
+                cachedTenantUsers ??= users is not null ? await users.ListAsync(doc.TenantId, ct) : [];
+                var holders = cachedTenantUsers
+                    .Where(u => u.IsActive && !string.IsNullOrWhiteSpace(u.FullName) && RoleGroups.Expand(u.Roles).Contains(role))
+                    .Select(u => u.FullName.Trim())
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
+                var detail = holders.Count switch
+                {
+                    0 => null,
+                    <= 3 => string.Join(", ", holders),
+                    _ => $"{string.Join(", ", holders.Take(2))} +{holders.Count - 2}"
+                };
+                targets.Add(new PendingApproverTarget(role, detail, "role"));
+            }
+        }
+
+        return targets;
+    }
+
+    private async Task<(string DisplayName, string? Detail)> ResolveEmployeeLabelAsync(string tenantId, string empId, CancellationToken ct)
+    {
+        var emp = await store.GetAsync(tenantId, "Employee", empId, ct);
+        if (emp is null) return (empId, null);
+
+        var fullName = emp.Data.GetValueOrDefault("full_name")?.ToString()?.Trim();
+        var position = emp.Data.GetValueOrDefault("position")?.ToString()?.Trim();
+        var unit = emp.Data.GetValueOrDefault("organization_unit")?.ToString()?.Trim();
+        var display = string.IsNullOrEmpty(fullName) ? empId : fullName;
+        var detail = !string.IsNullOrEmpty(position) ? position : (!string.IsNullOrEmpty(unit) ? unit : null);
+        return (display, detail);
+    }
+
+    private static List<string> ExtractPersonConditionFields(string? condition)
+    {
+        if (string.IsNullOrWhiteSpace(condition)) return [];
+        var fields = new List<string>();
+        foreach (Match m in EmployeeFieldConditionRegex.Matches(condition))
+        {
+            var field = m.Groups[1].Value;
+            if (!fields.Contains(field, StringComparer.Ordinal))
+                fields.Add(field);
+        }
+        return fields;
+    }
+
+    private static bool StaticEmptyClausesMatch(string? condition, Document doc)
+    {
+        if (string.IsNullOrWhiteSpace(condition)) return true;
+        foreach (Match m in EmptyClauseRegex.Matches(condition))
+        {
+            var negated = m.Groups[1].Value == "!";
+            var field = m.Groups[2].Value;
+            var isEmpty = Values.IsEmpty(doc.Data.GetValueOrDefault(field));
+            if (negated && isEmpty) return false;
+            if (!negated && !isEmpty) return false;
+        }
+        return true;
+    }
+
+    private static List<WorkflowStepView> BuildWorkflowSteps(CompiledWorkflow wf, string? currentState, Document doc)
+    {
+        var ordered = new List<string>();
+        var visited = new HashSet<string>(StringComparer.Ordinal);
+        var cur = wf.Def.InitialState;
+
+        while (!string.IsNullOrEmpty(cur) && visited.Add(cur))
+        {
+            ordered.Add(cur);
+            var outgoing = wf.Transitions
+                .Where(t => t.Def.From == cur && !visited.Contains(t.Def.To) && wf.States.TryGetValue(t.Def.To, out var s)
+                    && s.DocStatus != DocStatus.Cancelled && s.Tone != "negative")
+                .ToList();
+            if (outgoing.Count == 0) break;
+
+            var preferred = outgoing.FirstOrDefault(t => t.Def.To == currentState)
+                ?? outgoing.FirstOrDefault(t => StaticEmptyClausesMatch(t.Def.Condition, doc))
+                ?? outgoing[0];
+            cur = preferred.Def.To;
+        }
+
+        if (!string.IsNullOrEmpty(currentState) && !ordered.Contains(currentState, StringComparer.Ordinal))
+        {
+            var curIsNegative = wf.States.TryGetValue(currentState, out var cs) && (cs.Tone == "negative" || cs.DocStatus == DocStatus.Cancelled);
+            if (curIsNegative)
+            {
+                // Insert rejected/cancelled state cleanly right after the state that transitioned into it (or at end).
+                var predecessorIdx = -1;
+                foreach (var t in wf.Transitions.Where(t => t.Def.To == currentState))
+                {
+                    var idx = ordered.IndexOf(t.Def.From);
+                    if (idx > predecessorIdx) predecessorIdx = idx;
+                }
+                ordered.Insert(predecessorIdx >= 0 ? predecessorIdx + 1 : ordered.Count, currentState);
+                // Trim subsequent happy-path steps that were skipped because the workflow terminated negatively.
+                var stopIdx = ordered.IndexOf(currentState);
+                if (stopIdx >= 0 && stopIdx + 1 < ordered.Count)
+                    ordered.RemoveRange(stopIdx + 1, ordered.Count - stopIdx - 1);
+            }
+            else
+            {
+                ordered.Add(currentState);
+            }
+        }
+
+        var currentIdx = !string.IsNullOrEmpty(currentState) ? ordered.IndexOf(currentState) : -1;
+        var views = new List<WorkflowStepView>(ordered.Count);
+        for (var i = 0; i < ordered.Count; i++)
+        {
+            var state = ordered[i];
+            var st = wf.States.GetValueOrDefault(state);
+            var tone = st?.Tone ?? "neutral";
+            var docStatus = st?.DocStatus ?? DocStatus.Draft;
+            var isNegative = tone == "negative" || docStatus == DocStatus.Cancelled;
+            var isCurrent = i == currentIdx;
+            var isCompleted = currentIdx >= 0 && i < currentIdx;
+            views.Add(new WorkflowStepView(state, tone, isCurrent, isCompleted, isNegative, docStatus));
+        }
+        return views;
     }
 
     /// <summary>Mencatat pencetakan dokumen di riwayat audit (siapa, kapan, format apa).</summary>
@@ -1705,18 +1931,57 @@ public sealed class DocumentService(
         }
     }
 
-    /// <summary>Id gambar harus file di tenant ini yang diunggah pengguna sendiri, atau sudah milik dokumen ini.</summary>
+    /// <summary>Id gambar/file harus di tenant ini yang diunggah pengguna sendiri, atau sudah milik dokumen ini (termasuk baris child table).</summary>
     private async Task ValidateImagesAsync(DocumentContext ctx, CancellationToken ct)
     {
         foreach (var f in ctx.Meta.Fields.Where(f => FieldKinds.IsFileField(f.Def.Type)))
         {
             if (ctx.Doc.Data.GetValueOrDefault(f.Name) is not string id || Equals(ctx.Previous?.Data.GetValueOrDefault(f.Name), id)) continue;
-            var info = await files.GetInfoAsync(ctx.User.TenantId, id, ct);
-            var ok = info is not null && (
-                (info.DocName is null && (info.UploadedBy == ctx.User.Id || ctx.User.Id == "system")) ||
-                (info.DocType == ctx.Meta.Name && (info.DocName == ctx.Doc.Name || info.DocName == ctx.Doc.AmendedFrom)));
-            if (!ok) ctx.AddError(f.Name, $"{f.Label}: {(f.Def.Type == "Image" ? "gambar" : "file")} tidak ditemukan atau bukan milik Anda. Unggah ulang.");
+            if (!await IsAllowedFileReferenceAsync(ctx, id, ct))
+                ctx.AddError(f.Name, $"{f.Label}: {(f.Def.Type == "Image" ? "gambar" : "file")} tidak ditemukan atau bukan milik Anda. Unggah ulang.");
         }
+
+        foreach (var tf in ctx.Meta.Fields.Where(f => f.Def.Type == "Table" && f.Def.ChildDocType is not null))
+        {
+            if (!Meta.TryGet(tf.Def.ChildDocType!, out var childMeta)) continue;
+            var fileFields = childMeta.Fields.Where(cf => FieldKinds.IsFileField(cf.Def.Type)).ToList();
+            if (fileFields.Count == 0) continue;
+
+            var rows = ChildRows(ctx.Doc, tf.Name);
+            var prevRows = ctx.Previous is null ? [] : ChildRows(ctx.Previous, tf.Name);
+            for (var i = 0; i < rows.Count; i++)
+            {
+                var row = rows[i];
+                foreach (var cf in fileFields)
+                {
+                    if (row.GetValueOrDefault(cf.Name) is not string id || string.IsNullOrWhiteSpace(id)) continue;
+                    if (prevRows.Any(pr => Equals(pr.GetValueOrDefault(cf.Name), id))) continue;
+                    if (!await IsAllowedFileReferenceAsync(ctx, id, ct))
+                        ctx.AddError($"{tf.Name}[{i}].{cf.Name}", $"{cf.Label}: {(cf.Def.Type == "Image" ? "gambar" : "file")} tidak ditemukan atau bukan milik Anda. Unggah ulang.");
+                }
+            }
+        }
+    }
+
+    private async Task<bool> IsAllowedFileReferenceAsync(DocumentContext ctx, string id, CancellationToken ct)
+    {
+        var info = await files.GetInfoAsync(ctx.User.TenantId, id, ct);
+        return info is not null && (
+            (info.DocName is null && (info.UploadedBy == ctx.User.Id || ctx.User.Id == "system")) ||
+            (info.DocType == ctx.Meta.Name && (info.DocName == ctx.Doc.Name || info.DocName == ctx.Doc.AmendedFrom)));
+    }
+
+    private static List<Dictionary<string, object?>> ChildRows(Document doc, string tableField) =>
+        doc.Data.GetValueOrDefault(tableField) as List<Dictionary<string, object?>> ?? [];
+
+    /// <summary>Checks whether <paramref name="fileId"/> is currently referenced in the given top-level or child-table field path.</summary>
+    public static bool HasFieldFile(Document doc, string fieldPath, string fileId)
+    {
+        var dot = fieldPath.IndexOf('.');
+        if (dot < 0) return string.Equals(doc.Data.GetValueOrDefault(fieldPath) as string, fileId, StringComparison.Ordinal);
+        var tableField = fieldPath[..dot];
+        var childField = fieldPath[(dot + 1)..];
+        return ChildRows(doc, tableField).Any(r => string.Equals(r.GetValueOrDefault(childField) as string, fileId, StringComparison.Ordinal));
     }
 
     private static void ThrowIfErrors(DocumentContext ctx)
@@ -1738,11 +2003,31 @@ public sealed class DocumentService(
 
     private async Task FinishAsync(DocumentContext ctx, Document doc, UnitOfWork uow, AuditEntry? audit, CancellationToken ct)
     {
-        // Gambar baru/berganti ditautkan ke dokumen (nama final sudah diketahui); sejak itu izin lihat = izin baca dokumen.
-        foreach (var f in ctx.Meta.Fields.Where(f => FieldKinds.IsFileField(f.Def.Type)))
-            if (doc.Data.GetValueOrDefault(f.Name) is string id && !Equals(ctx.Previous?.Data.GetValueOrDefault(f.Name), id)
-                && ctx.Operation is DocumentOperation.Insert or DocumentOperation.Update)
-                await files.AttachAsync(doc.TenantId, id, doc.DocType, doc.Name, f.Name, ct);
+        // Gambar/file baru/berganti ditautkan ke dokumen (nama final sudah diketahui); sejak itu izin lihat = izin baca dokumen.
+        if (ctx.Operation is DocumentOperation.Insert or DocumentOperation.Update)
+        {
+            foreach (var f in ctx.Meta.Fields.Where(f => FieldKinds.IsFileField(f.Def.Type)))
+                if (doc.Data.GetValueOrDefault(f.Name) is string id && !Equals(ctx.Previous?.Data.GetValueOrDefault(f.Name), id))
+                    await files.AttachAsync(doc.TenantId, id, doc.DocType, doc.Name, f.Name, ct);
+
+            foreach (var tf in ctx.Meta.Fields.Where(f => f.Def.Type == "Table" && f.Def.ChildDocType is not null))
+            {
+                if (!Meta.TryGet(tf.Def.ChildDocType!, out var childMeta)) continue;
+                var fileFields = childMeta.Fields.Where(cf => FieldKinds.IsFileField(cf.Def.Type)).ToList();
+                if (fileFields.Count == 0) continue;
+
+                var prevRows = ctx.Previous is null ? [] : ChildRows(ctx.Previous, tf.Name);
+                foreach (var row in ChildRows(doc, tf.Name))
+                {
+                    foreach (var cf in fileFields)
+                    {
+                        if (row.GetValueOrDefault(cf.Name) is string id && !string.IsNullOrWhiteSpace(id)
+                            && !prevRows.Any(pr => Equals(pr.GetValueOrDefault(cf.Name), id)))
+                            await files.AttachAsync(doc.TenantId, id, doc.DocType, doc.Name, $"{tf.Name}.{cf.Name}", ct);
+                    }
+                }
+            }
+        }
         foreach (var h in handlers.For<IAfterSave>(ctx.Meta.Name)) await h.AfterSaveAsync(ctx, ct);
         RunVisualHooks(ctx.Meta, "AfterSave", CreateHookContext(ctx), ctx.Previous);
         await hooks.RunAsync(DocHookStage.AfterSave,

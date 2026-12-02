@@ -36,7 +36,7 @@ public sealed record EmployeeToday(
     string? PayslipNetPay);
 
 /// <summary>One of the employee's own requests (leave, overtime, expense claim, advance, shift swap).</summary>
-public sealed record MyRequest(string DocType, string DocTypeTitle, string Name, string Summary, string? WorkflowState, int DocStatus, string Tone, DateTimeOffset Modified);
+public sealed record MyRequest(string DocType, string DocTypeTitle, string Name, string Summary, string? WorkflowState, int DocStatus, string Tone, DateTimeOffset Modified, string? WaitingOn = null);
 
 /// <summary>Company information for the side column.</summary>
 public sealed record CompanyInfo(DateOnly? NextHolidayDate, string? NextHolidayName, IReadOnlyList<string> TeamOnLeaveToday);
@@ -158,10 +158,21 @@ public sealed class ErpHomeService(IDocumentStore store, IMetadataProvider metad
             {
                 var meta = metadata.Current.Get(s.DocType);
                 var docs = await m.QueryAsync(s.DocType, [new(s.EmployeeField, "=", emp)], ct, StandardFields.Modified, "desc", max);
-                return docs.Select(d => new MyRequest(s.DocType, meta.Title, d.Name, Summary(d), d.WorkflowState, d.DocStatus, Fmt.Tone(meta, d), d.Modified)).ToList();
+                return docs.Select(d => (Meta: meta, Doc: d)).ToList();
             });
         var batches = await Task.WhenAll(tasks);
-        return batches.SelectMany(b => b).OrderByDescending(r => r.Modified).Take(max).ToList();
+        var top = batches.SelectMany(b => b).OrderByDescending(x => x.Doc.Modified).Take(max).ToList();
+        var docService = services.GetService<DocumentService>();
+        return await Task.WhenAll(top.Select(async x =>
+        {
+            string? waitingOn = null;
+            if (docService is not null && x.Meta.Workflow is not null)
+            {
+                var info = await docService.GetPendingApprovalAsync(user, x.Doc, ct);
+                waitingOn = DocumentService.FormatWaitingOnSummary(info);
+            }
+            return new MyRequest(x.Doc.DocType, x.Meta.Title, x.Doc.Name, Summary(x.Doc), x.Doc.WorkflowState, x.Doc.DocStatus, Fmt.Tone(x.Meta, x.Doc), x.Doc.Modified, waitingOn);
+        }));
     }
 
     private static string Summary(Document d)

@@ -2045,11 +2045,11 @@ table.grid td.wide {
   border: 1px solid color-mix(in oklch, var(--border) 80%, transparent);
   background-color: var(--card);
   background-image:
-    linear-gradient(90deg, var(--card) 0%, var(--card) 42%, color-mix(in oklch, var(--card) 92%, transparent) 54%, color-mix(in oklch, var(--card) 25%, transparent) 72%, transparent 100%),
-    url('/_content/Framework.Web/img/desk-hero-light.png');
+    linear-gradient(90deg, var(--card) 0%, var(--card) 36%, color-mix(in oklch, var(--card) 88%, transparent) 52%, color-mix(in oklch, var(--card) 48%, transparent) 75%, color-mix(in oklch, var(--card) 22%, transparent) 100%),
+    var(--hero-image, url('/_content/Framework.Web/img/desk-hero-blue.webp'));
   background-repeat: no-repeat;
   background-position: left top, right center;
-  background-size: 100% 100%, auto 105%;
+  background-size: 100% 100%, cover;
   padding: 2.15rem 2.35rem;
   min-height: 9.75rem;
   display: flex;
@@ -2060,8 +2060,8 @@ table.grid td.wide {
 .dark .desk-hero {
   background-color: #131c38;
   background-image:
-    linear-gradient(90deg, rgba(19, 28, 56, 0.85) 0%, rgba(19, 28, 56, 0.55) 48%, rgba(19, 28, 56, 0.1) 75%, transparent 100%),
-    url('/_content/Framework.Web/img/desk-hero-dark.png');
+    linear-gradient(90deg, #131c38 0%, #131c38 36%, rgba(19, 28, 56, 0.85) 54%, rgba(19, 28, 56, 0.45) 78%, rgba(19, 28, 56, 0.22) 100%),
+    var(--hero-image, url('/_content/Framework.Web/img/desk-hero-dark.webp'));
   background-position: left top, right center;
   background-size: 100% 100%, cover;
   border-color: color-mix(in oklch, var(--border) 90%, #3b4b82);
@@ -2712,12 +2712,12 @@ table.desk-doc-table td.act-col {
 
 @media (max-width: 760px) {
   .desk-hero {
-    background-image: linear-gradient(90deg, var(--card) 0%, color-mix(in oklch, var(--card) 92%, transparent) 100%), url('/_content/Framework.Web/img/desk-hero-light.png');
+    background-image: linear-gradient(90deg, var(--card) 0%, color-mix(in oklch, var(--card) 92%, transparent) 100%), var(--hero-image, url('/_content/Framework.Web/img/desk-hero-blue.webp'));
     padding: 1.5rem;
   }
 
   .dark .desk-hero {
-    background-image: linear-gradient(90deg, rgba(19, 28, 56, 0.88) 0%, rgba(19, 28, 56, 0.45) 100%), url('/_content/Framework.Web/img/desk-hero-dark.png');
+    background-image: linear-gradient(90deg, rgba(19, 28, 56, 0.88) 0%, rgba(19, 28, 56, 0.45) 100%), var(--hero-image, url('/_content/Framework.Web/img/desk-hero-dark.webp'));
   }
 
   .workspace-cards-grid {
@@ -7824,6 +7824,7 @@ aside[data-state="collapsed"] .sidebar-user-chevron {
 .home-approval-main { flex: 1; min-width: 0; }
 .home-approval-title { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .home-approval-sub { font-size: .8rem; color: var(--muted-foreground); margin-top: .15rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-approval-wait { font-size: .75rem; color: var(--brand-link); font-weight: 500; margin-top: .15rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-approval-amount { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; font-size: .875rem; }
 .home-approval-actions { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; justify-content: flex-end; }
 .home-approval-actions .desk-act-btn { min-width: 0; }
@@ -8128,3 +8129,117 @@ table.review-rows tr.row-removed td.review-row-kind { text-decoration: none; }
 .mine-arrowhead-bad { fill: var(--tone-negative); }
 .mine-sep { margin: 0 .2rem; color: var(--muted-foreground); }
 .mine-variants td:nth-child(2) { line-height: 1.9; }
+
+/* ---------- Document workflow stepper & waiting-on banner ---------- */
+.doc-workflow-panel {
+    display: flex;
+    flex-direction: column;
+    gap: .55rem;
+    padding: .75rem 1rem;
+    margin-bottom: .75rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: color-mix(in oklch, var(--card) 92%, var(--muted));
+}
+.wf-stepper {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .35rem .5rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.wf-step {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    font-size: .8rem;
+    color: var(--muted-foreground);
+    position: relative;
+}
+.wf-step:not(:last-child)::after {
+    content: "";
+    display: inline-block;
+    width: 1.5rem;
+    height: 1.5px;
+    background: var(--border);
+    margin-left: .25rem;
+}
+.wf-step.is-done:not(:last-child)::after {
+    background: color-mix(in oklch, var(--tone-positive) 55%, var(--border));
+}
+.wf-step-dot {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    border-radius: 999px;
+    border: 1.5px solid var(--border);
+    background: var(--background);
+    color: var(--muted-foreground);
+    flex-shrink: 0;
+}
+.wf-step.is-done {
+    color: var(--foreground);
+}
+.wf-step.is-done .wf-step-dot {
+    border-color: var(--tone-positive);
+    background: var(--tone-positive);
+    color: #fff;
+}
+.wf-step.is-active {
+    color: var(--foreground);
+    font-weight: 600;
+}
+.wf-step.is-active .wf-step-dot {
+    border-color: var(--primary);
+    background: color-mix(in oklch, var(--primary) 14%, var(--background));
+    box-shadow: 0 0 0 3px color-mix(in oklch, var(--primary) 18%, transparent);
+}
+.wf-step.is-negative {
+    color: var(--tone-negative);
+    font-weight: 600;
+}
+.wf-step.is-negative .wf-step-dot {
+    border-color: var(--tone-negative);
+    background: var(--tone-negative);
+    color: #fff;
+}
+.wf-waiting-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .45rem .6rem;
+    padding-top: .45rem;
+    border-top: 1px dashed color-mix(in oklch, var(--border) 75%, transparent);
+    font-size: .82rem;
+}
+.wf-waiting-label {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    color: var(--muted-foreground);
+    font-weight: 500;
+}
+.wf-waiting-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .35rem;
+}
+.wf-approver-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    padding: .18rem .55rem;
+    border-radius: 999px;
+    border: 1px solid color-mix(in oklch, var(--primary) 30%, var(--border));
+    background: color-mix(in oklch, var(--primary) 9%, var(--card));
+    color: var(--foreground);
+    font-size: .78rem;
+}
+.wf-approver-detail {
+    color: var(--muted-foreground);
+    font-weight: 400;
+}

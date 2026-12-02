@@ -7,11 +7,14 @@
 @inject UiText T
 
 <div class="grid-wrap">
+    @{
+        var visibleFields = ChildMeta.Fields.Where(IsColumnVisible).ToList();
+    }
     <table class="grid" @ref="tableRef">
         <thead>
             <tr>
                 <th class="idx" scope="col">#</th>
-                @foreach (var f in ChildMeta.Fields)
+                @foreach (var f in visibleFields)
                 {
                     <th scope="col" class="sortable @(f.Type.Editor == "number" ? "num" : "")">
                         <button type="button" class="grid-sort-btn" @onclick="() => ToggleSort(f.Name)" title="@T["Click to sort"]">
@@ -32,17 +35,20 @@
                 var row = Rows[i]; var idx = i;
                 <tr>
                     <td class="idx">@(i + 1)</td>
-                    @foreach (var f in ChildMeta.Fields)
+                    @foreach (var f in visibleFields)
                     {
                         var path = $"{Table.Name}[{idx}].{f.Name}";
                         var state = Evaluator.StateOf(f, row, Current.Required, Parent);
                         var err = Errors.GetValueOrDefault(path);
                         <td class="@(f.Type.Editor == "text" ? "wide" : "")">
-                            <FieldInput Field="f" DocType="@ChildMeta.Name" Value="row.GetValueOrDefault(f.Name)" Compact="true"
-                                        ReadOnly="@(ReadOnly || state.ReadOnly)" Invalid="@(err is not null)"
-                                        Id="@($"{Table.Name}-{idx}-{f.Name}")"
-                                        ValueChanged="v => SetCell(row, f.Name, v)" Data="row" />
-                            @if (err is not null) { <span class="cell-error">@err</span> }
+                            @if (state.Visible)
+                            {
+                                <FieldInput Field="f" DocType="@ChildMeta.Name" ParentDocType="@ParentDocType" Value="row.GetValueOrDefault(f.Name)" Compact="true"
+                                            ReadOnly="@(ReadOnly || state.ReadOnly)" Invalid="@(err is not null)"
+                                            Id="@($"{Table.Name}-{idx}-{f.Name}")"
+                                            ValueChanged="v => SetCell(row, f.Name, v)" Data="row" />
+                                @if (err is not null) { <span class="cell-error">@err</span> }
+                            }
                         </td>
                     }
                     @if (!ReadOnly)
@@ -57,7 +63,7 @@
             }
             @if (Rows.Count == 0)
             {
-                <tr><td colspan="@(ChildMeta.Fields.Count + 2)" class="grid-empty">@T["No rows yet."]@(ReadOnly ? "" : " " + T["Add the first item."])</td></tr>
+                <tr><td colspan="@(visibleFields.Count + (ReadOnly ? 1 : 2))" class="grid-empty">@T["No rows yet."]@(ReadOnly ? "" : " " + T["Add the first item."])</td></tr>
             }
         </tbody>
     </table>
@@ -85,16 +91,26 @@
 @code {
     [Parameter, EditorRequired] public CompiledField Table { get; set; } = default!;
     [Parameter, EditorRequired] public CompiledDocType ChildMeta { get; set; } = default!;
+    [Parameter] public string? ParentDocType { get; set; }
     [Parameter, EditorRequired] public List<Dictionary<string, object?>> Rows { get; set; } = default!;
     [Parameter] public IReadOnlyDictionary<string, object?>? Parent { get; set; }
     [Parameter] public bool ReadOnly { get; set; }
     [Parameter] public IReadOnlyDictionary<string, string> Errors { get; set; } = new Dictionary<string, string>();
     [Parameter] public EventCallback OnChanged { get; set; }
 
+    private static readonly IReadOnlyDictionary<string, object?> EmptyRow = new Dictionary<string, object?>();
     private ElementReference tableRef;
     private bool lookupOpen;
     private string? sortField;
     private bool sortAsc = true;
+
+    private bool IsColumnVisible(CompiledField f)
+    {
+        if (f.VisibleWhen is null) return true;
+        if (Rows.Count == 0)
+            return Evaluator.Bool(f.VisibleWhen, true, EmptyRow, Current.Required, Parent);
+        return Rows.Any(r => Evaluator.Bool(f.VisibleWhen, true, r, Current.Required, Parent));
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

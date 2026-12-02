@@ -54,7 +54,9 @@
           "op": "=",
           "value": false
         }
-      ]
+      ],
+      "visibleWhen": "parent.allocate_cost_center_per_item == true || has_role('Finance-Admin') || has_role('Finance-Payable') || has_role('Finance-Cashier') || has_role('Accounting-Admin') || has_role('Accounting-General-Ledger') || has_role('Accounting-Budget-Costing') || has_role('Accounting-Audit') || has_role('System Manager')",
+      "description": "Optional per-row override. Empty = derived from Claim header, Project, Employee, or Company default"
     },
     {
       "name": "account",
@@ -71,9 +73,16 @@
           "field": "is_active",
           "op": "=",
           "value": true
+        },
+        {
+          "field": "root_type",
+          "op": "=",
+          "value": "Expense"
         }
       ],
-      "description": "Set by hook from the expense type"
+      "readOnlyWhen": "true",
+      "visibleWhen": "has_role('Finance-Admin') || has_role('Finance-Payable') || has_role('Finance-Cashier') || has_role('Finance-Receivable') || has_role('Accounting-Admin') || has_role('Accounting-General-Ledger') || has_role('Accounting-Budget-Costing') || has_role('Accounting-Audit') || has_role('System Manager')",
+      "description": "Derived automatically from Expense type"
     }
   ]
 }

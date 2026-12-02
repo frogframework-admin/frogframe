@@ -29,6 +29,10 @@
                                 <span class="doc-sub">@T[r.DocTypeTitle]</span>
                             </div>
                             <div class="home-approval-sub">@r.Summary</div>
+                            @if (!string.IsNullOrWhiteSpace(r.WaitingOn))
+                            {
+                                <div class="home-approval-wait">@T.Format("Waiting on: {0}", r.WaitingOn)</div>
+                            }
                         </div>
                         <span class="desk-status-pill tone-@(r.Tone == "neutral" && r.DocStatus == 0 ? "warning" : r.Tone)">
                             <span class="dot" aria-hidden="true"></span>

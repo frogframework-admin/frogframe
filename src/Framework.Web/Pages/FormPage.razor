@@ -186,9 +186,73 @@ else if (meta is not null && doc is not null)
         }
         @if (!Editable && !IsNew && doc.DocStatus != DocStatus.Draft)
         {
-            <span class="muted small">@T.Format("Document is locked with status {0}.", T.State(doc.WorkflowState, doc.DocStatus))</span>
+            @if (meta.Workflow is null && doc.DocStatus == DocStatus.Submitted)
+            {
+                <span class="muted small">@T["Finalized and submitted — no further approval is required."]</span>
+            }
+            else
+            {
+                <span class="muted small">@T.Format("Document is locked with status {0}.", T.State(doc.WorkflowState, doc.DocStatus))</span>
+            }
         }
     </div>
+
+    @if (!IsNew && !meta.Def.IsSingle && pendingApproval is { HasWorkflow: true } wfInfo)
+    {
+        <div class="doc-workflow-panel" aria-label="@T["Approval status"]">
+            @if (wfInfo.Steps.Count > 1)
+            {
+                <ol class="wf-stepper">
+                    @foreach (var step in wfInfo.Steps)
+                    {
+                        var isFinalDone = step.IsCurrent && step.DocStatus == DocStatus.Submitted && !step.IsNegative;
+                        var stepClass = step.IsNegative
+                            ? "is-negative"
+                            : step.IsCompleted || isFinalDone
+                                ? "is-done"
+                                : step.IsCurrent
+                                    ? "is-active"
+                                    : "is-upcoming";
+                        <li class="wf-step @stepClass">
+                            <span class="wf-step-dot" aria-hidden="true">
+                                @if (step.IsCompleted || isFinalDone)
+                                {
+                                    <LucideIcon Name="check" Size="12" />
+                                }
+                                else if (step.IsNegative)
+                                {
+                                    <LucideIcon Name="x" Size="12" />
+                                }
+                            </span>
+                            <span class="wf-step-label">@T.State(step.State, step.DocStatus)</span>
+                        </li>
+                    }
+                </ol>
+            }
+            @if (wfInfo.WaitingOn.Count > 0)
+            {
+                <div class="wf-waiting-row">
+                    <span class="wf-waiting-label">
+                        <LucideIcon Name="clock" Size="14" />
+                        <span>@T["Waiting for approval from"]:</span>
+                    </span>
+                    <div class="wf-waiting-chips">
+                        @foreach (var target in wfInfo.WaitingOn)
+                        {
+                            <span class="wf-approver-chip kind-@target.Kind">
+                                <LucideIcon Name="@(target.Kind == "person" ? "user-check" : "users")" Size="13" />
+                                <strong>@target.DisplayName</strong>
+                                @if (!string.IsNullOrWhiteSpace(target.Detail))
+                                {
+                                    <span class="wf-approver-detail">(@target.Detail)</span>
+                                }
+                            </span>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    }
 
     @if (!IsNew && !meta.Def.IsSingle)
     {
@@ -296,7 +360,7 @@ else if (meta is not null && doc is not null)
                                                         }
                                                         @if (f.Def.Type == "Table")
                                                         {
-                                                            <ChildTable Table="f" ChildMeta="Metadata.Current.Get(f.Def.ChildDocType!)" Rows="Rows(f)" Parent="Scope"
+                                                            <ChildTable Table="f" ChildMeta="Metadata.Current.Get(f.Def.ChildDocType!)" ParentDocType="@meta.Name" Rows="Rows(f)" Parent="Scope"
                                                                         ReadOnly="ro" Errors="errors" OnChanged="@(() => OnTableChanged(f))" />
                                                         }
                                                         else
@@ -855,6 +919,7 @@ else if (meta is not null && doc is not null)
     private Dictionary<string, string> errors = new();
     private Dictionary<string, string> errorSnapshot = new();
     private IReadOnlyList<ActionView> actions = [];
+    private PendingApprovalInfo? pendingApproval;
     private IReadOnlyList<AuditEntry> audit = [];
     private IReadOnlyList<AttachmentRecord> attachments = [];
     private IReadOnlyList<CommunicationEntry> communications = [];
@@ -1181,6 +1246,7 @@ else if (meta is not null && doc is not null)
             // Client Scripts (Load) run after the snapshot: values they fill in count as unsaved changes.
             await RunClientScripts(Framework.Scripting.Abstractions.FormScriptEvent.Load, null);
             actions = IsNew ? [] : await Docs.AvailableActionsAsync(User, doc);
+            pendingApproval = IsNew ? null : await Docs.GetPendingApprovalAsync(User, doc);
             audit = IsNew ? [] : await Docs.GetAuditAsync(User, DocType, Name);
             historyPageSize = UiOptions.From(Config).HistoryCommentsPageSize;
             historyDisplayLimit = historyPageSize;

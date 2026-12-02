@@ -58,7 +58,7 @@ public static class DocApi
                 try
                 {
                     var doc = await Docs(sp).GetAsync(user, f.Record.DocType!, f.Record.DocName, http.RequestAborted);
-                    allowed = f.Record.Field is { } field && doc.Data.GetValueOrDefault(field) as string == id;
+                    allowed = f.Record.Field is { } field && DocumentService.HasFieldFile(doc, field, id);
                 }
                 catch (Exception ex) when (ex is DocumentNotFoundException or PermissionDeniedException or KeyNotFoundException) { allowed = false; }
             }

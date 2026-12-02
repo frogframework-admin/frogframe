@@ -25,10 +25,10 @@
 
     // ---------------- files ----------------
     case "image":
-        <ImageUpload Field="Field" DocType="@(DocType ?? string.Empty)" Value="@(Value as string)" ValueChanged="ValueChanged" ReadOnly="@(ReadOnly || DocType is null)" Compact="Compact" Id="@Id" />
+        <ImageUpload Field="Field" DocType="@(DocType ?? string.Empty)" ParentDocType="@ParentDocType" Value="@(Value as string)" ValueChanged="ValueChanged" ReadOnly="@(ReadOnly || DocType is null)" Compact="Compact" Id="@Id" />
         break;
     case "attach":
-        <AttachUpload Field="Field" DocType="@(DocType ?? string.Empty)" Value="@(Value as string)" ValueChanged="ValueChanged" ReadOnly="@(ReadOnly || DocType is null)" Compact="Compact" Id="@Id" />
+        <AttachUpload Field="Field" DocType="@(DocType ?? string.Empty)" ParentDocType="@ParentDocType" Value="@(Value as string)" ValueChanged="ValueChanged" ReadOnly="@(ReadOnly || DocType is null)" Compact="Compact" Id="@Id" />
         break;
 
     // ---------------- rich display even when read-only ----------------
@@ -200,6 +200,8 @@
     [Parameter] public string? Id { get; set; }
     /// <summary>DocType pemilik field (dibutuhkan untuk unggah gambar/file).</summary>
     [Parameter] public string? DocType { get; set; }
+    /// <summary>Parent DocType when rendering a child table field (used to authorize child-table file uploads).</summary>
+    [Parameter] public string? ParentDocType { get; set; }
     /// <summary>Data dokumen/baris saat ini (DynamicLink membaca DocType tujuan dari field lain).</summary>
     [Parameter] public IReadOnlyDictionary<string, object?>? Data { get; set; }
     /// <summary>Dipanggil saat field Button diklik.</summary>

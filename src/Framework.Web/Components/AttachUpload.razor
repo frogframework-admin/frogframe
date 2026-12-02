@@ -39,6 +39,7 @@
 @code {
     [Parameter, EditorRequired] public CompiledField Field { get; set; } = default!;
     [Parameter, EditorRequired] public string DocType { get; set; } = "";
+    [Parameter] public string? ParentDocType { get; set; }
     [Parameter] public string? Value { get; set; }
     [Parameter] public EventCallback<object?> ValueChanged { get; set; }
     [Parameter] public bool ReadOnly { get; set; }
@@ -70,7 +71,7 @@
         try
         {
             await using var stream = e.File.OpenReadStream(FileService.MaxAttachBytes + 1);
-            var id = await Files.UploadFieldFileAsync(Current.Required, DocType, Field.Name, e.File.Name, stream);
+            var id = await Files.UploadFieldFileAsync(Current.Required, DocType, Field.Name, e.File.Name, stream, parentDocType: ParentDocType);
             await ValueChanged.InvokeAsync(id);
         }
         catch (Exception ex) when (ex is FileRejectedException or PermissionDeniedException or IOException or ObjectStorageUnavailableException)

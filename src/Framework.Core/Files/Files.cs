@@ -109,14 +109,9 @@ public sealed class FileService(IFileStore store, IMetadataProvider metadata, IP
         : b.Length >= 6 && (b[..6].SequenceEqual("GIF87a"u8) || b[..6].SequenceEqual("GIF89a"u8)) ? "image/gif"
         : null;
 
-    public async Task<string> UploadImageAsync(UserContext user, string docType, string field, Stream content, CancellationToken ct = default)
+    public async Task<string> UploadImageAsync(UserContext user, string docType, string field, Stream content, CancellationToken ct = default, string? parentDocType = null)
     {
-        if (!metadata.Current.TryGet(docType, out var meta) || !meta.ByName.TryGetValue(field, out var f) || f.Def.Type != "Image")
-            throw new FileRejectedException("Unknown image field.");
-        if (!permissions.Can(user, meta, DocActions.Create) && !permissions.Can(user, meta, DocActions.Write))
-            throw new PermissionDeniedException($"You are not allowed to upload images for {meta.Title}.");
-        if (!permissions.CanWriteField(user, meta, f))
-            throw new PermissionDeniedException($"You are not allowed to modify {f.Label}.");
+        AuthorizeFieldUpload(user, docType, field, "Image", "image", parentDocType);
 
         using var ms = new MemoryStream();
         var buffer = new byte[81920];
@@ -143,14 +138,9 @@ public sealed class FileService(IFileStore store, IMetadataProvider metadata, IP
     /// Upload for an Attach field: PDF, Office (.docx/.xlsx), CSV, text or image (max 10 MB), type detected from the
     /// content. Like images, the file is visible only to the uploader until the document is saved and links it.
     /// </summary>
-    public async Task<string> UploadFieldFileAsync(UserContext user, string docType, string field, string fileName, Stream content, CancellationToken ct = default)
+    public async Task<string> UploadFieldFileAsync(UserContext user, string docType, string field, string fileName, Stream content, CancellationToken ct = default, string? parentDocType = null)
     {
-        if (!metadata.Current.TryGet(docType, out var meta) || !meta.ByName.TryGetValue(field, out var f) || f.Def.Type != "Attach")
-            throw new FileRejectedException("Unknown attachment field.");
-        if (!permissions.Can(user, meta, DocActions.Create) && !permissions.Can(user, meta, DocActions.Write))
-            throw new PermissionDeniedException($"You are not allowed to upload files for {meta.Title}.");
-        if (!permissions.CanWriteField(user, meta, f))
-            throw new PermissionDeniedException($"You are not allowed to modify {f.Label}.");
+        AuthorizeFieldUpload(user, docType, field, "Attach", "file", parentDocType);
 
         using var ms = new MemoryStream();
         var buffer = new byte[81920];
@@ -172,6 +162,43 @@ public sealed class FileService(IFileStore store, IMetadataProvider metadata, IP
         };
         await store.SaveAsync(record, bytes, ct);
         return record.Id;
+    }
+
+    private void AuthorizeFieldUpload(UserContext user, string docType, string field, string expectedType, string kindLabel, string? parentDocType)
+    {
+        if (!metadata.Current.TryGet(docType, out var meta) || !meta.ByName.TryGetValue(field, out var f) || f.Def.Type != expectedType)
+            throw new FileRejectedException(expectedType == "Image" ? "Unknown image field." : "Unknown attachment field.");
+
+        // Child tables have no standalone permissions: authorize via the owning parent DocType and its Table field.
+        if (meta.Def.IsChild)
+        {
+            IEnumerable<CompiledDocType> candidateParents = parentDocType is not null
+                ? (metadata.Current.TryGet(parentDocType, out var pm) && !pm.Def.IsChild ? [pm] : [])
+                : metadata.Current.DocTypes.Values.Where(m => !m.Def.IsChild);
+
+            var matchingParents = candidateParents
+                .Select(p => (Parent: p, Tables: p.Fields.Where(tf => tf.Def.Type == "Table" && string.Equals(tf.Def.ChildDocType, meta.Name, StringComparison.Ordinal)).ToList()))
+                .Where(x => x.Tables.Count > 0)
+                .ToList();
+
+            var permitted = matchingParents.Any(x =>
+                (permissions.Can(user, x.Parent, DocActions.Create) || permissions.Can(user, x.Parent, DocActions.Write))
+                && x.Tables.Any(tf => permissions.CanWriteField(user, x.Parent, tf)));
+
+            if (!permitted)
+            {
+                var targetTitle = matchingParents.Count == 1 ? matchingParents[0].Parent.Title : meta.Title;
+                throw new PermissionDeniedException($"You are not allowed to upload {kindLabel}s for {targetTitle}.");
+            }
+            if (!permissions.CanWriteField(user, meta, f))
+                throw new PermissionDeniedException($"You are not allowed to modify {f.Label}.");
+            return;
+        }
+
+        if (!permissions.Can(user, meta, DocActions.Create) && !permissions.Can(user, meta, DocActions.Write))
+            throw new PermissionDeniedException($"You are not allowed to upload {kindLabel}s for {meta.Title}.");
+        if (!permissions.CanWriteField(user, meta, f))
+            throw new PermissionDeniedException($"You are not allowed to modify {f.Label}.");
     }
 
     /// <summary>File name without path and control characters, max 200 characters.</summary>
