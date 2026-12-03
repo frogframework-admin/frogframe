@@ -20,6 +20,14 @@ FrogFramework implements standard .NET BCL telemetry instrumentation (`System.Di
 | `frogframe.scheduled_jobs.runs` | Counter | Total executions of background scheduled jobs | `job`, `status` |
 | `frogframe.outbox.processed` | Counter | Total transactional outbox events processed | `type` |
 | `frogframe.outbox.failed` | Counter | Total transactional outbox events failed or dead-lettered | `type` |
+| `frogframe.db.deadlocks` | Counter | Requests that failed on a PostgreSQL deadlock (SQLSTATE 40P01) | - |
+| `frogframe.db.pool_exhausted` | Counter | Requests that failed because the connection pool was exhausted | - |
+| `frogframe.health.failures` | Counter | Readiness answers that were not ready | `probe`, `dependency` |
+
+Besides the `FrogFrame` meter, the exporter also collects `Microsoft.AspNetCore.Hosting` (`http.server.request.duration`),
+`Microsoft.AspNetCore.Server.Kestrel` and `Npgsql` (connection pool, command duration), and traces from the `Npgsql`
+activity source. The alert rules and the reference dashboard are built on these: see
+[Alerting & Reference Dashboard](guides/observability-alerting.md).
 
 ### 1.2 Distributed Tracing (`ActivitySource` Spans)
 
@@ -55,6 +63,12 @@ OTEL_EXPORTER_OTLP_ENDPOINT="http://otel-collector:4317"
 ```
 
 When either configuration setting is supplied, `AddFrogFrameOpenTelemetry` automatically registers the OTLP trace and metric exporters. When omitted, telemetry activities and meters remain active for in-process collectors with zero network overhead.
+
+The service name (`service.name`, the `job` label in Prometheus) is `OpenTelemetry:ServiceName`, else `OTEL_SERVICE_NAME`,
+else `frogframe`. `OTEL_METRIC_EXPORT_INTERVAL` (milliseconds) sets how often metrics are pushed (SDK default 60000).
+
+A ready-to-run collector, Prometheus with alert rules, Alertmanager and Grafana dashboard are in `deploy/observability`
+([Alerting & Reference Dashboard](guides/observability-alerting.md)).
 
 ---
 

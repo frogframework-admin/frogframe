@@ -1,0 +1,39 @@
+{
+  "name": "CaseSLATarget",
+  "version": 1,
+  "title": "Case SLA Target",
+  "module": "CASE",
+  "description": "Response and resolution targets for one priority.",
+  "isChild": true,
+  "fields": [
+    {
+      "name": "priority",
+      "type": "Select",
+      "label": "Priority",
+      "options": [
+        "1 - Critical",
+        "2 - High",
+        "3 - Medium",
+        "4 - Low"
+      ],
+      "requiredWhen": "true",
+      "inListView": true
+    },
+    {
+      "name": "first_response_hours",
+      "type": "Float",
+      "label": "First response (hours)",
+      "requiredWhen": "true",
+      "min": 0,
+      "inListView": true
+    },
+    {
+      "name": "resolution_hours",
+      "type": "Float",
+      "label": "Resolution (hours)",
+      "requiredWhen": "true",
+      "min": 0,
+      "inListView": true
+    }
+  ]
+}

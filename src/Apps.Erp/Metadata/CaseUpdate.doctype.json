@@ -1,0 +1,52 @@
+{
+  "name": "CaseUpdate",
+  "version": 1,
+  "title": "Case Update",
+  "module": "CASE",
+  "description": "Activity on a case: internal notes, contacts with the requester, escalations and the resolution.",
+  "isChild": true,
+  "fields": [
+    {
+      "name": "update_date",
+      "type": "Datetime",
+      "label": "Date",
+      "requiredWhen": "true",
+      "inListView": true
+    },
+    {
+      "name": "update_type",
+      "type": "Select",
+      "label": "Type",
+      "options": [
+        "Internal note",
+        "Customer contact",
+        "Escalation",
+        "Resolution",
+        "Customer feedback"
+      ],
+      "default": "Internal note",
+      "requiredWhen": "true",
+      "inListView": true
+    },
+    {
+      "name": "author",
+      "type": "Link",
+      "label": "Author",
+      "linkTo": "Employee",
+      "default": "$employee",
+      "inListView": true
+    },
+    {
+      "name": "note",
+      "type": "Text",
+      "label": "Note",
+      "requiredWhen": "true",
+      "inListView": true
+    },
+    {
+      "name": "attachment",
+      "type": "Attach",
+      "label": "Attachment"
+    }
+  ]
+}

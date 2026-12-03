@@ -1,0 +1,127 @@
+{
+  "name": "CaseCategory",
+  "version": 1,
+  "title": "Case Category",
+  "module": "CASE",
+  "description": "Finer classification of cases, optionally limited to one case type, with its own default team.",
+  "naming": {
+    "pattern": "field:category_name"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": false,
+    "allowCancel": false,
+    "allowAmend": false,
+    "allowDelete": true
+  },
+  "fields": [
+    {
+      "name": "category_name",
+      "type": "Data",
+      "label": "Category",
+      "requiredWhen": "true",
+      "inListView": true,
+      "maxLength": 100
+    },
+    {
+      "name": "parent_category",
+      "type": "Link",
+      "label": "Parent category",
+      "linkTo": "CaseCategory",
+      "inListView": true
+    },
+    {
+      "name": "case_type",
+      "type": "Link",
+      "label": "Case type",
+      "linkTo": "CaseType",
+      "inListView": true,
+      "column": 2,
+      "description": "Empty: usable with every case type."
+    },
+    {
+      "name": "default_team",
+      "type": "Link",
+      "label": "Default team",
+      "linkTo": "CaseTeam",
+      "column": 2,
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ]
+    },
+    {
+      "name": "is_active",
+      "type": "Check",
+      "label": "Active",
+      "default": true,
+      "inListView": true,
+      "column": 2
+    }
+  ],
+  "permissions": [
+    {
+      "role": "Case-Admin",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Case-Supervisor",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Case-Agent",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Employee",
+      "actions": [
+        "read"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "titleField": "category_name",
+    "searchFields": [
+      "name",
+      "category_name"
+    ],
+    "filters": [
+      "case_type",
+      "is_active"
+    ]
+  }
+}

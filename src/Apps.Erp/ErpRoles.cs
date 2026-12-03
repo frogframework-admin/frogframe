@@ -65,6 +65,11 @@ public static class ErpRoles
     public const string ItKnowledgeManager = "IT-Knowledge-Manager";
 
     // Business process management (process models)
+    // Case management (CASE module): customer and employee cases, complaints and claims.
+    public const string CaseAdmin = "Case-Admin";
+    public const string CaseSupervisor = "Case-Supervisor";
+    public const string CaseAgent = "Case-Agent";
+
     public const string BpmProcessModeler = "BPM-Process-Modeler";
     public const string BpmProcessOwner = "BPM-Process-Owner";
 
@@ -76,6 +81,7 @@ public static class ErpRoles
     public const string PurchasingGroup = "Purchasing";
     public const string StockGroup = "Stock";
     public const string ItGroup = "IT";
+    public const string CustomerServiceGroup = "Customer Service";
 
     /// <summary>Granular roles with a short description of what they own.</summary>
     public static readonly IReadOnlyList<(string Name, string Description)> All =
@@ -116,6 +122,9 @@ public static class ErpRoles
         (ItAssetManager, "IT assets: hardware assets, product models, software licenses and installations, IT contracts."),
         (ItConfigurationManager, "CMDB: configuration items, CI relationships and business services."),
         (ItKnowledgeManager, "Knowledge: knowledge bases; reviews, publishes and retires knowledge articles."),
+        (CaseAdmin, "Case setup: case types, categories, teams, SLA policies and case settings; full access to cases."),
+        (CaseSupervisor, "Case teams: assigns and reassigns cases, handles escalations, approves refunds and compensation (not on cases assigned to themselves), cancels and reopens cases."),
+        (CaseAgent, "Works cases: records them, contacts the requester, escalates, and resolves cases that need no approval."),
         (BpmProcessModeler, "Process models: draws and edits process diagrams in the process designer and submits them for review."),
         (BpmProcessOwner, "Process models: reviews, publishes, retires and revises process models (BPMN)."),
     ];
@@ -134,6 +143,7 @@ public static class ErpRoles
         [PurchasingGroup] = [ProcurementAdmin, ProcurementBuyer, ProcurementReceiving],
         [StockGroup] = [StockAdmin, StockKeeper, StockOpname],
         [ItGroup] = [ItAdmin, ItServiceDesk, ItProblemManager, ItChangeManager, ItAssetManager, ItConfigurationManager, ItKnowledgeManager],
+        [CustomerServiceGroup] = [CaseAdmin, CaseSupervisor, CaseAgent],
     };
 
     /// <summary>
@@ -158,6 +168,7 @@ public static class ErpRoles
         // The other group names (HR, Finance, Stock, …) are built-in roles of the framework; IT is new, so the ERP adds it
         // to the role list here, so it can be assigned like the other groups.
         RoleDefaults.RegisterAppRoles([(ItGroup, "IT department: every IT-* role (service desk, problems, changes, assets, CMDB, knowledge, IT setup).")]);
+        RoleDefaults.RegisterAppRoles([(CustomerServiceGroup, "Customer service department: every Case-* role (agents, supervisors, case setup).")]);
         foreach (var (group, members) in Groups) RoleGroups.Register(group, members);
         foreach (var (a, b, why) in Conflicts) RoleGroups.RegisterConflict(a, b, why);
         foreach (var r in Groups[FinanceGroup].Where(r => r != AccountingAudit))

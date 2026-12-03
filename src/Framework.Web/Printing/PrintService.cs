@@ -319,10 +319,10 @@ public sealed class ChromiumPdfRenderer(IConfiguration config, ILogger<ChromiumP
             var pdfPath = Path.Combine(work.FullName, "doc.pdf");
             await File.WriteAllTextAsync(htmlPath, html, Encoding.UTF8, ct);
 
-            var psi = new ProcessStartInfo(browser) { RedirectStandardError = true, RedirectStandardOutput = true, UseShellExecute = false };
+            var psi = new ProcessStartInfo(browser) { RedirectStandardError = true, RedirectStandardOutput = false, UseShellExecute = false };
             foreach (var a in new[]
             {
-                "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--disable-extensions",
+                "--headless=new", "--disable-gpu", "--disable-dev-shm-usage", "--no-first-run", "--no-default-browser-check", "--disable-extensions",
                 "--disable-background-networking", "--hide-scrollbars", $"--user-data-dir={Path.Combine(work.FullName, "profile")}",
                 "--no-pdf-header-footer", "--run-all-compositor-stages-before-draw", "--virtual-time-budget=5000",
                 $"--print-to-pdf={pdfPath}", new Uri(htmlPath).AbsoluteUri,

@@ -15,6 +15,7 @@ public static class NavigationMenuDefaults
     public static string ModuleCrmId(string tenantId) => $"mod_{tenantId}_crm";
     public static string ModuleStockId(string tenantId) => $"mod_{tenantId}_stock";
     public static string ModuleItsmId(string tenantId) => $"mod_{tenantId}_itsm";
+    public static string ModuleCaseId(string tenantId) => $"mod_{tenantId}_case";
     public static string ModuleAnalyticsId(string tenantId) => $"mod_{tenantId}_analytics";
     public static string ModuleAdminId(string tenantId) => $"mod_{tenantId}_admin";
 
@@ -73,6 +74,10 @@ public static class NavigationMenuDefaults
     // Modern Group IDs — STOCK
     public static string GroupStockOpsId(string tenantId) => $"grp_{tenantId}_stock_ops";
     public static string GroupStockMasterId(string tenantId) => $"grp_{tenantId}_stock_master";
+
+    // Modern Group IDs — Case Management
+    public static string GroupCaseWorkId(string tenantId) => $"grp_{tenantId}_case_work";
+    public static string GroupCaseSetupId(string tenantId) => $"grp_{tenantId}_case_setup";
 
     // Modern Group IDs — ITSM
     public static string GroupItsmServiceDeskId(string tenantId) => $"grp_{tenantId}_itsm_service_desk";
@@ -222,6 +227,23 @@ public static class NavigationMenuDefaults
         },
         new()
         {
+            Id = ModuleCaseId(tenantId),
+            TenantId = tenantId,
+            ApplicationId = AppCrmId(tenantId),
+            Code = "CASE",
+            Name = "Case Management",
+            Description = "Customer and employee cases: complaints, inquiries and claims, with teams, SLAs, escalation and approvals",
+            Icon = "message-square",
+            SortOrder = 29,
+            // Open to everyone: employees raise their own cases; menus are filtered per role.
+            AllowedRoles = [],
+            IsSystem = true,
+            IsActive = true,
+            CreatedAt = now,
+            UpdatedAt = now
+        },
+        new()
+        {
             Id = ModuleItsmId(tenantId),
             TenantId = tenantId,
             ApplicationId = AppItId(tenantId),
@@ -304,6 +326,10 @@ public static class NavigationMenuDefaults
         new() { Id = GroupStockOpsId(tenantId), TenantId = tenantId, ModuleId = ModuleStockId(tenantId), Name = "Inventory Operations", Icon = "boxes", SortOrder = 10, IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
         new() { Id = GroupStockMasterId(tenantId), TenantId = tenantId, ModuleId = ModuleStockId(tenantId), Name = "Warehouses & Catalog", Icon = "warehouse", SortOrder = 20, IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
 
+        // Case Management
+        new() { Id = GroupCaseWorkId(tenantId), TenantId = tenantId, ModuleId = ModuleCaseId(tenantId), Name = "Cases", Icon = "message-square", SortOrder = 10, IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+        new() { Id = GroupCaseSetupId(tenantId), TenantId = tenantId, ModuleId = ModuleCaseId(tenantId), Name = "Case Setup", Icon = "settings-2", SortOrder = 20, IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+
         // ITSM
         new() { Id = GroupItsmServiceDeskId(tenantId), TenantId = tenantId, ModuleId = ModuleItsmId(tenantId), Name = "IT Service Desk", Icon = "life-buoy", SortOrder = 10, IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
         new() { Id = GroupItsmChangeId(tenantId), TenantId = tenantId, ModuleId = ModuleItsmId(tenantId), Name = "IT Change & Problem", Icon = "git-pull-request", SortOrder = 20, IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
@@ -377,7 +403,7 @@ public static class NavigationMenuDefaults
             new() { Id = $"menu_{tenantId}_job_requisition", TenantId = tenantId, Title = "Job Requisition", Href = "app/JobRequisition", Icon = "file-search", GroupId = GroupHrRecruitmentId(tenantId), GroupName = "Recruitment", SortOrder = 10, AllowedRoles = ["HR-Recruitment", "HR-Admin", "Manager", UserContext.SystemManager], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
             new() { Id = $"menu_{tenantId}_job_posting", TenantId = tenantId, Title = "Job Posting", Href = "app/JobPosting", Icon = "megaphone", GroupId = GroupHrRecruitmentId(tenantId), GroupName = "Recruitment", SortOrder = 20, AllowedRoles = ["HR-Recruitment", "HR-Admin", "Manager", UserContext.SystemManager], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
             new() { Id = $"menu_{tenantId}_job_applicant", TenantId = tenantId, Title = "Job Applicant", Href = "app/JobApplicant", Icon = "user-plus", GroupId = GroupHrRecruitmentId(tenantId), GroupName = "Recruitment", SortOrder = 30, AllowedRoles = ["HR-Recruitment", "HR-Admin", "Manager", UserContext.SystemManager], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
-            new() { Id = $"menu_{tenantId}_interview", TenantId = tenantId, Title = "Interview", Href = "app/Interview", Icon = "messages-square", GroupId = GroupHrRecruitmentId(tenantId), GroupName = "Recruitment", SortOrder = 40, AllowedRoles = ["HR-Recruitment", "HR-Admin", "Manager", UserContext.SystemManager], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_interview", TenantId = tenantId, Title = "Interview", Href = "app/Interview", Icon = "message-square", GroupId = GroupHrRecruitmentId(tenantId), GroupName = "Recruitment", SortOrder = 40, AllowedRoles = ["HR-Recruitment", "HR-Admin", "Manager", UserContext.SystemManager], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
             new() { Id = $"menu_{tenantId}_job_offer", TenantId = tenantId, Title = "Job Offer", Href = "app/JobOffer", Icon = "mail-check", GroupId = GroupHrRecruitmentId(tenantId), GroupName = "Recruitment", SortOrder = 50, AllowedRoles = ["HR-Recruitment", "HR-Admin", "HR-Employee-Management", UserContext.SystemManager], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
 
             // Personnel Management
@@ -594,6 +620,14 @@ public static class NavigationMenuDefaults
             new() { Id = $"menu_{tenantId}_it_assignment_rule", TenantId = tenantId, Title = "Assignment Rule", Href = "app/ITAssignmentRule", Icon = "route", GroupId = GroupItsmSetupId(tenantId), GroupName = "IT Service Levels & Setup", SortOrder = 70, AllowedRoles = ["IT-Admin", UserContext.SystemManager], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
             new() { Id = $"menu_{tenantId}_it_service_category", TenantId = tenantId, Title = "Service Category", Href = "app/ITServiceCategory", Icon = "folder-tree", GroupId = GroupItsmSetupId(tenantId), GroupName = "IT Service Levels & Setup", SortOrder = 80, AllowedRoles = ["IT-Admin", "IT-Knowledge-Manager", UserContext.SystemManager], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
             new() { Id = $"menu_{tenantId}_it_settings", TenantId = tenantId, Title = "IT Settings", Href = "app/ITSettings", Icon = "settings", GroupId = GroupItsmSetupId(tenantId), GroupName = "IT Service Levels & Setup", SortOrder = 90, AllowedRoles = ["IT-Admin", UserContext.SystemManager], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+
+            // Case Management
+            new() { Id = $"menu_{tenantId}_case", TenantId = tenantId, Title = "Case", Href = "app/Case", Icon = "message-square", GroupId = GroupCaseWorkId(tenantId), GroupName = "Cases", SortOrder = 10, AllowedRoles = ["Employee", "Case-Agent", "Case-Supervisor", "Case-Admin", "CRM-Sales", "Finance-Receivable", UserContext.SystemManager], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_case_type", TenantId = tenantId, Title = "Case Type", Href = "app/CaseType", Icon = "tags", GroupId = GroupCaseSetupId(tenantId), GroupName = "Case Setup", SortOrder = 10, AllowedRoles = ["Case-Admin", "Case-Supervisor", UserContext.SystemManager], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_case_category", TenantId = tenantId, Title = "Case Category", Href = "app/CaseCategory", Icon = "folder-tree", GroupId = GroupCaseSetupId(tenantId), GroupName = "Case Setup", SortOrder = 20, AllowedRoles = ["Case-Admin", "Case-Supervisor", UserContext.SystemManager], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_case_team", TenantId = tenantId, Title = "Case Team", Href = "app/CaseTeam", Icon = "users-round", GroupId = GroupCaseSetupId(tenantId), GroupName = "Case Setup", SortOrder = 30, AllowedRoles = ["Case-Admin", "Case-Supervisor", UserContext.SystemManager], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_case_sla_policy", TenantId = tenantId, Title = "Case SLA Policy", Href = "app/CaseSLAPolicy", Icon = "timer", GroupId = GroupCaseSetupId(tenantId), GroupName = "Case Setup", SortOrder = 40, AllowedRoles = ["Case-Admin", "Case-Supervisor", UserContext.SystemManager], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_case_settings", TenantId = tenantId, Title = "Case Settings", Href = "app/CaseSettings", Icon = "settings", GroupId = GroupCaseSetupId(tenantId), GroupName = "Case Setup", SortOrder = 50, AllowedRoles = ["Case-Admin", UserContext.SystemManager], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
 
             // ==================== ADMINISTRATION ====================
             // System & Users

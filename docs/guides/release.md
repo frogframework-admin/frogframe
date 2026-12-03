@@ -34,8 +34,10 @@ On the host, `deploy/scripts/deploy.sh deploy <image>`:
 The runner then checks the URL with the smoke test:
 
 1. `/health/live` and `/health/ready` answer 200 (waits up to 5 minutes);
-2. with `SMOKE_USER` / `SMOKE_PASSWORD`: `/api/auth/login` returns a token and `/api/auth/me` works with it;
-3. `/login` answers 200.
+2. `/login` answers 200, and `/api/auth/me` without a token answers 401;
+3. with `SMOKE_USER` / `SMOKE_PASSWORD`: `/api/auth/login` returns a token and `/api/auth/me` works with it;
+4. when configured, the [business-flow checks](#business-flow-smoke-tests): DocType CRUD, a workflow transition and
+   tenant-boundary enforcement.
 
 **Automatic rollback**: if the smoke test fails, `deploy.sh rollback` switches the app back to the previous image, the smoke test runs again, and the workflow fails with a message. Database migrations are not reversed. They are written to work with the previous release (see [Database migrations](database-migrations.md)), and the `db-backup` snapshot taken just before is available if data must be restored.
 
@@ -70,7 +72,10 @@ Same names in both:
 | secret | `DEPLOY_SSH_KEY` | private key of a deploy key (ed25519) authorised for `DEPLOY_SSH_USER` |
 | secret | `DEPLOY_KNOWN_HOSTS` | the host's line(s) from `ssh-keyscan <host>`; host keys are checked |
 | secret | `GHCR_TOKEN` | only for private images: a token with `read:packages` |
-| secret | `SMOKE_USER`, `SMOKE_PASSWORD` | optional: an account the smoke test signs in with (a user with no roles is enough) |
+| secret | `SMOKE_USER`, `SMOKE_PASSWORD` | optional: an account the smoke test signs in with (a user with no roles is enough without the business-flow checks) |
+| secret | `SMOKE_OTHER_USER`, `SMOKE_OTHER_PASSWORD` | optional: an account in **another** tenant, for the tenant-boundary check |
+| variable | `SMOKE_DOCTYPE`, `SMOKE_CREATE_JSON`, `SMOKE_UPDATE_JSON`, `SMOKE_CRUD_DELETE` | optional: the CRUD check ([below](#business-flow-smoke-tests)) |
+| variable | `SMOKE_WORKFLOW_DOCTYPE`, `SMOKE_WORKFLOW_CREATE_JSON`, `SMOKE_WORKFLOW_ACTION`, `SMOKE_WORKFLOW_EXPECT_STATE`, `SMOKE_WORKFLOW_CLEANUP_ACTION` | optional: the workflow check |
 
 On **production**, add *Required reviewers*: they approve each production deployment.
 
@@ -88,6 +93,45 @@ The package `ghcr.io/<owner>/<repo>` is created by the first release. It is priv
 ## Smoke test by hand
 
 ```bash
-deploy/scripts/smoke-test.sh https://erp.example.com            # health and login page
+deploy/scripts/smoke-test.sh https://erp.example.com            # health, login page, anonymous API refused
 deploy/scripts/smoke-test.sh https://erp.example.com user secret # plus sign-in
 ```
+
+## Business-flow smoke tests
+
+Health checks prove the app started; these prove that its core flows work on the deployed instance, against the real
+database, permissions and migrations. Each check runs only when its variables are set, so they can be turned on one at
+a time. A failure triggers the automatic rollback like any other smoke-test failure.
+
+**Use a dedicated smoke-test tenant.** The checks create documents. Create a tenant such as `smoke` at
+`/platform/tenants` with one account that has the roles the checks need, and a second account in another tenant (for
+example `smoke-b`) for the boundary check. Nothing in your real tenants is touched, and leftovers are easy to find.
+
+| Check | Variables | What it verifies |
+|---|---|---|
+| DocType CRUD | `SMOKE_DOCTYPE`, `SMOKE_CREATE_JSON`, optional `SMOKE_UPDATE_JSON`, `SMOKE_CRUD_DELETE` (default `1`) | anonymous `GET /api/data/<DocType>` → 401; create → 201; read → 200; list with a `name` filter contains it; update with `If-Match` → 200, version raised, new values returned; the same update with the old version → 409; delete → 204, then read → 404 |
+| Workflow transition | `SMOKE_WORKFLOW_DOCTYPE`, `SMOKE_WORKFLOW_CREATE_JSON`, `SMOKE_WORKFLOW_ACTION`, optional `SMOKE_WORKFLOW_EXPECT_STATE`, `SMOKE_WORKFLOW_CLEANUP_ACTION` | create → document has a `workflow_state`; an unknown action → 4xx; the action → 200 and the state changes (to the expected one); the audit trail records the transition; optional cleanup action |
+| Tenant boundary | `SMOKE_OTHER_USER`, `SMOKE_OTHER_PASSWORD` (needs the CRUD check) | the second account is in another tenant; it cannot read, list, update or delete the CRUD document (403/404), also not with `X-Tenant-ID` set to the first tenant; the document is unchanged afterwards |
+
+`{run}` in a JSON payload is replaced by a unique id per run (UTC time and process id), for name fields that must be
+unique. Example for the ERP, with **Territory** (named by `territory_name`, no API delete) and **ITIncident** (workflow
+`ITIncidentLifecycle`; the smoke account needs the `IT-Service-Desk` role and an employee record):
+
+```bash
+export SMOKE_DOCTYPE=Territory
+export SMOKE_CREATE_JSON='{"territory_name":"Smoke {run}","is_active":true}'
+export SMOKE_UPDATE_JSON='{"is_active":false}'
+export SMOKE_CRUD_DELETE=0                         # Territory does not expose "delete" through the API
+export SMOKE_WORKFLOW_DOCTYPE=ITIncident
+export SMOKE_WORKFLOW_CREATE_JSON='{"requested_by":"<employee of the smoke account>","short_description":"Smoke test {run}","description":"Post-deployment smoke test"}'
+export SMOKE_WORKFLOW_ACTION='Start work'
+export SMOKE_WORKFLOW_EXPECT_STATE='In Progress'
+export SMOKE_WORKFLOW_CLEANUP_ACTION=Cancel
+export SMOKE_OTHER_USER=smoke-b SMOKE_OTHER_PASSWORD='…'
+deploy/scripts/smoke-test.sh https://erp.example.com smoke "$SMOKE_PASSWORD"
+```
+
+Pick DocTypes whose metadata enables the needed API operations (`api.operations`: `create`, `read`, `list`,
+`update`, `delete`, `action`) and fill every required field in the payloads; [OpenAPI](openapi.md) shows both per
+DocType (`/api-docs`, DocType selector). Documents the API cannot delete stay in the smoke tenant: the script deletes
+what it can on exit, also after a failure, and logs what it left.

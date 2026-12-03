@@ -1,0 +1,219 @@
+# FrogFrame alert rules (docs/guides/observability-alerting.md).
+#
+# Thresholds from docs/production-readiness.md:
+#   - HTTP error rate > 1%            -> FrogFrameHighErrorRate (warning), > 5% FrogFrameHighErrorRateCritical
+#   - p95 latency > 500 ms            -> FrogFrameHighLatencyP95 (warning), > 1.5 s FrogFrameHighLatencyP95Critical
+#   - deadlocks                       -> FrogFrameDatabaseDeadlocks, FrogFramePostgresDeadlocks
+#   - connection pool exhaustion      -> FrogFrameDbPoolExhausted (critical), FrogFrameDbPoolSaturated, FrogFrameDbPoolWaiting
+#   - failing health probes           -> FrogFrameLivenessProbeFailing, FrogFrameReadinessProbeFailing, FrogFrameReadinessFailing
+#
+# Metric names are those of the OpenTelemetry Collector's Prometheus exporter with add_metric_suffixes: true
+# (deploy/observability/otel-collector/config.yaml). Unit tests: frogframe.rules.test.yml (promtool test rules).
+#
+# Long-lived connections are left out of the HTTP ratios: the Blazor circuit (/_blazor) and SignalR hubs (/hubs/...)
+# report one "request" per connection lasting minutes or hours. Health endpoints are left out of the error ratio
+# (their 503 during start-up is covered by the probe alerts).
+
+groups:
+  - name: frogframe.http.recording
+    interval: 30s
+    rules:
+      - record: job:frogframe_http_requests:rate5m
+        expr: |
+          sum by (job) (rate(http_server_request_duration_seconds_count{http_route!~"/_blazor.*|/hubs/.*|/health.*"}[5m]))
+      - record: job:frogframe_http_5xx:rate5m
+        expr: |
+          sum by (job) (rate(http_server_request_duration_seconds_count{http_route!~"/_blazor.*|/hubs/.*|/health.*", http_response_status_code=~"5.."}[5m]))
+      - record: job:frogframe_http_error_ratio:rate5m
+        expr: |
+          (job:frogframe_http_5xx:rate5m or job:frogframe_http_requests:rate5m * 0)
+            / job:frogframe_http_requests:rate5m
+      - record: job:frogframe_http_latency_p95:5m
+        expr: |
+          histogram_quantile(0.95,
+            sum by (job, le) (rate(http_server_request_duration_seconds_bucket{http_route!~"/_blazor.*|/hubs/.*"}[5m])))
+
+  - name: frogframe.http
+    rules:
+      - alert: FrogFrameHighErrorRate
+        # At least 0.05 requests/s (3 per minute), so one failed request on an idle night does not page anyone.
+        expr: |
+          job:frogframe_http_error_ratio:rate5m > 0.01
+            and job:frogframe_http_requests:rate5m > 0.05
+        for: 5m
+        labels:
+          severity: warning
+          team: ops
+        annotations:
+          summary: "HTTP 5xx error rate above 1% on {{ $labels.job }}"
+          description: "{{ $value | humanizePercentage }} of requests failed with 5xx over the last 5 minutes. Check /admin/error-logs (sys_error_logs) and the application logs."
+          runbook_url: "docs/guides/observability-alerting.md#high-error-rate"
+
+      - alert: FrogFrameHighErrorRateCritical
+        expr: |
+          job:frogframe_http_error_ratio:rate5m > 0.05
+            and job:frogframe_http_requests:rate5m > 0.05
+        for: 5m
+        labels:
+          severity: critical
+          team: ops
+        annotations:
+          summary: "HTTP 5xx error rate above 5% on {{ $labels.job }}"
+          description: "{{ $value | humanizePercentage }} of requests failed with 5xx over the last 5 minutes."
+          runbook_url: "docs/guides/observability-alerting.md#high-error-rate"
+
+      - alert: FrogFrameHighLatencyP95
+        expr: |
+          job:frogframe_http_latency_p95:5m > 0.5
+            and job:frogframe_http_requests:rate5m > 0.05
+        for: 10m
+        labels:
+          severity: warning
+          team: ops
+        annotations:
+          summary: "p95 latency above 500 ms on {{ $labels.job }}"
+          description: "95th percentile request duration is {{ $value | humanizeDuration }} (threshold 500 ms). See the 'Slowest routes' panel of the FrogFrame Overview dashboard."
+          runbook_url: "docs/guides/observability-alerting.md#high-latency"
+
+      - alert: FrogFrameHighLatencyP95Critical
+        expr: |
+          job:frogframe_http_latency_p95:5m > 1.5
+            and job:frogframe_http_requests:rate5m > 0.05
+        for: 10m
+        labels:
+          severity: critical
+          team: ops
+        annotations:
+          summary: "p95 latency above 1.5 s on {{ $labels.job }}"
+          description: "95th percentile request duration is {{ $value | humanizeDuration }}."
+          runbook_url: "docs/guides/observability-alerting.md#high-latency"
+
+  - name: frogframe.database
+    rules:
+      - alert: FrogFrameDatabaseDeadlocks
+        expr: sum by (job) (increase(frogframe_db_deadlocks_total[10m])) > 0
+        labels:
+          severity: warning
+          team: ops
+        annotations:
+          summary: "Requests failed on PostgreSQL deadlocks ({{ $labels.job }})"
+          description: "{{ $value | humanize }} request(s) failed with SQLSTATE 40P01 in the last 10 minutes. The PostgreSQL log names the statements involved."
+          runbook_url: "docs/guides/observability-alerting.md#deadlocks"
+
+      - alert: FrogFramePostgresDeadlocks
+        # Server side (postgres-exporter): also catches deadlocks in background jobs and other clients.
+        expr: sum by (datname) (increase(pg_stat_database_deadlocks{datname="frogframe"}[10m])) > 0
+        labels:
+          severity: warning
+          team: ops
+        annotations:
+          summary: "PostgreSQL detected deadlocks in database {{ $labels.datname }}"
+          description: "{{ $value | humanize }} deadlock(s) in the last 10 minutes."
+          runbook_url: "docs/guides/observability-alerting.md#deadlocks"
+
+      - alert: FrogFrameDbPoolExhausted
+        # Either the app saw "connection pool has been exhausted" or Npgsql counted a pool timeout.
+        expr: |
+          sum by (job) (increase(frogframe_db_pool_exhausted_total[5m])) > 0
+            or
+          sum by (job) (increase(db_client_connection_npgsql_timeouts_total[5m])) > 0
+        labels:
+          severity: critical
+          team: ops
+        annotations:
+          summary: "Database connection pool exhausted on {{ $labels.job }}"
+          description: "Requests waited longer than the connection timeout for a free connection. Raise Maximum Pool Size (and PostgreSQL max_connections), or find the slow queries holding connections."
+          runbook_url: "docs/guides/observability-alerting.md#connection-pool"
+
+      - alert: FrogFrameDbPoolSaturated
+        expr: |
+          sum by (job, db_client_connection_pool_name) (db_client_connection_count{db_client_connection_state="used"})
+            / sum by (job, db_client_connection_pool_name) (db_client_connection_max) > 0.9
+        for: 5m
+        labels:
+          severity: warning
+          team: ops
+        annotations:
+          summary: "Database connection pool above 90% on {{ $labels.job }}"
+          description: "{{ $value | humanizePercentage }} of the pool's connections are in use."
+          runbook_url: "docs/guides/observability-alerting.md#connection-pool"
+
+      - alert: FrogFrameDbPoolWaiting
+        expr: sum by (job) (db_client_connection_npgsql_pending_requests) > 0
+        for: 2m
+        labels:
+          severity: warning
+          team: ops
+        annotations:
+          summary: "Requests are queuing for a database connection on {{ $labels.job }}"
+          description: "{{ $value | humanize }} request(s) have been waiting for a free pooled connection for 2 minutes."
+          runbook_url: "docs/guides/observability-alerting.md#connection-pool"
+
+      - alert: FrogFramePostgresDown
+        expr: pg_up == 0
+        for: 1m
+        labels:
+          severity: critical
+          team: ops
+        annotations:
+          summary: "postgres-exporter cannot reach PostgreSQL"
+          description: "pg_up is 0 for 1 minute."
+          runbook_url: "docs/guides/observability-alerting.md#health-probes"
+
+  - name: frogframe.health
+    rules:
+      - alert: FrogFrameLivenessProbeFailing
+        expr: probe_success{job="frogframe-health", target=~".*/health/live"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          team: ops
+        annotations:
+          summary: "FrogFrame is not answering /health/live ({{ $labels.target }})"
+          description: "The application process is down, hung or unreachable for 2 minutes."
+          runbook_url: "docs/guides/observability-alerting.md#health-probes"
+
+      - alert: FrogFrameReadinessProbeFailing
+        expr: probe_success{job="frogframe-health", target=~".*/health/ready"} == 0
+        for: 3m
+        labels:
+          severity: critical
+          team: ops
+        annotations:
+          summary: "FrogFrame is not ready ({{ $labels.target }})"
+          description: "/health/ready has not answered 200 for 3 minutes: the database is unreachable or migrations are pending."
+          runbook_url: "docs/guides/observability-alerting.md#health-probes"
+
+      - alert: FrogFrameReadinessFailing
+        # Seen by the app itself: also covers an object store that is down while the database is fine (degraded).
+        expr: sum by (job, dependency) (increase(frogframe_health_failures_total[5m])) > 3
+        for: 5m
+        labels:
+          severity: warning
+          team: ops
+        annotations:
+          summary: "Readiness check reports {{ $labels.dependency }} as failing on {{ $labels.job }}"
+          description: "{{ $value | humanize }} failed readiness answers for {{ $labels.dependency }} in the last 5 minutes."
+          runbook_url: "docs/guides/observability-alerting.md#health-probes"
+
+      - alert: FrogFrameTelemetryMissing
+        # The blackbox probes alone produce requests every 15 s, so silence means the app or the collector stopped exporting.
+        expr: absent_over_time(http_server_request_duration_seconds_count[10m])
+        labels:
+          severity: warning
+          team: ops
+        annotations:
+          summary: "No FrogFrame HTTP metrics for 10 minutes"
+          description: "Check OpenTelemetry__OtlpEndpoint on the app and that the otel-collector container is running. Alerts above cannot fire without these metrics."
+          runbook_url: "docs/guides/observability-alerting.md#no-metrics"
+
+      - alert: FrogFrameCollectorDown
+        expr: up{job="otel-collector"} == 0
+        for: 2m
+        labels:
+          severity: warning
+          team: ops
+        annotations:
+          summary: "Prometheus cannot scrape the OpenTelemetry Collector"
+          description: "{{ $labels.instance }} has been down for 2 minutes."
+          runbook_url: "docs/guides/observability-alerting.md#no-metrics"

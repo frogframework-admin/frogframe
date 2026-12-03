@@ -8,6 +8,10 @@ name: Deploy
 #   variables: DEPLOY_HOST, DEPLOY_SSH_USER, DEPLOY_PATH, DEPLOY_URL, GHCR_USER (only for private images)
 #   secrets:   DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS, GHCR_TOKEN (read:packages, only for private images),
 #              SMOKE_USER, SMOKE_PASSWORD (optional: a login checked by the smoke test)
+#              SMOKE_OTHER_USER, SMOKE_OTHER_PASSWORD (optional: an account of another tenant, tenant-boundary check)
+#   optional variables for the business-flow smoke checks: SMOKE_DOCTYPE, SMOKE_CREATE_JSON, SMOKE_UPDATE_JSON,
+#              SMOKE_CRUD_DELETE, SMOKE_WORKFLOW_DOCTYPE, SMOKE_WORKFLOW_CREATE_JSON, SMOKE_WORKFLOW_ACTION,
+#              SMOKE_WORKFLOW_EXPECT_STATE, SMOKE_WORKFLOW_CLEANUP_ACTION (docs/guides/release.md)
 # Required reviewers on the "production" environment are the approval gate before production.
 on:
   workflow_call:
@@ -94,6 +98,18 @@ jobs:
           URL: ${{ vars.DEPLOY_URL }}
           SMOKE_USER: ${{ secrets.SMOKE_USER }}
           SMOKE_PASSWORD: ${{ secrets.SMOKE_PASSWORD }}
+          # Business-flow checks (optional, see docs/guides/release.md#business-flow-smoke-tests). Empty = skipped.
+          SMOKE_DOCTYPE: ${{ vars.SMOKE_DOCTYPE }}
+          SMOKE_CREATE_JSON: ${{ vars.SMOKE_CREATE_JSON }}
+          SMOKE_UPDATE_JSON: ${{ vars.SMOKE_UPDATE_JSON }}
+          SMOKE_CRUD_DELETE: ${{ vars.SMOKE_CRUD_DELETE || '1' }}
+          SMOKE_WORKFLOW_DOCTYPE: ${{ vars.SMOKE_WORKFLOW_DOCTYPE }}
+          SMOKE_WORKFLOW_CREATE_JSON: ${{ vars.SMOKE_WORKFLOW_CREATE_JSON }}
+          SMOKE_WORKFLOW_ACTION: ${{ vars.SMOKE_WORKFLOW_ACTION }}
+          SMOKE_WORKFLOW_EXPECT_STATE: ${{ vars.SMOKE_WORKFLOW_EXPECT_STATE }}
+          SMOKE_WORKFLOW_CLEANUP_ACTION: ${{ vars.SMOKE_WORKFLOW_CLEANUP_ACTION }}
+          SMOKE_OTHER_USER: ${{ secrets.SMOKE_OTHER_USER }}
+          SMOKE_OTHER_PASSWORD: ${{ secrets.SMOKE_OTHER_PASSWORD }}
         run: bash deploy/scripts/smoke-test.sh "${URL}" "${SMOKE_USER}" "${SMOKE_PASSWORD}"
 
       - name: Logs
@@ -106,6 +122,18 @@ jobs:
           URL: ${{ vars.DEPLOY_URL }}
           SMOKE_USER: ${{ secrets.SMOKE_USER }}
           SMOKE_PASSWORD: ${{ secrets.SMOKE_PASSWORD }}
+          # Business-flow checks (optional, see docs/guides/release.md#business-flow-smoke-tests). Empty = skipped.
+          SMOKE_DOCTYPE: ${{ vars.SMOKE_DOCTYPE }}
+          SMOKE_CREATE_JSON: ${{ vars.SMOKE_CREATE_JSON }}
+          SMOKE_UPDATE_JSON: ${{ vars.SMOKE_UPDATE_JSON }}
+          SMOKE_CRUD_DELETE: ${{ vars.SMOKE_CRUD_DELETE || '1' }}
+          SMOKE_WORKFLOW_DOCTYPE: ${{ vars.SMOKE_WORKFLOW_DOCTYPE }}
+          SMOKE_WORKFLOW_CREATE_JSON: ${{ vars.SMOKE_WORKFLOW_CREATE_JSON }}
+          SMOKE_WORKFLOW_ACTION: ${{ vars.SMOKE_WORKFLOW_ACTION }}
+          SMOKE_WORKFLOW_EXPECT_STATE: ${{ vars.SMOKE_WORKFLOW_EXPECT_STATE }}
+          SMOKE_WORKFLOW_CLEANUP_ACTION: ${{ vars.SMOKE_WORKFLOW_CLEANUP_ACTION }}
+          SMOKE_OTHER_USER: ${{ secrets.SMOKE_OTHER_USER }}
+          SMOKE_OTHER_PASSWORD: ${{ secrets.SMOKE_OTHER_PASSWORD }}
         run: |
           ssh -i ~/.ssh/deploy "${TARGET}" "cd '${DIR}' && bash deploy/scripts/deploy.sh rollback"
           bash deploy/scripts/smoke-test.sh "${URL}" "${SMOKE_USER}" "${SMOKE_PASSWORD}"

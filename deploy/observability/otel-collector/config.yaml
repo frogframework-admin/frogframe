@@ -1,0 +1,56 @@
+# OpenTelemetry Collector for FrogFrame (docs/guides/observability-alerting.md).
+# Receives OTLP from the app and exposes the metrics in Prometheus format on :8889 for Prometheus to scrape.
+# Traces go to the debug exporter by default; point the "otlp/traces" exporter at Jaeger or Grafana Tempo to keep them.
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 400
+    spike_limit_mib: 100
+  batch:
+    timeout: 5s
+
+exporters:
+  prometheus:
+    endpoint: 0.0.0.0:8889
+    # Unit and _total suffixes (http_server_request_duration_seconds_bucket, frogframe_http_errors_total).
+    # The alert rules and the dashboard rely on these names: keep it on.
+    add_metric_suffixes: true
+    # service.name / service.instance.id become the job / instance labels; other resource attributes become labels too.
+    resource_to_telemetry_conversion:
+      enabled: true
+    # A pod or container that is gone stops being reported after this long.
+    metric_expiration: 10m
+  debug:
+    verbosity: basic
+  # Uncomment and add to the traces pipeline to keep traces in Jaeger / Tempo:
+  # otlp/traces:
+  #   endpoint: jaeger:4317
+  #   tls:
+  #     insecure: true
+
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+
+service:
+  extensions: [health_check]
+  pipelines:
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [prometheus]
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [debug]
+  telemetry:
+    metrics:
+      address: 0.0.0.0:8888

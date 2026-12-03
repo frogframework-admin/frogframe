@@ -48,10 +48,13 @@ Two cross-module roles are unchanged:
 | `IT-Asset-Manager` | IT assets: hardware assets, product models, software licenses and installations, IT contracts. |
 | `IT-Configuration-Manager` | CMDB: configuration items, CI relationships and business services. |
 | `IT-Knowledge-Manager` | Knowledge: knowledge bases; reviews, publishes and retires knowledge articles. |
+| `Case-Admin` | Case management setup: case types, categories, teams, SLA policies and Case Settings; full access to cases. |
+| `Case-Agent` | Works customer and employee cases: accept, ask the requester, escalate, resolve or propose a resolution, close, reopen. |
+| `Case-Supervisor` | Supervises case teams: resolves escalated cases, approves or rejects proposed resolutions (refund, credit note, compensation; not on their own cases), cancels open cases. |
 
 Two of the roles proposed for CRM were not created:
 - **CRM-Opportunity** is part of **CRM-Sales**, because one sales rep owns the opportunity, the quotation and the order.
-- **CRM-Customer-Service** needs a case or ticket DocType first, which does not exist yet.
+- **CRM-Customer-Service** became the `Case-*` roles of [case management](case-management.md) (group *Customer Service*).
 
 ## Former broad roles are groups
 
@@ -66,6 +69,7 @@ Two of the roles proposed for CRM were not created:
 | `Purchasing` | all Procurement-* roles |
 | `Stock` | all Stock-* roles |
 | `IT` | all IT-* roles (new with the ITSM module, see [IT service management](it-service-management.md)) |
+| `Customer Service` | Case-Admin, Case-Supervisor, Case-Agent (see [case management](case-management.md)) |
 
 A group works in both directions when a user signs in:
 
@@ -324,6 +328,17 @@ Generated from the ERP metadata. *Own rows* means a row scope, for example a sal
 | `ITTask` | IT-Admin: create/write/delete<br>IT-Service-Desk: create/write<br>IT-Change-Manager: create/write<br>IT-Problem-Manager: create/write<br>IT-Configuration-Manager: create/write<br>IT-Asset-Manager: create/write<br>IT-Knowledge-Manager: create/write<br>Employee (own rows): write | - | - |
 | `ITTaskSLA` | IT-Admin: create/write/delete | IT-Service-Desk, IT-Problem-Manager, IT-Change-Manager, IT-Asset-Manager, IT-Configuration-Manager, IT-Knowledge-Manager | - |
 
+
+### Case management
+
+| DocType | Can change | Read only | Restricted fields (level 1 and 2) |
+|---|---|---|---|
+| `Case` | Case-Admin: create/write/delete/submit/cancel/amend<br>Case-Supervisor: create/write<br>Case-Agent: create/write<br>Employee (own rows): create/write | CRM-Sales, Finance-Receivable | Level 1 (priority, team, assignment, escalation): Case-Agent, Case-Supervisor, Case-Admin write; Employee, CRM-Sales, Finance-Receivable read<br>Level 2 (internal log `updates`): Case-Agent, Case-Supervisor, Case-Admin write; CRM-Sales, Finance-Receivable read; hidden from Employee |
+| `CaseCategory` | Case-Admin: create/write/delete | Case-Supervisor, Case-Agent, Employee | - |
+| `CaseSLAPolicy` | Case-Admin: create/write/delete | Case-Supervisor, Case-Agent | - |
+| `CaseSettings` | Case-Admin: write | Case-Supervisor, Case-Agent | - |
+| `CaseTeam` | Case-Admin: create/write/delete | Case-Supervisor, Case-Agent, Employee | - |
+| `CaseType` | Case-Admin: create/write/delete | Case-Supervisor, Case-Agent, Employee | - |
 
 ## For developers
 

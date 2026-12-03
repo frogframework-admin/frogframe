@@ -46,5 +46,16 @@ public static class FrogFrameTelemetry
 
     public static readonly Counter<long> ServerScriptRuns =
         Meter.CreateCounter<long>("frogframe.scripts.runs", "runs", "Count of dynamic C# server scripts executed");
+
+    // Database and health signals used by the alert rules in deploy/observability (docs/guides/observability-alerting.md).
+    // Units in braces are annotations: the Prometheus names are frogframe_db_deadlocks_total and so on.
+    public static readonly Counter<long> DbDeadlocks =
+        Meter.CreateCounter<long>("frogframe.db.deadlocks", "{deadlock}", "Requests that failed because PostgreSQL detected a deadlock (SQLSTATE 40P01)");
+
+    public static readonly Counter<long> DbPoolExhausted =
+        Meter.CreateCounter<long>("frogframe.db.pool_exhausted", "{event}", "Requests that failed because no database connection was free in the pool in time");
+
+    public static readonly Counter<long> HealthCheckFailures =
+        Meter.CreateCounter<long>("frogframe.health.failures", "{failure}", "Readiness probe answers that were not ready (tags: probe, dependency)");
 }
 

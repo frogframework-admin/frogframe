@@ -1,0 +1,10 @@
+# Blackbox exporter modules used by the "frogframe-health" scrape job.
+modules:
+  http_2xx:
+    prober: http
+    timeout: 5s
+    http:
+      method: GET
+      valid_status_codes: [200]
+      preferred_ip_protocol: ip4
+      no_follow_redirects: true

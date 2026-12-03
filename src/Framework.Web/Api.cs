@@ -9,6 +9,7 @@ using Framework.Security;
 using Framework.Web.Printing;
 using Framework.Web.Identity;
 using Framework.Web.Services;
+using Framework.Web.OpenApi;
 using Microsoft.AspNetCore.Identity;
 using Framework.Files;
 using Framework.Reports;
@@ -32,68 +33,11 @@ public static class DocApi
         // ---------- File (gambar) ----------
         // Cookie browser diterima (dipakai <img>). Tertaut ke dokumen → hanya yang boleh membaca dokumen itu dan
         // dokumen masih memakai file tersebut; belum tertaut → hanya pengunggah. Selain itu 404 (tidak membocorkan keberadaan).
-        app.MapGet("/files/{id}", async (HttpContext http, string id) =>
-        {
-            var user = ClaimsUserMapper.ToUserContext(http.User);
-            if (user is null) return Results.Unauthorized();
-            var sp = http.RequestServices;
-            (FileRecord Record, byte[] Content)? file;
-            try
-            {
-                file = await sp.GetRequiredService<IFileStore>().GetAsync(user.TenantId, id, http.RequestAborted);
-            }
-            catch (ObjectStorageUnavailableException ex)
-            {
-                sp.GetService<SystemConnectivityService>()?.ReportException(ex);
-                return Problem(503, "SeaweedFS unavailable", SystemConnectivityService.WaitingForSeaweedFsMessage);
-            }
-            if (file is not { } f) return Results.NotFound();
-            bool allowed;
-            if (f.Record.DocName is null || f.Record.DocType == "UserAccount")
-            {
-                allowed = f.Record.DocType == "UserAccount" || f.Record.UploadedBy == user.Id || user.IsAdmin;
-            }
-            else
-            {
-                try
-                {
-                    var doc = await Docs(sp).GetAsync(user, f.Record.DocType!, f.Record.DocName, http.RequestAborted);
-                    allowed = f.Record.Field is { } field && DocumentService.HasFieldFile(doc, field, id);
-                }
-                catch (Exception ex) when (ex is DocumentNotFoundException or PermissionDeniedException or KeyNotFoundException) { allowed = false; }
-            }
-            if (!allowed) return Results.NotFound();
-            http.Response.Headers["X-Content-Type-Options"] = "nosniff";
-            http.Response.Headers["Content-Security-Policy"] = "default-src 'none'; img-src 'self'; sandbox";
-            http.Response.Headers.CacheControl = "private, max-age=300";
-            // Images are shown inline (<img>); other Attach-field files are downloaded with their original name.
-            return f.Record.ContentType.StartsWith("image/", StringComparison.Ordinal)
-                ? Results.File(f.Content, f.Record.ContentType)
-                : Results.File(f.Content, f.Record.ContentType, fileDownloadName: f.Record.FileName ?? $"{id}");
-        });
+        // ?inline=true: gambar dan PDF ditampilkan di browser (dialog pratinjau); tipe lain tetap diunduh.
+        app.MapGet("/files/{id}", (HttpContext http, string id, bool? inline) => ServeFileAsync(http, FileSource.Field, id, inline == true));
 
         // ---------- File lampiran dokumen (PDF/Office/CSV/teks/gambar) ----------
-        app.MapGet("/files/attachment/{id}", async (HttpContext http, string id) =>
-        {
-            var user = ClaimsUserMapper.ToUserContext(http.User);
-            if (user is null) return Results.Unauthorized();
-            var attService = http.RequestServices.GetRequiredService<AttachmentService>();
-            try
-            {
-                var (record, content) = await attService.GetFileAsync(user, id, http.RequestAborted);
-                http.Response.Headers["X-Content-Type-Options"] = "nosniff";
-                http.Response.Headers.CacheControl = "private, max-age=300";
-                return Results.File(content, record.ContentType, record.FileName);
-            }
-            catch (KeyNotFoundException) { return Results.NotFound(); }
-            catch (PermissionDeniedException) { return Results.NotFound(); }
-            catch (DocumentNotFoundException) { return Results.NotFound(); }
-            catch (ObjectStorageUnavailableException ex)
-            {
-                http.RequestServices.GetService<SystemConnectivityService>()?.ReportException(ex);
-                return Problem(503, "SeaweedFS unavailable", SystemConnectivityService.WaitingForSeaweedFsMessage);
-            }
-        });
+        app.MapGet("/files/attachment/{id}", (HttpContext http, string id, bool? inline) => ServeFileAsync(http, FileSource.Attachment, id, inline == true));
 
         // ---------- Laporan file (Excel/Word) ----------
         // Unduhan dari halaman laporan: token sekali pakai yang terikat pengguna (cookie browser diterima, GET).
@@ -673,7 +617,7 @@ public static class DocApi
                 if (bool.TryParse(http.Request.Query["isPrivate"], out var p)) isPrivate = p;
 
                 var record = await attService.UploadAsync(user, doctype, name, fileName, stream, isPrivate, http.RequestAborted);
-                return Results.Created($"/api/files/attachment/{record.Id}", record);
+                return Results.Created($"/files/attachment/{record.Id}", record);
             }));
 
         api.MapDelete("/data/{doctype}/{name}/attachments/{id}", (HttpContext http, string doctype, string name, string id) =>
@@ -684,7 +628,49 @@ public static class DocApi
                 return Results.NoContent();
             }));
 
+        // ---------- OpenAPI document (/openapi/v1.json) and API explorer (/api-docs) ----------
+        app.MapFrogFrameOpenApi();
+
         return app;
+    }
+
+    /// <summary>
+    /// Sends a document file after the access checks of <see cref="FileAccessService"/>. Images are always shown
+    /// inline (they are used in &lt;img&gt;); PDF only with <paramref name="inline"/> (preview dialog); everything else is a
+    /// download with the original name. Files are sandboxed by CSP, except inline PDF: browsers refuse to run their
+    /// PDF viewer in a sandboxed document. The bytes were type-checked from their content when uploaded.
+    /// </summary>
+    private static async Task<IResult> ServeFileAsync(HttpContext http, FileSource source, string id, bool inline)
+    {
+        var user = ClaimsUserMapper.ToUserContext(http.User);
+        if (user is null) return Results.Unauthorized();
+        var sp = http.RequestServices;
+        FileAccessService.FileContent? file;
+        try
+        {
+            file = await sp.GetRequiredService<FileAccessService>().GetAsync(user, source, id, http.RequestAborted);
+        }
+        catch (ObjectStorageUnavailableException ex)
+        {
+            sp.GetService<SystemConnectivityService>()?.ReportException(ex);
+            return Problem(503, "SeaweedFS unavailable", SystemConnectivityService.WaitingForSeaweedFsMessage);
+        }
+        if (file is null) return Results.NotFound();
+
+        var kind = FilePreviewBuilder.KindOf(file.ContentType, file.FileName);
+        var showInline = kind == FilePreviewKind.Image || (inline && kind == FilePreviewKind.Pdf);
+        var headers = http.Response.Headers;
+        headers["X-Content-Type-Options"] = "nosniff";
+        headers["Content-Security-Policy"] = kind == FilePreviewKind.Pdf && showInline
+            ? "default-src 'none'; frame-ancestors 'self'"
+            : "default-src 'none'; img-src 'self'; sandbox";
+        headers.CacheControl = "private, max-age=300";
+        if (!showInline) return Results.File(file.Content, file.ContentType, fileDownloadName: file.FileName);
+        headers.ContentDisposition = new Microsoft.Net.Http.Headers.ContentDispositionHeaderValue("inline")
+        {
+            FileNameStar = file.FileName,
+        }.ToString();
+        return Results.File(file.Content, file.ContentType);
     }
 
     public sealed record ActionBody(string? Comment);
@@ -836,6 +822,7 @@ public static class DocApi
             // Jangan bocorkan detail internal (stack, SQL) ke klien API; detail ada di log server.
             http.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("Framework.Api").LogError(ex, "API {Method} {Path} failed", http.Request.Method, http.Request.Path);
             FrogFrameTelemetry.HttpErrors.Add(1);
+            DatabaseFaults.Record(ex); // deadlock / pool exhaustion counters for the alert rules
             try
             {
                 if (http.RequestServices.GetService<IErrorLogStore>() is { } errorStore)

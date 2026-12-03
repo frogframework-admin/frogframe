@@ -1,0 +1,93 @@
+{
+  "name": "CaseSettings",
+  "version": 1,
+  "title": "Case Settings",
+  "module": "CASE",
+  "description": "Case management defaults: routing, SLA policy and the approval threshold for compensation.",
+  "isSingle": true,
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": false,
+    "allowCancel": false,
+    "allowAmend": false,
+    "allowDelete": false
+  },
+  "fields": [
+    {
+      "name": "default_team",
+      "type": "Link",
+      "label": "Default team",
+      "linkTo": "CaseTeam",
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "description": "Used when neither the category nor the case type names a team."
+    },
+    {
+      "name": "default_sla_policy",
+      "type": "Link",
+      "label": "Default SLA policy",
+      "linkTo": "CaseSLAPolicy",
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ]
+    },
+    {
+      "name": "approval_threshold",
+      "type": "Currency",
+      "label": "Approval needed above",
+      "min": 0,
+      "column": 2,
+      "default": 0,
+      "description": "Compensation above this amount needs supervisor approval. 0 = any compensation needs approval."
+    },
+    {
+      "name": "notify_on_breach",
+      "type": "Check",
+      "label": "Notify on SLA breach",
+      "default": true,
+      "column": 2,
+      "description": "The hourly check tells the assignee and the team supervisor when a due date has passed."
+    }
+  ],
+  "permissions": [
+    {
+      "role": "Case-Admin",
+      "actions": [
+        "read",
+        "write"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Case-Supervisor",
+      "actions": [
+        "read"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Case-Agent",
+      "actions": [
+        "read"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "write"
+      ],
+      "scope": "all"
+    }
+  ]
+}

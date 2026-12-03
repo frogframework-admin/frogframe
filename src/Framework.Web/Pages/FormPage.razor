@@ -429,21 +429,30 @@ else if (meta is not null && doc is not null)
                                     {
                                         <tr style="border-bottom:1px solid var(--bb-border);">
                                             <td style="padding:0.5rem;font-weight:500;">
-                                                <a href="/api/files/attachment/@att.Id" target="_blank" rel="noopener noreferrer">@att.FileName</a>
+                                                <button type="button" class="attachment-name-button" title="@T["Preview"]" @onclick="() => PreviewAttachment(att)">@att.FileName</button>
                                             </td>
                                             <td style="padding:0.5rem;font-size:0.875rem;color:var(--bb-muted-foreground);">@att.ContentType</td>
                                             <td style="padding:0.5rem;font-size:0.875rem;">@FormatBytes(att.Size)</td>
                                             <td style="padding:0.5rem;font-size:0.875rem;">@att.UploadedBy</td>
                                             <td style="padding:0.5rem;font-size:0.875rem;">@att.CreatedAt.ToLocalTime().ToString("g")</td>
                                             <td style="padding:0.5rem;text-align:right;">
-                                                <a href="/api/files/attachment/@att.Id" target="_blank" class="btn btn-sm btn-outline-secondary" download="@att.FileName">@T["Download"]</a>
-                                                <button type="button" class="btn btn-sm btn-outline-danger" style="margin-left:0.5rem;" @onclick="() => DeleteAttachment(att.Id)">@T["Delete"]</button>
+                                                <span class="attachment-actions">
+                                                    <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="() => PreviewAttachment(att)">
+                                                        <LucideIcon Name="eye" Size="14" /> @T["Preview"]
+                                                    </BbButton>
+                                                    <a class="file-preview-btn" href="@FileAccessService.Url(FileSource.Attachment, att.Id)" download="@att.FileName">
+                                                        <LucideIcon Name="download" Size="14" /> @T["Download"]
+                                                    </a>
+                                                    <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="() => DeleteAttachment(att.Id)">@T["Delete"]</BbButton>
+                                                </span>
                                             </td>
                                         </tr>
                                     }
                                 </tbody>
                             </table>
                         }
+                        <FilePreviewDialog Open="previewOpen" OpenChanged="v => previewOpen = v" Source="FileSource.Attachment"
+                                           FileId="@previewFileId" FileName="@previewFileName" />
                     </BbCardContent>
                 </BbCard>
             </BbTabsContent>
@@ -1657,6 +1666,18 @@ else if (meta is not null && doc is not null)
         {
             uploadingAttachment = false;
         }
+    }
+
+    private bool previewOpen;
+    private string? previewFileId;
+    private string? previewFileName;
+
+    /// <summary>Opens the preview dialog for an attachment (download stays available from the dialog).</summary>
+    private void PreviewAttachment(AttachmentRecord att)
+    {
+        previewFileId = att.Id;
+        previewFileName = att.FileName;
+        previewOpen = true;
     }
 
     private async Task DeleteAttachment(string id)

@@ -176,6 +176,7 @@ public static class HttpHardeningExtensions
                 logger?.LogError(ex, "Unhandled exception on {Method} {Path}", context.Request.Method, context.Request.Path);
 
                 FrogFrameTelemetry.HttpErrors.Add(1);
+                DatabaseFaults.Record(ex); // deadlock / pool exhaustion counters for the alert rules
 
                 if (ex is not null)
                 {
@@ -260,7 +261,13 @@ public static class HttpHardeningExtensions
         // Liveness probe: process is running
         app.MapGet("/health/live", () => Results.Ok(new { status = "live" }));
 
-        // Readiness probe: checks dependencies without leaking internal connection details
+        // Readiness probe: checks dependencies without leaking internal connection details.
+        // Every answer that is not ready (and an unreachable object store) adds to frogframe.health.failures,
+        // which the "FrogFrameReadinessFailing" alert watches (deploy/observability/prometheus/alerts).
+        static void Failed(string dependency) => FrogFrameTelemetry.HealthCheckFailures.Add(1,
+            new KeyValuePair<string, object?>("probe", "ready"),
+            new KeyValuePair<string, object?>("dependency", dependency));
+
         async Task<IResult> CheckReadinessAsync(IServiceProvider sp, CancellationToken ct)
         {
             var connectivity = sp.GetService<SystemConnectivityService>();
@@ -304,9 +311,11 @@ public static class HttpHardeningExtensions
                     }
                 };
 
+                if (objStatus == "unreachable") Failed("object_storage");
                 if (snap.IsDatabaseHealthy)
                     return Results.Ok(payload);
 
+                Failed("database");
                 return Results.Json(payload, statusCode: StatusCodes.Status503ServiceUnavailable);
             }
 
@@ -319,12 +328,14 @@ public static class HttpHardeningExtensions
                 if (ok)
                     return Results.Ok(new { status = "ready", storage = checker.ProviderName });
 
+                Failed("database");
                 return Results.Json(new { status = "unready", storage = checker.ProviderName }, statusCode: StatusCodes.Status503ServiceUnavailable);
             }
             catch (Exception ex)
             {
                 var logger = sp.GetService<ILoggerFactory>()?.CreateLogger("FrogFrame.Health");
                 logger?.LogWarning(ex, "Readiness check failed for provider {Provider}", checker.ProviderName);
+                Failed("database");
                 return Results.Json(new { status = "unready", storage = checker.ProviderName }, statusCode: StatusCodes.Status503ServiceUnavailable);
             }
         }

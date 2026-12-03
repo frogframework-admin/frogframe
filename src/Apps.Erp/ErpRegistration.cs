@@ -248,6 +248,11 @@ public static class ErpRegistration
         services.AddFormAction<AppraisalCycle, AppraisalCycleLaunch360Action>();
         services.AddScheduledJob<FeedbackReminderJob>();
         services.AddScheduledJob<OneOnOneReminderJob>();
+
+        // Case management: defaults, SLA due dates, approvals and timestamps; hourly SLA breach check.
+        services.AddDocHook<Case, CaseHook>();
+        services.AddDocHook<CaseTeam, CaseTeamHook>();
+        services.AddScheduledJob<CaseSlaJob>();
         services.AddDocHook<TalentReview, TalentReviewHook>();
         services.AddDocHook<Ess.HRSettings, HRSettingsTalentAccessHook>();
         services.AddDocHook<SuccessionPlan, SuccessionPlanHook>();

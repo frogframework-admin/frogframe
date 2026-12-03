@@ -1,0 +1,113 @@
+# Reference observability stack for FrogFrame: OpenTelemetry Collector -> Prometheus (+ alert rules) -> Alertmanager,
+# Grafana with the "FrogFrame Overview" dashboard, blackbox probes of the health endpoints and a PostgreSQL exporter.
+# See docs/guides/observability-alerting.md.
+#
+# Run it next to the application stack (from the repository root, so the relative paths below resolve):
+#
+#   docker compose -f docker-compose.yml -f deploy/observability/docker-compose.observability.yml up -d
+#
+# Grafana:      http://localhost:${FROGFRAME_GRAFANA_PORT:-3000}   (admin / FROGFRAME_GRAFANA_ADMIN_PASSWORD)
+# Prometheus:   http://localhost:${FROGFRAME_PROMETHEUS_PORT:-9090}  (Alerts tab shows the FrogFrame rules)
+# Alertmanager: http://localhost:${FROGFRAME_ALERTMANAGER_PORT:-9093}
+#
+# The ports are published on 127.0.0.1 only: put them behind your reverse proxy / VPN, never on the internet as they are.
+# Image versions are pinned: the alert rules depend on the metric names the collector produces (see the guide).
+
+services:
+  # The application sends traces and metrics to the collector over OTLP/gRPC.
+  app:
+    environment:
+      - OpenTelemetry__OtlpEndpoint=http://otel-collector:4317
+      - OpenTelemetry__ServiceName=${FROGFRAME_OTEL_SERVICE_NAME:-frogframe}
+      # Export metrics every 15 s (the SDK default is 60 s) so alerts react within a few minutes.
+      - OTEL_METRIC_EXPORT_INTERVAL=15000
+    depends_on:
+      otel-collector:
+        condition: service_started
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.115.1
+    container_name: frogframe-otel-collector
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./deploy/observability/otel-collector/config.yaml:/etc/otelcol/config.yaml:ro
+    # No published ports: the app reaches 4317 and Prometheus scrapes 8889 on the compose network.
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: frogframe-prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=${FROGFRAME_PROMETHEUS_RETENTION:-15d}
+      - --web.enable-lifecycle
+    volumes:
+      - ./deploy/observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./deploy/observability/prometheus/alerts:/etc/prometheus/alerts:ro
+      - frogframe-prometheus:/prometheus
+    ports:
+      - "127.0.0.1:${FROGFRAME_PROMETHEUS_PORT:-9090}:9090"
+    depends_on:
+      - otel-collector
+      - alertmanager
+      - blackbox
+    restart: unless-stopped
+
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    container_name: frogframe-alertmanager
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+    volumes:
+      - ./deploy/observability/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - frogframe-alertmanager:/alertmanager
+    ports:
+      - "127.0.0.1:${FROGFRAME_ALERTMANAGER_PORT:-9093}:9093"
+    restart: unless-stopped
+
+  # Probes /health/live and /health/ready from outside the app process (catches a hung or crashed app).
+  blackbox:
+    image: prom/blackbox-exporter:v0.25.0
+    container_name: frogframe-blackbox
+    command: ["--config.file=/etc/blackbox/blackbox.yml"]
+    volumes:
+      - ./deploy/observability/blackbox/blackbox.yml:/etc/blackbox/blackbox.yml:ro
+    restart: unless-stopped
+
+  # Server-side PostgreSQL statistics (pg_stat_database_deadlocks, connections). Uses the read-only reporting role.
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.16.0
+    container_name: frogframe-postgres-exporter
+    environment:
+      DATA_SOURCE_URI: postgres:5432/frogframe?sslmode=disable
+      DATA_SOURCE_USER: frogframe_ro
+      DATA_SOURCE_PASS: ${FROGFRAME_RO_PASSWORD:?Set FROGFRAME_RO_PASSWORD in .env}
+    depends_on:
+      - postgres
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.3.1
+    container_name: frogframe-grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${FROGFRAME_GRAFANA_ADMIN_PASSWORD:?Set FROGFRAME_GRAFANA_ADMIN_PASSWORD in .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/frogframe-overview.json
+    volumes:
+      - ./deploy/observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - frogframe-grafana:/var/lib/grafana
+    ports:
+      - "127.0.0.1:${FROGFRAME_GRAFANA_PORT:-3000}:3000"
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+volumes:
+  frogframe-prometheus:
+  frogframe-alertmanager:
+  frogframe-grafana:

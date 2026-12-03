@@ -1,6 +1,7 @@
 @* Attach field: upload one file (PDF, Office .docx/.xlsx, CSV, text, PNG/JPEG/WebP/GIF; max 10 MB; type checked from the
-   content), download, replace, remove. Stored via FileService; field value = file id. Download via /files/{id}
-   (tenant + document permission checks; non-images are sent as attachment with the original name). *@
+   content), preview, download, replace, remove. Stored via FileService; field value = file id. Download via /files/{id}
+   (tenant + document permission checks; non-images are sent as attachment with the original name); Preview opens
+   FilePreviewDialog with the same checks. *@
 @using Framework.Files
 @using Framework.Web.Services
 @using Microsoft.AspNetCore.Components.Forms
@@ -16,6 +17,12 @@
             <LucideIcon Name="paperclip" Size="15" /> @(info?.FileName ?? "Attached file")
         </a>
         @if (info is not null && !Compact) { <span class="muted small">@Size(info.Size)</span> }
+        <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="() => previewOpen = true"
+                  AriaLabel="@($"Preview {info?.FileName ?? "file"}")">
+            <LucideIcon Name="eye" Size="15" /> @(Compact ? "" : "Preview")
+        </BbButton>
+        <FilePreviewDialog Open="previewOpen" OpenChanged="v => previewOpen = v" Source="FileSource.Field" FileId="@Value"
+                           FileName="@info?.FileName" />
     }
     else if (ReadOnly)
     {
@@ -48,6 +55,7 @@
 
     private const string Accept = ".pdf,.docx,.xlsx,.csv,.txt,.log,image/png,image/jpeg,image/webp,image/gif";
     private bool busy;
+    private bool previewOpen;
     private string? error;
     private FileRecord? info;
     private string? infoFor;

@@ -33,6 +33,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using OpenTelemetry.Metrics;
+using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 using Microsoft.Extensions.Configuration;
 
@@ -144,6 +145,8 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<IFileStore, InMemoryFileStore>();
         services.TryAddSingleton<IAttachmentStore, InMemoryAttachmentStore>();
         services.AddSingleton<AttachmentService>();
+        // Access-checked reads of field files and attachments for downloads and the preview dialog.
+        services.TryAddSingleton<Framework.Web.Services.FileAccessService>();
         services.TryAddSingleton<IDocumentPresenceService, DocumentPresenceService>();
         services.TryAddSingleton<INotificationRuleStore, InMemoryNotificationRuleStore>();
         services.AddSingleton<NotificationRuleEngine>();
@@ -457,17 +460,30 @@ public static class ServiceCollectionExtensions
     /// <summary>
     /// Configures OpenTelemetry metrics and activity tracing for FrogFrame.
     /// If OpenTelemetry:OtlpEndpoint or OTEL_EXPORTER_OTLP_ENDPOINT is configured, exports to that collector.
+    /// Besides the FrogFrame meter it collects the meters the alert rules and the reference dashboard rely on
+    /// (deploy/observability, docs/guides/observability-alerting.md):
+    /// <list type="bullet">
+    /// <item><c>Microsoft.AspNetCore.Hosting</c>: <c>http.server.request.duration</c> (error rate, p95 latency).</item>
+    /// <item><c>Microsoft.AspNetCore.Server.Kestrel</c>: active and queued connections.</item>
+    /// <item><c>Npgsql</c>: connection pool usage, pending requests and pool timeouts.</item>
+    /// </list>
     /// </summary>
     public static IServiceCollection AddFrogFrameOpenTelemetry(this IServiceCollection services, IConfiguration? config = null)
     {
         var otlpEndpoint = config?["OpenTelemetry:OtlpEndpoint"] 
             ?? Environment.GetEnvironmentVariable("OTEL_EXPORTER_OTLP_ENDPOINT");
+        // service.name becomes the "job" label in Prometheus; the dashboard and alerts group by it.
+        var serviceName = config?["OpenTelemetry:ServiceName"] is { Length: > 0 } configured ? configured
+            : Environment.GetEnvironmentVariable("OTEL_SERVICE_NAME") is { Length: > 0 } fromEnv ? fromEnv
+            : TelemetryMeters.DefaultServiceName;
 
         var otel = services.AddOpenTelemetry();
+        otel.ConfigureResource(resource => resource.AddService(serviceName, serviceVersion: FrogFrameTelemetry.Version));
 
         otel.WithTracing(tracing =>
         {
             tracing.AddSource(FrogFrameTelemetry.SourceName);
+            tracing.AddSource(TelemetryMeters.Npgsql);
             if (!string.IsNullOrEmpty(otlpEndpoint))
             {
                 tracing.AddOtlpExporter(opt => opt.Endpoint = new Uri(otlpEndpoint));
@@ -476,7 +492,7 @@ public static class ServiceCollectionExtensions
 
         otel.WithMetrics(metrics =>
         {
-            metrics.AddMeter(FrogFrameTelemetry.SourceName);
+            metrics.AddMeter(TelemetryMeters.All);
             if (!string.IsNullOrEmpty(otlpEndpoint))
             {
                 metrics.AddOtlpExporter(opt => opt.Endpoint = new Uri(otlpEndpoint));

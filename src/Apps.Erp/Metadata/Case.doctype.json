@@ -1,0 +1,779 @@
+{
+  "name": "Case",
+  "version": 1,
+  "title": "Case",
+  "module": "CASE",
+  "description": "Customer or employee case (complaint, inquiry, claim): received, assigned to a team, worked within the SLA, escalated when needed, resolved (with supervisor approval for refunds and compensation) and closed.",
+  "naming": {
+    "pattern": "CASE-{YYYY}-{######}"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": true,
+    "allowCancel": true,
+    "allowAmend": true,
+    "allowDelete": true
+  },
+  "workflow": "CaseLifecycle",
+  "fields": [
+    {
+      "name": "requester_type",
+      "type": "Select",
+      "label": "Raised by",
+      "options": [
+        "Customer",
+        "Employee"
+      ],
+      "default": "Customer",
+      "requiredWhen": "true",
+      "section": "Requester",
+      "tab": "Case",
+      "readOnlyWhen": "workflow_state != 'New'"
+    },
+    {
+      "name": "customer",
+      "type": "Link",
+      "label": "Customer",
+      "linkTo": "Customer",
+      "lookupDialog": true,
+      "inListView": true,
+      "section": "Requester",
+      "tab": "Case",
+      "visibleWhen": "requester_type == 'Customer'",
+      "requiredWhen": "requester_type == 'Customer'",
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ]
+    },
+    {
+      "name": "customer_name",
+      "type": "Data",
+      "label": "Customer name",
+      "fetchFrom": "customer.customer_name",
+      "readOnlyWhen": "true",
+      "inListView": true,
+      "section": "Requester",
+      "tab": "Case",
+      "visibleWhen": "requester_type == 'Customer'"
+    },
+    {
+      "name": "contact",
+      "type": "Link",
+      "label": "Contact person",
+      "linkTo": "Contact",
+      "section": "Requester",
+      "tab": "Case",
+      "visibleWhen": "requester_type == 'Customer'"
+    },
+    {
+      "name": "employee",
+      "type": "Link",
+      "label": "Employee",
+      "linkTo": "Employee",
+      "default": "$employee",
+      "lookupDialog": true,
+      "section": "Requester",
+      "tab": "Case",
+      "visibleWhen": "requester_type == 'Employee'",
+      "requiredWhen": "requester_type == 'Employee'"
+    },
+    {
+      "name": "employee_name",
+      "type": "Data",
+      "label": "Employee name",
+      "fetchFrom": "employee.full_name",
+      "readOnlyWhen": "true",
+      "section": "Requester",
+      "tab": "Case",
+      "visibleWhen": "requester_type == 'Employee'"
+    },
+    {
+      "name": "contact_name",
+      "type": "Data",
+      "label": "Name to contact",
+      "column": 2,
+      "section": "Requester",
+      "tab": "Case",
+      "maxLength": 140
+    },
+    {
+      "name": "contact_email",
+      "type": "Email",
+      "label": "Email",
+      "column": 2,
+      "section": "Requester",
+      "tab": "Case"
+    },
+    {
+      "name": "contact_phone",
+      "type": "Phone",
+      "label": "Phone",
+      "column": 2,
+      "section": "Requester",
+      "tab": "Case"
+    },
+    {
+      "name": "channel",
+      "type": "Select",
+      "label": "Received via",
+      "options": [
+        "Phone",
+        "Email",
+        "Web form",
+        "Chat",
+        "WhatsApp",
+        "Walk-in",
+        "Social media",
+        "Letter",
+        "Internal"
+      ],
+      "default": "Phone",
+      "column": 2,
+      "section": "Requester",
+      "tab": "Case"
+    },
+    {
+      "name": "subject",
+      "type": "Data",
+      "label": "Subject",
+      "requiredWhen": "true",
+      "inListView": true,
+      "maxLength": 160,
+      "section": "Case",
+      "tab": "Case",
+      "readOnlyWhen": "!has_role('Case-Agent') && !has_role('Case-Supervisor') && workflow_state != 'New'"
+    },
+    {
+      "name": "description",
+      "type": "Text",
+      "label": "Description",
+      "requiredWhen": "true",
+      "section": "Case",
+      "tab": "Case",
+      "readOnlyWhen": "!has_role('Case-Agent') && !has_role('Case-Supervisor') && workflow_state != 'New'"
+    },
+    {
+      "name": "case_type",
+      "type": "Link",
+      "label": "Case type",
+      "linkTo": "CaseType",
+      "requiredWhen": "true",
+      "inListView": true,
+      "section": "Case",
+      "tab": "Case",
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "readOnlyWhen": "!has_role('Case-Agent') && !has_role('Case-Supervisor') && workflow_state != 'New'"
+    },
+    {
+      "name": "category",
+      "type": "Link",
+      "label": "Category",
+      "linkTo": "CaseCategory",
+      "section": "Case",
+      "tab": "Case",
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "readOnlyWhen": "!has_role('Case-Agent') && !has_role('Case-Supervisor') && workflow_state != 'New'"
+    },
+    {
+      "name": "priority",
+      "type": "Select",
+      "label": "Priority",
+      "options": [
+        "1 - Critical",
+        "2 - High",
+        "3 - Medium",
+        "4 - Low"
+      ],
+      "inListView": true,
+      "column": 2,
+      "section": "Case",
+      "tab": "Case",
+      "permLevel": 1,
+      "description": "Sets the SLA due dates. Defaults from the case type."
+    },
+    {
+      "name": "sales_order",
+      "type": "Link",
+      "label": "Sales order",
+      "linkTo": "SalesOrder",
+      "column": 2,
+      "section": "Case",
+      "tab": "Case"
+    },
+    {
+      "name": "sales_invoice",
+      "type": "Link",
+      "label": "Sales invoice",
+      "linkTo": "SalesInvoice",
+      "column": 2,
+      "section": "Case",
+      "tab": "Case"
+    },
+    {
+      "name": "item",
+      "type": "Link",
+      "label": "Item",
+      "linkTo": "Item",
+      "column": 2,
+      "section": "Case",
+      "tab": "Case"
+    },
+    {
+      "name": "attachment",
+      "type": "Attach",
+      "label": "Evidence / file",
+      "column": 2,
+      "section": "Case",
+      "tab": "Case"
+    },
+    {
+      "name": "team",
+      "type": "Link",
+      "label": "Team",
+      "linkTo": "CaseTeam",
+      "inListView": true,
+      "permLevel": 1,
+      "section": "Assignment",
+      "tab": "Case",
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ]
+    },
+    {
+      "name": "assigned_to",
+      "type": "Link",
+      "label": "Assigned to",
+      "linkTo": "Employee",
+      "inListView": true,
+      "permLevel": 1,
+      "section": "Assignment",
+      "tab": "Case",
+      "lookupDialog": true,
+      "description": "Must be an active member of the team."
+    },
+    {
+      "name": "assigned_to_name",
+      "type": "Data",
+      "label": "Assignee name",
+      "fetchFrom": "assigned_to.full_name",
+      "readOnlyWhen": "true",
+      "permLevel": 1,
+      "section": "Assignment",
+      "tab": "Case"
+    },
+    {
+      "name": "is_escalated",
+      "type": "Check",
+      "label": "Escalated",
+      "readOnlyWhen": "true",
+      "permLevel": 1,
+      "column": 2,
+      "section": "Assignment",
+      "tab": "Case"
+    },
+    {
+      "name": "escalation_level",
+      "type": "Int",
+      "label": "Escalation level",
+      "readOnlyWhen": "true",
+      "default": 0,
+      "permLevel": 1,
+      "column": 2,
+      "section": "Assignment",
+      "tab": "Case"
+    },
+    {
+      "name": "escalated_to",
+      "type": "Link",
+      "label": "Escalated to",
+      "linkTo": "Employee",
+      "permLevel": 1,
+      "column": 2,
+      "section": "Assignment",
+      "tab": "Case",
+      "description": "Defaults to the team supervisor when the case is escalated."
+    },
+    {
+      "name": "sla_policy",
+      "type": "Link",
+      "label": "SLA policy",
+      "linkTo": "CaseSLAPolicy",
+      "readOnlyWhen": "true",
+      "permLevel": 1,
+      "section": "Service level",
+      "tab": "Case"
+    },
+    {
+      "name": "opened_at",
+      "type": "Datetime",
+      "label": "Opened",
+      "readOnlyWhen": "true",
+      "section": "Service level",
+      "tab": "Case"
+    },
+    {
+      "name": "first_response_due",
+      "type": "Datetime",
+      "label": "First response due",
+      "readOnlyWhen": "true",
+      "inListView": false,
+      "section": "Service level",
+      "tab": "Case"
+    },
+    {
+      "name": "resolution_due",
+      "type": "Datetime",
+      "label": "Resolution due",
+      "readOnlyWhen": "true",
+      "section": "Service level",
+      "tab": "Case"
+    },
+    {
+      "name": "first_responded_at",
+      "type": "Datetime",
+      "label": "First responded",
+      "readOnlyWhen": "true",
+      "column": 2,
+      "section": "Service level",
+      "tab": "Case"
+    },
+    {
+      "name": "response_breached",
+      "type": "Check",
+      "label": "Response target missed",
+      "readOnlyWhen": "true",
+      "column": 2,
+      "section": "Service level",
+      "tab": "Case"
+    },
+    {
+      "name": "resolution_breached",
+      "type": "Check",
+      "label": "Resolution target missed",
+      "readOnlyWhen": "true",
+      "column": 2,
+      "section": "Service level",
+      "tab": "Case"
+    },
+    {
+      "name": "root_cause",
+      "type": "Select",
+      "label": "Root cause",
+      "options": [
+        "Product defect",
+        "Service failure",
+        "Delivery / logistics",
+        "Billing error",
+        "Process / policy",
+        "Staff conduct",
+        "Customer misunderstanding",
+        "Third party",
+        "Not a fault",
+        "Other"
+      ],
+      "permLevel": 1,
+      "section": "Resolution",
+      "tab": "Resolution"
+    },
+    {
+      "name": "resolution_type",
+      "type": "Select",
+      "label": "Resolution",
+      "options": [
+        "Explanation / information",
+        "Repair",
+        "Replacement",
+        "Refund",
+        "Credit note",
+        "Compensation",
+        "Process change",
+        "No action required"
+      ],
+      "permLevel": 1,
+      "section": "Resolution",
+      "tab": "Resolution",
+      "requiredWhen": "workflow_state in ['Pending Approval', 'Resolved']"
+    },
+    {
+      "name": "resolution_summary",
+      "type": "Text",
+      "label": "Resolution summary",
+      "permLevel": 1,
+      "section": "Resolution",
+      "tab": "Resolution",
+      "requiredWhen": "workflow_state in ['Pending Approval', 'Resolved']",
+      "description": "What was done for the requester. Shown to the requester."
+    },
+    {
+      "name": "compensation_amount",
+      "type": "Currency",
+      "label": "Compensation amount",
+      "permLevel": 1,
+      "min": 0,
+      "default": 0,
+      "column": 2,
+      "section": "Resolution",
+      "tab": "Resolution",
+      "description": "Refund, credit or goodwill amount given to the customer."
+    },
+    {
+      "name": "requires_approval",
+      "type": "Check",
+      "label": "Needs supervisor approval",
+      "readOnlyWhen": "true",
+      "column": 2,
+      "section": "Resolution",
+      "tab": "Resolution",
+      "description": "Set from the case type, the resolution (refund, credit note, compensation) and the approval threshold."
+    },
+    {
+      "name": "approved_by",
+      "type": "Link",
+      "label": "Approved by",
+      "linkTo": "Employee",
+      "readOnlyWhen": "true",
+      "column": 2,
+      "section": "Resolution",
+      "tab": "Resolution"
+    },
+    {
+      "name": "resolved_at",
+      "type": "Datetime",
+      "label": "Resolved",
+      "readOnlyWhen": "true",
+      "section": "Closure",
+      "tab": "Resolution"
+    },
+    {
+      "name": "closed_at",
+      "type": "Datetime",
+      "label": "Closed",
+      "readOnlyWhen": "true",
+      "section": "Closure",
+      "tab": "Resolution"
+    },
+    {
+      "name": "reopen_count",
+      "type": "Int",
+      "label": "Reopened",
+      "readOnlyWhen": "true",
+      "default": 0,
+      "column": 2,
+      "section": "Closure",
+      "tab": "Resolution"
+    },
+    {
+      "name": "satisfaction",
+      "type": "Rating",
+      "label": "Requester satisfaction",
+      "column": 2,
+      "section": "Closure",
+      "tab": "Resolution",
+      "description": "1 to 5, filled when the requester confirms the resolution."
+    },
+    {
+      "name": "satisfaction_comment",
+      "type": "Text",
+      "label": "Requester comment",
+      "column": 2,
+      "section": "Closure",
+      "tab": "Resolution"
+    },
+    {
+      "name": "additional_information",
+      "type": "Text",
+      "label": "Additional information from requester",
+      "description": "The requester adds details or answers questions here (Awaiting Requester).",
+      "section": "Activity",
+      "tab": "Activity"
+    },
+    {
+      "name": "updates",
+      "type": "Table",
+      "label": "Updates",
+      "childDocType": "CaseUpdate",
+      "section": "Activity",
+      "tab": "Activity",
+      "permLevel": 2,
+      "description": "Internal case log: notes, customer contacts, escalations. Not visible to the requester."
+    }
+  ],
+  "rules": [
+    {
+      "name": "compensation_needs_resolution",
+      "expr": "coalesce(compensation_amount, 0) == 0 || resolution_type in ['Refund', 'Credit note', 'Compensation', 'Replacement']",
+      "message": "A compensation amount needs a resolution of Refund, Credit note, Compensation or Replacement",
+      "field": "compensation_amount"
+    },
+    {
+      "name": "contact_reachable",
+      "expr": "requester_type != 'Customer' || !empty(contact) || !empty(contact_email) || !empty(contact_phone) || !empty(customer)",
+      "message": "Give a contact person, email or phone so the customer can be reached",
+      "field": "contact_email"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "Case-Admin",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Case-Supervisor",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Case-Agent",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Employee",
+      "actions": [
+        "read",
+        "create",
+        "write"
+      ],
+      "scope": "match:employee=employee"
+    },
+    {
+      "role": "CRM-Sales",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Receivable",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Employee",
+      "actions": [
+        "read"
+      ],
+      "scope": "all",
+      "permLevel": 1
+    },
+    {
+      "role": "Case-Agent",
+      "actions": [
+        "read",
+        "write"
+      ],
+      "scope": "all",
+      "permLevel": 1
+    },
+    {
+      "role": "Case-Supervisor",
+      "actions": [
+        "read",
+        "write"
+      ],
+      "scope": "all",
+      "permLevel": 1
+    },
+    {
+      "role": "Case-Admin",
+      "actions": [
+        "read",
+        "write"
+      ],
+      "scope": "all",
+      "permLevel": 1
+    },
+    {
+      "role": "CRM-Sales",
+      "actions": [
+        "read"
+      ],
+      "scope": "all",
+      "permLevel": 1
+    },
+    {
+      "role": "Finance-Receivable",
+      "actions": [
+        "read"
+      ],
+      "scope": "all",
+      "permLevel": 1
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "write"
+      ],
+      "scope": "all",
+      "permLevel": 1
+    },
+    {
+      "role": "Case-Agent",
+      "actions": [
+        "read",
+        "write"
+      ],
+      "scope": "all",
+      "permLevel": 2
+    },
+    {
+      "role": "Case-Supervisor",
+      "actions": [
+        "read",
+        "write"
+      ],
+      "scope": "all",
+      "permLevel": 2
+    },
+    {
+      "role": "Case-Admin",
+      "actions": [
+        "read",
+        "write"
+      ],
+      "scope": "all",
+      "permLevel": 2
+    },
+    {
+      "role": "CRM-Sales",
+      "actions": [
+        "read"
+      ],
+      "scope": "all",
+      "permLevel": 2
+    },
+    {
+      "role": "Finance-Receivable",
+      "actions": [
+        "read"
+      ],
+      "scope": "all",
+      "permLevel": 2
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "write"
+      ],
+      "scope": "all",
+      "permLevel": 2
+    }
+  ],
+  "listView": {
+    "titleField": "subject",
+    "searchFields": [
+      "name",
+      "subject",
+      "customer_name",
+      "employee_name",
+      "contact_name"
+    ],
+    "filters": [
+      "workflow_state",
+      "priority",
+      "case_type",
+      "team",
+      "assigned_to",
+      "response_breached",
+      "resolution_breached",
+      "customer"
+    ],
+    "defaultSort": [
+      {
+        "field": "created",
+        "direction": "desc"
+      }
+    ]
+  },
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update",
+      "action"
+    ]
+  },
+  "indexes": [
+    {
+      "fields": [
+        "team"
+      ]
+    },
+    {
+      "fields": [
+        "assigned_to"
+      ]
+    },
+    {
+      "fields": [
+        "customer"
+      ]
+    }
+  ]
+}

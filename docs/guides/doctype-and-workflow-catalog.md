@@ -8,9 +8,9 @@ DocTypes define schema structures, permissions, child tables, and behaviors. Wor
 
 | Metric | Count | Details |
 |---|---|---|
-| **Total Modules** | `8` | Core, HR, Procurement, Accounting, Finance, CRM, Stock, ITSM |
-| **Total DocTypes** | `182` | Document schemas and child tables |
-| **Active Workflows** | `14` | State machine lifecycles with role-based transitions |
+| **Total Modules** | `9` | Core, HR, Procurement, Accounting, Finance, CRM, Stock, ITSM, Case Management |
+| **Total DocTypes** | `264` | Document schemas and child tables |
+| **Active Workflows** | `24` | State machine lifecycles with role-based transitions |
 
 ---
 
@@ -294,6 +294,24 @@ Incidents, service requests, access requests, problems and changes with SLA trac
 | `ITTaskSLA` | IT Task SLA | Document | No | - | SLA clock attached to one ticket: start, pause, target and breach (ServiceNow task_sla). Created and updated by the SLA job. |
 | `ITWorkNote` | IT Work Note | Child Table | No | - | Work note or comment on an IT ticket (ServiceNow journal field). |
 
+
+---
+
+### Case Management (9 DocTypes)
+
+Customer and employee cases (complaints, questions, requests) with teams, SLA targets per priority, escalation and supervisor approval of refunds and compensation. See [case management](case-management.md).
+
+| DocType | Label / Title | Type | Submittable | Workflow | Description |
+|---|---|---|---|---|---|
+| `Case` | Case | Document | Yes | `CaseLifecycle` | Customer or employee case (complaint, inquiry, claim): received, assigned to a team, worked within the SLA, escalated when needed, resolved (with supervisor approval for refunds and compensation) and closed. |
+| `CaseCategory` | Case Category | Document | No | - | Finer classification of cases, optionally limited to one case type, with its own default team. |
+| `CaseSLAPolicy` | Case SLA Policy | Document | No | - | Response and resolution targets per priority, in calendar hours from the moment the case is opened. |
+| `CaseSLATarget` | Case SLA Target | Child Table | No | - | Response and resolution targets for one priority. |
+| `CaseSettings` | Case Settings | Single | No | - | Case management defaults: routing, SLA policy and the approval threshold for compensation. |
+| `CaseTeam` | Case Team | Document | No | - | Team that works cases (customer care, complaints, billing support). The supervisor receives escalations. |
+| `CaseTeamMember` | Case Team Member | Child Table | No | - | Member of a case team. |
+| `CaseType` | Case Type | Document | No | - | Kind of case (complaint, inquiry, warranty claim, refund request, ...) with its defaults. |
+| `CaseUpdate` | Case Update | Child Table | No | - | Activity on a case: internal notes, contacts with the requester, escalations and the resolution. |
 
 ---
 
@@ -731,3 +749,46 @@ Workflows model formal approval gates and document lifecycles. When a workflow i
 | `In Fulfillment` | **Mark fulfilled** | `Fulfilled` | IT-Service-Desk, IT-Asset-Manager | `!empty(fulfillment_notes)` |
 | `In Fulfillment` | **Cancel** | `Cancelled` | IT-Service-Desk | None |
 
+### Workflow: CaseLifecycle
+
+- **Target DocType**: `Case`
+- **Initial State**: `New`
+- **State Field**: `workflow_state` (tracked via `docStatus`)
+
+#### States
+
+| State Name | Document Status | Badge Tone | Description |
+|---|---|---|---|
+| `New` | Draft (0) | `neutral` | New state |
+| `In Progress` | Draft (0) | `pending` | In Progress state |
+| `Awaiting Requester` | Draft (0) | `pending` | Awaiting Requester state |
+| `Escalated` | Draft (0) | `negative` | Escalated state |
+| `Pending Approval` | Draft (0) | `pending` | Pending Approval state |
+| `Resolved` | Draft (0) | `positive` | Resolved state |
+| `Closed` | Submitted (1) | `positive` | Closed state |
+| `Cancelled` | Cancelled (2) | `negative` | Cancelled state |
+
+
+#### Transitions & Actions
+
+| Current State | Action Button | Target State | Allowed Roles | Guard Condition |
+|---|---|---|---|---|
+| `New` | **Accept** | `In Progress` | Case-Agent, Case-Supervisor | `!empty(team)` |
+| `New` | **Cancel** | `Cancelled` | Case-Agent, Case-Supervisor, Employee | `employee == user.employee || has_role('Case-Agent') || has_role('Case-Supervisor')` |
+| `In Progress` | **Wait for requester** | `Awaiting Requester` | Case-Agent, Case-Supervisor | None |
+| `Awaiting Requester` | **Requester replied** | `In Progress` | Case-Agent, Case-Supervisor, Employee | `employee == user.employee || has_role('Case-Agent') || has_role('Case-Supervisor')` |
+| `In Progress` | **Escalate** | `Escalated` | Case-Agent, Case-Supervisor | None |
+| `Awaiting Requester` | **Escalate** | `Escalated` | Case-Agent, Case-Supervisor | None |
+| `Escalated` | **Return to agent** | `In Progress` | Case-Supervisor | `!empty(assigned_to)` |
+| `In Progress` | **Resolve** | `Resolved` | Case-Agent, Case-Supervisor | `!requires_approval && !empty(resolution_type) && !empty(resolution_summary)` |
+| `Escalated` | **Resolve** | `Resolved` | Case-Supervisor | `!requires_approval && !empty(resolution_type) && !empty(resolution_summary)` |
+| `In Progress` | **Propose resolution** | `Pending Approval` | Case-Agent, Case-Supervisor | `requires_approval && !empty(resolution_type) && !empty(resolution_summary)` |
+| `Escalated` | **Propose resolution** | `Pending Approval` | Case-Supervisor | `requires_approval && !empty(resolution_type) && !empty(resolution_summary)` |
+| `Pending Approval` | **Approve resolution** | `Resolved` | Case-Supervisor | `assigned_to != user.employee` |
+| `Pending Approval` | **Reject resolution** | `In Progress` | Case-Supervisor | None |
+| `Resolved` | **Close** | `Closed` | Case-Agent, Case-Supervisor, Employee | `employee == user.employee || has_role('Case-Agent') || has_role('Case-Supervisor')` |
+| `Resolved` | **Reopen** | `In Progress` | Case-Agent, Case-Supervisor, Employee | `employee == user.employee || has_role('Case-Agent') || has_role('Case-Supervisor')` |
+| `In Progress` | **Cancel** | `Cancelled` | Case-Supervisor | None |
+| `Awaiting Requester` | **Cancel** | `Cancelled` | Case-Supervisor | None |
+| `Escalated` | **Cancel** | `Cancelled` | Case-Supervisor | None |
+| `Pending Approval` | **Cancel** | `Cancelled` | Case-Supervisor | None |

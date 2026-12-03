@@ -1,0 +1,224 @@
+@* Preview of a document file before downloading it: images and PDF are shown by the browser from the inline URL;
+   text, CSV, Excel (.xlsx) and Word (.docx) are read on the server (FilePreviewBuilder) and shown as encoded text,
+   so nothing from the file runs in the page. Access checks are those of the download (FileAccessService). *@
+@using Framework.Files
+@inject FileAccessService FileAccess
+@inject CurrentUser Current
+@inject SystemConnectivityService Connectivity
+@inject UiText T
+
+<BbDialog Open="Open" OpenChanged="OnOpenChanged">
+    <BbDialogContent Class="file-preview-dialog">
+        <BbDialogHeader>
+            <BbDialogTitle>
+                <span class="file-preview-title"><LucideIcon Name="@Icon" Size="18" /> @(preview?.FileName ?? FileName ?? T["File preview"])</span>
+            </BbDialogTitle>
+            <BbDialogDescription>
+                @if (preview is not null)
+                {
+                    <span>@KindLabel · @Size(preview.Size)</span>
+                    @if (preview.Truncated)
+                    {
+                        <span class="file-preview-note"> · @T["Only the beginning is shown. Download the file to see everything."]</span>
+                    }
+                }
+                else
+                {
+                    @T["Loading preview…"]
+                }
+            </BbDialogDescription>
+        </BbDialogHeader>
+
+        <div class="file-preview-body" aria-live="polite">
+            @if (error is not null)
+            {
+                <BbAlert Variant="AlertVariant.Danger"><BbAlertDescription>@T.Message(error)</BbAlertDescription></BbAlert>
+            }
+            else if (loading || preview is null)
+            {
+                <div class="stack"><BbSkeleton Height="1.5rem" /><BbSkeleton Height="12rem" /></div>
+            }
+            else
+            {
+                switch (preview.Kind)
+                {
+                    case FilePreviewKind.Image:
+                        <div class="file-preview-image"><img src="@InlineUrl" alt="@preview.FileName" /></div>
+                        break;
+                    case FilePreviewKind.Pdf:
+                        <iframe class="file-preview-pdf" src="@InlineUrl" title="@preview.FileName"></iframe>
+                        break;
+                    case FilePreviewKind.Text:
+                        <pre class="file-preview-text">@preview.Text</pre>
+                        break;
+                    case FilePreviewKind.Table:
+                        var sheets = preview.Sheets ?? [];
+                        if (sheets.Count > 1)
+                        {
+                            <div class="file-preview-sheets" role="tablist">
+                                @for (var i = 0; i < sheets.Count; i++)
+                                {
+                                    var index = i;
+                                    <button type="button" role="tab" aria-selected="@(index == sheet)" class="@(index == sheet ? "active" : "")"
+                                            @onclick="() => sheet = index">@sheets[index].Name</button>
+                                }
+                            </div>
+                        }
+                        if (sheets.Count == 0 || sheets[Math.Min(sheet, sheets.Count - 1)].Rows.Count == 0)
+                        {
+                            <BbEmpty Title="@T["Empty"]" Description="@T["There is nothing to show in this file."]" Size="EmptySize.Small" />
+                        }
+                        else
+                        {
+                            var current = sheets[Math.Min(sheet, sheets.Count - 1)];
+                            var width = current.Rows.Max(r => r.Count);
+                            <div class="table-wrap file-preview-table">
+                                <table class="data">
+                                    <thead><tr><th class="num">#</th>@for (var c = 0; c < width; c++) { <th>@ColumnName(c)</th> }</tr></thead>
+                                    <tbody>
+                                        @for (var r = 0; r < current.Rows.Count; r++)
+                                        {
+                                            var row = current.Rows[r];
+                                            <tr>
+                                                <td class="num muted">@(r + 1)</td>
+                                                @for (var c = 0; c < width; c++) { <td>@(c < row.Count ? row[c] : "")</td> }
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                        break;
+                    case FilePreviewKind.Document:
+                        <article class="file-preview-doc">
+                            @foreach (var block in preview.Blocks ?? [])
+                            {
+                                switch (block.Kind)
+                                {
+                                    case PreviewBlockKind.Heading:
+                                        <div class="file-preview-h file-preview-h@(block.Level)" role="heading" aria-level="@block.Level">@block.Text</div>
+                                        break;
+                                    case PreviewBlockKind.ListItem:
+                                        <div class="file-preview-li" style="margin-left:@(1 + block.Level)rem">• @block.Text</div>
+                                        break;
+                                    case PreviewBlockKind.Table:
+                                        <div class="table-wrap"><table class="data">
+                                            @foreach (var row in block.Rows ?? []) { <tr>@foreach (var cell in row) { <td>@cell</td> }</tr> }
+                                        </table></div>
+                                        break;
+                                    default:
+                                        <p>@block.Text</p>
+                                        break;
+                                }
+                            }
+                            @if ((preview.Blocks ?? []).Count == 0)
+                            {
+                                <BbEmpty Title="@T["Empty"]" Description="@T["There is nothing to show in this file."]" Size="EmptySize.Small" />
+                            }
+                        </article>
+                        break;
+                    default:
+                        <BbEmpty Title="@T["No preview available"]" Description="@T.Message(preview.Message ?? "No preview for this file type. Download it to open it.")" Size="EmptySize.Small" />
+                        break;
+                }
+            }
+        </div>
+
+        <BbDialogFooter>
+            @if (preview is not null && preview.Kind is FilePreviewKind.Image or FilePreviewKind.Pdf)
+            {
+                <a class="file-preview-btn" href="@InlineUrl" target="_blank" rel="noopener">
+                    <LucideIcon Name="external-link" Size="15" /> @T["Open in new tab"]
+                </a>
+            }
+            @if (FileId is not null && error is null)
+            {
+                <a class="file-preview-btn primary" href="@DownloadUrl" download="@(preview?.FileName ?? FileName)">
+                    <LucideIcon Name="download" Size="15" /> @T["Download"]
+                </a>
+            }
+            <BbButton Variant="ButtonVariant.Outline" OnClick="() => OnOpenChanged(false)">@T["Close"]</BbButton>
+        </BbDialogFooter>
+    </BbDialogContent>
+</BbDialog>
+
+@code {
+    [Parameter] public bool Open { get; set; }
+    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+    /// <summary>Field file (<c>/files/{id}</c>) or document attachment (<c>/files/attachment/{id}</c>).</summary>
+    [Parameter] public FileSource Source { get; set; } = FileSource.Attachment;
+    [Parameter] public string? FileId { get; set; }
+    /// <summary>Shown in the title while the preview loads.</summary>
+    [Parameter] public string? FileName { get; set; }
+
+    private FilePreview? preview;
+    private string? error;
+    private bool loading;
+    private int sheet;
+    private string? loadedKey;
+
+    private string InlineUrl => FileAccessService.Url(Source, FileId ?? "", inline: true);
+    private string DownloadUrl => FileAccessService.Url(Source, FileId ?? "");
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var key = Open && FileId is not null ? $"{Source}:{FileId}" : null;
+        if (key == loadedKey) return;
+        loadedKey = key;
+        preview = null; error = null; sheet = 0;
+        if (key is null) return;
+        if (Current.User is not { } user) { error = "You are not signed in."; return; }
+        loading = true;
+        try
+        {
+            preview = await FileAccess.PreviewAsync(user, Source, FileId!);
+            if (preview is null) error = "The file was not found, or you are not allowed to open it.";
+        }
+        catch (ObjectStorageUnavailableException ex)
+        {
+            Connectivity.ReportException(ex);
+            error = "Waiting for SeaweedFS to be ready. You can continue, but you cannot upload or download documents.";
+        }
+        finally { loading = false; }
+    }
+
+    private async Task OnOpenChanged(bool open)
+    {
+        Open = open;
+        if (!open) loadedKey = null;
+        await OpenChanged.InvokeAsync(open);
+    }
+
+    private string Icon => preview?.Kind switch
+    {
+        FilePreviewKind.Image => "image",
+        FilePreviewKind.Pdf => "file-text",
+        FilePreviewKind.Table => "sheet",
+        FilePreviewKind.Document => "file-text",
+        _ => "file",
+    };
+
+    private string KindLabel => preview?.Kind switch
+    {
+        FilePreviewKind.Image => T["Image"],
+        FilePreviewKind.Pdf => "PDF",
+        FilePreviewKind.Text => T["Text"],
+        FilePreviewKind.Table => preview.FileName.EndsWith(".csv", StringComparison.OrdinalIgnoreCase) ? "CSV" : "Excel",
+        FilePreviewKind.Document => "Word",
+        _ => preview?.ContentType ?? "",
+    };
+
+    /// <summary>0 → A, 25 → Z, 26 → AA (spreadsheet column letters).</summary>
+    public static string ColumnName(int index)
+    {
+        var name = "";
+        for (var i = index + 1; i > 0; i = (i - 1) / 26) name = (char)('A' + (i - 1) % 26) + name;
+        return name;
+    }
+
+    // No "< 1024 =>" switch arms here: a line starting with "<" is read as markup by some Razor parser versions.
+    private static string Size(long bytes) =>
+        bytes >= 1024 * 1024 ? $"{bytes / (1024.0 * 1024):0.#} MB"
+        : bytes >= 1024 ? $"{bytes / 1024.0:0.#} KB"
+        : $"{bytes} B";
+}

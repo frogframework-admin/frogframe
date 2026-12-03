@@ -1,0 +1,10 @@
+# Loads the dashboards in /var/lib/grafana/dashboards (deploy/observability/grafana/dashboards) into the "FrogFrame" folder.
+apiVersion: 1
+providers:
+  - name: frogframe
+    folder: FrogFrame
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/dashboards

@@ -1,0 +1,168 @@
+{
+  "name": "CaseType",
+  "version": 1,
+  "title": "Case Type",
+  "module": "CASE",
+  "description": "Kind of case (complaint, inquiry, warranty claim, refund request, ...) with its defaults.",
+  "naming": {
+    "pattern": "field:type_name"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": false,
+    "allowCancel": false,
+    "allowAmend": false,
+    "allowDelete": true
+  },
+  "fields": [
+    {
+      "name": "type_name",
+      "type": "Data",
+      "label": "Case type",
+      "requiredWhen": "true",
+      "inListView": true,
+      "maxLength": 100,
+      "section": "Case type"
+    },
+    {
+      "name": "requester_kind",
+      "type": "Select",
+      "label": "Raised by",
+      "options": [
+        "Customer",
+        "Employee",
+        "Customer or employee"
+      ],
+      "default": "Customer",
+      "inListView": true,
+      "section": "Case type"
+    },
+    {
+      "name": "is_active",
+      "type": "Check",
+      "label": "Active",
+      "default": true,
+      "inListView": true,
+      "column": 2,
+      "section": "Case type"
+    },
+    {
+      "name": "description",
+      "type": "Text",
+      "label": "Description",
+      "section": "Case type"
+    },
+    {
+      "name": "default_priority",
+      "type": "Select",
+      "label": "Default priority",
+      "options": [
+        "1 - Critical",
+        "2 - High",
+        "3 - Medium",
+        "4 - Low"
+      ],
+      "default": "3 - Medium",
+      "section": "Defaults"
+    },
+    {
+      "name": "default_team",
+      "type": "Link",
+      "label": "Default team",
+      "linkTo": "CaseTeam",
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "section": "Defaults"
+    },
+    {
+      "name": "sla_policy",
+      "type": "Link",
+      "label": "SLA policy",
+      "linkTo": "CaseSLAPolicy",
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "column": 2,
+      "section": "Defaults"
+    },
+    {
+      "name": "requires_approval",
+      "type": "Check",
+      "label": "Resolution needs supervisor approval",
+      "column": 2,
+      "section": "Defaults",
+      "description": "Always route the proposed resolution to the team supervisor (refunds, claims, legal matters)."
+    }
+  ],
+  "permissions": [
+    {
+      "role": "Case-Admin",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Case-Supervisor",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Case-Agent",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Employee",
+      "actions": [
+        "read"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "titleField": "type_name",
+    "searchFields": [
+      "name",
+      "type_name"
+    ],
+    "filters": [
+      "is_active",
+      "requester_kind"
+    ]
+  }
+}

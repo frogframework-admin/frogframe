@@ -64,6 +64,8 @@
       href: guides/roles.md
     - name: IT Service Management (ITSM)
       href: guides/it-service-management.md
+    - name: Case Management
+      href: guides/case-management.md
     - name: Two-Factor Authentication & SSO
       href: guides/two-factor-and-sso.md
     - name: Rate Limiting
@@ -84,6 +86,8 @@
       href: guides/ai-designer.md
     - name: API Keys & Custom Methods
       href: guides/api-integrations.md
+    - name: OpenAPI & API Explorer
+      href: guides/openapi.md
     - name: ESS Mobile API (v1)
       href: guides/ess-mobile-api.md
     - name: Careers Portal API (v1)
@@ -126,6 +130,8 @@
       href: security-baseline.md
     - name: Observability & Telemetry
       href: observability.md
+    - name: Alerting & Reference Dashboard
+      href: guides/observability-alerting.md
     - name: Backup & Disaster Recovery
       href: backup-disaster-recovery.md
     - name: Operational Troubleshooting Runbook

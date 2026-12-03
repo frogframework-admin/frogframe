@@ -49,6 +49,9 @@ public sealed class AzureOpenAiChatClientProvider(IConfiguration? configuration,
     private IChatClient Create(AiOptions o)
     {
         var clientOptions = new OpenAIClientOptions { Endpoint = new Uri(o.Endpoint!) };
+        // Gemini 3.x requires thought signatures to be echoed back on tool calls; the OpenAI SDK drops them.
+        if (GeminiThoughtSignaturePolicy.AppliesTo(o.Endpoint))
+            clientOptions.AddPolicy(new GeminiThoughtSignaturePolicy(), PipelinePosition.PerCall);
 
 #pragma warning disable OPENAI001
         OpenAIClient openAi = o.Auth.ToLowerInvariant() switch

@@ -1,0 +1,31 @@
+# Alertmanager example for FrogFrame (docs/guides/observability-alerting.md).
+# Replace the receiver with your channel (e-mail, Slack, Microsoft Teams via webhook, PagerDuty, Opsgenie).
+# Critical alerts are repeated every hour, warnings every 4 hours, until they resolve.
+route:
+  receiver: frogframe-ops
+  group_by: [alertname, job]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    - matchers: [severity="critical"]
+      receiver: frogframe-ops
+      repeat_interval: 1h
+
+inhibit_rules:
+  # When the app is down, do not also page for its symptoms (latency, error rate, readiness).
+  - source_matchers: [alertname="FrogFrameLivenessProbeFailing"]
+    target_matchers: [severity=~"warning|critical", alertname!="FrogFrameLivenessProbeFailing"]
+
+receivers:
+  - name: frogframe-ops
+    # Example: a webhook (Teams/Slack bridge, n8n, your incident tool). Remove or replace before going live.
+    webhook_configs:
+      - url: http://alert-webhook.invalid/frogframe
+        send_resolved: true
+    # email_configs:
+    #   - to: ops@example.com
+    #     from: alertmanager@example.com
+    #     smarthost: smtp.example.com:587
+    #     auth_username: alertmanager@example.com
+    #     auth_password_file: /etc/alertmanager/smtp_password

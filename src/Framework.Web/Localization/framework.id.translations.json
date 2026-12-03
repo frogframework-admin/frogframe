@@ -858,6 +858,19 @@
     "This document will be moved to Trash. You can restore it from Trash later.": "Dokumen ini akan dipindahkan ke tempat sampah. Anda dapat memulihkannya nanti.",
     "moved document to Trash": "memindahkan dokumen ke tempat sampah",
     "restored document from Trash": "memulihkan dokumen dari tempat sampah",
-    "permanently deleted document": "menghapus dokumen secara permanen"
+    "permanently deleted document": "menghapus dokumen secara permanen",
+    "Preview": "Pratinjau",
+    "File preview": "Pratinjau file",
+    "Loading preview…": "Memuat pratinjau…",
+    "Only the beginning is shown. Download the file to see everything.": "Hanya bagian awal yang ditampilkan. Unduh file untuk melihat seluruhnya.",
+    "Open in new tab": "Buka di tab baru",
+    "Empty": "Kosong",
+    "There is nothing to show in this file.": "Tidak ada yang bisa ditampilkan dari file ini.",
+    "No preview available": "Pratinjau tidak tersedia",
+    "Image": "Gambar",
+    "No preview for this file type. Download it to open it.": "Tipe file ini tidak bisa dipratinjau. Unduh untuk membukanya.",
+    "The file could not be read for a preview. Download it to open it.": "File tidak bisa dibaca untuk pratinjau. Unduh untuk membukanya.",
+    "The file was not found, or you are not allowed to open it.": "File tidak ditemukan, atau Anda tidak berhak membukanya.",
+    "You are not signed in.": "Anda belum masuk."
   }
 }

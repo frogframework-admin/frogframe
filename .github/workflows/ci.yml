@@ -65,3 +65,27 @@ jobs:
           FROGFRAME_TEST_PG_RO: "Host=127.0.0.1;Port=5432;Database=frogframe;Username=frogframe_ro;Password=ganti-password-ini"
         run: dotnet run --project tests/Framework.Tests/Framework.Tests.csproj --configuration Release --no-build
 
+
+  observability-rules:
+    name: Alert rules & dashboard
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check and unit-test the Prometheus alert rules
+        working-directory: deploy/observability/prometheus/alerts
+        run: |
+          docker run --rm -v "$PWD":/rules -w /rules --entrypoint promtool prom/prometheus:v2.55.1 check rules frogframe.rules.yml
+          docker run --rm -v "$PWD":/rules -w /rules --entrypoint promtool prom/prometheus:v2.55.1 test rules frogframe.rules.test.yml
+
+      - name: Check the Prometheus configuration
+        run: |
+          docker run --rm -v "$PWD/deploy/observability/prometheus":/etc/prometheus --entrypoint promtool prom/prometheus:v2.55.1 \
+            check config --syntax-only /etc/prometheus/prometheus.yml
+
+      - name: Check the Grafana dashboard is valid JSON
+        run: python3 -m json.tool deploy/observability/grafana/dashboards/frogframe-overview.json > /dev/null
+
+      - name: Check the smoke test script
+        run: bash -n deploy/scripts/smoke-test.sh

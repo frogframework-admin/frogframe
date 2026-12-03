@@ -266,6 +266,9 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H "If-Match: 1" \
 
 All errors conform to RFC 7807 `application/problem+json`.
 
+The OpenAPI 3.0.3 description is at `/openapi/v1.json` (add `?doctypes=PurchaseRequest` for typed paths and schemas),
+and `/api-docs` is an interactive explorer to try the endpoints (sign in first). See [docs/guides/openapi.md](docs/guides/openapi.md).
+
 ---
 
 ## Documentation & Website
@@ -282,6 +285,7 @@ The complete technical documentation, architecture specifications, and .NET API 
 - **Project Structure Blueprint**: [docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md)
 - **Security Baseline (OWASP Top 10)**: [docs/security-baseline.md](docs/security-baseline.md)
 - **Observability Guide**: [docs/observability.md](docs/observability.md)
+- **Alerting & Reference Dashboard**: [docs/guides/observability-alerting.md](docs/guides/observability-alerting.md)
 - **Backup & Disaster Recovery Runbook**: [docs/backup-disaster-recovery.md](docs/backup-disaster-recovery.md)
 
 ---

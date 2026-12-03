@@ -1,0 +1,188 @@
+# Unit tests for frogframe.rules.yml. Run from this folder:
+#
+#   docker run --rm -v "$PWD":/rules -w /rules --entrypoint promtool prom/prometheus:v2.55.1 test rules frogframe.rules.test.yml
+#
+# CI runs the same command (.github/workflows/ci.yml, job "observability-rules").
+rule_files:
+  - frogframe.rules.yml
+
+evaluation_interval: 1m
+
+tests:
+  # 25% of API requests fail (1 of 4 per second): both error-rate alerts fire. Blazor and health 5xx are ignored.
+  - interval: 1m
+    input_series:
+      - series: 'http_server_request_duration_seconds_count{job="frogframe",http_route="/api/data/{doctype}",http_response_status_code="200"}'
+        values: '0+180x30'
+      - series: 'http_server_request_duration_seconds_count{job="frogframe",http_route="/api/data/{doctype}",http_response_status_code="500"}'
+        values: '0+60x30'
+      - series: 'http_server_request_duration_seconds_count{job="frogframe",http_route="/_blazor",http_response_status_code="500"}'
+        values: '0+600x30'
+      - series: 'http_server_request_duration_seconds_count{job="frogframe",http_route="/health/ready",http_response_status_code="503"}'
+        values: '0+600x30'
+    promql_expr_test:
+      - expr: job:frogframe_http_requests:rate5m
+        eval_time: 10m
+        exp_samples:
+          - labels: 'job:frogframe_http_requests:rate5m{job="frogframe"}'
+            value: 4
+      - expr: job:frogframe_http_error_ratio:rate5m
+        eval_time: 10m
+        exp_samples:
+          - labels: 'job:frogframe_http_error_ratio:rate5m{job="frogframe"}'
+            value: 0.25
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: FrogFrameHighErrorRate
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              team: ops
+              job: frogframe
+            exp_annotations:
+              summary: "HTTP 5xx error rate above 1% on frogframe"
+              description: "25% of requests failed with 5xx over the last 5 minutes. Check /admin/error-logs (sys_error_logs) and the application logs."
+              runbook_url: "docs/guides/observability-alerting.md#high-error-rate"
+      - eval_time: 15m
+        alertname: FrogFrameHighErrorRateCritical
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              team: ops
+              job: frogframe
+            exp_annotations:
+              summary: "HTTP 5xx error rate above 5% on frogframe"
+              description: "25% of requests failed with 5xx over the last 5 minutes."
+              runbook_url: "docs/guides/observability-alerting.md#high-error-rate"
+
+  # No errors at all: the ratio is 0 (not missing), and no error alert fires.
+  - interval: 1m
+    input_series:
+      - series: 'http_server_request_duration_seconds_count{job="frogframe",http_route="/api/data/{doctype}",http_response_status_code="200"}'
+        values: '0+180x30'
+    promql_expr_test:
+      - expr: job:frogframe_http_error_ratio:rate5m
+        eval_time: 10m
+        exp_samples:
+          - labels: 'job:frogframe_http_error_ratio:rate5m{job="frogframe"}'
+            value: 0
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: FrogFrameHighErrorRate
+        exp_alerts: []
+
+  # Idle system: 1 failed request per 10 minutes is below the traffic floor, so it does not page.
+  - interval: 1m
+    input_series:
+      - series: 'http_server_request_duration_seconds_count{job="frogframe",http_route="/api/data/{doctype}",http_response_status_code="500"}'
+        values: '0 0 0 0 0 0 0 0 0 0 1 1 1 1 1 1 1 1 1 1 1'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: FrogFrameHighErrorRate
+        exp_alerts: []
+
+  # Every request takes 0.5-1 s: p95 = 0.975 s, above 500 ms but below the 1.5 s critical threshold.
+  # Slow Blazor circuits (/_blazor) are ignored.
+  - interval: 1m
+    input_series:
+      - series: 'http_server_request_duration_seconds_count{job="frogframe",http_route="/api/data/{doctype}",http_response_status_code="200"}'
+        values: '0+60x40'
+      - series: 'http_server_request_duration_seconds_bucket{job="frogframe",http_route="/api/data/{doctype}",le="0.25"}'
+        values: '0x40'
+      - series: 'http_server_request_duration_seconds_bucket{job="frogframe",http_route="/api/data/{doctype}",le="0.5"}'
+        values: '0x40'
+      - series: 'http_server_request_duration_seconds_bucket{job="frogframe",http_route="/api/data/{doctype}",le="1"}'
+        values: '0+60x40'
+      - series: 'http_server_request_duration_seconds_bucket{job="frogframe",http_route="/api/data/{doctype}",le="+Inf"}'
+        values: '0+60x40'
+      - series: 'http_server_request_duration_seconds_bucket{job="frogframe",http_route="/_blazor",le="1"}'
+        values: '0x40'
+      - series: 'http_server_request_duration_seconds_bucket{job="frogframe",http_route="/_blazor",le="+Inf"}'
+        values: '0+600x40'
+    promql_expr_test:
+      - expr: job:frogframe_http_latency_p95:5m
+        eval_time: 10m
+        exp_samples:
+          - labels: 'job:frogframe_http_latency_p95:5m{job="frogframe"}'
+            value: 0.975
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: FrogFrameHighLatencyP95
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              team: ops
+              job: frogframe
+            exp_annotations:
+              summary: "p95 latency above 500 ms on frogframe"
+              description: "95th percentile request duration is 975ms (threshold 500 ms). See the 'Slowest routes' panel of the FrogFrame Overview dashboard."
+              runbook_url: "docs/guides/observability-alerting.md#high-latency"
+      - eval_time: 25m
+        alertname: FrogFrameHighLatencyP95Critical
+        exp_alerts: []
+
+  # Pool exhaustion seen by the app: critical alert without waiting.
+  - interval: 1m
+    input_series:
+      - series: 'frogframe_db_pool_exhausted_total{job="frogframe"}'
+        values: '0 0 1 1 1 1'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: FrogFrameDbPoolExhausted
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              team: ops
+              job: frogframe
+            exp_annotations:
+              summary: "Database connection pool exhausted on frogframe"
+              description: "Requests waited longer than the connection timeout for a free connection. Raise Maximum Pool Size (and PostgreSQL max_connections), or find the slow queries holding connections."
+              runbook_url: "docs/guides/observability-alerting.md#connection-pool"
+
+  # Pool 95% used for 10 minutes: saturation warning.
+  - interval: 1m
+    input_series:
+      - series: 'db_client_connection_count{job="frogframe",db_client_connection_pool_name="app",db_client_connection_state="used"}'
+        values: '95x15'
+      - series: 'db_client_connection_count{job="frogframe",db_client_connection_pool_name="app",db_client_connection_state="idle"}'
+        values: '5x15'
+      - series: 'db_client_connection_max{job="frogframe",db_client_connection_pool_name="app"}'
+        values: '100x15'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: FrogFrameDbPoolSaturated
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              team: ops
+              job: frogframe
+              db_client_connection_pool_name: app
+            exp_annotations:
+              summary: "Database connection pool above 90% on frogframe"
+              description: "95% of the pool's connections are in use."
+              runbook_url: "docs/guides/observability-alerting.md#connection-pool"
+
+  # Liveness probe failing for more than 2 minutes.
+  - interval: 1m
+    input_series:
+      - series: 'probe_success{job="frogframe-health",instance="blackbox:9115",target="http://app:8080/health/live"}'
+        values: '1 1 0 0 0 0 0 0'
+      - series: 'probe_success{job="frogframe-health",instance="blackbox:9115",target="http://app:8080/health/ready"}'
+        values: '1x8'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: FrogFrameLivenessProbeFailing
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              team: ops
+              job: frogframe-health
+              instance: blackbox:9115
+              target: http://app:8080/health/live
+            exp_annotations:
+              summary: "FrogFrame is not answering /health/live (http://app:8080/health/live)"
+              description: "The application process is down, hung or unreachable for 2 minutes."
+              runbook_url: "docs/guides/observability-alerting.md#health-probes"
+      - eval_time: 6m
+        alertname: FrogFrameReadinessProbeFailing
+        exp_alerts: []

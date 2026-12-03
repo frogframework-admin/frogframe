@@ -59,12 +59,14 @@ For full architectural context and runbooks, refer to [Production Readiness Guid
   - `deploy.yml`: deploy, smoke test, automatic rollback. See `docs/guides/release.md`.
 - [x] **Fail-Fast Startup Configuration Validation**:
   - Outside Development the app stops at startup on demo seeding, placeholder/default/short secrets (database, bootstrap admin, S3, AI), a missing public URL or `AllowedHosts=*`. See `docs/guides/deployment-checks.md`.
-- [ ] **End-to-End Observability & Alerting** (partly done):
-  - Done: OpenTelemetry traces and metrics with an OTLP exporter (`OpenTelemetry:OtlpEndpoint` / `OTEL_EXPORTER_OTLP_ENDPOINT`).
-  - Open: alerting rules (error rate, p95 latency, deadlocks, pool exhaustion, failing health probes) and a reference dashboard.
-- [ ] **Automated Post-Deployment Smoke Tests** (partly done):
-  - Done: `deploy/scripts/smoke-test.sh` after every deploy (health, readiness, API login, `/login`), with automatic rollback.
-  - Open: CRUD, workflow transition and tenant-boundary checks against the deployed instance.
+- [x] **End-to-End Observability & Alerting**:
+  - OpenTelemetry traces and metrics with an OTLP exporter (`OpenTelemetry:OtlpEndpoint` / `OTEL_EXPORTER_OTLP_ENDPOINT`), including ASP.NET Core request duration and Npgsql pool metrics.
+  - `deploy/observability`: collector, Prometheus alert rules (error rate > 1%, p95 > 500 ms, deadlocks, pool exhaustion, failing health probes) with `promtool` tests in CI, Alertmanager, blackbox probes, PostgreSQL exporter and the *FrogFrame Overview* Grafana dashboard. See `docs/guides/observability-alerting.md`.
+- [x] **Automated Post-Deployment Smoke Tests**:
+  - `deploy/scripts/smoke-test.sh` after every deploy (health, readiness, API login, `/login`, anonymous API refused), with automatic rollback.
+  - Opt-in business flows against the deployed instance: DocType CRUD (with `If-Match` conflict), a workflow transition with its audit entry, and tenant-boundary enforcement. See `docs/guides/release.md#business-flow-smoke-tests`.
+- [x] **OpenAPI / Swagger for the REST APIs**:
+  - `/openapi/v1.json` (OpenAPI 3.0.3, per caller's permissions, typed DocType paths with `?doctypes=`) and the `/api-docs` explorer, without extra packages. See `docs/guides/openapi.md`.
 - [x] **Tiered Endpoint Rate Limiting**:
   - Sign-in and password reset per client IP (also the browser login form); API read, write and heavy (reports, saved queries, print) per user or API key, each with its own budget. See `docs/guides/rate-limiting.md`.
 - [x] **Automated Dependency Management**:

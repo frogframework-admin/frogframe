@@ -10,7 +10,7 @@
 |---|---|---|---|
 | **Baseline** | Completed Foundation | Architecture, Testing, CI, OWASP Baseline | **100% In Place** |
 | **P0** | Pre-Production Hardening | Secret Management, Config Decoupling, Network Isolation, Migration Safety | **Action Required** |
-| **P1** | Scaling & Automation | Release CD Pipeline, Observability End-to-End, Production Smoke Tests | **Next Sprint** |
+| **P1** | Scaling & Automation | Release CD Pipeline, Observability End-to-End, Production Smoke Tests, OpenAPI | **Done** |
 | **P2** | Operations & Governance | Repository Hygiene, Admin Runbooks, SLOs, Maintenance Discipline | **Operational Backlog** |
 
 ---
@@ -79,16 +79,19 @@ The following baseline pillars are already implemented, tested, and passing:
   - `deploy.yml` runs `deploy/scripts/deploy.sh` (db-backup → migrate → app) and `deploy/scripts/smoke-test.sh`. When the smoke test fails, it rolls back to the previous image automatically. See `docs/guides/release.md`.
 - [x] **Fail-Fast Startup Configuration Validation**:
   - Outside Development, `DeploymentChecks` stops the application before migrating or seeding when demo seeding is on, a secret (database, `Bootstrap:AdminPassword`, S3, AI) is a placeholder, a repository default or too short, `App:PublicBaseUrl` is missing, or `AllowedHosts` is `*`. See `docs/guides/deployment-checks.md`.
-- [ ] **End-to-End Observability & Alerting**:
-  - OpenTelemetry instrumentation and the OTLP exporter (`OpenTelemetry:OtlpEndpoint`) are implemented; alert rules and a reference dashboard are still open.
-  - **Action**: Configure standard OTLP exporters (Prometheus, Grafana, Jaeger, or Azure Monitor). Define alert thresholds for:
-    - HTTP error rate > 1%
-    - p95 latency > 500 ms
-    - Deadlock occurrences & connection pool exhaustion
-    - Health check probe failures
-- [ ] **Automated Post-Deployment Smoke Tests**:
-  - Done: `deploy/scripts/smoke-test.sh` runs after every deploy (health, readiness, API login, login page) and triggers automatic rollback.
-  - **Action** (open): extend it with DocType CRUD, a workflow state transition and tenant boundary enforcement.
+- [x] **End-to-End Observability & Alerting**:
+  - OpenTelemetry instrumentation and the OTLP exporter (`OpenTelemetry:OtlpEndpoint`), with the ASP.NET Core (`http.server.request.duration`), Kestrel and Npgsql meters, and FrogFrame counters for deadlocks, pool exhaustion and readiness failures.
+  - `deploy/observability`: OpenTelemetry Collector, Prometheus alert rules, Alertmanager, blackbox probes of `/health/live` and `/health/ready`, PostgreSQL exporter and the *FrogFrame Overview* Grafana dashboard. Alert thresholds:
+    - HTTP error rate > 1% (warning), > 5% (critical)
+    - p95 latency > 500 ms (warning), > 1.5 s (critical)
+    - Deadlock occurrences (app and PostgreSQL) & connection pool exhaustion, saturation and queuing
+    - Health check probe failures (liveness, readiness, readiness failures seen by the app)
+  - The rules have `promtool` unit tests in CI. See `docs/guides/observability-alerting.md`.
+- [x] **Automated Post-Deployment Smoke Tests**:
+  - `deploy/scripts/smoke-test.sh` runs after every deploy (health, readiness, API login, login page, anonymous API refused) and triggers automatic rollback.
+  - Opt-in business-flow checks against the deployed instance, in a dedicated smoke-test tenant: DocType CRUD (create, read, list, update with `If-Match`, stale update → 409, delete), a workflow state transition recorded in the audit trail, and tenant boundary enforcement (another tenant cannot read, list, change or delete, also not with `X-Tenant-ID`). See `docs/guides/release.md#business-flow-smoke-tests`.
+- [x] **OpenAPI / Swagger Specification**:
+  - `/openapi/v1.json` (OpenAPI 3.0.3) built from the routes, handler signatures and metadata for the signed-in caller, with typed DocType paths (`?doctypes=`), and the self-contained `/api-docs` explorer. See `docs/guides/openapi.md`.
 - [x] **Granular Tiered Rate Limiting**:
   - Tiers with separate budgets: sign-in (1200/min per IP, including the browser login and 2FA forms), password reset (20/min per IP), and per user or API key heavy (60), write (120) and read (300). `429` with `Retry-After`; rejections are logged. See `docs/guides/rate-limiting.md`.
 - [x] **Automated Dependency Management**:
@@ -127,8 +130,8 @@ Phase 2: Database & Deployment Protection (P0 & P1)
 └── 8. Add GitHub Actions CD pipeline (image publish + staging deploy)
 
 Phase 3: Operations & Repository Hygiene (P1 & P2)
-├── 9. Configure OTLP exporters, Grafana dashboard & alerting
-├── 10. Implement post-deploy automated smoke tests
+├── 9. Configure OTLP exporters, Grafana dashboard & alerting   ✔ (deploy/observability)
+├── 10. Implement post-deploy automated smoke tests            ✔ (business flows in smoke-test.sh)
 ├── 11. Add Dependabot & repository templates (CODEOWNERS, PR/Issue)
 └── 12. Publish Admin Onboarding & Troubleshooting Guides
 ```

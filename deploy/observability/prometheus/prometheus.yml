@@ -1,0 +1,47 @@
+# Prometheus for FrogFrame (docs/guides/observability-alerting.md).
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/alerts/*.rules.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+scrape_configs:
+  # Application metrics, pushed by the app over OTLP and re-exposed by the collector.
+  # honor_labels keeps job (= service.name) and instance (= service.instance.id) set by the app.
+  - job_name: otel-collector
+    honor_labels: true
+    static_configs:
+      - targets: ["otel-collector:8889"]
+
+  # The collector's own health (a dead collector means no application metrics: see FrogFrameTelemetryMissing).
+  - job_name: otel-collector-internal
+    static_configs:
+      - targets: ["otel-collector:8888"]
+
+  # Health probes from outside the app. Add your public URL (through the reverse proxy) as a third target to
+  # also cover TLS and routing, e.g. https://erp.example.com/health/ready.
+  - job_name: frogframe-health
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets:
+          - http://app:8080/health/live
+          - http://app:8080/health/ready
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: target
+      - target_label: __address__
+        replacement: blackbox:9115
+
+  - job_name: postgres
+    static_configs:
+      - targets: ["postgres-exporter:9187"]

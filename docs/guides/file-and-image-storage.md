@@ -22,6 +22,34 @@ Uploaded assets are retrieved via `GET /files/{id}` under strict authorization r
 3. **Cross-Tenant Isolation**: Requests across tenant boundaries are rejected.
 4. **Security Headers**: All file downloads are served with `X-Content-Type-Options: nosniff` and strict Content Security Policies.
 
+Document attachments (the *Attachments* tab) are served from `GET /files/attachment/{id}` with the same rule: the caller must be able to read the document.
+
+### Inline viewing and downloads
+
+| File | `GET /files/...` | `GET /files/...?inline=true` |
+|---|---|---|
+| Image (`image/*` except SVG) | shown inline | shown inline |
+| PDF (`application/pdf`) | downloaded | shown inline, CSP `default-src 'none'; frame-ancestors 'self'` (can be framed only by FrogFrame) |
+| Anything else (including SVG and HTML) | downloaded with its original file name, CSP `default-src 'none'; img-src 'self'; sandbox` | downloaded |
+
+Whether a file is an image or PDF is decided by the stored content type, never by the file extension.
+
+### File preview
+
+**Preview** next to an attachment (Attachments tab) or an *Attach* field opens the file in a dialog without downloading it:
+
+| Kind | How it is shown |
+|---|---|
+| Images | the image itself |
+| PDF | the browser's PDF viewer in a frame (`?inline=true`) |
+| CSV | a table (the delimiter `,` `;` or tab is detected) |
+| Excel (`.xlsx`) | one tab per sheet (up to 10), values as stored (shared strings, numbers), first 200 rows and 40 columns |
+| Word (`.docx`) | headings, paragraphs, list items and tables, without formatting |
+| Text (`text/*`, `.txt`, `.log`, `.json`, `.xml`, `.md`) | plain text, first 200,000 characters |
+| Others (`.doc`, `.xls`, `.pptx`, archives, ...) | "No preview available", with a download button |
+
+The dialog also has **Download** and, for images and PDF, **Open in new tab**. Large files are cut off with a notice. Excel, Word and CSV files are read on the server (`Framework.Files.FilePreviewBuilder`). DTDs and external entities are refused, an XML part larger than 25 MB is not read, and a damaged file falls back to "No preview available". Formulas are not recalculated, and macros and scripts are never run. The preview uses the same access check as the download (`FileAccessService`).
+
 ---
 
 ## 3. Orphan File Cleanup
