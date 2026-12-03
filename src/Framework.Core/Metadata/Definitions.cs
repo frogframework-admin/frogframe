@@ -149,6 +149,11 @@ public sealed class DocumentDef
     /// once other systems have seen the new name, so a DocType opts in deliberately.
     /// </summary>
     public bool AllowRename { get; set; }
+    /// <summary>
+    /// When true, Administrator and System Manager do not automatically bypass DocType permissions;
+    /// access is granted only through explicit role rules (e.g. HR-Payroll for Payslip).
+    /// </summary>
+    public bool RestrictAdmin { get; set; }
 }
 
 /// <summary>

@@ -147,5 +147,13 @@ sealed partial class Tests
         Assert.True(!Can("ITContract", DocActions.Read, ErpRoles.ItServiceDesk) && Can("ITContract", DocActions.Write, ErpRoles.ItAssetManager), "ITContract is for IT-Asset-Manager, not IT-Service-Desk");
         Assert.True(!Can("Lead", DocActions.Create, ErpRoles.Manager) && !Can("Quotation", DocActions.Create, ErpRoles.Manager), "generic Manager cannot create CRM Leads or Quotations");
         Assert.Equal("ACCOUNTING", meta.Get("Asset").Def.Module, "Fixed Assets live under ACCOUNTING module");
+
+        // Admin (Administrator / System Manager) cannot view or manage Payslip (restrictAdmin = true).
+        Assert.True(!Can("Payslip", DocActions.Read, UserContext.Administrator), "Administrator cannot read Payslip");
+        Assert.True(!Can("Payslip", DocActions.Read, UserContext.SystemManager), "System Manager cannot read Payslip");
+        Assert.True(!Can("Payslip", DocActions.Report, UserContext.Administrator), "Administrator cannot report Payslip");
+        Assert.True(perms.ScopeFor(RoleUser(UserContext.Administrator), meta.Get("Payslip"), DocActions.Read) is RowScope.NoRows,
+            "Administrator gets RowScope.NoRows for Payslip");
+        Assert.True(Can("Payslip", DocActions.Read, ErpRoles.HrPayroll), "HR-Payroll still reads Payslip");
     }
 }

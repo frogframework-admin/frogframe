@@ -26,7 +26,7 @@ else
         </BbCardHeader>
         <BbCardContent>
             <div class="stack">
-                <BbTextarea Value="@prompt" ValueChanged="v => prompt = v ?? string.Empty" Rows="@Rows"
+                <BbTextarea Value="@prompt" ValueChanged="v => prompt = v ?? string.Empty" UpdateTiming="UpdateTiming.Immediate" Rows="@Rows"
                             Placeholder="@Placeholder" AriaLabel="@Title" Disabled="busy" />
                 @if (Examples.Count > 0 && string.IsNullOrWhiteSpace(prompt))
                 {

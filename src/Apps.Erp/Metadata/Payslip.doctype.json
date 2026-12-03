@@ -12,7 +12,8 @@
     "allowSubmit": true,
     "allowCancel": true,
     "allowAmend": true,
-    "allowDelete": true
+    "allowDelete": true,
+    "restrictAdmin": true
   },
   "fields": [
     {
@@ -638,21 +639,6 @@
       "role": "Accounting-Audit",
       "actions": [
         "read",
-        "report",
-        "export"
-      ],
-      "scope": "all"
-    },
-    {
-      "role": "System Manager",
-      "actions": [
-        "read",
-        "create",
-        "write",
-        "delete",
-        "submit",
-        "cancel",
-        "amend",
         "report",
         "export"
       ],

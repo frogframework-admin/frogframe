@@ -861,7 +861,21 @@ public sealed class DocumentService(
         var position = emp.Data.GetValueOrDefault("position")?.ToString()?.Trim();
         var unit = emp.Data.GetValueOrDefault("organization_unit")?.ToString()?.Trim();
         var display = string.IsNullOrEmpty(fullName) ? empId : fullName;
-        var detail = !string.IsNullOrEmpty(position) ? position : (!string.IsNullOrEmpty(unit) ? unit : null);
+
+        string? detail = null;
+        if (!string.IsNullOrEmpty(position))
+        {
+            var posDoc = await store.GetAsync(tenantId, "Position", position, ct);
+            var posTitle = posDoc?.Data.GetValueOrDefault("position_title")?.ToString()?.Trim();
+            detail = !string.IsNullOrEmpty(posTitle) ? posTitle : position;
+        }
+        else if (!string.IsNullOrEmpty(unit))
+        {
+            var unitDoc = await store.GetAsync(tenantId, "OrganizationUnit", unit, ct);
+            var unitName = unitDoc?.Data.GetValueOrDefault("org_unit_name")?.ToString()?.Trim();
+            detail = !string.IsNullOrEmpty(unitName) ? unitName : unit;
+        }
+
         return (display, detail);
     }
 

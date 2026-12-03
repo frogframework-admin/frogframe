@@ -63,12 +63,15 @@ public interface IPermissionService
 
 public sealed class PermissionService : IPermissionService
 {
+    private static bool EffectiveAdmin(UserContext user, CompiledDocType meta) =>
+        user.IsAdmin && !meta.Def.Document.RestrictAdmin;
+
     private static IEnumerable<PermissionDef> Rules(UserContext user, CompiledDocType meta, string action, int level = 0) =>
         meta.Def.Permissions.Where(p => p.PermLevel == level && p.Actions.Contains(action) &&
-            (user.Roles.Contains(p.Role) || user.IsAdmin));
+            (user.Roles.Contains(p.Role) || EffectiveAdmin(user, meta)));
 
     public bool Can(UserContext user, CompiledDocType meta, string action) =>
-        user.IsAdmin || Rules(user, meta, action).Any();
+        EffectiveAdmin(user, meta) || Rules(user, meta, action).Any();
 
     public void Demand(UserContext user, CompiledDocType meta, string action)
     {
@@ -78,7 +81,7 @@ public sealed class PermissionService : IPermissionService
 
     public RowScope ScopeFor(UserContext user, CompiledDocType meta, string action)
     {
-        if (user.IsAdmin) return RowScope.All;
+        if (EffectiveAdmin(user, meta)) return RowScope.All;
         var rules = Rules(user, meta, action).ToList();
         if (rules.Count == 0) return RowScope.None;
         if (rules.Any(r => r.Scope == "all")) return RowScope.All;
@@ -108,10 +111,10 @@ public sealed class PermissionService : IPermissionService
         };
 
     public bool CanReadField(UserContext user, CompiledDocType meta, CompiledField field) =>
-        field.Def.PermLevel == 0 || user.IsAdmin ||
+        field.Def.PermLevel == 0 || EffectiveAdmin(user, meta) ||
         Rules(user, meta, DocActions.Read, field.Def.PermLevel).Any();
 
     public bool CanWriteField(UserContext user, CompiledDocType meta, CompiledField field) =>
-        field.Def.PermLevel == 0 || user.IsAdmin ||
+        field.Def.PermLevel == 0 || EffectiveAdmin(user, meta) ||
         Rules(user, meta, DocActions.Write, field.Def.PermLevel).Any();
 }

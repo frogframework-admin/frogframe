@@ -320,4 +320,50 @@ sealed partial class Tests
         Assert.Equal("CC-ROW", rows[0]["cost_center"] as string, "per-row override preserved when allocate_cost_center_per_item is true");
         Assert.Equal("CC-HDR", rows[1]["cost_center"] as string, "blank row falls back to header cost center");
     }
+
+    [Test]
+    public async Task Pending_approval_resolves_position_title_instead_of_position_id()
+    {
+        await using var sp = BuildErpProvider();
+        var (docs, _, _) = await MatrixSetupAsync(sp);
+        var store = sp.GetRequiredService<Framework.Persistence.IDocumentStore>();
+        var now = DateTimeOffset.UtcNow;
+
+        var uow = new Framework.Persistence.UnitOfWork();
+        uow.Upserts.Add((new Document
+        {
+            TenantId = "acme",
+            DocType = "Position",
+            Name = "POS-000002",
+            Owner = "system",
+            ModifiedBy = "system",
+            Created = now,
+            Modified = now,
+            Version = 1,
+            SchemaVersion = 1,
+            Data = new Dictionary<string, object?> { ["position_title"] = "IT Manager" },
+        }, null));
+
+        var mgr = await store.GetAsync("acme", "Employee", "MGR-A");
+        Assert.True(mgr is not null, "MGR-A exists");
+        mgr!.Data["position"] = "POS-000002";
+        uow.Upserts.Add((mgr, mgr.Version));
+        await store.CommitAsync(uow, CancellationToken.None);
+
+        var staff = MatrixUser("STAFF-A");
+        var leave = await docs.InsertAsync(staff, "LeaveApplication", new Dictionary<string, object?>
+        {
+            ["employee"] = "STAFF-A",
+            ["leave_type"] = "Annual",
+            ["from_date"] = D.Iso(MatrixToday.AddDays(7)),
+            ["to_date"] = D.Iso(MatrixToday.AddDays(8)),
+            ["reason"] = "Position title test",
+        });
+        leave = await docs.RunActionAsync(staff, "LeaveApplication", leave.Name, "Submit for approval", leave.Version, null);
+
+        var pendingInfo = await docs.GetPendingApprovalAsync(staff, leave);
+        var personTarget = pendingInfo.WaitingOn.Single(w => w.Kind == "person");
+        Assert.Equal("MGR-A", personTarget.DisplayName, "display name is manager full name");
+        Assert.Equal("IT Manager", personTarget.Detail, "detail resolves Position.position_title instead of POS-000002");
+    }
 }

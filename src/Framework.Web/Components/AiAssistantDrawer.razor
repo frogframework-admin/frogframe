@@ -101,7 +101,7 @@
             }
 
             <div class="ai-assistant-composer" @onkeydown="OnComposerKeyDown">
-                <BbTextarea Value="@draft" ValueChanged="OnDraftChanged" Rows="3"
+                <BbTextarea Value="@draft" ValueChanged="OnDraftChanged" UpdateTiming="UpdateTiming.Immediate" Rows="3"
                             Placeholder="Ask about this page or your work… (Ctrl+Enter to send)" AriaLabel="Ask the AI assistant"
                             Disabled="@(busy || !Assistant.IsEnabled)" />
                 <div class="ai-assistant-composer-footer">
