@@ -281,6 +281,47 @@ sealed partial class Tests
 
         var bossForEmp1 = await Hr.ManagerForAsync(new Masters(store, "acme"), emp1.Name, posTeamA.Name, "TEAM-A1-H2", CancellationToken.None, new DateOnly(2026, 8, 1));
         Assert.Equal("EMP-MGR", bossForEmp1, "Acting (Plt.) assignment holder is resolved as unit head and approver");
+
+        // 7. Position occupancy: non-head (staff/functional) positions allow multiple active holders; head positions allow only one.
+        var emp2SameStaffPos = await docs.InsertAsync(sys, "Employee", new Dictionary<string, object?>
+        {
+            ["employee_number"] = "EMP-STAFF-2",
+            ["full_name"] = "Budi Staff",
+            ["gender"] = "Male",
+            ["date_of_birth"] = "1995-03-15",
+            ["company"] = "ACME",
+            ["position"] = posTeamA.Name,
+            ["hire_date"] = "2026-01-01",
+            ["status"] = "Active",
+        });
+        Assert.Equal(posTeamA.Name, emp2SameStaffPos.Data.Str("position"), "second employee can share a non-head staff position");
+
+        var emp1Current = await docs.GetAsync(sys, "Employee", emp1.Name);
+        await docs.UpdateAsync(sys, "Employee", emp1.Name, emp1Current.Version, new Dictionary<string, object?>
+        {
+            ["mobile"] = "+628123456789",
+        });
+
+        var headConflict = false;
+        try
+        {
+            await docs.InsertAsync(sys, "Employee", new Dictionary<string, object?>
+            {
+                ["employee_number"] = "EMP-MGR-2",
+                ["full_name"] = "Second Head",
+                ["gender"] = "Male",
+                ["date_of_birth"] = "1986-01-01",
+                ["company"] = "ACME",
+                ["position"] = posDivAMgr.Name,
+                ["hire_date"] = "2026-01-01",
+                ["status"] = "Active",
+            });
+        }
+        catch (ValidationFailedException ex) when (ex.Errors.Any(e => e.Path == "position" && e.Message.Contains("already filled", StringComparison.OrdinalIgnoreCase)))
+        {
+            headConflict = true;
+        }
+        Assert.True(headConflict, "head position (is_manager_position = true) still rejects a second active holder");
     }
 
     [Test]

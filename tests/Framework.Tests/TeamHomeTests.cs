@@ -35,11 +35,11 @@ sealed partial class Tests
         Assert.Equal("On leave", o.DirectReports.Single(r => r.Employee == "MGR-A").Status, "MGR-A on approved leave");
         Assert.Equal("Day off", o.DirectReports.Single(r => r.Employee == "PLT-A").Status, "PLT-A has a rest day");
         Assert.Equal("Not checked in", o.DirectReports.Single(r => r.Employee == "PM-B").Status, "PM-B works but has not clocked in");
-        Assert.True(!o.CompanyWide, "team scope for a manager");
+        Assert.True(o.CompanyWide, "all employees see company-wide Who is away");
         Assert.True(o.AwayToday.Any(a => a.Employee == "MGR-A" && a.Kind == "Time off") && o.AwayToday.Any(a => a.Employee == "PLT-A" && a.Kind == "Day off"),
             "away today: time off and day off");
-        Assert.True(o.UpcomingTimeOff.Any(a => a.Employee == "PM-B"), "upcoming time off of the team");
-        Assert.True(o.AwayToday.All(a => a.Employee != "STAFF-A"), "not a direct report, and the leave is pending");
+        Assert.True(o.UpcomingTimeOff.Any(a => a.Employee == "PM-B"), "upcoming time off");
+        Assert.True(o.AwayToday.All(a => a.Employee != "STAFF-A"), "pending leave is hidden");
 
         var mgrA = new UserContext("mgr-a", "MGR-A", "acme", new HashSet<string> { ErpRoles.Employee }, new Dictionary<string, string> { ["employee"] = "MGR-A" });
         var oa = await team.OverviewAsync(mgrA, default, day);
@@ -47,7 +47,13 @@ sealed partial class Tests
         Assert.Equal("Not checked in", oa.DirectReports.Single().Status, "pending leave does not count as leave");
 
         var staff = new UserContext("staff-b", "STAFF-B", "acme", new HashSet<string> { ErpRoles.Employee }, new Dictionary<string, string> { ["employee"] = "STAFF-B" });
-        Assert.True((await team.OverviewAsync(staff, default, day)).IsEmpty, "no team, not HR: panel hidden");
+        var os = await team.OverviewAsync(staff, default, day);
+        Assert.True(os.CompanyWide && os.DirectReports.Count == 0, "regular employee sees company-wide Who is away, no team list");
+        Assert.True(os.AwayToday.Any(a => a.Employee == "MGR-A") && os.AwayToday.Any(a => a.Employee == "PLT-A"), "regular employee sees company away today");
+        Assert.True(os.UpcomingTimeOff.Any(a => a.Employee == "PM-B"), "regular employee sees upcoming time off");
+
+        var nonEmployee = new UserContext("guest", "Guest", "acme", new HashSet<string>(), new Dictionary<string, string>());
+        Assert.True((await team.OverviewAsync(nonEmployee, default, day)).IsEmpty, "not an employee and not HR: panel hidden");
 
         var hr = new UserContext("hr", "HR", "acme", new HashSet<string> { ErpRoles.HrEmployeeManagement }, new Dictionary<string, string>());
         var oh = await team.OverviewAsync(hr, default, day);

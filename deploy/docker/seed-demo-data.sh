@@ -24,11 +24,12 @@ if [ "$(exists Company ACME)" = "t" ]; then
     seed_later_phase 9 Competency CV-INTEGRITY
     seed_later_phase 10 ITSettings ITSettings
     seed_later_phase 11 CaseSettings CaseSettings
+    seed_later_phase 12 Employee EMP-0100
     exit 0
 fi
 
-echo "Seeding FrogFrame demo sample data (phases 1-11, templates, KPIs, dashboards)..."
-for n in 1 2 3 4 5 6 7 8 9 10 11; do
+echo "Seeding FrogFrame demo sample data (phases 1-12, templates, KPIs, dashboards)..."
+for n in 1 2 3 4 5 6 7 8 9 10 11 12; do
     echo "  -> seed-phase-${n}.sql"
     psql -v ON_ERROR_STOP=1 -f "/opt/frogframe/sql/seed-phase-${n}.sql"
 done

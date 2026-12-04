@@ -13,11 +13,11 @@ namespace Apps.Erp.Home;
 public sealed record TeamMemberToday(string Employee, string FullName, string? Position, string Status, string Tone, string? Detail);
 
 /// <summary>Someone away: approved time off (leave) or a scheduled day off, for one day or a period.</summary>
-public sealed record AwayEntry(string Employee, string FullName, string? Unit, string Kind, string? Detail, DateOnly From, DateOnly To, bool HalfDay, string? Photo = null);
+public sealed record AwayEntry(string Employee, string FullName, string? Position, string Kind, string? Detail, DateOnly From, DateOnly To, bool HalfDay, string? Photo = null);
 
 /// <summary>
-/// Data of the "My team" and "Who is away" home panels. <see cref="CompanyWide"/>: the reader is HR and sees the whole
-/// tenant in the away lists; otherwise the lists cover the reader's direct reports.
+/// Data of the "My team" and "Who is away" home panels. <see cref="CompanyWide"/>: the reader is an employee or HR
+/// and sees the whole tenant in the away lists.
 /// </summary>
 public sealed record TeamOverview(
     DateOnly Date,
@@ -31,14 +31,14 @@ public sealed record TeamOverview(
 }
 
 /// <summary>
-/// "My team" for managers and "Who is away" for managers and HR.
+/// "My team" for managers and "Who is away" for all employees and HR.
 /// - Direct reports = active employees whose <c>reports_to</c> is the reader, with today's status in this order:
 ///   approved leave → day off (daily schedule REST/HOLIDAY or public holiday; without a schedule the holiday list and
 ///   weekly off) → attendance / clock-in → absent → not checked in yet.
 /// - Time off = approved Leave Applications (pending ones are not shown). Day off = daily schedule REST/HOLIDAY, plus for
 ///   direct reports the holiday list / weekly off. Day offs are listed by name up to <see cref="MaxDayOffNames"/>;
 ///   beyond that only the number is shown (a weekend or public holiday would otherwise list everyone).
-/// - HR (HR-Employee-Management, HR-Time-Attendance, HR-Admin, administrators) see the away lists for the whole tenant.
+/// - Employees and HR (HR-Employee-Management, HR-Time-Attendance, HR-Admin, administrators) see the away lists for the whole tenant.
 /// Reads go straight to the store; nothing here changes data.
 /// </summary>
 public sealed class TeamHomeService(IDocumentStore store, TimeProvider clock, IServiceProvider services)
@@ -59,7 +59,7 @@ public sealed class TeamHomeService(IDocumentStore store, TimeProvider clock, IS
         var today = on ?? Today;
         var m = new Masters(store, user.TenantId);
         var me = ErpHomeService.EmployeeOf(user);
-        var companyWide = IsHr(user);
+        var companyWide = IsHr(user) || me is not null;
 
         var directs = me is null ? [] : (await m.QueryAsync("Employee", [new FilterClause("reports_to", "=", me)], ct, "full_name", "asc", MaxDirectReports))
             .Where(e => e.Data.Str("status") != Hr.Left && e.Name != me).ToList();
@@ -73,7 +73,7 @@ public sealed class TeamHomeService(IDocumentStore store, TimeProvider clock, IS
                 [new FilterClause("from_date", "<=", D.Iso(horizon)), new FilterClause("to_date", ">=", D.Iso(today))], ct, "from_date", "asc", 5000))
             .Where(l => l.WorkflowState == Approval.Approved && InScope(l.Data.Str("employee")))
             .ToList();
-        AwayEntry Leave(Document l) => new(l.Data.Str("employee")!, l.Data.Str("employee_name") ?? l.Data.Str("employee")!, l.Data.Str("organization_unit"),
+        AwayEntry Leave(Document l) => new(l.Data.Str("employee")!, l.Data.Str("employee_name") ?? l.Data.Str("employee")!, null,
             "Time off", l.Data.Str("leave_type"), l.Data.Date("from_date") ?? today, l.Data.Date("to_date") ?? today, l.Data.Bool("half_day"));
         bool Covers(Document l, DateOnly d) => l.Data.Date("from_date") is { } f && l.Data.Date("to_date") is { } t && f <= d && d <= t;
 
@@ -89,11 +89,13 @@ public sealed class TeamHomeService(IDocumentStore store, TimeProvider clock, IS
         // Direct reports: one status each.
         var members = new List<TeamMemberToday>();
         var dayOff = new Dictionary<string, AwayEntry>(StringComparer.Ordinal);
+        var directPositions = new Dictionary<string, string?>(StringComparer.Ordinal);
         foreach (var e in directs)
         {
             var name = e.Data.Str("full_name") ?? e.Name;
             var position = await m.StrAsync("Position", e.Data.Str("position"), "position_title", ct)
                 ?? await m.StrAsync("JobProfile", e.Data.Str("job_profile"), "job_title", ct);
+            directPositions[e.Name] = position;
             if (leaveToday.TryGetValue(e.Name, out var lv))
             {
                 var half = lv.Data.Bool("half_day");
@@ -105,20 +107,20 @@ public sealed class TeamHomeService(IDocumentStore store, TimeProvider clock, IS
             if (offDetail is not null)
             {
                 members.Add(new(e.Name, name, position, "Day off", "neutral", offDetail));
-                dayOff[e.Name] = new(e.Name, name, e.Data.Str("organization_unit"), "Day off", offDetail, today, today, false);
+                dayOff[e.Name] = new(e.Name, name, position, "Day off", offDetail, today, today, false);
                 continue;
             }
             members.Add(await AttendanceStatusAsync(m, user.TenantId, e, name, position, today, ct));
         }
 
-        // Day off outside the direct reports (HR view): from schedules only.
+        // Day off outside the direct reports (company-wide view): from schedules only.
         if (companyWide)
         {
             var names = await NamesAsync(m, schedules.Keys.Where(k => !dayOff.ContainsKey(k) && IsOff(schedules[k])), ct);
             foreach (var (emp, s) in schedules)
             {
                 if (dayOff.ContainsKey(emp) || !IsOff(s) || leaveToday.ContainsKey(emp)) continue;
-                dayOff[emp] = new(emp, s.Data.Str("employee_name") ?? names.GetValueOrDefault(emp) ?? emp, s.Data.Str("organization_unit"), "Day off",
+                dayOff[emp] = new(emp, s.Data.Str("employee_name") ?? names.GetValueOrDefault(emp) ?? emp, null, "Day off",
                     s.Data.Bool("is_public_holiday") ? "Public holiday" : s.Data.Str("day_category"), today, today, false);
             }
         }
@@ -127,27 +129,80 @@ public sealed class TeamHomeService(IDocumentStore store, TimeProvider clock, IS
         var dayOffCount = dayOff.Count;
         if (dayOffCount <= MaxDayOffNames) away.AddRange(dayOff.Values.OrderBy(a => a.FullName, StringComparer.CurrentCulture));
 
-        var photos = await PhotosAsync(m, directs, away.Concat(upcoming).Select(a => a.Employee), ct);
-        away = away.Select(a => a with { Photo = photos.GetValueOrDefault(a.Employee) }).ToList();
-        upcoming = upcoming.Select(a => a with { Photo = photos.GetValueOrDefault(a.Employee) }).ToList();
+        (away, upcoming) = await EnrichAwayEntriesAsync(m, directs, directPositions, away, upcoming, ct);
 
         return new(today, members, away, dayOffCount > MaxDayOffNames ? dayOffCount : 0, upcoming, companyWide);
     }
 
-    private static async Task<Dictionary<string, string?>> PhotosAsync(
-        Masters m, IEnumerable<Document> knownEmployees, IEnumerable<string> neededIds, CancellationToken ct)
+    private static async Task<(List<AwayEntry> Away, List<AwayEntry> Upcoming)> EnrichAwayEntriesAsync(
+        Masters m,
+        IEnumerable<Document> knownEmployees,
+        IReadOnlyDictionary<string, string?> knownPositions,
+        List<AwayEntry> away,
+        List<AwayEntry> upcoming,
+        CancellationToken ct)
     {
-        var photos = new Dictionary<string, string?>(StringComparer.Ordinal);
+        var empDocs = new Dictionary<string, Document>(StringComparer.Ordinal);
         foreach (var e in knownEmployees)
-            photos[e.Name] = e.Data.Str("photo") ?? e.Data.Str("foto");
+            empDocs[e.Name] = e;
 
-        var missing = neededIds.Where(id => !photos.ContainsKey(id)).Distinct(StringComparer.Ordinal).ToList();
-        if (missing.Count > 0)
+        var neededIds = away.Concat(upcoming).Select(a => a.Employee).Distinct(StringComparer.Ordinal).ToList();
+        var missingEmp = neededIds.Where(id => !empDocs.ContainsKey(id)).ToList();
+        if (missingEmp.Count > 0)
         {
-            foreach (var e in await m.QueryAsync("Employee", [new FilterClause("name", "in", missing)], ct, take: missing.Count))
-                photos[e.Name] = e.Data.Str("photo") ?? e.Data.Str("foto");
+            foreach (var e in await m.QueryAsync("Employee", [new FilterClause("name", "in", missingEmp)], ct, take: missingEmp.Count))
+                empDocs[e.Name] = e;
         }
-        return photos;
+
+        var posIds = new HashSet<string>(StringComparer.Ordinal);
+        var jobIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var id in neededIds)
+        {
+            if (knownPositions.ContainsKey(id) || !empDocs.TryGetValue(id, out var e)) continue;
+            if (e.Data.Str("position") is { Length: > 0 } p) posIds.Add(p);
+            else if (e.Data.Str("job_profile") is { Length: > 0 } jp) jobIds.Add(jp);
+        }
+
+        var posTitles = new Dictionary<string, string?>(StringComparer.Ordinal);
+        if (posIds.Count > 0)
+        {
+            foreach (var d in await m.QueryAsync("Position", [new FilterClause("name", "in", posIds.ToList())], ct, take: posIds.Count))
+                posTitles[d.Name] = d.Data.Str("position_title");
+        }
+        var jobTitles = new Dictionary<string, string?>(StringComparer.Ordinal);
+        if (jobIds.Count > 0)
+        {
+            foreach (var d in await m.QueryAsync("JobProfile", [new FilterClause("name", "in", jobIds.ToList())], ct, take: jobIds.Count))
+                jobTitles[d.Name] = d.Data.Str("job_title");
+        }
+
+        var photos = new Dictionary<string, string?>(StringComparer.Ordinal);
+        var positions = new Dictionary<string, string?>(StringComparer.Ordinal);
+        foreach (var (id, e) in empDocs)
+        {
+            photos[id] = e.Data.Str("photo") ?? e.Data.Str("foto");
+            if (knownPositions.TryGetValue(id, out var kp))
+            {
+                positions[id] = kp;
+            }
+            else
+            {
+                var posId = e.Data.Str("position");
+                var jobId = e.Data.Str("job_profile");
+                positions[id] = (posId is not null ? posTitles.GetValueOrDefault(posId) : null)
+                    ?? (jobId is not null ? jobTitles.GetValueOrDefault(jobId) : null);
+            }
+        }
+
+        List<AwayEntry> Apply(List<AwayEntry> list) => list
+            .Select(a => a with
+            {
+                Photo = photos.GetValueOrDefault(a.Employee),
+                Position = a.Position ?? positions.GetValueOrDefault(a.Employee),
+            })
+            .ToList();
+
+        return (Apply(away), Apply(upcoming));
     }
 
     /// <summary>Why <paramref name="e"/> is off today, or null when it is a working day.</summary>

@@ -7809,6 +7809,9 @@ aside[data-state="collapsed"] .sidebar-user-chevron {
 .home-away-row:first-child { padding-top: .15rem; }
 .home-away-avatar { width: 2rem; height: 2rem; font-size: .72rem; }
 .home-away-subhead { font-size: .78rem; font-weight: 700; color: var(--muted-foreground); padding: .6rem 0 .25rem; }
+.home-away-pager { display: flex; align-items: center; justify-content: space-between; gap: .4rem; padding-top: .6rem; margin-top: .25rem; border-top: 1px solid color-mix(in oklch, var(--border) 70%, transparent); }
+.home-away-pager .desk-act-btn { min-width: 0; height: 1.75rem; padding: 0 .6rem; font-size: .75rem; }
+.home-away-page-info { font-size: .75rem; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
 
 .home-tabs { display: flex; flex-wrap: wrap; gap: .35rem; margin-bottom: .6rem; }
 .home-tab {

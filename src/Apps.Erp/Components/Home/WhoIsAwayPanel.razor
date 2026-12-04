@@ -1,25 +1,34 @@
 @using System.Globalization
 @using Apps.Erp.Home
 @using Framework.Localization
+@using Framework.Web
+@using Microsoft.Extensions.Configuration
 @inject TeamHomeService Team
 @inject CurrentUser Current
+@inject IConfiguration Config
 @inject UiText T
 
 @* Home page, side column (under Company info): who is away (time off / day off) today and in the coming days,
-   with employee photos. HR sees the away lists for the whole company; managers see their direct reports. *@
+   with employee photos and job titles. Visible to all employees and HR. *@
 @if (data is { } d && (d.AwayToday.Count > 0 || d.DayOffCountToday > 0 || d.UpcomingTimeOff.Count > 0))
 {
+    var awayTotalPages = Math.Max(1, (d.AwayToday.Count + pageSize - 1) / pageSize);
+    var awayPage = Math.Clamp(currentPage, 1, awayTotalPages);
+    var upcomingTotalPages = Math.Max(1, (d.UpcomingTimeOff.Count + pageSize - 1) / pageSize);
+    var upPage = Math.Clamp(upcomingPage, 1, upcomingTotalPages);
     <section class="home-card" aria-label="@T["Who is away"]">
         <div class="section-head-row">
             <h2>@(d.CompanyWide ? T["Who is away (company)"] : T["Who is away (your team)"])</h2>
+            <span class="home-tab-count">@(d.AwayToday.Count + d.DayOffCountToday)</span>
         </div>
         <div class="home-away-list">
             @if (d.AwayToday.Count == 0 && d.DayOffCountToday == 0)
             {
                 <div class="home-empty-small">@T["Nobody is away today."]</div>
             }
-            @foreach (var a in d.AwayToday)
+            @foreach (var a in d.AwayToday.Skip((awayPage - 1) * pageSize).Take(pageSize))
             {
+                var sub = Period(a) + (a.Detail is { } det ? " · " + det : "");
                 <div class="home-away-row">
                     <span class="org-avatar home-away-avatar" aria-hidden="true">
                         @if (a.Photo is { } photo)
@@ -34,17 +43,25 @@
                     <div class="home-approval-main">
                         <div class="home-approval-title">
                             <a class="doc-code" href="/app/Employee/@Uri.EscapeDataString(a.Employee)">@a.FullName</a>
-                            @if (a.Unit is { } unit)
-                            {
-                                <span class="doc-sub">@unit</span>
-                            }
                         </div>
-                        <div class="home-approval-sub">@Period(a)@(a.Detail is { } det ? " · " + det : "")</div>
+                        @if (a.Position is { } pos)
+                        {
+                            <div class="home-approval-sub" title="@pos">@pos</div>
+                        }
+                        <div class="home-approval-sub" title="@sub">@sub</div>
                     </div>
                     <span class="desk-status-pill tone-@(a.Kind == "Time off" ? "pending" : "neutral")">
                         <span class="dot" aria-hidden="true"></span>
                         <span>@T[a.HalfDay ? "Half-day leave" : a.Kind]</span>
                     </span>
+                </div>
+            }
+            @if (awayTotalPages > 1)
+            {
+                <div class="home-away-pager">
+                    <button type="button" class="desk-act-btn" disabled="@(awayPage <= 1)" @onclick="() => currentPage = awayPage - 1">@T["Previous"]</button>
+                    <span class="home-away-page-info">@T.Format("Page {0} of {1}", awayPage, awayTotalPages)</span>
+                    <button type="button" class="desk-act-btn" disabled="@(awayPage >= awayTotalPages)" @onclick="() => currentPage = awayPage + 1">@T["Next"]</button>
                 </div>
             }
             @if (d.DayOffCountToday > 0)
@@ -56,8 +73,9 @@
             @if (d.UpcomingTimeOff.Count > 0)
             {
                 <div class="home-away-subhead">@T.Format("Time off in the next {0} days", TeamHomeService.UpcomingDays)</div>
-                foreach (var a in d.UpcomingTimeOff)
+                foreach (var a in d.UpcomingTimeOff.Skip((upPage - 1) * pageSize).Take(pageSize))
                 {
+                    var sub = Period(a) + (a.Detail is { } lt ? " · " + lt : "");
                     <div class="home-away-row">
                         <span class="org-avatar home-away-avatar" aria-hidden="true">
                             @if (a.Photo is { } photo)
@@ -72,13 +90,21 @@
                         <div class="home-approval-main">
                             <div class="home-approval-title">
                                 <a class="doc-code" href="/app/Employee/@Uri.EscapeDataString(a.Employee)">@a.FullName</a>
-                                @if (a.Detail is { } lt)
-                                {
-                                    <span class="doc-sub">@lt</span>
-                                }
                             </div>
-                            <div class="home-approval-sub">@Period(a)</div>
+                            @if (a.Position is { } pos)
+                            {
+                                <div class="home-approval-sub" title="@pos">@pos</div>
+                            }
+                            <div class="home-approval-sub" title="@sub">@sub</div>
                         </div>
+                    </div>
+                }
+                @if (upcomingTotalPages > 1)
+                {
+                    <div class="home-away-pager">
+                        <button type="button" class="desk-act-btn" disabled="@(upPage <= 1)" @onclick="() => upcomingPage = upPage - 1">@T["Previous"]</button>
+                        <span class="home-away-page-info">@T.Format("Page {0} of {1}", upPage, upcomingTotalPages)</span>
+                        <button type="button" class="desk-act-btn" disabled="@(upPage >= upcomingTotalPages)" @onclick="() => upcomingPage = upPage + 1">@T["Next"]</button>
                     </div>
                 }
             }
@@ -88,11 +114,15 @@
 
 @code {
     private TeamOverview? data;
+    private int pageSize = 5;
+    private int currentPage = 1;
+    private int upcomingPage = 1;
 
     private CultureInfo Culture => T.Language == "id" ? CultureInfo.GetCultureInfo("id-ID") : CultureInfo.GetCultureInfo("en-GB");
 
     protected override async Task OnInitializedAsync()
     {
+        pageSize = UiOptions.From(Config).WhoIsAwayPageSize;
         if (Current.User is { } u) data = await Team.OverviewAsync(u);
     }
 

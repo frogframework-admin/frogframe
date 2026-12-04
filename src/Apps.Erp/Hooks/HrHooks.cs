@@ -540,8 +540,8 @@ public sealed class EmployeeHook(IDocumentStore store) : IBeforeValidate<Employe
         {
             var pos = await m.RequireAsync("Position", positionName, "position", "Position", ct);
             if (pos.Data.Str("status") is "Closed" or "Frozen") errors.Add("position", $"Position {pos.Name} is {pos.Data.Str("status")}");
-            if (await Hr.HolderAsync(m, pos.Name, me, ct) is { } holder && holder.Data.Str("position") == pos.Name)
-                errors.Add("position", $"Position {pos.Name} is already filled by {holder.Name}");
+            if (pos.Data.Bool("is_manager_position") && await Hr.HolderAsync(m, pos.Name, me, ct) is { } holder && holder.Data.Str("position") == pos.Name)
+                errors.Add("position", $"Head position {pos.Name} is already filled by {holder.Name}");
             d["organization_unit"] = pos.Data.Str("organization_unit");
             d["job_profile"] = pos.Data.Str("job_profile");
             if (positionChanged) { d["grade"] = pos.Data.Str("grade"); d["cost_center"] = pos.Data.Str("cost_center"); d["location"] = pos.Data.Str("location"); }
@@ -967,8 +967,8 @@ public sealed class JobChangeHook(IDocumentStore store, TimeProvider clock)
         {
             var pos = await m.RequireAsync("Position", np, "new_position", "Position", ct);
             if (pos.Data.Str("status") is "Closed" or "Frozen") errors.Add("new_position", $"Position {np} is {pos.Data.Str("status")}");
-            if (await Hr.HolderAsync(m, np, emp.Name, ct) is { } holder && holder.Data.Str("position") == np)
-                errors.Add("new_position", $"Position {np} is still filled by {holder.Name}");
+            if (pos.Data.Bool("is_manager_position") && await Hr.HolderAsync(m, np, emp.Name, ct) is { } holder && holder.Data.Str("position") == np)
+                errors.Add("new_position", $"Head position {np} is still filled by {holder.Name}");
             d.SetIfEmpty("new_organization_unit", pos.Data.Str("organization_unit"));
             d.SetIfEmpty("new_job_profile", pos.Data.Str("job_profile"));
             d.SetIfEmpty("new_grade", pos.Data.Str("grade"));
