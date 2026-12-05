@@ -115,8 +115,7 @@ public sealed class CommentMentionNotifier(
             var target = tenantUsers.FirstOrDefault(u => string.Equals(u.Id, mentioned, StringComparison.OrdinalIgnoreCase));
             if (target is null || target.TenantId != message.TenantId) continue;
             if (string.Equals(target.Id, actor, StringComparison.OrdinalIgnoreCase)) continue;
-            if (!permissions.Can(target, meta, DocActions.Read)) continue;
-            if (!await Framework.Sharing.RowAccess.InScopeAsync(permissions, shares, target, meta, DocActions.Read, doc, ct)) continue;
+            if (!await Framework.Sharing.RowAccess.InScopeAsync(permissions, shares, target, meta, DocActions.Read, doc, ct, clock)) continue;
             if (!notified.Add(target.Id)) continue;
 
             var id = new Guid(MD5.HashData(Encoding.UTF8.GetBytes($"{message.TenantId}|comment-mention|{commentId}|{target.Id}")));
@@ -133,8 +132,7 @@ public sealed class CommentMentionNotifier(
             {
                 if (target.TenantId != message.TenantId) continue;
                 if (string.Equals(target.Id, actor, StringComparison.OrdinalIgnoreCase)) continue;
-                if (!permissions.Can(target, meta, DocActions.Read)) continue;
-                if (!await Framework.Sharing.RowAccess.InScopeAsync(permissions, shares, target, meta, DocActions.Read, doc, ct)) continue;
+                if (!await Framework.Sharing.RowAccess.InScopeAsync(permissions, shares, target, meta, DocActions.Read, doc, ct, clock)) continue;
                 if (!notified.Add(target.Id)) continue;
 
                 var id = new Guid(MD5.HashData(Encoding.UTF8.GetBytes($"{message.TenantId}|comment-mention|{commentId}|{target.Id}")));

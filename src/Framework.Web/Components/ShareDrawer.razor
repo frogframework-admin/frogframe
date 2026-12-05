@@ -7,10 +7,11 @@
 @inject DocShareService Sharing
 @inject CurrentUser Current
 @inject ToastService Toasts
+@inject TimeProvider Clock
 @inject UiText T
 
 <AdminDrawer Open="@Open" OpenChanged="OnOpenChanged" Title="@($"{T["Share"]} · {Name}")" WidthScale="1.2"
-             Description="@(T["Give specific people access to this document. They still need a role that allows reading (or editing) this document type."])">
+             Description="@(T["Give specific people access to this document. Normal shares use their role permissions; temporary write access can be granted for this document only (max 30 days)."])">
     <ChildContent>
         @if (error is not null)
         {
@@ -26,11 +27,25 @@
             {
                 <div class="share-add">
                     <label class="form-label" style="font-weight:600">@T["Share with"]</label>
-                    <BbSelect TValue="string" Value="@pickUser" ValueChanged="@(v => pickUser = v)" Options="CandidateOptions"
-                              Placeholder="@(T["Select a user…"])" AriaLabel="@(T["Share with"])" />
+                    <BbCombobox TValue="string" Value="@pickUser" ValueChanged="OnPickUserChanged" Options="CandidateOptions"
+                                SearchQuery="@searchQuery" SearchQueryChanged="@(q => searchQuery = q ?? "")"
+                                Placeholder="@(T["Select a user…"])" SearchPlaceholder="@(T["Search name or job title…"])"
+                                EmptyMessage="@(T["No matching users"])" SelectedItemText="@SelectedCandidateText"
+                                AriaLabel="@(T["Share with"])" MatchTriggerWidth="true" />
                     @if (PickedCandidate is { } pc)
                     {
-                        @if (!pc.HasRoleRead)
+                        @if (!pc.HasRoleWrite && pickWrite)
+                        {
+                            @if (rights.CanGrantElevatedWrite)
+                            {
+                                <p class="small muted">@T.Format("{0} has no role that can edit {1}. Write access is granted for this document only (level-0 fields) until the expiration date.", pc.FullName, DocTypeTitle)</p>
+                            }
+                            else
+                            {
+                                <p class="small share-warn">@T.Format("Only an administrator or a user with role-based write access can grant temporary edit access to {0}.", pc.FullName)</p>
+                            }
+                        }
+                        else if (!pc.HasRoleRead)
                         {
                             <p class="small share-warn">@T.Format("{0} has no role that can read {1}. The share takes effect once such a role is given.", pc.FullName, DocTypeTitle)</p>
                         }
@@ -41,12 +56,29 @@
                     }
                     <div class="share-rights">
                         <label><BbCheckbox Checked="true" Disabled="true" /> @T["Read"]</label>
-                        <label title="@(rights.CanGrantWrite ? "" : T["You cannot edit this document, so you can only share it read-only."])">
-                            <BbCheckbox @bind-Checked="pickWrite" Disabled="@(!rights.CanGrantWrite)" /> @T["Write"]
+                        <label title="@WriteTooltip">
+                            <BbCheckbox Checked="@pickWrite" CheckedChanged="OnPickWriteChanged" Disabled="@(!CanPickWrite)" /> @T["Write"]
                         </label>
                         <label><BbCheckbox @bind-Checked="pickShare" Disabled="@(!rights.CanGrantShare)" /> @T["Reshare"]</label>
                     </div>
-                    <BbButton Size="ButtonSize.Small" Disabled="@(busy || string.IsNullOrEmpty(pickUser))" OnClick="AddAsync">
+                    <div style="display:flex;flex-direction:column;gap:.35rem">
+                        <label class="form-label" style="font-size:.82rem;font-weight:600">
+                            @T[RequiresExpiry ? "Expires in (required, max 30 days)" : "Expires in (optional)"]
+                        </label>
+                        <BbSelect TValue="string" Value="@expiryMode" ValueChanged="OnExpiryModeChanged" Options="ExpiryOptions"
+                                  AriaLabel="@(T["Expiration"])" />
+                        @if (expiryMode == "custom")
+                        {
+                            <input type="date"
+                                   class="bb-input"
+                                   style="max-width:14rem"
+                                   min="@MinDateStr"
+                                   max="@(RequiresExpiry ? MaxElevatedDateStr : null)"
+                                   value="@customDateText"
+                                   @onchange="@(e => customDateText = e.Value?.ToString())" />
+                        }
+                    </div>
+                    <BbButton Size="ButtonSize.Small" Disabled="@(!CanSubmitAdd)" OnClick="AddAsync">
                         <LucideIcon Name="share-2" Size="14" /> @T["Share"]
                     </BbButton>
                 </div>
@@ -70,30 +102,89 @@
                         <div class="share-row-head">
                             <div class="share-who">
                                 <span class="assignment-avatar-chip">@Initials(v.UserName)</span>
-                                <div><strong>@v.UserName</strong>@(self ? $" ({T["you"]})" : "")</div>
+                                <div>
+                                    <div><strong>@v.UserName</strong>@(self ? $" ({T["you"]})" : "")</div>
+                                    @if (!string.IsNullOrWhiteSpace(v.Title) && !string.Equals(v.Title, v.UserName, StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        <div class="small muted">@v.Title</div>
+                                    }
+                                </div>
                             </div>
-                            @if (rights.CanManage || self)
-                            {
-                                <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" Disabled="@busy" OnClick="@(() => RemoveAsync(s, self))"
-                                          Title="@(T[self ? "Leave this share" : "Stop sharing"])">
-                                    <LucideIcon Name="@(self ? "log-out" : "x")" Size="14" />
-                                </BbButton>
-                            }
+                            <div style="display:flex;align-items:center;gap:.25rem">
+                                @if (rights.CanManage && (!s.ElevatedWrite || rights.CanGrantElevatedWrite))
+                                {
+                                    <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" Disabled="@busy"
+                                              OnClick="@(() => BeginEditExpiry(s, v))"
+                                              Title="@(T["Set or change expiration"])">
+                                        <LucideIcon Name="clock" Size="14" />
+                                    </BbButton>
+                                }
+                                @if (rights.CanManage || self)
+                                {
+                                    <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" Disabled="@busy" OnClick="@(() => RemoveAsync(s, self))"
+                                              Title="@(T[self ? "Leave this share" : "Stop sharing"])">
+                                        <LucideIcon Name="@(self ? "log-out" : "x")" Size="14" />
+                                    </BbButton>
+                                }
+                            </div>
                         </div>
-                        @if (!v.HasRoleRead)
+                        @if (!v.HasRoleRead && !s.ElevatedWrite)
                         {
                             <div class="small share-warn">@T["No role can read this document type: the share has no effect yet."]</div>
                         }
                         else if (s.CanWrite && !v.HasRoleWrite)
                         {
-                            <div class="small share-warn">@T["No role can edit this document type: the share works as read-only."]</div>
+                            @if (s.ElevatedWrite)
+                            {
+                                <div class="small muted" style="padding-left:2.1rem">@T["Temporary edit access for this document only (level-0 fields)."]</div>
+                            }
+                            else
+                            {
+                                <div class="small share-warn">@T["No role can edit this document type: the share works as read-only."]</div>
+                            }
+                        }
+                        @if (s.ExpiresAt is { } exp)
+                        {
+                            <div class="small muted" style="padding-left:2.1rem">@T.Format("Valid until {0}", FormatExpiry(exp))</div>
+                        }
+                        @{
+                            var canToggleWrite = rights.CanManage && rights.CanGrantWrite && (v.HasRoleWrite || s.CanWrite || rights.CanGrantElevatedWrite);
+                            var canToggleShare = rights.CanManage && rights.CanGrantShare && (!s.ElevatedWrite || rights.CanGrantElevatedWrite);
                         }
                         <div class="share-row-rights">
-                            <label><BbCheckbox Checked="@s.CanWrite" CheckedChanged="@(c => ChangeAsync(s, c, s.CanShare))"
-                                               Disabled="@(busy || !rights.CanManage || !rights.CanGrantWrite)" /> @T["Write"]</label>
-                            <label><BbCheckbox Checked="@s.CanShare" CheckedChanged="@(c => ChangeAsync(s, s.CanWrite, c))"
-                                               Disabled="@(busy || !rights.CanManage || !rights.CanGrantShare)" /> @T["Reshare"]</label>
+                            <label><BbCheckbox Checked="@s.CanWrite" CheckedChanged="@(c => ChangeAsync(s, c, s.CanShare, v))"
+                                               Disabled="@(busy || !canToggleWrite)" /> @T["Write"]</label>
+                            <label><BbCheckbox Checked="@s.CanShare" CheckedChanged="@(c => ChangeAsync(s, s.CanWrite, c, v))"
+                                               Disabled="@(busy || !canToggleShare)" /> @T["Reshare"]</label>
                         </div>
+                        @if (string.Equals(editingExpiryUserId, s.UserId, StringComparison.OrdinalIgnoreCase))
+                        {
+                            var rowRequiresExpiry = s.CanWrite && !v.HasRoleWrite;
+                            <div style="display:flex;flex-direction:column;gap:.4rem;padding-left:2.1rem;margin-top:.25rem">
+                                <BbSelect TValue="string" Value="@editExpiryMode" ValueChanged="@(m => OnEditExpiryModeChanged(m, rowRequiresExpiry))"
+                                          Options="@ExpiryOptionsFor(rowRequiresExpiry)" AriaLabel="@(T["Expiration"])" />
+                                @if (editExpiryMode == "custom")
+                                {
+                                    <input type="date"
+                                           class="bb-input"
+                                           style="max-width:14rem"
+                                           min="@MinDateStr"
+                                           max="@(rowRequiresExpiry ? MaxElevatedDateStr : null)"
+                                           value="@editCustomDateText"
+                                           @onchange="@(e => editCustomDateText = e.Value?.ToString())" />
+                                }
+                                <div style="display:flex;gap:.4rem">
+                                    <BbButton Size="ButtonSize.Small" Disabled="@(busy || (rowRequiresExpiry && ResolveExpiry(editExpiryMode, editCustomDateText, rowRequiresExpiry) is null))"
+                                              OnClick="@(() => SaveEditExpiryAsync(s, v))">
+                                        @T["Save expiration"]
+                                    </BbButton>
+                                    <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" Disabled="@busy"
+                                              OnClick="@(() => editingExpiryUserId = null)">
+                                        @T["Cancel"]
+                                    </BbButton>
+                                </div>
+                            </div>
+                        }
                     </div>
                 }
             </div>
@@ -116,14 +207,167 @@
     private IReadOnlyList<ShareView> shares = [];
     private IReadOnlyList<ShareCandidate> candidates = [];
     private string? pickUser;
+    private string searchQuery = "";
     private bool pickWrite, pickShare;
+    private string expiryMode = "none";
+    private string? customDateText;
+    private string? editingExpiryUserId;
+    private string editExpiryMode = "7";
+    private string? editCustomDateText;
 
     private ShareCandidate? PickedCandidate => candidates.FirstOrDefault(c => c.UserId == pickUser);
+    private string? SelectedCandidateText => PickedCandidate is { } pc ? FormatCandidateLabel(pc) : null;
+    private bool RequiresExpiry => PickedCandidate is { HasRoleWrite: false } && pickWrite;
+
+    private bool CanPickWrite =>
+        rights.CanGrantWrite && (PickedCandidate is not { HasRoleWrite: false } || rights.CanGrantElevatedWrite);
+
+    private string WriteTooltip =>
+        !rights.CanGrantWrite
+            ? T["You cannot edit this document, so you can only share it read-only."]
+            : PickedCandidate is { HasRoleWrite: false } && !rights.CanGrantElevatedWrite
+                ? T["Only an administrator or a user with role-based write access can grant temporary edit access."]
+                : "";
+
+    private bool CanSubmitAdd =>
+        !busy
+        && !string.IsNullOrEmpty(pickUser)
+        && (!pickWrite || CanPickWrite)
+        && (!RequiresExpiry || ResolveExpiry() is not null);
+
+    private string MinDateStr => DateOnly.FromDateTime(Clock.GetUtcNow().LocalDateTime).ToString("yyyy-MM-dd");
+    private string MaxElevatedDateStr => DateOnly.FromDateTime(Clock.GetUtcNow().AddDays(DocShareLimits.MaxElevatedWriteDays).LocalDateTime).ToString("yyyy-MM-dd");
+
+    private IReadOnlyList<SelectOption<string>> ExpiryOptions => ExpiryOptionsFor(RequiresExpiry);
+
+    private IReadOnlyList<SelectOption<string>> ExpiryOptionsFor(bool required)
+    {
+        var opts = new List<SelectOption<string>>();
+        if (!required) opts.Add(new("none", T["No expiration"]));
+        opts.Add(new("1", T["1 day"]));
+        opts.Add(new("3", T["3 days"]));
+        opts.Add(new("7", T["7 days"]));
+        opts.Add(new("14", T["14 days"]));
+        opts.Add(new("30", T["30 days"]));
+        opts.Add(new("custom", T["Specific date…"]));
+        return opts;
+    }
+
+    private void OnPickUserChanged(string? v)
+    {
+        pickUser = v;
+        if (PickedCandidate is { HasRoleWrite: false })
+        {
+            if (!rights.CanGrantElevatedWrite) pickWrite = false;
+            else if (pickWrite && expiryMode == "none") expiryMode = "7";
+        }
+    }
+
+    private void OnPickWriteChanged(bool v)
+    {
+        pickWrite = v;
+        if (v && PickedCandidate is { HasRoleWrite: false } && expiryMode == "none")
+            expiryMode = "7";
+    }
+
+    private void OnExpiryModeChanged(string? v)
+    {
+        expiryMode = string.IsNullOrEmpty(v) ? (RequiresExpiry ? "7" : "none") : v;
+        if (expiryMode == "custom" && string.IsNullOrWhiteSpace(customDateText))
+            customDateText = DateOnly.FromDateTime(Clock.GetUtcNow().AddDays(7).LocalDateTime).ToString("yyyy-MM-dd");
+    }
+
+    private DateTimeOffset? ResolveExpiry() => ResolveExpiry(expiryMode, customDateText, RequiresExpiry);
+
+    private DateTimeOffset? ResolveExpiry(string mode, string? dateText, bool requiresMaxElevated)
+    {
+        var now = Clock.GetUtcNow();
+        switch (mode)
+        {
+            case "none": return null;
+            case "1": return now.AddDays(1);
+            case "3": return now.AddDays(3);
+            case "7": return now.AddDays(7);
+            case "14": return now.AddDays(14);
+            case "30": return now.AddDays(30);
+            case "custom":
+                if (!DateOnly.TryParseExact(dateText, "yyyy-MM-dd", out var d)) return null;
+                var localDt = d.ToDateTime(new TimeOnly(23, 59, 59));
+                var offset = TimeZoneInfo.Local.GetUtcOffset(localDt);
+                var dto = new DateTimeOffset(localDt, offset).ToUniversalTime();
+                var maxDate = DateOnly.FromDateTime(now.AddDays(DocShareLimits.MaxElevatedWriteDays).LocalDateTime);
+                if (requiresMaxElevated && d <= maxDate && dto > now.AddDays(DocShareLimits.MaxElevatedWriteDays))
+                    dto = now.AddDays(DocShareLimits.MaxElevatedWriteDays);
+                return dto;
+            default: return null;
+        }
+    }
+
+    private void BeginEditExpiry(DocShare s, ShareView v)
+    {
+        if (string.Equals(editingExpiryUserId, s.UserId, StringComparison.OrdinalIgnoreCase))
+        {
+            editingExpiryUserId = null;
+            return;
+        }
+        editingExpiryUserId = s.UserId;
+        var rowRequiresExpiry = s.CanWrite && !v.HasRoleWrite;
+        if (s.ExpiresAt is { } exp)
+        {
+            editExpiryMode = "custom";
+            editCustomDateText = DateOnly.FromDateTime(exp.ToLocalTime().DateTime).ToString("yyyy-MM-dd");
+        }
+        else
+        {
+            editExpiryMode = rowRequiresExpiry ? "7" : "none";
+            editCustomDateText = null;
+        }
+    }
+
+    private void OnEditExpiryModeChanged(string? v, bool rowRequiresExpiry)
+    {
+        editExpiryMode = string.IsNullOrEmpty(v) ? (rowRequiresExpiry ? "7" : "none") : v;
+        if (editExpiryMode == "custom" && string.IsNullOrWhiteSpace(editCustomDateText))
+            editCustomDateText = DateOnly.FromDateTime(Clock.GetUtcNow().AddDays(7).LocalDateTime).ToString("yyyy-MM-dd");
+    }
+
+    private Task SaveEditExpiryAsync(DocShare s, ShareView v)
+    {
+        var rowRequiresExpiry = s.CanWrite && !v.HasRoleWrite;
+        var expiresAt = ResolveExpiry(editExpiryMode, editCustomDateText, rowRequiresExpiry);
+        return RunAsync(async () =>
+        {
+            await Sharing.ShareAsync(Current.Required, DocType, Name, s.UserId, s.CanWrite, s.CanShare, expiresAt);
+            editingExpiryUserId = null;
+            Toasts.Success(T["Share expiration updated."], Name);
+        }, left: false);
+    }
+
+    private static string FormatExpiry(DateTimeOffset exp) =>
+        exp.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
 
     private IReadOnlyList<SelectOption<string>> CandidateOptions =>
         candidates.Where(c => shares.All(s => !string.Equals(s.Share.UserId, c.UserId, StringComparison.OrdinalIgnoreCase)))
-                  .Select(c => new SelectOption<string>(c.UserId, c.HasRoleRead ? c.FullName : $"{c.FullName} ({T["no read role"]})"))
+                  .Where(MatchesSearch)
+                  .Select(c => new SelectOption<string>(c.UserId, FormatCandidateLabel(c)))
                   .ToList();
+
+    private bool MatchesSearch(ShareCandidate c)
+    {
+        if (string.IsNullOrWhiteSpace(searchQuery)) return true;
+        var q = searchQuery.Trim();
+        return c.FullName.Contains(q, StringComparison.OrdinalIgnoreCase)
+            || (c.Title?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false)
+            || c.UserId.Contains(q, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private string FormatCandidateLabel(ShareCandidate c)
+    {
+        var label = string.IsNullOrWhiteSpace(c.Title) || string.Equals(c.Title, c.FullName, StringComparison.OrdinalIgnoreCase)
+            ? c.FullName
+            : $"{c.FullName} — {c.Title}";
+        return c.HasRoleRead ? label : $"{label} ({T["no read role"]})";
+    }
 
     protected override async Task OnParametersSetAsync()
     {
@@ -142,7 +386,7 @@
             rights = await Sharing.RightsAsync(user, DocType, Name);
             shares = await Sharing.ListAsync(user, DocType, Name);
             candidates = rights.CanManage ? await Sharing.CandidatesAsync(user, DocType, Name) : [];
-            pickUser = null; pickWrite = false; pickShare = false;
+            pickUser = null; searchQuery = ""; pickWrite = false; pickShare = false; expiryMode = "none"; customDateText = null; editingExpiryUserId = null;
         }
         catch (Exception ex) when (IsDomainError(ex)) { error = ex.Message; }
         finally { loading = false; }
@@ -154,13 +398,25 @@
         await RunAsync(async () =>
         {
             var name = PickedCandidate?.FullName ?? pickUser;
-            await Sharing.ShareAsync(Current.Required, DocType, Name, pickUser, pickWrite, pickShare);
+            var expiresAt = ResolveExpiry();
+            await Sharing.ShareAsync(Current.Required, DocType, Name, pickUser, pickWrite, pickShare, expiresAt);
             Toasts.Success(T.Format("{0} shared with {1}.", Name, name), T["Shared"]);
         }, left: false);
     }
 
-    private Task ChangeAsync(DocShare s, bool write, bool share) =>
-        RunAsync(() => Sharing.ShareAsync(Current.Required, DocType, Name, s.UserId, write, share), left: false);
+    private Task ChangeAsync(DocShare s, bool write, bool share, ShareView v)
+    {
+        var expiresAt = s.ExpiresAt;
+        if (write && !v.HasRoleWrite)
+        {
+            var now = Clock.GetUtcNow();
+            if (expiresAt is null || expiresAt <= now)
+                expiresAt = now.AddDays(7);
+            else if (expiresAt > now.AddDays(DocShareLimits.MaxElevatedWriteDays))
+                expiresAt = now.AddDays(DocShareLimits.MaxElevatedWriteDays);
+        }
+        return RunAsync(() => Sharing.ShareAsync(Current.Required, DocType, Name, s.UserId, write, share, expiresAt), left: false);
+    }
 
     private Task RemoveAsync(DocShare s, bool self) =>
         RunAsync(async () =>

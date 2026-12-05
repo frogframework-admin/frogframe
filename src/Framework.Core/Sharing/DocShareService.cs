@@ -7,13 +7,25 @@ using Framework.Security;
 namespace Framework.Sharing;
 
 /// <summary>What the acting user may do in the share drawer of one document.</summary>
-public sealed record ShareRights(bool CanManage, bool CanGrantWrite, bool CanGrantShare);
+public sealed record ShareRights(bool CanManage, bool CanGrantWrite, bool CanGrantShare, bool CanGrantElevatedWrite = false);
+
+/// <summary>Optional display metadata for a user (such as employee name and job title) resolved by the host application.</summary>
+public sealed record ShareUserInfo(string? DisplayName = null, string? Title = null, string? Department = null);
+
+/// <summary>Resolves extra display details (such as employee full name and job title) for users shown in the share drawer.</summary>
+public interface IShareUserEnricher
+{
+    Task<IReadOnlyDictionary<string, ShareUserInfo>> EnrichAsync(
+        string tenantId,
+        IReadOnlyList<UserContext> users,
+        CancellationToken ct = default);
+}
 
 /// <summary>A share as shown in the drawer, with whether the user's roles let the share take effect.</summary>
-public sealed record ShareView(DocShare Share, string UserName, bool HasRoleRead, bool HasRoleWrite);
+public sealed record ShareView(DocShare Share, string UserName, bool HasRoleRead, bool HasRoleWrite, string? Title = null);
 
 /// <summary>A user who can be picked in the share drawer.</summary>
-public sealed record ShareCandidate(string UserId, string FullName, bool HasRoleRead, bool HasRoleWrite, bool AlreadyHasAccess);
+public sealed record ShareCandidate(string UserId, string FullName, bool HasRoleRead, bool HasRoleWrite, bool AlreadyHasAccess, string? Title = null);
 
 /// <summary>
 /// Row sharing from the document form. Who may share a document:
@@ -34,7 +46,8 @@ public sealed class DocShareService(
     IPermissionService permissions,
     IUserDirectory users,
     INotificationStore notifications,
-    TimeProvider clock)
+    TimeProvider clock,
+    IShareUserEnricher? enricher = null)
 {
     public const string AuditShared = "Shared";
     public const string AuditUnshared = "Unshared";
@@ -58,12 +71,13 @@ public sealed class DocShareService(
     private ShareRights Rights(UserContext actor, CompiledDocType meta, Document doc, DocShare? own)
     {
         var roleWrite = permissions.Can(actor, meta, DocActions.Write) && permissions.InScope(actor, meta, DocActions.Write, doc.Owner, doc.Data);
-        var shareWrite = own?.CanWrite == true && permissions.Can(actor, meta, DocActions.Write);
+        var shareWrite = own?.CanWrite == true && (permissions.Can(actor, meta, DocActions.Write) || own.ElevatedWrite);
         var canManage = actor.IsAdmin
                         || string.Equals(doc.Owner, actor.Id, StringComparison.OrdinalIgnoreCase)
                         || roleWrite
                         || own?.CanShare == true;
-        return new ShareRights(canManage, canManage && (actor.IsAdmin || roleWrite || shareWrite), canManage);
+        var canGrantElevatedWrite = canManage && (actor.IsAdmin || roleWrite);
+        return new ShareRights(canManage, canManage && (actor.IsAdmin || roleWrite || shareWrite), canManage, canGrantElevatedWrite);
     }
 
     public async Task<IReadOnlyList<ShareView>> ListAsync(UserContext actor, string docType, string name, CancellationToken ct = default)
@@ -71,14 +85,26 @@ public sealed class DocShareService(
         var meta = TopLevel(docType);
         await documents.GetAsync(actor, docType, name, ct);
         var list = await shares.ForDocumentAsync(actor.TenantId, docType, name, ct);
-        var result = new List<ShareView>(list.Count);
+        var resolved = new List<(DocShare Share, UserContext? User)>(list.Count);
         foreach (var s in list)
         {
             var u = await users.FindAsync(s.UserId, ct);
-            var sameTenant = u is not null && u.TenantId == actor.TenantId;
-            result.Add(new ShareView(s, sameTenant ? u!.FullName : s.UserId,
-                sameTenant && permissions.Can(u!, meta, DocActions.Read),
-                sameTenant && permissions.Can(u!, meta, DocActions.Write)));
+            resolved.Add((s, u is not null && u.TenantId == actor.TenantId ? u : null));
+        }
+        var extra = await EnrichUsersAsync(actor.TenantId, resolved.Where(x => x.User is not null).Select(x => x.User!).ToList(), ct);
+        var result = new List<ShareView>(list.Count);
+        foreach (var (s, u) in resolved)
+        {
+            if (u is null)
+            {
+                result.Add(new ShareView(s, s.UserId, false, false));
+                continue;
+            }
+            var (displayName, title) = ResolveDisplay(u, extra);
+            result.Add(new ShareView(s, displayName,
+                permissions.Can(u, meta, DocActions.Read),
+                permissions.Can(u, meta, DocActions.Write),
+                title));
         }
         return result;
     }
@@ -89,17 +115,50 @@ public sealed class DocShareService(
         var meta = TopLevel(docType);
         var doc = await documents.GetAsync(actor, docType, name, ct);
         var stored = await store.GetAsync(actor.TenantId, docType, name, ct) ?? throw new DocumentNotFoundException(meta.Title, name);
-        return (await users.ListAsync(actor.TenantId, ct))
+        var candidateUsers = (await users.ListAsync(actor.TenantId, ct))
             .Where(u => !string.Equals(u.Id, actor.Id, StringComparison.OrdinalIgnoreCase))
-            .Select(u => new ShareCandidate(u.Id, u.FullName,
-                permissions.Can(u, meta, DocActions.Read), permissions.Can(u, meta, DocActions.Write),
-                string.Equals(u.Id, doc.Owner, StringComparison.OrdinalIgnoreCase) || permissions.InScope(u, meta, DocActions.Read, stored.Owner, stored.Data)))
+            .ToList();
+        var extra = await EnrichUsersAsync(actor.TenantId, candidateUsers, ct);
+        return candidateUsers
+            .Select(u =>
+            {
+                var (displayName, title) = ResolveDisplay(u, extra);
+                return new ShareCandidate(u.Id, displayName,
+                    permissions.Can(u, meta, DocActions.Read), permissions.Can(u, meta, DocActions.Write),
+                    string.Equals(u.Id, doc.Owner, StringComparison.OrdinalIgnoreCase) || permissions.InScope(u, meta, DocActions.Read, stored.Owner, stored.Data),
+                    title);
+            })
             .OrderBy(c => c.FullName, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
     }
 
+    private async Task<IReadOnlyDictionary<string, ShareUserInfo>?> EnrichUsersAsync(
+        string tenantId, IReadOnlyList<UserContext> targetUsers, CancellationToken ct)
+    {
+        if (enricher is null || targetUsers.Count == 0) return null;
+        return await enricher.EnrichAsync(tenantId, targetUsers, ct);
+    }
+
+    private static (string DisplayName, string? Title) ResolveDisplay(
+        UserContext user, IReadOnlyDictionary<string, ShareUserInfo>? extra)
+    {
+        ShareUserInfo? info = null;
+        extra?.TryGetValue(user.Id, out info);
+        var displayName = !string.IsNullOrWhiteSpace(info?.DisplayName) ? info.DisplayName! : user.FullName;
+        var title = !string.IsNullOrWhiteSpace(info?.Title)
+            ? info.Title
+            : !string.IsNullOrWhiteSpace(info?.Department)
+                ? info.Department
+                : user.Attr("department");
+        return (displayName, title);
+    }
+
     /// <summary>Shares the document with a user, or changes the rights of an existing share.</summary>
-    public async Task<DocShare> ShareAsync(UserContext actor, string docType, string name, string userId, bool canWrite, bool canShare, CancellationToken ct = default)
+    public Task<DocShare> ShareAsync(UserContext actor, string docType, string name, string userId, bool canWrite, bool canShare, CancellationToken ct = default) =>
+        ShareAsync(actor, docType, name, userId, canWrite, canShare, expiresAt: null, ct);
+
+    /// <summary>Shares the document with a user (with an optional or required expiration), or changes the rights of an existing share.</summary>
+    public async Task<DocShare> ShareAsync(UserContext actor, string docType, string name, string userId, bool canWrite, bool canShare, DateTimeOffset? expiresAt, CancellationToken ct = default)
     {
         var meta = TopLevel(docType);
         await documents.GetAsync(actor, docType, name, ct);
@@ -116,13 +175,31 @@ public sealed class DocShareService(
         if (u is null || u.TenantId != actor.TenantId) throw new InvalidPayloadException($"User '{target}' was not found.", ["user"]);
         if (string.Equals(u.Id, doc.Owner, StringComparison.OrdinalIgnoreCase)) throw new InvalidPayloadException($"{u.FullName} owns this document already.", ["user"]);
 
+        var now = clock.GetUtcNow();
+        expiresAt = expiresAt?.ToUniversalTime();
+        var targetHasRoleWrite = permissions.Can(u, meta, DocActions.Write);
+        var elevatedWrite = canWrite && !targetHasRoleWrite;
+        if (elevatedWrite)
+        {
+            if (!rights.CanGrantElevatedWrite)
+                throw new PermissionDeniedException($"You are not allowed to grant temporary edit access to {u.FullName}, because they have no role that can edit {meta.Title}.");
+            if (expiresAt is null)
+                throw new InvalidPayloadException($"Temporary edit access requires an expiration date (maximum {DocShareLimits.MaxElevatedWriteDays} days).", ["expiresAt"]);
+        }
+        if (expiresAt is { } exp)
+        {
+            if (exp <= now)
+                throw new InvalidPayloadException("Expiration date must be in the future.", ["expiresAt"]);
+            if (elevatedWrite && exp > now.AddDays(DocShareLimits.MaxElevatedWriteDays))
+                throw new InvalidPayloadException($"Temporary edit access cannot exceed {DocShareLimits.MaxElevatedWriteDays} days.", ["expiresAt"]);
+        }
+
         var existing = await shares.ForDocumentAsync(actor.TenantId, docType, name, ct);
         var previous = existing.FirstOrDefault(s => string.Equals(s.UserId, u.Id, StringComparison.OrdinalIgnoreCase));
         if (previous is null && existing.Count >= DocShareLimits.MaxSharesPerDocument)
             throw new InvalidPayloadException($"{name} is already shared with {DocShareLimits.MaxSharesPerDocument} users.", ["user"]);
 
-        var now = clock.GetUtcNow();
-        var share = new DocShare(actor.TenantId, docType, name, u.Id, canWrite, canShare, actor.Id, previous?.SharedAt ?? now);
+        var share = new DocShare(actor.TenantId, docType, name, u.Id, canWrite, canShare, actor.Id, previous?.SharedAt ?? now, expiresAt, elevatedWrite);
         await shares.UpsertAsync(share, ct);
         var rightsText = RightsText(share);
         await AuditAsync(doc, actor, AuditShared, previous is null
@@ -151,7 +228,13 @@ public sealed class DocShareService(
         return true;
     }
 
-    private static string RightsText(DocShare s) => s.CanWrite ? (s.CanShare ? "read, write, share" : "read, write") : s.CanShare ? "read, share" : "read";
+    private static string RightsText(DocShare s)
+    {
+        var baseRights = s.CanWrite ? (s.CanShare ? "read, write, share" : "read, write") : s.CanShare ? "read, share" : "read";
+        if (s.ElevatedWrite) baseRights += " — temporary edit";
+        if (s.ExpiresAt is { } exp) baseRights += $", expires {exp.ToUniversalTime():yyyy-MM-dd HH:mm} UTC";
+        return baseRights;
+    }
 
     private async Task AuditAsync(Document doc, UserContext actor, string action, string comment, CancellationToken ct)
     {

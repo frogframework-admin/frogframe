@@ -96,7 +96,7 @@ public sealed class InMemoryFileStore : IFileStore
 public sealed class FileRejectedException(string message) : Exception(message);
 
 /// <summary>Upload gambar dengan validasi isi file (magic bytes), ukuran, dan izin menulis DocType.</summary>
-public sealed class FileService(IFileStore store, IMetadataProvider metadata, IPermissionService permissions, TimeProvider clock)
+public sealed class FileService(IFileStore store, IMetadataProvider metadata, IPermissionService permissions, TimeProvider clock, Framework.Sharing.IDocShareStore? shares = null)
 {
     public const long MaxImageBytes = 2 * 1024 * 1024;
 
@@ -111,7 +111,7 @@ public sealed class FileService(IFileStore store, IMetadataProvider metadata, IP
 
     public async Task<string> UploadImageAsync(UserContext user, string docType, string field, Stream content, CancellationToken ct = default, string? parentDocType = null)
     {
-        AuthorizeFieldUpload(user, docType, field, "Image", "image", parentDocType);
+        await AuthorizeFieldUploadAsync(user, docType, field, "Image", "image", parentDocType, ct);
 
         using var ms = new MemoryStream();
         var buffer = new byte[81920];
@@ -140,7 +140,7 @@ public sealed class FileService(IFileStore store, IMetadataProvider metadata, IP
     /// </summary>
     public async Task<string> UploadFieldFileAsync(UserContext user, string docType, string field, string fileName, Stream content, CancellationToken ct = default, string? parentDocType = null)
     {
-        AuthorizeFieldUpload(user, docType, field, "Attach", "file", parentDocType);
+        await AuthorizeFieldUploadAsync(user, docType, field, "Attach", "file", parentDocType, ct);
 
         using var ms = new MemoryStream();
         var buffer = new byte[81920];
@@ -164,7 +164,17 @@ public sealed class FileService(IFileStore store, IMetadataProvider metadata, IP
         return record.Id;
     }
 
-    private void AuthorizeFieldUpload(UserContext user, string docType, string field, string expectedType, string kindLabel, string? parentDocType)
+    private async Task<bool> CanWriteOrElevatedAsync(UserContext user, CompiledDocType meta, CancellationToken ct)
+    {
+        if (permissions.Can(user, meta, DocActions.Create) || permissions.Can(user, meta, DocActions.Write))
+            return true;
+        if (shares is null || meta.Def.IsSingle || meta.Def.IsChild)
+            return false;
+        var names = await shares.SharedNamesAsync(user.TenantId, meta.Name, user.Id, writeOnly: true, max: 1, ct, elevatedWriteOnly: true);
+        return names.Count > 0;
+    }
+
+    private async Task AuthorizeFieldUploadAsync(UserContext user, string docType, string field, string expectedType, string kindLabel, string? parentDocType, CancellationToken ct)
     {
         if (!metadata.Current.TryGet(docType, out var meta) || !meta.ByName.TryGetValue(field, out var f) || f.Def.Type != expectedType)
             throw new FileRejectedException(expectedType == "Image" ? "Unknown image field." : "Unknown attachment field.");
@@ -181,9 +191,16 @@ public sealed class FileService(IFileStore store, IMetadataProvider metadata, IP
                 .Where(x => x.Tables.Count > 0)
                 .ToList();
 
-            var permitted = matchingParents.Any(x =>
-                (permissions.Can(user, x.Parent, DocActions.Create) || permissions.Can(user, x.Parent, DocActions.Write))
-                && x.Tables.Any(tf => permissions.CanWriteField(user, x.Parent, tf)));
+            var permitted = false;
+            foreach (var x in matchingParents)
+            {
+                if (x.Tables.Any(tf => permissions.CanWriteField(user, x.Parent, tf))
+                    && await CanWriteOrElevatedAsync(user, x.Parent, ct))
+                {
+                    permitted = true;
+                    break;
+                }
+            }
 
             if (!permitted)
             {
@@ -195,7 +212,7 @@ public sealed class FileService(IFileStore store, IMetadataProvider metadata, IP
             return;
         }
 
-        if (!permissions.Can(user, meta, DocActions.Create) && !permissions.Can(user, meta, DocActions.Write))
+        if (!await CanWriteOrElevatedAsync(user, meta, ct))
             throw new PermissionDeniedException($"You are not allowed to upload {kindLabel}s for {meta.Title}.");
         if (!permissions.CanWriteField(user, meta, f))
             throw new PermissionDeniedException($"You are not allowed to modify {f.Label}.");

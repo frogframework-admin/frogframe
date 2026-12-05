@@ -139,10 +139,11 @@ public sealed class DocumentService(
         return doc;
     }
 
-    public async Task ApplyFieldChangeAsync(UserContext user, string docType, Dictionary<string, object?> data, string fieldName, CancellationToken ct = default)
+    public async Task ApplyFieldChangeAsync(UserContext user, string docType, Dictionary<string, object?> data, string fieldName, CancellationToken ct = default, string? docName = null)
     {
         var meta = TopLevel(docType);
-        permissions.Demand(user, meta, DocActions.Read);
+        if (!permissions.Can(user, meta, DocActions.Read) && (docName is null || !await HasElevatedWriteAsync(user, meta, docName, ct)))
+            permissions.Demand(user, meta, DocActions.Read);
         var doc = new Document
         {
             DocType = docType, Name = "", TenantId = user.TenantId, Owner = user.Id, Version = 0,
@@ -174,7 +175,7 @@ public sealed class DocumentService(
     {
         using var hookScope = hooks.EnterDocument(docType, name);
         var meta = TopLevel(docType);
-        permissions.Demand(user, meta, DocActions.Read);
+        await DemandReadOrElevatedAsync(user, meta, name, ct);
         var doc = await LoadInScopeAsync(user, meta, name, ct);
         var view = RedactForRead(user, meta, doc);
         var hookContext = CreateHookContext(meta, user, view, null, []);
@@ -186,7 +187,7 @@ public sealed class DocumentService(
     public async Task<object?> GetFieldAsync(UserContext user, string docType, string name, string fieldName, CancellationToken ct = default)
     {
         var meta = TopLevel(docType);
-        permissions.Demand(user, meta, DocActions.Read);
+        await DemandReadOrElevatedAsync(user, meta, name, ct);
         var doc = await LoadInScopeAsync(user, meta, name, ct);
         if (meta.ByName.TryGetValue(fieldName, out var field))
         {
@@ -242,29 +243,52 @@ public sealed class DocumentService(
         return doc;
     }
 
+    private Task<bool> HasElevatedWriteAsync(UserContext user, CompiledDocType meta, string name, CancellationToken ct) =>
+        Framework.Sharing.RowAccess.HasElevatedWriteAsync(shares, user, meta, name, ct, clock);
+
+    private async Task DemandReadOrElevatedAsync(UserContext user, CompiledDocType meta, string name, CancellationToken ct)
+    {
+        if (permissions.Can(user, meta, DocActions.Read)) return;
+        if (await HasElevatedWriteAsync(user, meta, name, ct)) return;
+        permissions.Demand(user, meta, DocActions.Read);
+    }
+
     /// <summary>
-    /// Row scope of a query, widened by the documents shared with the user (row sharing). Shares only apply to read
-    /// and write, and only when a role already gives the DocType permission for that action.
+    /// Row scope of a query, widened by the documents shared with the user (row sharing). Normal shares only apply
+    /// when a role gives the DocType permission for that action; elevated write shares apply to that single document.
     /// </summary>
     private async Task<RowScope> ScopeAsync(UserContext user, CompiledDocType meta, string action, CancellationToken ct)
     {
         var scope = permissions.ScopeFor(user, meta, action);
-        if (shares is null || scope is RowScope.AllRows || action is not (DocActions.Read or DocActions.Write)
-            || !permissions.Can(user, meta, action))
+        if (shares is null || scope is RowScope.AllRows || action is not (DocActions.Read or DocActions.Write))
             return scope;
+        var hasRole = permissions.Can(user, meta, action);
         var names = await shares.SharedNamesAsync(user.TenantId, meta.Name, user.Id, action == DocActions.Write,
-            Framework.Sharing.DocShareLimits.MaxSharedNamesPerQuery, ct);
+            Framework.Sharing.DocShareLimits.MaxSharedNamesPerQuery, ct, elevatedWriteOnly: !hasRole);
         if (names.Count == 0) return scope;
         return scope is RowScope.AnyOf any ? any with { SharedNames = names } : new RowScope.AnyOf([]) { SharedNames = names };
     }
 
-    /// <summary>Role row scope, or a share of this document with the user (read, or write for <see cref="DocActions.Write"/>).</summary>
+    /// <summary>Role row scope, or an active share of this document with the user.</summary>
     private Task<bool> InScopeAsync(UserContext user, CompiledDocType meta, string action, Document doc, CancellationToken ct) =>
-        Framework.Sharing.RowAccess.InScopeAsync(permissions, shares, user, meta, action, doc, ct);
+        Framework.Sharing.RowAccess.InScopeAsync(permissions, shares, user, meta, action, doc, ct, clock);
 
-    /// <summary>The share of a document with the user, if any (for the form: edit button, share drawer).</summary>
-    public async Task<Framework.Sharing.DocShare?> ShareForAsync(UserContext user, string docType, string name, CancellationToken ct = default) =>
-        shares is null ? null : await shares.FindAsync(user.TenantId, docType, name, user.Id, ct);
+    /// <summary>The active share of a document with the user, if any (for the form: edit button, share drawer).</summary>
+    public async Task<Framework.Sharing.DocShare?> ShareForAsync(UserContext user, string docType, string name, CancellationToken ct = default)
+    {
+        if (shares is null) return null;
+        var share = await shares.FindAsync(user.TenantId, docType, name, user.Id, ct);
+        return share is not null && share.IsActive(clock.GetUtcNow()) ? share : null;
+    }
+
+    /// <summary>True when the user holds at least one active elevated write share on <paramref name="docType"/>.</summary>
+    public async Task<bool> HasAnyElevatedShareAsync(UserContext user, string docType, CancellationToken ct = default)
+    {
+        if (shares is null || !Meta.DocTypes.TryGetValue(docType, out var meta) || meta.Def.IsSingle || meta.Def.IsChild)
+            return false;
+        var names = await shares.SharedNamesAsync(user.TenantId, meta.Name, user.Id, writeOnly: true, max: 1, ct, elevatedWriteOnly: true);
+        return names.Count > 0;
+    }
 
     private Document RedactForRead(UserContext user, CompiledDocType meta, Document doc)
     {
@@ -283,7 +307,9 @@ public sealed class DocumentService(
     public async Task<ListResponse> ListAsync(UserContext user, string docType, ListRequest req, CancellationToken ct = default, bool allowAllReadableFields = false)
     {
         var meta = TopLevel(docType);
-        permissions.Demand(user, meta, DocActions.Read);
+        var scope = await ScopeAsync(user, meta, DocActions.Read, ct);
+        if (!permissions.Can(user, meta, DocActions.Read) && scope is not RowScope.AnyOf { SharedNames.Count: > 0 })
+            permissions.Demand(user, meta, DocActions.Read);
         var lv = meta.Def.ListView;
 
         bool Readable(string field) => StandardFields.Queryable.Contains(field) ||
@@ -332,7 +358,6 @@ public sealed class DocumentService(
 
         var pageSize = Math.Clamp(req.PageSize <= 0 ? lv.PageSize : req.PageSize, 1, QueryLimits.CountCap);
         var page = Math.Max(1, req.Page);
-        var scope = await ScopeAsync(user, meta, DocActions.Read, ct);
         var result = await store.QueryAsync(new StoreQuery(user.TenantId, docType, scope, filters,
             string.IsNullOrWhiteSpace(req.Search) ? null : req.Search.Trim(),
             lv.SearchFields.Where(Readable).ToList(), sort, (page - 1) * pageSize, pageSize), ct);
@@ -746,7 +771,7 @@ public sealed class DocumentService(
     public async Task<IReadOnlyList<AuditEntry>> GetAuditAsync(UserContext user, string docType, string name, CancellationToken ct = default)
     {
         var meta = TopLevel(docType);
-        permissions.Demand(user, meta, DocActions.Read);
+        await DemandReadOrElevatedAsync(user, meta, name, ct);
         await LoadInScopeAsync(user, meta, name, ct);
         var hiddenLevels = meta.Fields.Where(f => !permissions.CanReadField(user, meta, f)).Select(f => f.Def.PermLevel).ToHashSet();
         var entries = await store.GetAuditAsync(user.TenantId, docType, name, ct);
@@ -1026,7 +1051,7 @@ public sealed class DocumentService(
     public async Task<AuditEntry> AddCommentAsync(UserContext user, string docType, string name, string comment, CancellationToken ct = default)
     {
         var meta = TopLevel(docType);
-        permissions.Demand(user, meta, DocActions.Read);
+        await DemandReadOrElevatedAsync(user, meta, name, ct);
         var doc = await LoadInScopeAsync(user, meta, name, ct);
 
         var trimmed = comment?.Trim() ?? "";
@@ -1189,7 +1214,8 @@ public sealed class DocumentService(
 
         using var hookScope = hooks.EnterDocument(docType, name);
         var meta = TopLevel(docType);
-        permissions.Demand(user, meta, DocActions.Write);
+        if (!permissions.Can(user, meta, DocActions.Write) && !await HasElevatedWriteAsync(user, meta, name, ct))
+            permissions.Demand(user, meta, DocActions.Write);
         var current = await LoadInScopeAsync(user, meta, name, ct);
         if (!await InScopeAsync(user, meta, DocActions.Write, current, ct))
             throw new PermissionDeniedException($"You are not allowed to modify {meta.Title} {name}.");

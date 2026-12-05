@@ -938,7 +938,12 @@ else if (meta is not null)
         meta = m;
         colAccessors.Clear();
         ApplyDefaultGrouping();
-        if (!Perms.Can(Current.Required, meta, DocActions.Read)) { fatalStatus = 403; fatal = T.Format("You do not have permission to view {0}.", T.Title(meta)); return; }
+        if (!Perms.Can(Current.Required, meta, DocActions.Read) && !await Docs.HasAnyElevatedShareAsync(Current.Required, DocType))
+        {
+            fatalStatus = 403;
+            fatal = T.Format("You do not have permission to view {0}.", T.Title(meta));
+            return;
+        }
         // Single DocType: tidak ada daftar; langsung buka dokumen tunggalnya.
         if (meta.Def.IsSingle)
         {

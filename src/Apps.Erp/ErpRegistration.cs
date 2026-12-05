@@ -316,6 +316,9 @@ public static class ErpRegistration
         // Home page (/): employee panels, company info, the admin setup checklist and "Create new" shortcuts.
         services.AddErpHome();
 
+        // Row sharing: enrich user picker & share list with Employee full name and job title.
+        services.TryAddSingleton<Framework.Sharing.IShareUserEnricher, Sharing.ErpShareUserEnricher>();
+
         // Laporan (menu Reports; izin 'report' mengikuti DocType sumber tiap laporan)
         services.AddReport<TrialBalanceReport>();
         services.AddReport<ProfitAndLossReport>();
