@@ -6,19 +6,35 @@ Aturan yang dijalankan kode saat dokumen Appraisal (Appraisal) disimpan, di-subm
 
 ## Ringkasan perilaku
 
-- **AppraisalHook**: Appraisal: satu per (karyawan, siklus); karyawan hanya mengubah nilai diri, atasan hanya nilai atasan (HR boleh keduanya); rating dari skor akhir. Penyelesaian hanya saat siklus In progress dan semua nilai atasan terisi.
+- **AppraisalHook**: Appraisal: satu per (karyawan, siklus); karyawan hanya mengubah nilai diri, atasan hanya nilai atasan (HR boleh keduanya); rating dari skor akhir; skor kompetensi rata-rata dari nilai atasan dan disinkronkan ke profil Employee saat selesai.
+- **AppraisalCreateJobChangeAction**: Appraisal → Job Change: opens a new Job Change form prefilled with the employee, reason Promotion, today's date and the appraisal result. HR fills the new grade/position or salary and saves; nothing is created until then, because a Job Change needs at least one change (rule has_change).
+
+## Validasi (dokumen ditolak): Pemeriksaan Sig
+
+- `goals`: "Only the reviewer fills the manager scores" — terjadi bila `me == d.Str("employee") && Sig(beforeGoals, "goal", "manager_score") != Sig(afterGoals, "goal", "manager_score")` (AppraisalHook, TalentHooks.cs:150)
+- `goals`: "Only the employee fills the self scores" — terjadi bila `!(me == d.Str("employee") && Sig(beforeGoals, "goal", "manager_score") != Sig(afterGoals, "goal", "manager_score")) && me == d.Str("reviewer") && me != d.Str("employee") && Sig(beforeGoals, "goal", "self_score") != Sig(afterGoals, "goal", "self_score")` (AppraisalHook, TalentHooks.cs:152)
+- `competencies`: "Only the reviewer fills the manager competency scores" — terjadi bila `!(me == d.Str("employee") && Sig(beforeGoals, "goal", "manager_score") != Sig(afterGoals, "goal", "manager_score")) && !(me == d.Str("reviewer") && me != d.Str("employee") && Sig(beforeGoals, "goal", "self_score") != Sig(afterGoals, "goal", "self_score")) && me == d.Str("employee") && Sig(beforeComp, "competency", "manager_score") != Sig(afterComp, "competency", "manager_score")` (AppraisalHook, TalentHooks.cs:157)
+- `competencies`: "Only the employee fills the self competency scores" — terjadi bila `!(me == d.Str("employee") && Sig(beforeGoals, "goal", "manager_score") != Sig(afterGoals, "goal", "manager_score")) && !(me == d.Str("reviewer") && me != d.Str("employee") && Sig(beforeGoals, "goal", "self_score") != Sig(afterGoals, "goal", "self_score")) && !(me == d.Str("employee") && Sig(beforeComp, "competency", "manager_score") != Sig(afterComp, "competency", "manager_score")) && me == d.Str("reviewer") && me != d.Str("employee") && Sig(beforeComp, "competency", "self_score") != Sig(afterComp, "competency", "self_score")` (AppraisalHook, TalentHooks.cs:159)
 
 ## Validasi (dokumen ditolak): Saat aksi workflow (approve/reject/...)
 
-- `goals`: "Fill the manager score for every goal before completing" — terjadi bila `!(c.ToState != "Completed") && d.Rows("goals").Any(r => r.Dec("manager_score") <= 0)` (AppraisalHook, TalentHooks.cs:48)
-- `appraisal_cycle`: "The appraisal cycle is {status}; appraisals can be completed only while it is In progress" — terjadi bila `!(c.ToState != "Completed") && !(d.Rows("goals").Any(r => r.Dec("manager_score") <= 0)) && status != "In progress"` (AppraisalHook, TalentHooks.cs:50)
+- `goals`: "Fill the manager score for every goal before completing" — terjadi bila `!(c.ToState != "Completed") && d.Rows("goals").Any(r => r.Dec("manager_score") <= 0)` (AppraisalHook, TalentHooks.cs:202)
+- `competencies`: "Fill the manager score for every competency before completing" — terjadi bila `!(c.ToState != "Completed") && !(d.Rows("goals").Any(r => r.Dec("manager_score") <= 0)) && d.Rows("competencies").Any(r => r.Dec("manager_score") <= 0)` (AppraisalHook, TalentHooks.cs:204)
+- `appraisal_cycle`: "The appraisal cycle is {status}; appraisals can be completed only while it is In progress" — terjadi bila `!(c.ToState != "Completed") && !(d.Rows("goals").Any(r => r.Dec("manager_score") <= 0)) && !(d.Rows("competencies").Any(r => r.Dec("manager_score") <= 0)) && status != "In progress"` (AppraisalHook, TalentHooks.cs:207)
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 
-- `appraisal_cycle`: "{d.Str("employee")} already has appraisal {dup.Name} in this cycle" — terjadi bila `dup is not null` (AppraisalHook, TalentHooks.cs:27)
-- `goals`: "Only the reviewer fills the manager scores" — terjadi bila `me == d.Str("employee") && Sig(before, "manager_score") != Sig(after, "manager_score")` (AppraisalHook, TalentHooks.cs:36)
-- `goals`: "Only the employee fills the self scores" — terjadi bila `!(me == d.Str("employee") && Sig(before, "manager_score") != Sig(after, "manager_score")) && me == d.Str("reviewer") && me != d.Str("employee") && Sig(before, "self_score") != Sig(after, "self_score")` (AppraisalHook, TalentHooks.cs:38)
+- `appraisal_cycle`: "{d.Str("employee")} already has appraisal {dup.Name} in this cycle" — terjadi bila `dup is not null` (AppraisalHook, TalentHooks.cs:138)
+
+## Tombol aksi gagal: Saat tombol aksi diklik
+
+- "Employee is required." — terjadi bila `d.Str("employee") is not { Length: > 0 } empId` (AppraisalCreateJobChangeAction, TalentHooks.cs:261)
+
+## Tombol aksi: Propose Job Change
+
+Tombol **Propose Job Change** di form Appraisal hanya tampil bila `doc.WorkflowState == "Completed" && (user.IsAdmin || user.HasRole(ErpRoles.HrTalent) || user.HasRole(ErpRoles.HrEmployeeManagement))` (WorkflowState = state workflow, DocStatus = Draft/Submitted, HasRole = peran user). Appraisal → Job Change: opens a new Job Change form prefilled with the employee, reason Promotion, today's date and the appraisal result. HR fills the new grade/position or salary and saves; nothing is created until then, because a Job Change needs at least one change (rule has_change).
 
 ## Aturan bersama yang juga berlaku
 
+- Approval: lihat `_shared-Approval.md`
 - Masters: lihat `_shared-Masters.md`

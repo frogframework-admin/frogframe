@@ -9,8 +9,8 @@ namespace Framework.Sharing;
 /// <summary>What the acting user may do in the share drawer of one document.</summary>
 public sealed record ShareRights(bool CanManage, bool CanGrantWrite, bool CanGrantShare, bool CanGrantElevatedWrite = false);
 
-/// <summary>Optional display metadata for a user (such as employee name and job title) resolved by the host application.</summary>
-public sealed record ShareUserInfo(string? DisplayName = null, string? Title = null, string? Department = null);
+/// <summary>Optional display metadata for a user (such as employee number, name, and job title) resolved by the host application.</summary>
+public sealed record ShareUserInfo(string? DisplayName = null, string? Title = null, string? Department = null, string? EmployeeNumber = null);
 
 /// <summary>Resolves extra display details (such as employee full name and job title) for users shown in the share drawer.</summary>
 public interface IShareUserEnricher

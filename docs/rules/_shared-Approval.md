@@ -2,7 +2,7 @@
 
 # Aturan bersama Approval
 
-Dipakai oleh: Attendance, AttendanceCorrection, BiodataChangeRequest, Employee, EmployeeAdvance, EmployeeAssignment, EmployeeDailySchedule, EmployeeSeparation, EmploymentContract, ExpenseClaim, FaceRegistration, JobChange, LeaveAllocation, LeaveApplication, OrganizationUnit, OvertimeRequest, PaymentEntry, PaymentRun, PayrollRun, Payslip, Position, PurchaseOrder, PurchaseRequest, ScheduleGeneration, ScheduleOptimization, ShiftAssignment, ShiftGroup, ShiftOverride, ShiftPattern, ShiftPreference, ShiftSwapRequest.
+Dipakai oleh: Appraisal, Attendance, AttendanceCorrection, BiodataChangeRequest, Case, CaseTeam, DisciplinaryAction, Employee, EmployeeAdvance, EmployeeAssignment, EmployeeDailySchedule, EmployeeSeparation, EmploymentContract, ExpenseClaim, FaceRegistration, JobChange, JobRequisition, LeaveAllocation, LeaveApplication, MultiRaterReview, OrganizationUnit, OrganizationUnitType, OvertimeRequest, PaymentEntry, PaymentRun, PayrollRun, Payslip, Position, PurchaseOrder, PurchaseRequest, ScheduleGeneration, ScheduleOptimization, ShiftAssignment, ShiftGroup, ShiftOverride, ShiftPattern, ShiftPreference, ShiftSwapRequest, SuccessionPlan, TrainingEvent, TrainingRequest.
 
 ## Validasi (dokumen ditolak)
 

@@ -6,12 +6,13 @@ Aturan yang dijalankan kode saat dokumen Training Event (TrainingEvent) disimpan
 
 ## Ringkasan perilaku
 
-- **TrainingEventHook**: Pelatihan: peserta unik, nama peserta, dan jumlah hadir.
+- **TrainingEventHook**: Pelatihan: peserta unik, nama peserta, jumlah hadir, auto-fill dari Training Program, dan sinkron kompetensi saat selesai.
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 
-- `attendees`: "{g.Key} is listed more than once" (TrainingEventHook, TalentHooks.cs:63)
+- `attendees`: "{g.Key} is listed more than once" (TrainingEventHook, TalentHooks.cs:582)
 
 ## Aturan bersama yang juga berlaku
 
+- Approval: lihat `_shared-Approval.md`
 - Masters: lihat `_shared-Masters.md`

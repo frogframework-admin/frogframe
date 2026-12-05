@@ -392,7 +392,7 @@
    "shared": true
   },
   {
-   "id": "EssEndpoints.cs:479",
+   "id": "EssEndpoints.cs:492",
    "kind": "Error",
    "message": "Date format must be yyyy-MM-dd",
    "pattern": "Date\\s+format\\s+must\\s+be\\s+yyyy\\-MM\\-dd",
@@ -403,7 +403,37 @@
    "className": "EssEndpoints",
    "method": "ParseDate",
    "file": "src/Apps.Erp/Ess/EssEndpoints.cs",
-   "line": 479,
+   "line": 492,
+   "shared": true
+  },
+  {
+   "id": "EssFeedback.cs:38",
+   "kind": "Error",
+   "message": "Question {a.QuestionNo} does not exist",
+   "pattern": "Question\\s+.+?\\s+does\\s+not\\s+exist",
+   "field": "answers",
+   "condition": "rows.FirstOrDefault(r => (int)r.Dec(\"question_no\") == a.QuestionNo) tidak ditemukan/kosong",
+   "docTypes": [],
+   "event": "Pemeriksaan SaveAsync",
+   "className": "EssFeedbackService",
+   "method": "SaveAsync",
+   "file": "src/Apps.Erp/Ess/EssFeedback.cs",
+   "line": 38,
+   "shared": true
+  },
+  {
+   "id": "EssFeedback.cs:40",
+   "kind": "Error",
+   "message": "Question {a.QuestionNo}: score must be 1 to 5",
+   "pattern": "Question\\s+.+?:\\s+score\\s+must\\s+be\\s+1\\s+to\\s+5",
+   "field": "answers",
+   "condition": "a.Score is { } s && (s < 1 || s > 5)",
+   "docTypes": [],
+   "event": "Pemeriksaan SaveAsync",
+   "className": "EssFeedbackService",
+   "method": "SaveAsync",
+   "file": "src/Apps.Erp/Ess/EssFeedback.cs",
+   "line": 40,
    "shared": true
   },
   {
@@ -972,6 +1002,40 @@
    "shared": false
   },
   {
+   "id": "AnnouncementHooks.cs:95",
+   "kind": "ActionFailure",
+   "message": "Your account is not linked to an employee.",
+   "pattern": "Your\\s+account\\s+is\\s+not\\s+linked\\s+to\\s+an\\s+employee\\.",
+   "field": null,
+   "condition": "string.IsNullOrEmpty(empId)",
+   "docTypes": [
+    "Announcement"
+   ],
+   "event": "Saat tombol aksi diklik",
+   "className": "AnnouncementAcknowledgeAction",
+   "method": "ExecuteAsync",
+   "file": "src/Apps.Erp/Hooks/AnnouncementHooks.cs",
+   "line": 95,
+   "shared": false
+  },
+  {
+   "id": "AnnouncementHooks.cs:117",
+   "kind": "ActionFailure",
+   "message": "Please try again.",
+   "pattern": "Please\\s+try\\s+again\\.",
+   "field": null,
+   "condition": "!(string.IsNullOrEmpty(empId)) && !(Announcements.Acknowledged(current, empId))",
+   "docTypes": [
+    "Announcement"
+   ],
+   "event": "Saat tombol aksi diklik",
+   "className": "AnnouncementAcknowledgeAction",
+   "method": "ExecuteAsync",
+   "file": "src/Apps.Erp/Hooks/AnnouncementHooks.cs",
+   "line": 117,
+   "shared": false
+  },
+  {
    "id": "AssetHooks.cs:70",
    "kind": "Error",
    "message": "{label} is not set on category {cat.Name}",
@@ -1297,17 +1361,189 @@
    "shared": false
   },
   {
-   "id": "Common.cs:140",
+   "id": "CaseHooks.cs:114",
+   "kind": "Error",
+   "message": "Case type {type.Name} is not active",
+   "pattern": "Case\\s+type\\s+.+?\\s+is\\s+not\\s+active",
+   "field": "case_type",
+   "condition": "!type.Data.Bool(\"is_active\") && prev?.Str(\"case_type\") != type.Name",
+   "docTypes": [
+    "Case"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "CaseHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/CaseHooks.cs",
+   "line": 114,
+   "shared": false
+  },
+  {
+   "id": "CaseHooks.cs:122",
+   "kind": "Error",
+   "message": "Case type {type.Name} is for customer cases",
+   "pattern": "Case\\s+type\\s+.+?\\s+is\\s+for\\s+customer\\s+cases",
+   "field": "requester_type",
+   "condition": null,
+   "docTypes": [
+    "Case"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "CaseHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/CaseHooks.cs",
+   "line": 122,
+   "shared": false
+  },
+  {
+   "id": "CaseHooks.cs:124",
+   "kind": "Error",
+   "message": "Case type {type.Name} is for employee cases",
+   "pattern": "Case\\s+type\\s+.+?\\s+is\\s+for\\s+employee\\s+cases",
+   "field": "requester_type",
+   "condition": null,
+   "docTypes": [
+    "Case"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "CaseHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/CaseHooks.cs",
+   "line": 124,
+   "shared": false
+  },
+  {
+   "id": "CaseHooks.cs:130",
+   "kind": "Error",
+   "message": "You can only raise a case for yourself",
+   "pattern": "You\\s+can\\s+only\\s+raise\\s+a\\s+case\\s+for\\s+yourself",
+   "field": "employee",
+   "condition": "!CaseRules.IsStaff(c.User) && !c.User.IsAdmin && d.Str(\"employee\") != c.User.Attr(\"employee\")",
+   "docTypes": [
+    "Case"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "CaseHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/CaseHooks.cs",
+   "line": 130,
+   "shared": false
+  },
+  {
+   "id": "CaseHooks.cs:161",
+   "kind": "Error",
+   "message": "Category {categoryName} belongs to case type {categoryType}",
+   "pattern": "Category\\s+.+?\\s+belongs\\s+to\\s+case\\s+type\\s+.+?",
+   "field": "category",
+   "condition": "category.Data.Str(\"case_type\") is { } categoryType && categoryType != type.Name",
+   "docTypes": [
+    "Case"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "CaseHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/CaseHooks.cs",
+   "line": 161,
+   "shared": false
+  },
+  {
+   "id": "CaseHooks.cs:174",
+   "kind": "Error",
+   "message": "Choose the team before assigning the case",
+   "pattern": "Choose\\s+the\\s+team\\s+before\\s+assigning\\s+the\\s+case",
+   "field": "team",
+   "condition": "d.Str(\"team\") is not { } teamName",
+   "docTypes": [
+    "Case"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "CaseHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/CaseHooks.cs",
+   "line": 174,
+   "shared": false
+  },
+  {
+   "id": "CaseHooks.cs:176",
+   "kind": "Error",
+   "message": "{assignee} is not an active member of team {teamName}",
+   "pattern": ".+?\\s+is\\s+not\\s+an\\s+active\\s+member\\s+of\\s+team\\s+.+?",
+   "field": "assigned_to",
+   "condition": "await m.GetAsync(\"CaseTeam\", teamName, ct) is { } team && !CaseRules.IsTeamMember(team.Data, assignee)",
+   "docTypes": [
+    "Case"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "CaseHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/CaseHooks.cs",
+   "line": 176,
+   "shared": false
+  },
+  {
+   "id": "CaseHooks.cs:235",
+   "kind": "Error",
+   "message": "Assign the case to a member of the team, or accept it as a team member",
+   "pattern": "Assign\\s+the\\s+case\\s+to\\s+a\\s+member\\s+of\\s+the\\s+team,\\s+or\\s+accept\\s+it\\s+as\\s+a\\s+team\\s+member",
+   "field": "assigned_to",
+   "condition": "team is null || !CaseRules.IsTeamMember(team.Data, me)",
+   "docTypes": [
+    "Case"
+   ],
+   "event": "Saat aksi workflow (approve/reject/...)",
+   "className": "CaseHook",
+   "method": "BeforeTransitionAsync",
+   "file": "src/Apps.Erp/Hooks/CaseHooks.cs",
+   "line": 235,
+   "shared": false
+  },
+  {
+   "id": "CaseHooks.cs:277",
+   "kind": "Error",
+   "message": "{employee} is listed twice",
+   "pattern": ".+?\\s+is\\s+listed\\s+twice",
+   "field": "members[{i}].employee",
+   "condition": "!seen.Add(employee)",
+   "docTypes": [
+    "CaseTeam"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "CaseTeamHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/CaseHooks.cs",
+   "line": 277,
+   "shared": false
+  },
+  {
+   "id": "CaseHooks.cs:281",
+   "kind": "Error",
+   "message": "{supervisor} has left the company",
+   "pattern": ".+?\\s+has\\s+left\\s+the\\s+company",
+   "field": "supervisor",
+   "condition": "!(employee is null) && d.Str(\"supervisor\") is { } supervisor && await m.GetAsync(\"Employee\", supervisor, ct) is { } boss && boss.Data.Str(\"status\") == Hr.Left",
+   "docTypes": [
+    "CaseTeam"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "CaseTeamHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/CaseHooks.cs",
+   "line": 281,
+   "shared": false
+  },
+  {
+   "id": "Common.cs:143",
    "kind": "Error",
    "message": "{label} '{name}' not found",
    "pattern": ".+?\\s+'.+?'\\s+not\\s+found",
    "field": "{path}",
-   "condition": "nama DocType (DocHookRegistration memakai typeof(TDoc).Name). // --------------------------------------------------------------------------------------------- public sealed class Account { } public sealed class AccountingPeriod { } public sealed class FiscalYear { } public sealed class JournalEntry { } public sealed class SalesInvoice { } public sealed class SalesCreditNote { } public sealed class PurchaseInvoice { } public sealed class PurchaseDebitNote { } public sealed class PaymentEntry { } public sealed class CurrencyExchangeRate { } public sealed class Address { } public sealed class Contact { } public sealed class PeriodClosingVoucher { } public sealed class TaxInvoice { } public sealed class WithholdingCertificate { } public sealed class Asset { } public sealed class DepreciationRun { } public sealed class AssetDisposal { } public sealed class ExpenseClaim { } public sealed class EmployeeAdvance { } public sealed class BankStatement { } public sealed class BankReconciliation { } public sealed class PaymentReconciliation { } public sealed class Employee { } public sealed class Position { } public sealed class OrganizationUnit { } public sealed class OrganizationUnitType { } public sealed class EmployeeAssignment { } public sealed class JobChange { } public sealed class EmployeeSeparation { } public sealed class EmploymentContract { } public sealed class LeaveAllocation { } public sealed class LeaveApplication { } public sealed class ShiftGroup { } public sealed class ShiftPattern { } public sealed class ShiftAssignment { } public sealed class EmployeeDailySchedule { } public sealed class ScheduleGeneration { } public sealed class WorkScheduleRule { } public sealed class ShiftOverride { } public sealed class ShiftSwapRequest { } public sealed class ShiftRequirement { } public sealed class ShiftPreference { } public sealed class ScheduleOptimization { } public sealed class Project { } public sealed class Lead { } public sealed class Opportunity { } public sealed class Quotation { } /// <summary>Akses aman ke Document.Data (nilai sudah dinormalisasi framework: decimal, bool, \"yyyy-MM-dd\", List&lt;Dictionary&gt;).</summary> internal static class D { public static string? Str(this IDictionary<string, object?> d, string key) => d.TryGetValue(key, out var v) && v is string { Length: > 0 } s ? s : null; public static decimal Dec(this IDictionary<string, object?> d, string key) => d.TryGetValue(key, out var v) ? ToDec(v) : 0m; public static bool Bool(this IDictionary<string, object?> d, string key) => d.TryGetValue(key, out var v) && v is true; public static DateOnly? Date(this IDictionary<string, object?> d, string key) => d.TryGetValue(key, out var v) ? ToDate(v) : null; public static List<Dictionary<string, object?>> Rows(this IDictionary<string, object?> d, string key) => d.TryGetValue(key, out var v) && v is IEnumerable<Dictionary<string, object?>> rows ? rows.ToList() : []; public static decimal ToDec(object? v) => v switch { null => 0m, decimal x => x, long x => x, int x => x, double x => (decimal)x, string s when decimal.TryParse(s, NumberStyles.Number, CultureInfo.InvariantCulture, out var r) => r, _ => 0m, }; public static DateOnly? ToDate(object? v) => v switch { DateOnly x => x, string s when DateOnly.TryParseExact(s, \"yyyy-MM-dd\", CultureInfo.InvariantCulture, DateTimeStyles.None, out var r) => r, _ => null, }; /// <summary>Isi nilai bila field belum ada/kosong. (Jangan memakai d[key] ??= v: getter Dictionary melempar bila key belum ada.)</summary> public static void SetIfEmpty(this IDictionary<string, object?> d, string key, object? value) { if (value is null) return; if (!d.TryGetValue(key, out var current) || current is null || current is string { Length: 0 }) d[key] = value; } public static string Iso(DateOnly d) => d.ToString(\"yyyy-MM-dd\", CultureInfo.InvariantCulture); /// <summary>Sama dengan fungsi round() di ekspresi metadata (AwayFromZero).</summary> public static decimal R2(decimal v) => Math.Round(v, 2, MidpointRounding.AwayFromZero); } /// <summary>Pengumpul error per field; dilempar sekaligus agar pengguna melihat semua masalah.</summary> internal sealed class Errors { private readonly List<FieldError> _list = []; public void Add(string path, string message) => _list.Add(new FieldError(path, message)); public bool Any => _list.Count > 0; public void ThrowIfAny() { if (_list.Count > 0) throw new ValidationFailedException(_list); } public static Exception One(string path, string message) => new ValidationFailedException([new FieldError(path, message)]); } /// <summary> /// Pembaca master langsung dari store (dibatasi tenant, tidak dibatasi role user). Hook harus bisa membaca Account/Company/TaxCode /// walaupun user yang menyimpan dokumen (mis. Sales, Employee) tidak punya izin baca master tersebut. Di-cache per operasi. /// </summary> internal sealed class Masters(IDocumentStore store, string tenant) { private readonly Dictionary<(string, string), Document?> _cache = new(); public string Tenant => tenant; public IDocumentStore Store => store; public async Task<Document?> GetAsync(string docType, string? name, CancellationToken ct) { if (string.IsNullOrEmpty(name)) return null; if (_cache.TryGetValue((docType, name), out var hit)) return hit; var doc = await store.GetAsync(tenant, docType, name, ct); _cache[(docType, name)] = doc; return doc; } public async Task<Document> RequireAsync(string docType, string? name, string path, string label, CancellationToken ct) => await GetAsync(docType, name, ct) tidak ditemukan/kosong",
+   "condition": "nama DocType (DocHookRegistration memakai typeof(TDoc).Name). // --------------------------------------------------------------------------------------------- public sealed class Account { } public sealed class AccountingPeriod { } public sealed class FiscalYear { } public sealed class JournalEntry { } public sealed class SalesInvoice { } public sealed class SalesCreditNote { } public sealed class PurchaseInvoice { } public sealed class PurchaseDebitNote { } public sealed class PaymentEntry { } public sealed class CurrencyExchangeRate { } public sealed class Address { } public sealed class Contact { } public sealed class PeriodClosingVoucher { } public sealed class TaxInvoice { } public sealed class WithholdingCertificate { } public sealed class Asset { } public sealed class DepreciationRun { } public sealed class AssetDisposal { } public sealed class ExpenseClaim { } public sealed class EmployeeAdvance { } public sealed class BankStatement { } public sealed class BankReconciliation { } public sealed class PaymentReconciliation { } public sealed class Employee { } public sealed class Position { } public sealed class OrganizationUnit { } public sealed class OrganizationUnitType { } public sealed class EmployeeAssignment { } public sealed class JobChange { } public sealed class EmployeeSeparation { } public sealed class OnboardingList { } public sealed class OffboardingList { } public sealed class ProbationEvaluation { } public sealed class EmploymentContract { } public sealed class LeaveAllocation { } public sealed class LeaveApplication { } public sealed class ShiftGroup { } public sealed class ShiftPattern { } public sealed class ShiftAssignment { } public sealed class EmployeeDailySchedule { } public sealed class ScheduleGeneration { } public sealed class WorkScheduleRule { } public sealed class ShiftOverride { } public sealed class ShiftSwapRequest { } public sealed class ShiftRequirement { } public sealed class ShiftPreference { } public sealed class ScheduleOptimization { } public sealed class Project { } public sealed class Lead { } public sealed class Opportunity { } public sealed class Quotation { } /// <summary>Akses aman ke Document.Data (nilai sudah dinormalisasi framework: decimal, bool, \"yyyy-MM-dd\", List&lt;Dictionary&gt;).</summary> internal static class D { public static string? Str(this IDictionary<string, object?> d, string key) => d.TryGetValue(key, out var v) && v is string { Length: > 0 } s ? s : null; public static decimal Dec(this IDictionary<string, object?> d, string key) => d.TryGetValue(key, out var v) ? ToDec(v) : 0m; public static bool Bool(this IDictionary<string, object?> d, string key) => d.TryGetValue(key, out var v) && v is true; public static DateOnly? Date(this IDictionary<string, object?> d, string key) => d.TryGetValue(key, out var v) ? ToDate(v) : null; public static List<Dictionary<string, object?>> Rows(this IDictionary<string, object?> d, string key) => d.TryGetValue(key, out var v) && v is IEnumerable<Dictionary<string, object?>> rows ? rows.ToList() : []; public static decimal ToDec(object? v) => v switch { null => 0m, decimal x => x, long x => x, int x => x, double x => (decimal)x, string s when decimal.TryParse(s, NumberStyles.Number, CultureInfo.InvariantCulture, out var r) => r, _ => 0m, }; public static DateOnly? ToDate(object? v) => v switch { DateOnly x => x, string s when DateOnly.TryParseExact(s, \"yyyy-MM-dd\", CultureInfo.InvariantCulture, DateTimeStyles.None, out var r) => r, _ => null, }; /// <summary>Isi nilai bila field belum ada/kosong. (Jangan memakai d[key] ??= v: getter Dictionary melempar bila key belum ada.)</summary> public static void SetIfEmpty(this IDictionary<string, object?> d, string key, object? value) { if (value is null) return; if (!d.TryGetValue(key, out var current) || current is null || current is string { Length: 0 }) d[key] = value; } public static string Iso(DateOnly d) => d.ToString(\"yyyy-MM-dd\", CultureInfo.InvariantCulture); /// <summary>Sama dengan fungsi round() di ekspresi metadata (AwayFromZero).</summary> public static decimal R2(decimal v) => Math.Round(v, 2, MidpointRounding.AwayFromZero); } /// <summary>Pengumpul error per field; dilempar sekaligus agar pengguna melihat semua masalah.</summary> internal sealed class Errors { private readonly List<FieldError> _list = []; public void Add(string path, string message) => _list.Add(new FieldError(path, message)); public bool Any => _list.Count > 0; public void ThrowIfAny() { if (_list.Count > 0) throw new ValidationFailedException(_list); } public static Exception One(string path, string message) => new ValidationFailedException([new FieldError(path, message)]); } /// <summary> /// Pembaca master langsung dari store (dibatasi tenant, tidak dibatasi role user). Hook harus bisa membaca Account/Company/TaxCode /// walaupun user yang menyimpan dokumen (mis. Sales, Employee) tidak punya izin baca master tersebut. Di-cache per operasi. /// </summary> internal sealed class Masters(IDocumentStore store, string tenant) { private readonly Dictionary<(string, string), Document?> _cache = new(); public string Tenant => tenant; public IDocumentStore Store => store; public async Task<Document?> GetAsync(string docType, string? name, CancellationToken ct) { if (string.IsNullOrEmpty(name)) return null; if (_cache.TryGetValue((docType, name), out var hit)) return hit; var doc = await store.GetAsync(tenant, docType, name, ct); _cache[(docType, name)] = doc; return doc; } public async Task<Document> RequireAsync(string docType, string? name, string path, string label, CancellationToken ct) => await GetAsync(docType, name, ct) tidak ditemukan/kosong",
    "docTypes": [
     "Account",
     "AccountingPeriod",
     "Address",
+    "Announcement",
     "Appraisal",
+    "AppraisalCycle",
     "Asset",
     "AssetDisposal",
     "Attendance",
@@ -1317,11 +1553,17 @@
     "BiodataChangeRequest",
     "Budget",
     "Campaign",
+    "Case",
+    "CaseTeam",
     "CommissionStatement",
+    "CompensationCycle",
+    "CompensationWorksheet",
     "Contact",
     "CurrencyExchangeRate",
     "CustomerContract",
     "DepreciationRun",
+    "DevelopmentPlan",
+    "DisciplinaryAction",
     "Employee",
     "EmployeeAdvance",
     "EmployeeAssignment",
@@ -1330,18 +1572,26 @@
     "EmploymentContract",
     "ExpenseClaim",
     "FaceRegistration",
+    "FeedbackResponse",
     "FiscalYear",
     "GoodsReceipt",
     "HRSettings",
+    "Interview",
     "JobApplicant",
     "JobChange",
     "JobOffer",
+    "JobProfile",
     "JobRequisition",
     "JournalEntry",
     "Lead",
     "LeaveAllocation",
     "LeaveApplication",
     "Location",
+    "MultiRaterReview",
+    "OffboardingList",
+    "OkrObjective",
+    "OnboardingList",
+    "OneOnOne",
     "Opportunity",
     "OrganizationUnit",
     "OrganizationUnitType",
@@ -1350,15 +1600,20 @@
     "PaymentReconciliation",
     "PaymentRun",
     "PayrollRun",
+    "PayrollSettings",
     "Payslip",
     "PeriodClosingVoucher",
     "Position",
+    "ProbationEvaluation",
+    "ProcessDictionaryEntry",
     "PurchaseDebitNote",
     "PurchaseInvoice",
     "PurchaseOrder",
     "PurchaseRequest",
     "Quotation",
     "SalaryAssignment",
+    "SalaryComponent",
+    "SalaryRateTable",
     "SalesCreditNote",
     "SalesInvoice",
     "SalesOrder",
@@ -1373,19 +1628,22 @@
     "ShiftType",
     "StockEntry",
     "StockReconciliation",
+    "SuccessionPlan",
+    "TalentReview",
     "TaxInvoice",
     "TrainingEvent",
+    "TrainingRequest",
     "WithholdingCertificate"
    ],
    "event": "Pemeriksaan RequireAsync",
    "className": "Masters",
    "method": "RequireAsync",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 140,
+   "line": 143,
    "shared": true
   },
   {
-   "id": "Common.cs:188",
+   "id": "Common.cs:191",
    "kind": "Error",
    "message": "No {rateType} exchange rate {from}→{to} for {day}. Add a Currency Exchange Rate or type the rate manually.",
    "pattern": "No\\s+.+?\\s+exchange\\s+rate\\s+.+?→.+?\\s+for\\s+.+?\\.\\s+Add\\s+a\\s+Currency\\s+Exchange\\s+Rate\\s+or\\s+type\\s+the\\s+rate\\s+manually\\.",
@@ -1404,11 +1662,11 @@
    "className": "Rates",
    "method": "Find",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 188,
+   "line": 191,
    "shared": true
   },
   {
-   "id": "Common.cs:216",
+   "id": "Common.cs:219",
    "kind": "Error",
    "message": "No accounting period exists for {D.Iso(date)}",
    "pattern": "No\\s+accounting\\s+period\\s+exists\\s+for\\s+.+?",
@@ -1437,11 +1695,11 @@
    "className": "Periods",
    "method": "CheckAsync",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 216,
+   "line": 219,
    "shared": true
   },
   {
-   "id": "Common.cs:217",
+   "id": "Common.cs:220",
    "kind": "Error",
    "message": "Period {period.Name} is closed",
    "pattern": "Period\\s+.+?\\s+is\\s+closed",
@@ -1470,11 +1728,11 @@
    "className": "Periods",
    "method": "CheckAsync",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 217,
+   "line": 220,
    "shared": true
   },
   {
-   "id": "Common.cs:219",
+   "id": "Common.cs:222",
    "kind": "Error",
    "message": "Period {period.Name} is locked for this transaction (subledger close)",
    "pattern": "Period\\s+.+?\\s+is\\s+locked\\s+for\\s+this\\s+transaction\\s+\\(subledger\\s+close\\)",
@@ -1503,11 +1761,11 @@
    "className": "Periods",
    "method": "CheckAsync",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 219,
+   "line": 222,
    "shared": true
   },
   {
-   "id": "Common.cs:223",
+   "id": "Common.cs:226",
    "kind": "Error",
    "message": "Books are frozen until {D.Iso(frozen)}",
    "pattern": "Books\\s+are\\s+frozen\\s+until\\s+.+?",
@@ -1536,11 +1794,11 @@
    "className": "Periods",
    "method": "CheckAsync",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 223,
+   "line": 226,
    "shared": true
   },
   {
-   "id": "Common.cs:229",
+   "id": "Common.cs:232",
    "kind": "Error",
    "message": "The posting date cannot be in the future (see Accounting Settings)",
    "pattern": "The\\s+posting\\s+date\\s+cannot\\s+be\\s+in\\s+the\\s+future\\s+\\(see\\s+Accounting\\s+Settings\\)",
@@ -1569,11 +1827,11 @@
    "className": "Periods",
    "method": "CheckFutureAsync",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 229,
+   "line": 232,
    "shared": true
   },
   {
-   "id": "Common.cs:268",
+   "id": "Common.cs:271",
    "kind": "Error",
    "message": "Entry is out of balance by {diff} (exceeds the {what} tolerance of {tolerance})",
    "pattern": "Entry\\s+is\\s+out\\s+of\\s+balance\\s+by\\s+.+?\\s+\\(exceeds\\s+the\\s+.+?\\s+tolerance\\s+of\\s+.+?\\)",
@@ -1602,11 +1860,11 @@
    "className": "Posting",
    "method": "Balance",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 268,
+   "line": 271,
    "shared": true
   },
   {
-   "id": "Common.cs:270",
+   "id": "Common.cs:273",
    "kind": "Error",
    "message": "There is a {what} difference of {diff}; set the {what} account on the Company",
    "pattern": "There\\s+is\\s+a\\s+.+?\\s+difference\\s+of\\s+.+?;\\s+set\\s+the\\s+.+?\\s+account\\s+on\\s+the\\s+Company",
@@ -1635,11 +1893,11 @@
    "className": "Posting",
    "method": "Balance",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 270,
+   "line": 273,
    "shared": true
   },
   {
-   "id": "Common.cs:278",
+   "id": "Common.cs:281",
    "kind": "Error",
    "message": "A posting needs at least 2 lines",
    "pattern": "A\\s+posting\\s+needs\\s+at\\s+least\\s+2\\s+lines",
@@ -1668,11 +1926,11 @@
    "className": "Posting",
    "method": "Build",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 278,
+   "line": 281,
    "shared": true
   },
   {
-   "id": "Common.cs:440",
+   "id": "Common.cs:444",
    "kind": "Error",
    "message": "Account {acc.Name} is a group account",
    "pattern": "Account\\s+.+?\\s+is\\s+a\\s+group\\s+account",
@@ -1692,11 +1950,11 @@
    "className": "Accounts",
    "method": "RequirePostableAsync",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 440,
+   "line": 444,
    "shared": true
   },
   {
-   "id": "Common.cs:441",
+   "id": "Common.cs:445",
    "kind": "Error",
    "message": "Account {acc.Name} is inactive",
    "pattern": "Account\\s+.+?\\s+is\\s+inactive",
@@ -1716,11 +1974,11 @@
    "className": "Accounts",
    "method": "RequirePostableAsync",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 441,
+   "line": 445,
    "shared": true
   },
   {
-   "id": "Common.cs:442",
+   "id": "Common.cs:446",
    "kind": "Error",
    "message": "Account {acc.Name} is frozen",
    "pattern": "Account\\s+.+?\\s+is\\s+frozen",
@@ -1740,8 +1998,484 @@
    "className": "Accounts",
    "method": "RequirePostableAsync",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 442,
+   "line": 446,
    "shared": true
+  },
+  {
+   "id": "CompensationHooks.cs:211",
+   "kind": "Error",
+   "message": "The cycle is {prev.Str(\"status\")} and can no longer be changed",
+   "pattern": "The\\s+cycle\\s+is\\s+.+?\\s+and\\s+can\\s+no\\s+longer\\s+be\\s+changed",
+   "field": "status",
+   "condition": "prev?.Str(\"status\") is Comp.Applied or Comp.Cancelled && !system",
+   "docTypes": [
+    "CompensationCycle"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "CompensationCycleHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/CompensationHooks.cs",
+   "line": 211,
+   "shared": false
+  },
+  {
+   "id": "CompensationHooks.cs:218",
+   "kind": "Error",
+   "message": "Add at least one merit guideline row",
+   "pattern": "Add\\s+at\\s+least\\s+one\\s+merit\\s+guideline\\s+row",
+   "field": "merit_rules",
+   "condition": "merit.Count == 0",
+   "docTypes": [
+    "CompensationCycle"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "CompensationCycleHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/CompensationHooks.cs",
+   "line": 218,
+   "shared": false
+  },
+  {
+   "id": "CompensationHooks.cs:225",
+   "kind": "Error",
+   "message": "{r.Str(\"rating\")} / {r.Str(\"compa_band\")} appears more than once",
+   "pattern": ".+?\\s+/\\s+.+?\\s+appears\\s+more\\s+than\\s+once",
+   "field": "merit_rules[{i}].rating",
+   "condition": "!seen.Add($\"{r.Str(\"rating\")}|{r.Str(\"compa_band\")}\")",
+   "docTypes": [
+    "CompensationCycle"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "CompensationCycleHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/CompensationHooks.cs",
+   "line": 225,
+   "shared": false
+  },
+  {
+   "id": "CompensationHooks.cs:227",
+   "kind": "Error",
+   "message": "Use min ≤ target ≤ max",
+   "pattern": "Use\\s+min\\s+≤\\s+target\\s+≤\\s+max",
+   "field": "merit_rules[{i}].target_percent",
+   "condition": "r.Dec(\"min_percent\") > r.Dec(\"target_percent\") || r.Dec(\"target_percent\") > r.Dec(\"max_percent\")",
+   "docTypes": [
+    "CompensationCycle"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "CompensationCycleHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/CompensationHooks.cs",
+   "line": 227,
+   "shared": false
+  },
+  {
+   "id": "CompensationHooks.cs:230",
+   "kind": "Error",
+   "message": "Each rating may appear once in the bonus guideline",
+   "pattern": "Each\\s+rating\\s+may\\s+appear\\s+once\\s+in\\s+the\\s+bonus\\s+guideline",
+   "field": "bonus_rules",
+   "condition": "bonus.Select(r => r.Str(\"rating\")).Distinct().Count() != bonus.Count",
+   "docTypes": [
+    "CompensationCycle"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "CompensationCycleHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/CompensationHooks.cs",
+   "line": 230,
+   "shared": false
+  },
+  {
+   "id": "CompensationHooks.cs:231",
+   "kind": "Error",
+   "message": "Bonus target cannot be above the maximum",
+   "pattern": "Bonus\\s+target\\s+cannot\\s+be\\s+above\\s+the\\s+maximum",
+   "field": "bonus_rules",
+   "condition": "bonus.Any(r => r.Dec(\"target_percent\") > r.Dec(\"max_percent\"))",
+   "docTypes": [
+    "CompensationCycle"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "CompensationCycleHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/CompensationHooks.cs",
+   "line": 231,
+   "shared": false
+  },
+  {
+   "id": "CompensationHooks.cs:233",
+   "kind": "Error",
+   "message": "Each unit may appear once",
+   "pattern": "Each\\s+unit\\s+may\\s+appear\\s+once",
+   "field": "unit_budgets",
+   "condition": "units.Select(r => r.Str(\"organization_unit\")).Distinct().Count() != units.Count",
+   "docTypes": [
+    "CompensationCycle"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "CompensationCycleHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/CompensationHooks.cs",
+   "line": 233,
+   "shared": false
+  },
+  {
+   "id": "CompensationHooks.cs:235",
+   "kind": "Error",
+   "message": "The eligibility date must be on or before the effective date",
+   "pattern": "The\\s+eligibility\\s+date\\s+must\\s+be\\s+on\\s+or\\s+before\\s+the\\s+effective\\s+date",
+   "field": "eligibility_hire_date",
+   "condition": "d.Date(\"eligibility_hire_date\") is { } hire && d.Date(\"effective_date\") is { } eff && hire > eff",
+   "docTypes": [
+    "CompensationCycle"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "CompensationCycleHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/CompensationHooks.cs",
+   "line": 235,
+   "shared": false
+  },
+  {
+   "id": "CompensationHooks.cs:273",
+   "kind": "Error",
+   "message": "Worksheets are created by the Compensation Cycle (Generate worksheets)",
+   "pattern": "Worksheets\\s+are\\s+created\\s+by\\s+the\\s+Compensation\\s+Cycle\\s+\\(Generate\\s+worksheets\\)",
+   "field": "compensation_cycle",
+   "condition": "prev is null && !system",
+   "docTypes": [
+    "CompensationWorksheet"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "CompensationWorksheetHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/CompensationHooks.cs",
+   "line": 273,
+   "shared": false
+  },
+  {
+   "id": "CompensationHooks.cs:276",
+   "kind": "Error",
+   "message": "The compensation cycle is {cycle.Data.Str(\"status\")}; worksheets can be changed only while it is Planning",
+   "pattern": "The\\s+compensation\\s+cycle\\s+is\\s+.+?;\\s+worksheets\\s+can\\s+be\\s+changed\\s+only\\s+while\\s+it\\s+is\\s+Planning",
+   "field": "compensation_cycle",
+   "condition": "!(prev is null && !system) && !system && cycle.Data.Str(\"status\") != Comp.Planning",
+   "docTypes": [
+    "CompensationWorksheet"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "CompensationWorksheetHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/CompensationHooks.cs",
+   "line": 276,
+   "shared": false
+  },
+  {
+   "id": "CompensationHooks.cs:278",
+   "kind": "Error",
+   "message": "This worksheet is with HR. Ask HR to return it if something must change",
+   "pattern": "This\\s+worksheet\\s+is\\s+with\\s+HR\\.\\s+Ask\\s+HR\\s+to\\s+return\\s+it\\s+if\\s+something\\s+must\\s+change",
+   "field": "lines",
+   "condition": "!(prev is null && !system) && !system && !comben && prev?.WorkflowState == Comp.WsSubmitted",
+   "docTypes": [
+    "CompensationWorksheet"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "CompensationWorksheetHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/CompensationHooks.cs",
+   "line": 278,
+   "shared": false
+  },
+  {
+   "id": "CompensationHooks.cs:287",
+   "kind": "Error",
+   "message": "Employees come from the compensation cycle; they cannot be added here",
+   "pattern": "Employees\\s+come\\s+from\\s+the\\s+compensation\\s+cycle;\\s+they\\s+cannot\\s+be\\s+added\\s+here",
+   "field": "lines",
+   "condition": "incoming.Keys.Any(k => !known.Contains(k)) || d.Rows(\"lines\").Any(l => l.Str(\"employee\") is null)",
+   "docTypes": [
+    "CompensationWorksheet"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "CompensationWorksheetHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/CompensationHooks.cs",
+   "line": 287,
+   "shared": false
+  },
+  {
+   "id": "CompensationHooks.cs:289",
+   "kind": "Error",
+   "message": "Only HR can remove an employee from a worksheet",
+   "pattern": "Only\\s+HR\\s+can\\s+remove\\s+an\\s+employee\\s+from\\s+a\\s+worksheet",
+   "field": "lines",
+   "condition": "!(incoming.Keys.Any(k => !known.Contains(k)) || d.Rows(\"lines\").Any(l => l.Str(\"employee\") is null)) && !comben && incoming.Count != before.Count",
+   "docTypes": [
+    "CompensationWorksheet"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "CompensationWorksheetHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/CompensationHooks.cs",
+   "line": 289,
+   "shared": false
+  },
+  {
+   "id": "CompensationHooks.cs:306",
+   "kind": "Error",
+   "message": "Bonus cannot be negative",
+   "pattern": "Bonus\\s+cannot\\s+be\\s+negative",
+   "field": "lines[{i}].bonus_amount",
+   "condition": "lines[i].Dec(\"bonus_amount\") < 0m",
+   "docTypes": [
+    "CompensationWorksheet"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "CompensationWorksheetHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/CompensationHooks.cs",
+   "line": 306,
+   "shared": false
+  },
+  {
+   "id": "CompensationHooks.cs:318",
+   "kind": "Error",
+   "message": "The compensation cycle is {cycle.Data.Str(\"status\")}",
+   "pattern": "The\\s+compensation\\s+cycle\\s+is\\s+.+?",
+   "field": "compensation_cycle",
+   "condition": "cycle.Data.Str(\"status\") != Comp.Planning",
+   "docTypes": [
+    "CompensationWorksheet"
+   ],
+   "event": "Saat aksi workflow (approve/reject/...)",
+   "className": "CompensationWorksheetHook",
+   "method": "BeforeTransitionAsync",
+   "file": "src/Apps.Erp/Hooks/CompensationHooks.cs",
+   "line": 318,
+   "shared": false
+  },
+  {
+   "id": "CompensationHooks.cs:324",
+   "kind": "Error",
+   "message": "Add a justification for proposals outside the guideline: {string.Join(\", \", missing)}",
+   "pattern": "Add\\s+a\\s+justification\\s+for\\s+proposals\\s+outside\\s+the\\s+guideline:\\s+.+?",
+   "field": "lines",
+   "condition": "missing.Count > 0",
+   "docTypes": [
+    "CompensationWorksheet"
+   ],
+   "event": "Saat aksi workflow (approve/reject/...)",
+   "className": "CompensationWorksheetHook",
+   "method": "BeforeTransitionAsync",
+   "file": "src/Apps.Erp/Hooks/CompensationHooks.cs",
+   "line": 324,
+   "shared": false
+  },
+  {
+   "id": "CompensationHooks.cs:326",
+   "kind": "Error",
+   "message": "Over budget: merit {d.Dec(\"merit_planned\")} of {d.Dec(\"merit_budget\")}, bonus {d.Dec(\"bonus_planned\")} of {d.Dec(\"bonus_budget\")}",
+   "pattern": "Over\\s+budget:\\s+merit\\s+.+?\\s+of\\s+.+?,\\s+bonus\\s+.+?\\s+of\\s+.+?",
+   "field": "merit_planned",
+   "condition": "Comp.OverBudget(d)",
+   "docTypes": [
+    "CompensationWorksheet"
+   ],
+   "event": "Saat aksi workflow (approve/reject/...)",
+   "className": "CompensationWorksheetHook",
+   "method": "BeforeTransitionAsync",
+   "file": "src/Apps.Erp/Hooks/CompensationHooks.cs",
+   "line": 326,
+   "shared": false
+  },
+  {
+   "id": "CompensationHooks.cs:330",
+   "kind": "Error",
+   "message": "This worksheet is over budget; explain the approval in HR comments",
+   "pattern": "This\\s+worksheet\\s+is\\s+over\\s+budget;\\s+explain\\s+the\\s+approval\\s+in\\s+HR\\s+comments",
+   "field": "hr_comments",
+   "condition": "c.ToState == Comp.WsApproved && Comp.OverBudget(d) && d.Str(\"hr_comments\") is null",
+   "docTypes": [
+    "CompensationWorksheet"
+   ],
+   "event": "Saat aksi workflow (approve/reject/...)",
+   "className": "CompensationWorksheetHook",
+   "method": "BeforeTransitionAsync",
+   "file": "src/Apps.Erp/Hooks/CompensationHooks.cs",
+   "line": 330,
+   "shared": false
+  },
+  {
+   "id": "CompensationHooks.cs:350",
+   "kind": "ActionFailure",
+   "message": "Not available.",
+   "pattern": "Not\\s+available\\.",
+   "field": null,
+   "condition": "!IsVisible(ctx.User, ctx.Doc)",
+   "docTypes": [
+    "CompensationCycle"
+   ],
+   "event": "Saat tombol aksi diklik",
+   "className": "CompensationGenerateAction",
+   "method": "ExecuteAsync",
+   "file": "src/Apps.Erp/Hooks/CompensationHooks.cs",
+   "line": 350,
+   "shared": false
+  },
+  {
+   "id": "CompensationHooks.cs:355",
+   "kind": "ActionFailure",
+   "message": "Set the effective date first.",
+   "pattern": "Set\\s+the\\s+effective\\s+date\\s+first\\.",
+   "field": null,
+   "condition": "!(!IsVisible(ctx.User, ctx.Doc)) && cycle.Date(\"effective_date\") is not { } eff",
+   "docTypes": [
+    "CompensationCycle"
+   ],
+   "event": "Saat tombol aksi diklik",
+   "className": "CompensationGenerateAction",
+   "method": "ExecuteAsync",
+   "file": "src/Apps.Erp/Hooks/CompensationHooks.cs",
+   "line": 355,
+   "shared": false
+  },
+  {
+   "id": "CompensationHooks.cs:357",
+   "kind": "ActionFailure",
+   "message": "Set 'Base salary component' in Payroll Settings first.",
+   "pattern": "Set\\s+'Base\\s+salary\\s+component'\\s+in\\s+Payroll\\s+Settings\\s+first\\.",
+   "field": null,
+   "condition": "!(!IsVisible(ctx.User, ctx.Doc)) && !(cycle.Date(\"effective_date\") is not { } eff) && baseComponent is null",
+   "docTypes": [
+    "CompensationCycle"
+   ],
+   "event": "Saat tombol aksi diklik",
+   "className": "CompensationGenerateAction",
+   "method": "ExecuteAsync",
+   "file": "src/Apps.Erp/Hooks/CompensationHooks.cs",
+   "line": 357,
+   "shared": false
+  },
+  {
+   "id": "CompensationHooks.cs:435",
+   "kind": "ActionFailure",
+   "message": "Not available.",
+   "pattern": "Not\\s+available\\.",
+   "field": null,
+   "condition": "!IsVisible(ctx.User, ctx.Doc)",
+   "docTypes": [
+    "CompensationCycle"
+   ],
+   "event": "Saat tombol aksi diklik",
+   "className": "CompensationApplyAction",
+   "method": "ExecuteAsync",
+   "file": "src/Apps.Erp/Hooks/CompensationHooks.cs",
+   "line": 435,
+   "shared": false
+  },
+  {
+   "id": "CompensationHooks.cs:441",
+   "kind": "ActionFailure",
+   "message": "Set the effective date first.",
+   "pattern": "Set\\s+the\\s+effective\\s+date\\s+first\\.",
+   "field": null,
+   "condition": "!(!IsVisible(ctx.User, ctx.Doc)) && eff is null",
+   "docTypes": [
+    "CompensationCycle"
+   ],
+   "event": "Saat tombol aksi diklik",
+   "className": "CompensationApplyAction",
+   "method": "ExecuteAsync",
+   "file": "src/Apps.Erp/Hooks/CompensationHooks.cs",
+   "line": 441,
+   "shared": false
+  },
+  {
+   "id": "CompensationHooks.cs:443",
+   "kind": "ActionFailure",
+   "message": "Set 'Base salary component' in Payroll Settings first.",
+   "pattern": "Set\\s+'Base\\s+salary\\s+component'\\s+in\\s+Payroll\\s+Settings\\s+first\\.",
+   "field": null,
+   "condition": "!(!IsVisible(ctx.User, ctx.Doc)) && !(eff is null) && baseComponent is null",
+   "docTypes": [
+    "CompensationCycle"
+   ],
+   "event": "Saat tombol aksi diklik",
+   "className": "CompensationApplyAction",
+   "method": "ExecuteAsync",
+   "file": "src/Apps.Erp/Hooks/CompensationHooks.cs",
+   "line": 443,
+   "shared": false
+  },
+  {
+   "id": "CompensationHooks.cs:446",
+   "kind": "ActionFailure",
+   "message": "There are no worksheets. Generate them first.",
+   "pattern": "There\\s+are\\s+no\\s+worksheets\\.\\s+Generate\\s+them\\s+first\\.",
+   "field": null,
+   "condition": "!(!IsVisible(ctx.User, ctx.Doc)) && !(eff is null) && !(baseComponent is null) && sheets.Count == 0",
+   "docTypes": [
+    "CompensationCycle"
+   ],
+   "event": "Saat tombol aksi diklik",
+   "className": "CompensationApplyAction",
+   "method": "ExecuteAsync",
+   "file": "src/Apps.Erp/Hooks/CompensationHooks.cs",
+   "line": 446,
+   "shared": false
+  },
+  {
+   "id": "CompensationHooks.cs:449",
+   "kind": "ActionFailure",
+   "message": "{open.Count} worksheets are not approved yet: {string.Join(\", \", open.Take(10).Select(s => s.Data.Str(\"manager_name\") ?? s.Name))}.",
+   "pattern": ".+?\\s+worksheets\\s+are\\s+not\\s+approved\\s+yet:\\s+.+?\\.",
+   "field": null,
+   "condition": "!(!IsVisible(ctx.User, ctx.Doc)) && !(eff is null) && !(baseComponent is null) && !(sheets.Count == 0) && open.Count > 0",
+   "docTypes": [
+    "CompensationCycle"
+   ],
+   "event": "Saat tombol aksi diklik",
+   "className": "CompensationApplyAction",
+   "method": "ExecuteAsync",
+   "file": "src/Apps.Erp/Hooks/CompensationHooks.cs",
+   "line": 449,
+   "shared": false
+  },
+  {
+   "id": "CompensationHooks.cs:508",
+   "kind": "ActionFailure",
+   "message": "{created} salary assignments created; {problems.Count} need attention: {string.Join(\"; \", problems.Take(10))}. Fix them and run again.",
+   "pattern": ".+?\\s+salary\\s+assignments\\s+created;\\s+.+?\\s+need\\s+attention:\\s+.+?\\.\\s+Fix\\s+them\\s+and\\s+run\\s+again\\.",
+   "field": null,
+   "condition": "!(!IsVisible(ctx.User, ctx.Doc)) && !(eff is null) && !(baseComponent is null) && !(sheets.Count == 0) && !(line.Dec(\"merit_amount\") <= 0m || line.Str(\"salary_assignment\") is not null) && !(index >= rows.Count || rows[index].Str(\"employee\") != emp)",
+   "docTypes": [
+    "CompensationCycle"
+   ],
+   "event": "Saat tombol aksi diklik",
+   "className": "CompensationApplyAction",
+   "method": "ExecuteAsync",
+   "file": "src/Apps.Erp/Hooks/CompensationHooks.cs",
+   "line": 508,
+   "shared": false
+  },
+  {
+   "id": "CompensationHooks.cs:524",
+   "kind": "ActionFailure",
+   "message": "Not available.",
+   "pattern": "Not\\s+available\\.",
+   "field": null,
+   "condition": "!IsVisible(ctx.User, ctx.Doc)",
+   "docTypes": [
+    "CompensationCycle"
+   ],
+   "event": "Saat tombol aksi diklik",
+   "className": "CompensationCancelAction",
+   "method": "ExecuteAsync",
+   "file": "src/Apps.Erp/Hooks/CompensationHooks.cs",
+   "line": 524,
+   "shared": false
   },
   {
    "id": "CrmExtraHooks.cs:55",
@@ -2074,9 +2808,13 @@
    "field": "employee",
    "condition": "emp.Data.Str(\"status\") == \"Left\"",
    "docTypes": [
+    "Appraisal",
     "Attendance",
     "AttendanceCorrection",
     "BiodataChangeRequest",
+    "Case",
+    "CaseTeam",
+    "DisciplinaryAction",
     "Employee",
     "EmployeeAdvance",
     "EmployeeAssignment",
@@ -2086,9 +2824,12 @@
     "ExpenseClaim",
     "FaceRegistration",
     "JobChange",
+    "JobRequisition",
     "LeaveAllocation",
     "LeaveApplication",
+    "MultiRaterReview",
     "OrganizationUnit",
+    "OrganizationUnitType",
     "OvertimeRequest",
     "PaymentEntry",
     "PaymentRun",
@@ -2104,7 +2845,10 @@
     "ShiftOverride",
     "ShiftPattern",
     "ShiftPreference",
-    "ShiftSwapRequest"
+    "ShiftSwapRequest",
+    "SuccessionPlan",
+    "TrainingEvent",
+    "TrainingRequest"
    ],
    "event": "Pemeriksaan ActiveEmployeeAsync",
    "className": "Approval",
@@ -2250,7 +2994,7 @@
    "shared": false
   },
   {
-   "id": "EmployeeFinanceHooks.cs:139",
+   "id": "EmployeeFinanceHooks.cs:149",
    "kind": "Error",
    "message": "{type.Name} requires a receipt",
    "pattern": ".+?\\s+requires\\s+a\\s+receipt",
@@ -2263,11 +3007,11 @@
    "className": "ExpenseClaimHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/EmployeeFinanceHooks.cs",
-   "line": 139,
+   "line": 149,
    "shared": false
   },
   {
-   "id": "EmployeeFinanceHooks.cs:141",
+   "id": "EmployeeFinanceHooks.cs:151",
    "kind": "Error",
    "message": "Exceeds the {type.Name} limit ({max})",
    "pattern": "Exceeds\\s+the\\s+.+?\\s+limit\\s+\\(.+?\\)",
@@ -2280,11 +3024,11 @@
    "className": "ExpenseClaimHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/EmployeeFinanceHooks.cs",
-   "line": 141,
+   "line": 151,
    "shared": false
   },
   {
-   "id": "EmployeeFinanceHooks.cs:142",
+   "id": "EmployeeFinanceHooks.cs:152",
    "kind": "Error",
    "message": "Amount must be greater than 0",
    "pattern": "Amount\\s+must\\s+be\\s+greater\\s+than\\s+0",
@@ -2297,11 +3041,11 @@
    "className": "ExpenseClaimHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/EmployeeFinanceHooks.cs",
-   "line": 142,
+   "line": 152,
    "shared": false
   },
   {
-   "id": "EmployeeFinanceHooks.cs:163",
+   "id": "EmployeeFinanceHooks.cs:173",
    "kind": "Error",
    "message": "The employee payable account is not set",
    "pattern": "The\\s+employee\\s+payable\\s+account\\s+is\\s+not\\s+set",
@@ -2314,11 +3058,11 @@
    "className": "ExpenseClaimHook",
    "method": "AfterSaveAsync",
    "file": "src/Apps.Erp/Hooks/EmployeeFinanceHooks.cs",
-   "line": 163,
+   "line": 173,
    "shared": false
   },
   {
-   "id": "EmployeeFinanceHooks.cs:168",
+   "id": "EmployeeFinanceHooks.cs:178",
    "kind": "Error",
    "message": "The line expense account is not set",
    "pattern": "The\\s+line\\s+expense\\s+account\\s+is\\s+not\\s+set",
@@ -2331,11 +3075,11 @@
    "className": "ExpenseClaimHook",
    "method": "AfterSaveAsync",
    "file": "src/Apps.Erp/Hooks/EmployeeFinanceHooks.cs",
-   "line": 168,
+   "line": 178,
    "shared": false
   },
   {
-   "id": "EmployeeFinanceHooks.cs:174",
+   "id": "EmployeeFinanceHooks.cs:184",
    "kind": "Error",
    "message": "The advance account is not set",
    "pattern": "The\\s+advance\\s+account\\s+is\\s+not\\s+set",
@@ -2348,11 +3092,11 @@
    "className": "ExpenseClaimHook",
    "method": "AfterSaveAsync",
    "file": "src/Apps.Erp/Hooks/EmployeeFinanceHooks.cs",
-   "line": 174,
+   "line": 184,
    "shared": false
   },
   {
-   "id": "EmployeeFinanceHooks.cs:184",
+   "id": "EmployeeFinanceHooks.cs:194",
    "kind": "Error",
    "message": "{c.Doc.Name} has been paid; cancel the payment first",
    "pattern": ".+?\\s+has\\s+been\\s+paid;\\s+cancel\\s+the\\s+payment\\s+first",
@@ -2365,7 +3109,7 @@
    "className": "ExpenseClaimHook",
    "method": "OnCancelAsync",
    "file": "src/Apps.Erp/Hooks/EmployeeFinanceHooks.cs",
-   "line": 184,
+   "line": 194,
    "shared": false
   },
   {
@@ -2692,7 +3436,738 @@
    "shared": false
   },
   {
-   "id": "HrHooks.cs:349",
+   "id": "FeedbackHooks.cs:230",
+   "kind": "Error",
+   "message": "Add at least one rating question",
+   "pattern": "Add\\s+at\\s+least\\s+one\\s+rating\\s+question",
+   "field": "questions",
+   "condition": "!d.Rows(\"questions\").Any(q => q.Str(\"answer_type\") != \"Comment\")",
+   "docTypes": [
+    "FeedbackTemplate"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "FeedbackTemplateHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
+   "line": 230,
+   "shared": false
+  },
+  {
+   "id": "FeedbackHooks.cs:231",
+   "kind": "Error",
+   "message": "The anonymity threshold must be at least 2",
+   "pattern": "The\\s+anonymity\\s+threshold\\s+must\\s+be\\s+at\\s+least\\s+2",
+   "field": "anonymity_threshold",
+   "condition": "d.Dec(\"anonymity_threshold\") < 2",
+   "docTypes": [
+    "FeedbackTemplate"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "FeedbackTemplateHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
+   "line": 231,
+   "shared": false
+  },
+  {
+   "id": "FeedbackHooks.cs:233",
+   "kind": "Error",
+   "message": "Maximum raters must leave room for self, manager and the minimum peers and direct reports",
+   "pattern": "Maximum\\s+raters\\s+must\\s+leave\\s+room\\s+for\\s+self,\\s+manager\\s+and\\s+the\\s+minimum\\s+peers\\s+and\\s+direct\\s+reports",
+   "field": "max_raters",
+   "condition": "d.Dec(\"max_raters\") > 0 && d.Dec(\"max_raters\") < 2 + d.Dec(\"min_peers\") + d.Dec(\"min_direct_reports\")",
+   "docTypes": [
+    "FeedbackTemplate"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "FeedbackTemplateHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
+   "line": 233,
+   "shared": false
+  },
+  {
+   "id": "FeedbackHooks.cs:264",
+   "kind": "Error",
+   "message": "This 360 feedback is {status.ToLowerInvariant()} and can no longer be changed",
+   "pattern": "This\\s+360\\s+feedback\\s+is\\s+.+?\\s+and\\s+can\\s+no\\s+longer\\s+be\\s+changed",
+   "field": "status",
+   "condition": "prev is not null && !system && status is MultiRater.Closed or MultiRater.Cancelled",
+   "docTypes": [
+    "MultiRaterReview"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "MultiRaterReviewHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
+   "line": 264,
+   "shared": false
+  },
+  {
+   "id": "FeedbackHooks.cs:273",
+   "kind": "Error",
+   "message": "Only HR can change this",
+   "pattern": "Only\\s+HR\\s+can\\s+change\\s+this",
+   "field": "{f}",
+   "condition": "!(prev.Str(f) == d.Str(f)) && !hr",
+   "docTypes": [
+    "MultiRaterReview"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "MultiRaterReviewHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
+   "line": 273,
+   "shared": false
+  },
+  {
+   "id": "FeedbackHooks.cs:275",
+   "kind": "Error",
+   "message": "Employee, cycle and template can only be changed while the raters are being nominated",
+   "pattern": "Employee,\\s+cycle\\s+and\\s+template\\s+can\\s+only\\s+be\\s+changed\\s+while\\s+the\\s+raters\\s+are\\s+being\\s+nominated",
+   "field": "{f}",
+   "condition": "!(prev.Str(f) == d.Str(f)) && !(!hr) && f != \"due_date\" && status != MultiRater.Nominating",
+   "docTypes": [
+    "MultiRaterReview"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "MultiRaterReviewHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
+   "line": 275,
+   "shared": false
+  },
+  {
+   "id": "FeedbackHooks.cs:281",
+   "kind": "Error",
+   "message": "{employee} already has 360 feedback {dup.Name} in this cycle",
+   "pattern": ".+?\\s+already\\s+has\\s+360\\s+feedback\\s+.+?\\s+in\\s+this\\s+cycle",
+   "field": "appraisal_cycle",
+   "condition": "!(prev.Str(f) == d.Str(f)) && !(!hr) && !(f != \"due_date\" && status != MultiRater.Nominating) && dup is not null",
+   "docTypes": [
+    "MultiRaterReview"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "MultiRaterReviewHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
+   "line": 281,
+   "shared": false
+  },
+  {
+   "id": "FeedbackHooks.cs:285",
+   "kind": "Error",
+   "message": "Feedback template {template.Name} is not active",
+   "pattern": "Feedback\\s+template\\s+.+?\\s+is\\s+not\\s+active",
+   "field": "template",
+   "condition": "!(prev.Str(f) == d.Str(f)) && !(!hr) && !(f != \"due_date\" && status != MultiRater.Nominating) && (prev is null || prev.Str(\"template\") != d.Str(\"template\")) && template.Data.TryGetValue(\"is_active\", out var act) && act is false",
+   "docTypes": [
+    "MultiRaterReview"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "MultiRaterReviewHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
+   "line": 285,
+   "shared": false
+  },
+  {
+   "id": "FeedbackHooks.cs:316",
+   "kind": "Error",
+   "message": "{removed.Str(\"rater_name\") ?? removed.Str(\"rater\")} has already been asked for feedback and cannot be removed",
+   "pattern": ".+?\\s+has\\s+already\\s+been\\s+asked\\s+for\\s+feedback\\s+and\\s+cannot\\s+be\\s+removed",
+   "field": "reviewers",
+   "condition": null,
+   "docTypes": [
+    "MultiRaterReview"
+   ],
+   "event": "Pemeriksaan Sig",
+   "className": "MultiRaterReviewHook",
+   "method": "Sig",
+   "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
+   "line": 316,
+   "shared": false
+  },
+  {
+   "id": "FeedbackHooks.cs:333",
+   "kind": "Error",
+   "message": "{rater} is listed more than once",
+   "pattern": ".+?\\s+is\\s+listed\\s+more\\s+than\\s+once",
+   "field": "{path}",
+   "condition": "!seen.Add(rater)",
+   "docTypes": [
+    "MultiRaterReview"
+   ],
+   "event": "Pemeriksaan Sig",
+   "className": "MultiRaterReviewHook",
+   "method": "Sig",
+   "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
+   "line": 333,
+   "shared": false
+  },
+  {
+   "id": "FeedbackHooks.cs:334",
+   "kind": "Error",
+   "message": "The Self row must be the employee",
+   "pattern": "The\\s+Self\\s+row\\s+must\\s+be\\s+the\\s+employee",
+   "field": "{path}",
+   "condition": "!(rater is null) && rel == MultiRater.Self && rater != employee",
+   "docTypes": [
+    "MultiRaterReview"
+   ],
+   "event": "Pemeriksaan Sig",
+   "className": "MultiRaterReviewHook",
+   "method": "Sig",
+   "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
+   "line": 334,
+   "shared": false
+  },
+  {
+   "id": "FeedbackHooks.cs:335",
+   "kind": "Error",
+   "message": "The employee can only rate as Self",
+   "pattern": "The\\s+employee\\s+can\\s+only\\s+rate\\s+as\\s+Self",
+   "field": "{path}",
+   "condition": "!(rater is null) && rel != MultiRater.Self && rater == employee",
+   "docTypes": [
+    "MultiRaterReview"
+   ],
+   "event": "Pemeriksaan Sig",
+   "className": "MultiRaterReviewHook",
+   "method": "Sig",
+   "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
+   "line": 335,
+   "shared": false
+  },
+  {
+   "id": "FeedbackHooks.cs:339",
+   "kind": "Error",
+   "message": "Employee {rater} not found",
+   "pattern": "Employee\\s+.+?\\s+not\\s+found",
+   "field": "{path}",
+   "condition": "emp is null",
+   "docTypes": [
+    "MultiRaterReview"
+   ],
+   "event": "Pemeriksaan Sig",
+   "className": "MultiRaterReviewHook",
+   "method": "Sig",
+   "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
+   "line": 339,
+   "shared": false
+  },
+  {
+   "id": "FeedbackHooks.cs:343",
+   "kind": "Error",
+   "message": "At most {max} raters (self and manager included)",
+   "pattern": "At\\s+most\\s+.+?\\s+raters\\s+\\(self\\s+and\\s+manager\\s+included\\)",
+   "field": "reviewers",
+   "condition": "!(prev.Str(f) == d.Str(f)) && !(!hr) && !(f != \"due_date\" && status != MultiRater.Nominating) && !(rater is null) && max > 0 && rows.Count > max",
+   "docTypes": [
+    "MultiRaterReview"
+   ],
+   "event": "Pemeriksaan Sig",
+   "className": "MultiRaterReviewHook",
+   "method": "Sig",
+   "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
+   "line": 343,
+   "shared": false
+  },
+  {
+   "id": "FeedbackHooks.cs:362",
+   "kind": "ActionFailure",
+   "message": "Not available.",
+   "pattern": "Not\\s+available\\.",
+   "field": null,
+   "condition": "!IsVisible(ctx.User, ctx.Doc)",
+   "docTypes": [
+    "MultiRaterReview"
+   ],
+   "event": "Saat tombol aksi diklik",
+   "className": "MultiRaterSubmitNominationsAction",
+   "method": "ExecuteAsync",
+   "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
+   "line": 362,
+   "shared": false
+  },
+  {
+   "id": "FeedbackHooks.cs:366",
+   "kind": "ActionFailure",
+   "message": "The feedback template no longer exists.",
+   "pattern": "The\\s+feedback\\s+template\\s+no\\s+longer\\s+exists\\.",
+   "field": null,
+   "condition": "!(!IsVisible(ctx.User, ctx.Doc)) && template is null",
+   "docTypes": [
+    "MultiRaterReview"
+   ],
+   "event": "Saat tombol aksi diklik",
+   "className": "MultiRaterSubmitNominationsAction",
+   "method": "ExecuteAsync",
+   "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
+   "line": 366,
+   "shared": false
+  },
+  {
+   "id": "FeedbackHooks.cs:370",
+   "kind": "ActionFailure",
+   "message": "Nominate at least {minPeers} peers (now {peers}).",
+   "pattern": "Nominate\\s+at\\s+least\\s+.+?\\s+peers\\s+\\(now\\s+.+?\\)\\.",
+   "field": null,
+   "condition": "!(!IsVisible(ctx.User, ctx.Doc)) && !(template is null) && peers < minPeers",
+   "docTypes": [
+    "MultiRaterReview"
+   ],
+   "event": "Saat tombol aksi diklik",
+   "className": "MultiRaterSubmitNominationsAction",
+   "method": "ExecuteAsync",
+   "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
+   "line": 370,
+   "shared": false
+  },
+  {
+   "id": "FeedbackHooks.cs:378",
+   "kind": "ActionFailure",
+   "message": "Nominate at least {minReports} direct reports (now {reports}).",
+   "pattern": "Nominate\\s+at\\s+least\\s+.+?\\s+direct\\s+reports\\s+\\(now\\s+.+?\\)\\.",
+   "field": null,
+   "condition": "available >= minReports && reports < minReports",
+   "docTypes": [
+    "MultiRaterReview"
+   ],
+   "event": "Saat tombol aksi diklik",
+   "className": "MultiRaterSubmitNominationsAction",
+   "method": "ExecuteAsync",
+   "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
+   "line": 378,
+   "shared": false
+  },
+  {
+   "id": "FeedbackHooks.cs:421",
+   "kind": "ActionFailure",
+   "message": "Not available.",
+   "pattern": "Not\\s+available\\.",
+   "field": null,
+   "condition": "!IsVisible(ctx.User, ctx.Doc)",
+   "docTypes": [
+    "MultiRaterReview"
+   ],
+   "event": "Saat tombol aksi diklik",
+   "className": "MultiRaterSendRequestsAction",
+   "method": "ExecuteAsync",
+   "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
+   "line": 421,
+   "shared": false
+  },
+  {
+   "id": "FeedbackHooks.cs:425",
+   "kind": "ActionFailure",
+   "message": "Set a feedback due date that is today or later first.",
+   "pattern": "Set\\s+a\\s+feedback\\s+due\\s+date\\s+that\\s+is\\s+today\\s+or\\s+later\\s+first\\.",
+   "field": null,
+   "condition": "!(!IsVisible(ctx.User, ctx.Doc)) && d.Date(\"due_date\") is not { } due || due < today",
+   "docTypes": [
+    "MultiRaterReview"
+   ],
+   "event": "Saat tombol aksi diklik",
+   "className": "MultiRaterSendRequestsAction",
+   "method": "ExecuteAsync",
+   "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
+   "line": 425,
+   "shared": false
+  },
+  {
+   "id": "FeedbackHooks.cs:441",
+   "kind": "ActionFailure",
+   "message": "There are no new raters to send requests to.",
+   "pattern": "There\\s+are\\s+no\\s+new\\s+raters\\s+to\\s+send\\s+requests\\s+to\\.",
+   "field": null,
+   "condition": "!(!IsVisible(ctx.User, ctx.Doc)) && !(d.Date(\"due_date\") is not { } due || due < today) && created.Count == 0",
+   "docTypes": [
+    "MultiRaterReview"
+   ],
+   "event": "Saat tombol aksi diklik",
+   "className": "MultiRaterSendRequestsAction",
+   "method": "ExecuteAsync",
+   "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
+   "line": 441,
+   "shared": false
+  },
+  {
+   "id": "FeedbackHooks.cs:477",
+   "kind": "ActionFailure",
+   "message": "Not available.",
+   "pattern": "Not\\s+available\\.",
+   "field": null,
+   "condition": "!IsVisible(ctx.User, ctx.Doc)",
+   "docTypes": [
+    "MultiRaterReview"
+   ],
+   "event": "Saat tombol aksi diklik",
+   "className": "MultiRaterCloseAction",
+   "method": "ExecuteAsync",
+   "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
+   "line": 477,
+   "shared": false
+  },
+  {
+   "id": "FeedbackHooks.cs:566",
+   "kind": "ActionFailure",
+   "message": "Not available.",
+   "pattern": "Not\\s+available\\.",
+   "field": null,
+   "condition": "!IsVisible(ctx.User, ctx.Doc)",
+   "docTypes": [
+    "MultiRaterReview"
+   ],
+   "event": "Saat tombol aksi diklik",
+   "className": "MultiRaterCancelAction",
+   "method": "ExecuteAsync",
+   "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
+   "line": 566,
+   "shared": false
+  },
+  {
+   "id": "FeedbackHooks.cs:639",
+   "kind": "Error",
+   "message": "This 360 feedback is {status?.ToLowerInvariant() ?? \"no longer open\"}; answers can no longer be changed",
+   "pattern": "This\\s+360\\s+feedback\\s+is\\s+.+?;\\s+answers\\s+can\\s+no\\s+longer\\s+be\\s+changed",
+   "field": "answers",
+   "condition": "status != MultiRater.InProgress",
+   "docTypes": [
+    "FeedbackResponse"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "FeedbackResponseHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
+   "line": 639,
+   "shared": false
+  },
+  {
+   "id": "FeedbackHooks.cs:651",
+   "kind": "Error",
+   "message": "Question {a.Dec(\"question_no\")} needs an answer",
+   "pattern": "Question\\s+.+?\\s+needs\\s+an\\s+answer",
+   "field": "answers[{i}].",
+   "condition": "!(!a.Bool(\"is_required\")) && a.Str(\"answer_type\") == \"Comment\" ? string.IsNullOrWhiteSpace(a.Str(\"comment\")) : a.Dec(\"score\") is < 1 or > 5",
+   "docTypes": [
+    "FeedbackResponse"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "FeedbackResponseHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
+   "line": 651,
+   "shared": false
+  },
+  {
+   "id": "FeedbackHooks.cs:704",
+   "kind": "ActionFailure",
+   "message": "Set the 360 feedback template first.",
+   "pattern": "Set\\s+the\\s+360\\s+feedback\\s+template\\s+first\\.",
+   "field": null,
+   "condition": "!IsVisible(ctx.User, ctx.Doc)",
+   "docTypes": [
+    "AppraisalCycle"
+   ],
+   "event": "Saat tombol aksi diklik",
+   "className": "AppraisalCycleLaunch360Action",
+   "method": "ExecuteAsync",
+   "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
+   "line": 704,
+   "shared": false
+  },
+  {
+   "id": "FeedbackHooks.cs:705",
+   "kind": "ActionFailure",
+   "message": "Set the 360 feedback due date first.",
+   "pattern": "Set\\s+the\\s+360\\s+feedback\\s+due\\s+date\\s+first\\.",
+   "field": null,
+   "condition": "!(!IsVisible(ctx.User, ctx.Doc)) && ctx.Doc.Data.Str(\"feedback_due_date\") is not { } due",
+   "docTypes": [
+    "AppraisalCycle"
+   ],
+   "event": "Saat tombol aksi diklik",
+   "className": "AppraisalCycleLaunch360Action",
+   "method": "ExecuteAsync",
+   "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
+   "line": 705,
+   "shared": false
+  },
+  {
+   "id": "GoalHooks.cs:69",
+   "kind": "Error",
+   "message": "Closed goals are locked; only HR-Talent can change them",
+   "pattern": "Closed\\s+goals\\s+are\\s+locked;\\s+only\\s+HR\\-Talent\\s+can\\s+change\\s+them",
+   "field": "status",
+   "condition": "prevStatus is \"Achieved\" or \"Missed\" or \"Cancelled\" && !isHr",
+   "docTypes": [
+    "OkrObjective"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "OkrObjectiveHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/GoalHooks.cs",
+   "line": 69,
+   "shared": false
+  },
+  {
+   "id": "GoalHooks.cs:73",
+   "kind": "Error",
+   "message": "Use the form 2026-Q1, 2026-H1 or 2026-FY",
+   "pattern": "Use\\s+the\\s+form\\s+2026\\-Q1,\\s+2026\\-H1\\s+or\\s+2026\\-FY",
+   "field": "period",
+   "condition": "!(prevStatus is \"Achieved\" or \"Missed\" or \"Cancelled\" && !isHr) && !PeriodRx.IsMatch(period)",
+   "docTypes": [
+    "OkrObjective"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "OkrObjectiveHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/GoalHooks.cs",
+   "line": 73,
+   "shared": false
+  },
+  {
+   "id": "GoalHooks.cs:76",
+   "kind": "Error",
+   "message": "Only HR-Talent can create or set company-level goals",
+   "pattern": "Only\\s+HR\\-Talent\\s+can\\s+create\\s+or\\s+set\\s+company\\-level\\s+goals",
+   "field": "level",
+   "condition": "!(prevStatus is \"Achieved\" or \"Missed\" or \"Cancelled\" && !isHr) && !(!PeriodRx.IsMatch(period)) && d.Str(\"level\") == \"Company\" && !isHr && prev?.Str(\"level\") != \"Company\"",
+   "docTypes": [
+    "OkrObjective"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "OkrObjectiveHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/GoalHooks.cs",
+   "line": 76,
+   "shared": false
+  },
+  {
+   "id": "GoalHooks.cs:81",
+   "kind": "Error",
+   "message": "Parent goal not found",
+   "pattern": "Parent\\s+goal\\s+not\\s+found",
+   "field": "parent_objective",
+   "condition": "d.Str(\"parent_objective\") is { } parentName",
+   "docTypes": [
+    "OkrObjective"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "OkrObjectiveHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/GoalHooks.cs",
+   "line": 81,
+   "shared": false
+  },
+  {
+   "id": "GoalHooks.cs:83",
+   "kind": "Error",
+   "message": "The parent goal must be in the same period",
+   "pattern": "The\\s+parent\\s+goal\\s+must\\s+be\\s+in\\s+the\\s+same\\s+period",
+   "field": "parent_objective",
+   "condition": "parent.Data.Str(\"period\") != period",
+   "docTypes": [
+    "OkrObjective"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "OkrObjectiveHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/GoalHooks.cs",
+   "line": 83,
+   "shared": false
+  },
+  {
+   "id": "GoalHooks.cs:88",
+   "kind": "Error",
+   "message": "This alignment would create a loop",
+   "pattern": "This\\s+alignment\\s+would\\s+create\\s+a\\s+loop",
+   "field": "parent_objective",
+   "condition": "!(parent.Data.Str(\"period\") != period) && !seen.Add(p.Name) || seen.Count > 50",
+   "docTypes": [
+    "OkrObjective"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "OkrObjectiveHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/GoalHooks.cs",
+   "line": 88,
+   "shared": false
+  },
+  {
+   "id": "GoalHooks.cs:93",
+   "kind": "Error",
+   "message": "Add at least one key result",
+   "pattern": "Add\\s+at\\s+least\\s+one\\s+key\\s+result",
+   "field": "key_results",
+   "condition": "!(prevStatus is \"Achieved\" or \"Missed\" or \"Cancelled\" && !isHr) && !(!PeriodRx.IsMatch(period)) && !(d.Str(\"level\") == \"Company\" && !isHr && prev?.Str(\"level\") != \"Company\") && !(parent.Data.Str(\"period\") != period) && !(!seen.Add(p.Name) || seen.Count > 50) && krs.Count == 0",
+   "docTypes": [
+    "OkrObjective"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "OkrObjectiveHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/GoalHooks.cs",
+   "line": 93,
+   "shared": false
+  },
+  {
+   "id": "GoalHooks.cs:101",
+   "kind": "Error",
+   "message": "{label}: measure must be Increase, Decrease or Milestone",
+   "pattern": ".+?:\\s+measure\\s+must\\s+be\\s+Increase,\\s+Decrease\\s+or\\s+Milestone",
+   "field": "key_results",
+   "condition": "!GoalMath.Directions.Contains(direction)",
+   "docTypes": [
+    "OkrObjective"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "OkrObjectiveHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/GoalHooks.cs",
+   "line": 101,
+   "shared": false
+  },
+  {
+   "id": "GoalHooks.cs:103",
+   "kind": "Error",
+   "message": "{label}: the key result text is required",
+   "pattern": ".+?:\\s+the\\s+key\\s+result\\s+text\\s+is\\s+required",
+   "field": "key_results",
+   "condition": "kr.Str(\"description\") is null",
+   "docTypes": [
+    "OkrObjective"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "OkrObjectiveHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/GoalHooks.cs",
+   "line": 103,
+   "shared": false
+  },
+  {
+   "id": "GoalHooks.cs:105",
+   "kind": "Error",
+   "message": "{label}: weight must be above 0",
+   "pattern": ".+?:\\s+weight\\s+must\\s+be\\s+above\\s+0",
+   "field": "key_results",
+   "condition": "kr.Dec(\"weight\") <= 0m",
+   "docTypes": [
+    "OkrObjective"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "OkrObjectiveHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/GoalHooks.cs",
+   "line": 105,
+   "shared": false
+  },
+  {
+   "id": "GoalHooks.cs:113",
+   "kind": "Error",
+   "message": "Key result weights must add up to 100 before the goal is {status} (now {total})",
+   "pattern": "Key\\s+result\\s+weights\\s+must\\s+add\\s+up\\s+to\\s+100\\s+before\\s+the\\s+goal\\s+is\\s+.+?\\s+\\(now\\s+.+?\\)",
+   "field": "key_results",
+   "condition": "!(prevStatus is \"Achieved\" or \"Missed\" or \"Cancelled\" && !isHr) && !(!PeriodRx.IsMatch(period)) && !(d.Str(\"level\") == \"Company\" && !isHr && prev?.Str(\"level\") != \"Company\") && !(parent.Data.Str(\"period\") != period) && !(!seen.Add(p.Name) || seen.Count > 50) && !(krs.Count == 0) && status is \"Active\" or \"Achieved\" or \"Missed\" && Math.Abs(total - 100m) > 0.01m",
+   "docTypes": [
+    "OkrObjective"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "OkrObjectiveHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/GoalHooks.cs",
+   "line": 113,
+   "shared": false
+  },
+  {
+   "id": "GoalHooks.cs:145",
+   "kind": "Error",
+   "message": "Only the employee, their manager or HR-Talent can change this check-in",
+   "pattern": "Only\\s+the\\s+employee,\\s+their\\s+manager\\s+or\\s+HR\\-Talent\\s+can\\s+change\\s+this\\s+check\\-in",
+   "field": "employee",
+   "condition": "!isEmployee && !isManager && !isHr",
+   "docTypes": [
+    "OneOnOne"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "OneOnOneHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/GoalHooks.cs",
+   "line": 145,
+   "shared": false
+  },
+  {
+   "id": "GoalHooks.cs:149",
+   "kind": "Error",
+   "message": "Completed or cancelled check-ins are locked; only HR-Talent can correct them",
+   "pattern": "Completed\\s+or\\s+cancelled\\s+check\\-ins\\s+are\\s+locked;\\s+only\\s+HR\\-Talent\\s+can\\s+correct\\s+them",
+   "field": "status",
+   "condition": "!(!isEmployee && !isManager && !isHr) && prevStatus is \"Completed\" or \"Cancelled\" && !isHr",
+   "docTypes": [
+    "OneOnOne"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "OneOnOneHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/GoalHooks.cs",
+   "line": 149,
+   "shared": false
+  },
+  {
+   "id": "GoalHooks.cs:152",
+   "kind": "Error",
+   "message": "Only the manager writes the manager notes",
+   "pattern": "Only\\s+the\\s+manager\\s+writes\\s+the\\s+manager\\s+notes",
+   "field": "manager_notes",
+   "condition": "!(!isEmployee && !isManager && !isHr) && !(prevStatus is \"Completed\" or \"Cancelled\" && !isHr) && !isManager && !isHr && prev?.Str(\"manager_notes\") != d.Str(\"manager_notes\")",
+   "docTypes": [
+    "OneOnOne"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "OneOnOneHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/GoalHooks.cs",
+   "line": 152,
+   "shared": false
+  },
+  {
+   "id": "GoalHooks.cs:154",
+   "kind": "Error",
+   "message": "Only the employee writes the employee notes",
+   "pattern": "Only\\s+the\\s+employee\\s+writes\\s+the\\s+employee\\s+notes",
+   "field": "employee_notes",
+   "condition": "!(!isEmployee && !isManager && !isHr) && !(prevStatus is \"Completed\" or \"Cancelled\" && !isHr) && !(!isManager && !isHr && prev?.Str(\"manager_notes\") != d.Str(\"manager_notes\")) && !isEmployee && !isHr && prev?.Str(\"employee_notes\") != d.Str(\"employee_notes\")",
+   "docTypes": [
+    "OneOnOne"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "OneOnOneHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/GoalHooks.cs",
+   "line": 154,
+   "shared": false
+  },
+  {
+   "id": "GoalHooks.cs:169",
+   "kind": "Error",
+   "message": "Every action item needs a description",
+   "pattern": "Every\\s+action\\s+item\\s+needs\\s+a\\s+description",
+   "field": "action_items",
+   "condition": "a.Str(\"action\") is null",
+   "docTypes": [
+    "OneOnOne"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "OneOnOneHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/GoalHooks.cs",
+   "line": 169,
+   "shared": false
+  },
+  {
+   "id": "HrHooks.cs:465",
    "kind": "Error",
    "message": "An organization unit type cannot be its own parent type",
    "pattern": "An\\s+organization\\s+unit\\s+type\\s+cannot\\s+be\\s+its\\s+own\\s+parent\\s+type",
@@ -2705,11 +4180,11 @@
    "className": "OrganizationUnitTypeHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 349,
+   "line": 465,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:353",
+   "id": "HrHooks.cs:469",
    "kind": "Error",
    "message": "Type code {code} is already used by {dup.Name}",
    "pattern": "Type\\s+code\\s+.+?\\s+is\\s+already\\s+used\\s+by\\s+.+?",
@@ -2722,11 +4197,113 @@
    "className": "OrganizationUnitTypeHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 353,
+   "line": 469,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:361",
+   "id": "HrHooks.cs:479",
+   "kind": "Error",
+   "message": "Job profile {jp} appears more than once in the position template",
+   "pattern": "Job\\s+profile\\s+.+?\\s+appears\\s+more\\s+than\\s+once\\s+in\\s+the\\s+position\\s+template",
+   "field": "{p}.job_profile",
+   "condition": "!(r.Str(\"job_profile\") is not { } jp) && !jobs.Add(jp)",
+   "docTypes": [
+    "OrganizationUnitType"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "OrganizationUnitTypeHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/HrHooks.cs",
+   "line": 479,
+   "shared": false
+  },
+  {
+   "id": "HrHooks.cs:481",
+   "kind": "Error",
+   "message": "Job profile {jp} is inactive",
+   "pattern": "Job\\s+profile\\s+.+?\\s+is\\s+inactive",
+   "field": "{p}.job_profile",
+   "condition": "!(r.Str(\"job_profile\") is not { } jp) && await m.GetAsync(\"JobProfile\", jp, ct) is { } job && job.Data.TryGetValue(\"is_active\", out var active) && active is false",
+   "docTypes": [
+    "OrganizationUnitType"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "OrganizationUnitTypeHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/HrHooks.cs",
+   "line": 481,
+   "shared": false
+  },
+  {
+   "id": "HrHooks.cs:482",
+   "kind": "Error",
+   "message": "The quantity must be at least 1",
+   "pattern": "The\\s+quantity\\s+must\\s+be\\s+at\\s+least\\s+1",
+   "field": "{p}.quantity",
+   "condition": "!(r.Str(\"job_profile\") is not { } jp) && r.Dec(\"quantity\") < 1",
+   "docTypes": [
+    "OrganizationUnitType"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "OrganizationUnitTypeHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/HrHooks.cs",
+   "line": 482,
+   "shared": false
+  },
+  {
+   "id": "HrHooks.cs:486",
+   "kind": "Error",
+   "message": "The head position line must have quantity 1",
+   "pattern": "The\\s+head\\s+position\\s+line\\s+must\\s+have\\s+quantity\\s+1",
+   "field": "{p}.quantity",
+   "condition": "r.Dec(\"quantity\") > 1",
+   "docTypes": [
+    "OrganizationUnitType"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "OrganizationUnitTypeHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/HrHooks.cs",
+   "line": 486,
+   "shared": false
+  },
+  {
+   "id": "HrHooks.cs:489",
+   "kind": "Error",
+   "message": "Only one line can be the head position",
+   "pattern": "Only\\s+one\\s+line\\s+can\\s+be\\s+the\\s+head\\s+position",
+   "field": "position_template",
+   "condition": "!(r.Str(\"job_profile\") is not { } jp) && heads > 1",
+   "docTypes": [
+    "OrganizationUnitType"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "OrganizationUnitTypeHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/HrHooks.cs",
+   "line": 489,
+   "shared": false
+  },
+  {
+   "id": "HrHooks.cs:498",
+   "kind": "Warning",
+   "message": "Position template updated. Run 'Sync positions to units' to update existing units.",
+   "pattern": "Position\\s+template\\s+updated\\.\\s+Run\\s+'Sync\\s+positions\\s+to\\s+units'\\s+to\\s+update\\s+existing\\s+units\\.",
+   "field": null,
+   "condition": "TplSig(c.Previous.Data.Rows(\"position_template\")) != TplSig(lines)",
+   "docTypes": [
+    "OrganizationUnitType"
+   ],
+   "event": "Pemeriksaan TplSig",
+   "className": "OrganizationUnitTypeHook",
+   "method": "TplSig",
+   "file": "src/Apps.Erp/Hooks/HrHooks.cs",
+   "line": 498,
+   "shared": false
+  },
+  {
+   "id": "HrHooks.cs:505",
    "kind": "Error",
    "message": "System organization unit types cannot be deleted",
    "pattern": "System\\s+organization\\s+unit\\s+types\\s+cannot\\s+be\\s+deleted",
@@ -2739,11 +4316,11 @@
    "className": "OrganizationUnitTypeHook",
    "method": "BeforeDeleteAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 361,
+   "line": 505,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:387",
+   "id": "HrHooks.cs:531",
    "kind": "Error",
    "message": "The Left status is applied through Employee Separation",
    "pattern": "The\\s+Left\\s+status\\s+is\\s+applied\\s+through\\s+Employee\\s+Separation",
@@ -2756,11 +4333,11 @@
    "className": "EmployeeHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 387,
+   "line": 531,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:398",
+   "id": "HrHooks.cs:542",
    "kind": "Error",
    "message": "Position {pos.Name} is {pos.Data.Str(\"status\")}",
    "pattern": "Position\\s+.+?\\s+is\\s+.+?",
@@ -2773,16 +4350,16 @@
    "className": "EmployeeHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 398,
+   "line": 542,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:400",
+   "id": "HrHooks.cs:544",
    "kind": "Error",
-   "message": "Position {pos.Name} is already filled by {holder.Name}",
-   "pattern": "Position\\s+.+?\\s+is\\s+already\\s+filled\\s+by\\s+.+?",
+   "message": "Head position {pos.Name} is already filled by {holder.Name}",
+   "pattern": "Head\\s+position\\s+.+?\\s+is\\s+already\\s+filled\\s+by\\s+.+?",
    "field": "position",
-   "condition": "await Hr.HolderAsync(m, pos.Name, me, ct) is { } holder && holder.Data.Str(\"position\") == pos.Name",
+   "condition": "pos.Data.Bool(\"is_manager_position\") && await Hr.HolderAsync(m, pos.Name, me, ct) is { } holder && holder.Data.Str(\"position\") == pos.Name",
    "docTypes": [
     "Employee"
    ],
@@ -2790,11 +4367,11 @@
    "className": "EmployeeHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 400,
+   "line": 544,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:423",
+   "id": "HrHooks.cs:573",
    "kind": "Error",
    "message": "The probation end date is before the date of joining",
    "pattern": "The\\s+probation\\s+end\\s+date\\s+is\\s+before\\s+the\\s+date\\s+of\\s+joining",
@@ -2807,11 +4384,11 @@
    "className": "EmployeeHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 423,
+   "line": 573,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:424",
+   "id": "HrHooks.cs:574",
    "kind": "Error",
    "message": "An employee cannot report to themselves",
    "pattern": "An\\s+employee\\s+cannot\\s+report\\s+to\\s+themselves",
@@ -2824,11 +4401,28 @@
    "className": "EmployeeHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 424,
+   "line": 574,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:455",
+   "id": "HrHooks.cs:605",
+   "kind": "Warning",
+   "message": "Advisory: Job profile {job.Name} recommends unit type(s) '{allowedStr}', but unit {unitId} has type '{unitType}'.",
+   "pattern": "Advisory:\\s+Job\\s+profile\\s+.+?\\s+recommends\\s+unit\\s+type\\(s\\)\\s+'.+?',\\s+but\\s+unit\\s+.+?\\s+has\\s+type\\s+'.+?'\\.",
+   "field": null,
+   "condition": "!string.IsNullOrEmpty(unitType) && !allowed.Contains(unitType, StringComparer.OrdinalIgnoreCase)",
+   "docTypes": [
+    "Position"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "PositionHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/HrHooks.cs",
+   "line": 605,
+   "shared": false
+  },
+  {
+   "id": "HrHooks.cs:613",
    "kind": "Error",
    "message": "The position is still filled by {holder.Name}; move the employee first",
    "pattern": "The\\s+position\\s+is\\s+still\\s+filled\\s+by\\s+.+?;\\s+move\\s+the\\s+employee\\s+first",
@@ -2841,11 +4435,11 @@
    "className": "PositionHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 455,
+   "line": 613,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:493",
+   "id": "HrHooks.cs:651",
    "kind": "Error",
    "message": "The effective end date must be on or after the effective start date",
    "pattern": "The\\s+effective\\s+end\\s+date\\s+must\\s+be\\s+on\\s+or\\s+after\\s+the\\s+effective\\s+start\\s+date",
@@ -2858,11 +4452,11 @@
    "className": "OrganizationUnitHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 493,
+   "line": 651,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:503",
+   "id": "HrHooks.cs:661",
    "kind": "Warning",
    "message": "Advisory: unit type '{unitTypeDoc.Name}' recommends parent type '{expectedParent}', but parent '{parentDoc.Name}' has type '{actualParentType}'",
    "pattern": "Advisory:\\s+unit\\s+type\\s+'.+?'\\s+recommends\\s+parent\\s+type\\s+'.+?',\\s+but\\s+parent\\s+'.+?'\\s+has\\s+type\\s+'.+?'",
@@ -2875,11 +4469,11 @@
    "className": "OrganizationUnitHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 503,
+   "line": 661,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:518",
+   "id": "HrHooks.cs:676",
    "kind": "Error",
    "message": "Circular organization hierarchy detected involving unit '{code}'",
    "pattern": "Circular\\s+organization\\s+hierarchy\\s+detected\\s+involving\\s+unit\\s+'.+?'",
@@ -2892,11 +4486,11 @@
    "className": "OrganizationUnitHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 518,
+   "line": 676,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:542",
+   "id": "HrHooks.cs:700",
    "kind": "Error",
    "message": "Active validity period overlaps with version {other.Name} for unit {baseCode}",
    "pattern": "Active\\s+validity\\s+period\\s+overlaps\\s+with\\s+version\\s+.+?\\s+for\\s+unit\\s+.+?",
@@ -2909,11 +4503,11 @@
    "className": "OrganizationUnitHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 542,
+   "line": 700,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:562",
+   "id": "HrHooks.cs:720",
    "kind": "Error",
    "message": "Cannot close unit {code} while active position {activePositions[0].Name} is still assigned to it",
    "pattern": "Cannot\\s+close\\s+unit\\s+.+?\\s+while\\s+active\\s+position\\s+.+?\\s+is\\s+still\\s+assigned\\s+to\\s+it",
@@ -2926,11 +4520,28 @@
    "className": "OrganizationUnitHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 562,
+   "line": 720,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:685",
+   "id": "HrHooks.cs:879",
+   "kind": "ActionFailure",
+   "message": "{units.Count} unit(s) checked: {created} position(s) created, {closed} vacant position(s) closed.",
+   "pattern": ".+?\\s+unit\\(s\\)\\s+checked:\\s+.+?\\s+position\\(s\\)\\s+created,\\s+.+?\\s+vacant\\s+position\\(s\\)\\s+closed\\.",
+   "field": null,
+   "condition": null,
+   "docTypes": [
+    "OrganizationUnitType"
+   ],
+   "event": "Saat tombol aksi diklik",
+   "className": "OrganizationUnitTypeSyncPositionsAction",
+   "method": "ExecuteAsync",
+   "file": "src/Apps.Erp/Hooks/HrHooks.cs",
+   "line": 879,
+   "shared": false
+  },
+  {
+   "id": "HrHooks.cs:899",
    "kind": "Error",
    "message": "Position {pos.Name} is {pos.Data.Str(\"status\")}",
    "pattern": "Position\\s+.+?\\s+is\\s+.+?",
@@ -2943,11 +4554,11 @@
    "className": "EmployeeAssignmentHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 685,
+   "line": 899,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:693",
+   "id": "HrHooks.cs:907",
    "kind": "Error",
    "message": "The end date must be on or after the start date",
    "pattern": "The\\s+end\\s+date\\s+must\\s+be\\s+on\\s+or\\s+after\\s+the\\s+start\\s+date",
@@ -2960,11 +4571,11 @@
    "className": "EmployeeAssignmentHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 693,
+   "line": 907,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:698",
+   "id": "HrHooks.cs:912",
    "kind": "Error",
    "message": "An Acting (Plt.) assignment must specify either 'Acting for' or a 'Position'",
    "pattern": "An\\s+Acting\\s+\\(Plt\\.\\)\\s+assignment\\s+must\\s+specify\\s+either\\s+'Acting\\s+for'\\s+or\\s+a\\s+'Position'",
@@ -2977,11 +4588,11 @@
    "className": "EmployeeAssignmentHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 698,
+   "line": 912,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:700",
+   "id": "HrHooks.cs:914",
    "kind": "Error",
    "message": "An employee cannot be Acting for themselves",
    "pattern": "An\\s+employee\\s+cannot\\s+be\\s+Acting\\s+for\\s+themselves",
@@ -2994,11 +4605,11 @@
    "className": "EmployeeAssignmentHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 700,
+   "line": 914,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:702",
+   "id": "HrHooks.cs:916",
    "kind": "Error",
    "message": "A Dotted-line assignment must specify either a 'Dotted-line manager' or a 'Project'",
    "pattern": "A\\s+Dotted\\-line\\s+assignment\\s+must\\s+specify\\s+either\\s+a\\s+'Dotted\\-line\\s+manager'\\s+or\\s+a\\s+'Project'",
@@ -3011,11 +4622,11 @@
    "className": "EmployeeAssignmentHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 702,
+   "line": 916,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:704",
+   "id": "HrHooks.cs:918",
    "kind": "Error",
    "message": "An employee cannot be their own dotted-line manager",
    "pattern": "An\\s+employee\\s+cannot\\s+be\\s+their\\s+own\\s+dotted\\-line\\s+manager",
@@ -3028,11 +4639,11 @@
    "className": "EmployeeAssignmentHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 704,
+   "line": 918,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:722",
+   "id": "HrHooks.cs:936",
    "kind": "Error",
    "message": "Overlaps with active assignment {other.Name}",
    "pattern": "Overlaps\\s+with\\s+active\\s+assignment\\s+.+?",
@@ -3045,11 +4656,11 @@
    "className": "EmployeeAssignmentHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 722,
+   "line": 936,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:751",
+   "id": "HrHooks.cs:965",
    "kind": "Error",
    "message": "The effective date is before the employee's date of joining",
    "pattern": "The\\s+effective\\s+date\\s+is\\s+before\\s+the\\s+employee's\\s+date\\s+of\\s+joining",
@@ -3062,11 +4673,11 @@
    "className": "JobChangeHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 751,
+   "line": 965,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:755",
+   "id": "HrHooks.cs:969",
    "kind": "Error",
    "message": "Position {np} is {pos.Data.Str(\"status\")}",
    "pattern": "Position\\s+.+?\\s+is\\s+.+?",
@@ -3079,16 +4690,16 @@
    "className": "JobChangeHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 755,
+   "line": 969,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:757",
+   "id": "HrHooks.cs:971",
    "kind": "Error",
-   "message": "Position {np} is still filled by {holder.Name}",
-   "pattern": "Position\\s+.+?\\s+is\\s+still\\s+filled\\s+by\\s+.+?",
+   "message": "Head position {np} is still filled by {holder.Name}",
+   "pattern": "Head\\s+position\\s+.+?\\s+is\\s+still\\s+filled\\s+by\\s+.+?",
    "field": "new_position",
-   "condition": "await Hr.HolderAsync(m, np, emp.Name, ct) is { } holder && holder.Data.Str(\"position\") == np",
+   "condition": "pos.Data.Bool(\"is_manager_position\") && await Hr.HolderAsync(m, np, emp.Name, ct) is { } holder && holder.Data.Str(\"position\") == np",
    "docTypes": [
     "JobChange"
    ],
@@ -3096,11 +4707,11 @@
    "className": "JobChangeHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 757,
+   "line": 971,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:777",
+   "id": "HrHooks.cs:991",
    "kind": "Error",
    "message": "This change has already been applied to the employee; create a new Job Change to reverse it",
    "pattern": "This\\s+change\\s+has\\s+already\\s+been\\s+applied\\s+to\\s+the\\s+employee;\\s+create\\s+a\\s+new\\s+Job\\s+Change\\s+to\\s+reverse\\s+it",
@@ -3113,11 +4724,11 @@
    "className": "JobChangeHook",
    "method": "OnCancelAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 777,
+   "line": 991,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:798",
+   "id": "HrHooks.cs:1012",
    "kind": "Error",
    "message": "The last working date is before the date of joining",
    "pattern": "The\\s+last\\s+working\\s+date\\s+is\\s+before\\s+the\\s+date\\s+of\\s+joining",
@@ -3130,11 +4741,11 @@
    "className": "EmployeeSeparationHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 798,
+   "line": 1012,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:801",
+   "id": "HrHooks.cs:1015",
    "kind": "Error",
    "message": "Separation {other.Name} already exists",
    "pattern": "Separation\\s+.+?\\s+already\\s+exists",
@@ -3147,11 +4758,11 @@
    "className": "EmployeeSeparationHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 801,
+   "line": 1015,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:818",
+   "id": "HrHooks.cs:1032",
    "kind": "Error",
    "message": "The separation has already been applied; reactivate the employee through HR (status) before cancelling",
    "pattern": "The\\s+separation\\s+has\\s+already\\s+been\\s+applied;\\s+reactivate\\s+the\\s+employee\\s+through\\s+HR\\s+\\(status\\)\\s+before\\s+cancelling",
@@ -3164,11 +4775,11 @@
    "className": "EmployeeSeparationHook",
    "method": "OnCancelAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 818,
+   "line": 1032,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:837",
+   "id": "HrHooks.cs:1220",
    "kind": "Error",
    "message": "Overlaps with contract {o.Name}",
    "pattern": "Overlaps\\s+with\\s+contract\\s+.+?",
@@ -3181,16 +4792,16 @@
    "className": "EmploymentContractHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 837,
+   "line": 1220,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:845",
+   "id": "HrHooks.cs:1230",
    "kind": "Error",
-   "message": "Total fixed-term (PKWT) duration including renewals is {months} months, exceeding {MaxPkwtMonths} months",
+   "message": "Total fixed-term (PKWT) duration including renewals is {months} months, exceeding {maxMonths} months",
    "pattern": "Total\\s+fixed\\-term\\s+\\(PKWT\\)\\s+duration\\s+including\\s+renewals\\s+is\\s+.+?\\s+months,\\s+exceeding\\s+.+?\\s+months",
    "field": "end_date",
-   "condition": "months > MaxPkwtMonths",
+   "condition": "months > maxMonths",
    "docTypes": [
     "EmploymentContract"
    ],
@@ -3198,11 +4809,11 @@
    "className": "EmploymentContractHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 845,
+   "line": 1230,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:868",
+   "id": "HrHooks.cs:1253",
    "kind": "Error",
    "message": "Overlaps with allocation {other.Name}",
    "pattern": "Overlaps\\s+with\\s+allocation\\s+.+?",
@@ -3215,11 +4826,11 @@
    "className": "LeaveAllocationHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 868,
+   "line": 1253,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:948",
+   "id": "HrHooks.cs:1333",
    "kind": "Error",
    "message": "{type.Name} is only for {gender.ToLowerInvariant()} employees",
    "pattern": ".+?\\s+is\\s+only\\s+for\\s+.+?\\s+employees",
@@ -3232,11 +4843,11 @@
    "className": "LeaveApplicationHook",
    "method": "CheckAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 948,
+   "line": 1333,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:951",
+   "id": "HrHooks.cs:1336",
    "kind": "Error",
    "message": "There are no working days in this date range",
    "pattern": "There\\s+are\\s+no\\s+working\\s+days\\s+in\\s+this\\s+date\\s+range",
@@ -3249,11 +4860,11 @@
    "className": "LeaveApplicationHook",
    "method": "CheckAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 951,
+   "line": 1336,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:953",
+   "id": "HrHooks.cs:1338",
    "kind": "Error",
    "message": "At most {max} consecutive days for {type.Name}",
    "pattern": "At\\s+most\\s+.+?\\s+consecutive\\s+days\\s+for\\s+.+?",
@@ -3266,11 +4877,11 @@
    "className": "LeaveApplicationHook",
    "method": "CheckAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 953,
+   "line": 1338,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:959",
+   "id": "HrHooks.cs:1344",
    "kind": "Error",
    "message": "Overlaps with application {clash.Name}",
    "pattern": "Overlaps\\s+with\\s+application\\s+.+?",
@@ -3283,11 +4894,11 @@
    "className": "LeaveApplicationHook",
    "method": "CheckAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 959,
+   "line": 1344,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:965",
+   "id": "HrHooks.cs:1350",
    "kind": "Error",
    "message": "There is no {type.Name} allocation for this period",
    "pattern": "There\\s+is\\s+no\\s+.+?\\s+allocation\\s+for\\s+this\\s+period",
@@ -3300,11 +4911,11 @@
    "className": "LeaveApplicationHook",
    "method": "CheckAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 965,
+   "line": 1350,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:974",
+   "id": "HrHooks.cs:1359",
    "kind": "Error",
    "message": "Only {balance} days of {type.Name} remain",
    "pattern": "Only\\s+.+?\\s+days\\s+of\\s+.+?\\s+remain",
@@ -3317,11 +4928,11 @@
    "className": "LeaveApplicationHook",
    "method": "CheckAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 974,
+   "line": 1359,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:1059",
+   "id": "HrHooks.cs:1556",
    "kind": "Error",
    "message": "Creating the user for {emp.Name} failed: {string.Join(\"; \", result.Errors.Select(e => e.Description))}",
    "pattern": "Creating\\s+the\\s+user\\s+for\\s+.+?\\s+failed:\\s+.+?",
@@ -3332,8 +4943,76 @@
    "className": "HrApply",
    "method": "EnsureUserAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 1059,
+   "line": 1556,
    "shared": true
+  },
+  {
+   "id": "HrHooks.cs:1586",
+   "kind": "Error",
+   "message": "You cannot evaluate your own probation",
+   "pattern": "You\\s+cannot\\s+evaluate\\s+your\\s+own\\s+probation",
+   "field": "employee",
+   "condition": "string.IsNullOrEmpty(me) || me == empId",
+   "docTypes": [
+    "ProbationEvaluation"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "ProbationEvaluationHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/HrHooks.cs",
+   "line": 1586,
+   "shared": false
+  },
+  {
+   "id": "HrHooks.cs:1588",
+   "kind": "Error",
+   "message": "Only the employee's direct manager (or HR) can evaluate this probation",
+   "pattern": "Only\\s+the\\s+employee's\\s+direct\\s+manager\\s+\\(or\\s+HR\\)\\s+can\\s+evaluate\\s+this\\s+probation",
+   "field": "reviewer",
+   "condition": "!(string.IsNullOrEmpty(me) || me == empId) && d.Str(\"reviewer\") != manager || me != manager",
+   "docTypes": [
+    "ProbationEvaluation"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "ProbationEvaluationHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/HrHooks.cs",
+   "line": 1588,
+   "shared": false
+  },
+  {
+   "id": "HrHooks.cs:1596",
+   "kind": "Error",
+   "message": "Extended until date must be after the probation end date",
+   "pattern": "Extended\\s+until\\s+date\\s+must\\s+be\\s+after\\s+the\\s+probation\\s+end\\s+date",
+   "field": "extended_until",
+   "condition": "ext is not null && end is not null && ext <= end",
+   "docTypes": [
+    "ProbationEvaluation"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "ProbationEvaluationHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/HrHooks.cs",
+   "line": 1596,
+   "shared": false
+  },
+  {
+   "id": "HrHooks.cs:1664",
+   "kind": "Warning",
+   "message": "{emp} has no active {string.Join(\" or \", required)} on {D.Iso(on)}; issue {level} directly only if the company regulation allows it for this violation",
+   "pattern": ".+?\\s+has\\s+no\\s+active\\s+.+?\\s+on\\s+.+?;\\s+issue\\s+.+?\\s+directly\\s+only\\s+if\\s+the\\s+company\\s+regulation\\s+allows\\s+it\\s+for\\s+this\\s+violation",
+   "field": null,
+   "condition": "!active",
+   "docTypes": [
+    "DisciplinaryAction"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "DisciplinaryActionHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/HrHooks.cs",
+   "line": 1664,
+   "shared": false
   },
   {
    "id": "InvoiceHooks.cs:66",
@@ -4717,7 +6396,7 @@
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:117",
+   "id": "PayrollHooks.cs:122",
    "kind": "Error",
    "message": "TER category {cat} needs a last row without an upper limit",
    "pattern": "TER\\s+category\\s+.+?\\s+needs\\s+a\\s+last\\s+row\\s+without\\s+an\\s+upper\\s+limit",
@@ -4730,11 +6409,11 @@
    "className": "PayrollSettingsHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 117,
+   "line": 122,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:118",
+   "id": "PayrollHooks.cs:123",
    "kind": "Error",
    "message": "Article 17 rates need a last row without an upper limit",
    "pattern": "Article\\s+17\\s+rates\\s+need\\s+a\\s+last\\s+row\\s+without\\s+an\\s+upper\\s+limit",
@@ -4747,11 +6426,11 @@
    "className": "PayrollSettingsHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 118,
+   "line": 123,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:120",
+   "id": "PayrollHooks.cs:125",
    "kind": "Error",
    "message": "PTKP status {s.Key} appears more than once",
    "pattern": "PTKP\\s+status\\s+.+?\\s+appears\\s+more\\s+than\\s+once",
@@ -4764,16 +6443,50 @@
    "className": "PayrollSettingsHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 120,
+   "line": 125,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:139",
+   "id": "PayrollHooks.cs:130",
    "kind": "Error",
-   "message": "{rows[i].Str(\"salary_component\")} is a {t.ToLowerInvariant()}, not a {type.ToLowerInvariant()}",
+   "message": "{comp.Name} is calculated by formula; choose a component with Fixed calculation",
+   "pattern": ".+?\\s+is\\s+calculated\\s+by\\s+formula;\\s+choose\\s+a\\s+component\\s+with\\s+Fixed\\s+calculation",
+   "field": "{field}",
+   "condition": "await m.GetAsync(\"SalaryComponent\", d.Str(field), ct) is { } comp && comp.Data.Str(\"calculation_type\") == \"Formula\"",
+   "docTypes": [
+    "PayrollSettings"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "PayrollSettingsHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
+   "line": 130,
+   "shared": false
+  },
+  {
+   "id": "PayrollHooks.cs:133",
+   "kind": "Error",
+   "message": "{tax.Name} must be taxable and not part of the BPJS wage base",
+   "pattern": ".+?\\s+must\\s+be\\s+taxable\\s+and\\s+not\\s+part\\s+of\\s+the\\s+BPJS\\s+wage\\s+base",
+   "field": "tax_allowance_component",
+   "condition": "await m.GetAsync(\"SalaryComponent\", d.Str(\"tax_allowance_component\"), ct) is { } tax && (!tax.Data.Bool(\"is_taxable\") || tax.Data.Bool(\"in_bpjs_base\"))",
+   "docTypes": [
+    "PayrollSettings"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "PayrollSettingsHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
+   "line": 133,
+   "shared": false
+  },
+  {
+   "id": "PayrollHooks.cs:160",
+   "kind": "Error",
+   "message": "{name} is a {t.ToLowerInvariant()}, not a {type.ToLowerInvariant()}",
    "pattern": ".+?\\s+is\\s+a\\s+.+?,\\s+not\\s+a\\s+.+?",
    "field": "{table}[{i}].salary_component",
-   "condition": "await m.StrAsync(\"SalaryComponent\", rows[i].Str(\"salary_component\"), \"component_type\", ct) is { } t && t != type",
+   "condition": "!(comp is null) && comp.Data.Str(\"component_type\") is { } t && t != type",
    "docTypes": [
     "SalaryAssignment"
    ],
@@ -4781,16 +6494,16 @@
    "className": "SalaryAssignmentHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 139,
+   "line": 160,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:143",
+   "id": "PayrollHooks.cs:162",
    "kind": "Error",
-   "message": "{dup.Name} already starts on this date for this employee",
-   "pattern": ".+?\\s+already\\s+starts\\s+on\\s+this\\s+date\\s+for\\s+this\\s+employee",
-   "field": "from_date",
-   "condition": "dup is not null",
+   "message": "{name} is calculated by formula on every payslip; remove it here",
+   "pattern": ".+?\\s+is\\s+calculated\\s+by\\s+formula\\s+on\\s+every\\s+payslip;\\s+remove\\s+it\\s+here",
+   "field": "{table}[{i}].salary_component",
+   "condition": "!(comp is null) && comp.Data.Str(\"calculation_type\") == \"Formula\"",
    "docTypes": [
     "SalaryAssignment"
    ],
@@ -4798,11 +6511,215 @@
    "className": "SalaryAssignmentHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 143,
+   "line": 162,
    "shared": false
   },
   {
    "id": "PayrollHooks.cs:164",
+   "kind": "Error",
+   "message": "{name} is the tax allowance; it is calculated on the payslip when the PPh 21 method is Gross-up",
+   "pattern": ".+?\\s+is\\s+the\\s+tax\\s+allowance;\\s+it\\s+is\\s+calculated\\s+on\\s+the\\s+payslip\\s+when\\s+the\\s+PPh\\s+21\\s+method\\s+is\\s+Gross\\-up",
+   "field": "{table}[{i}].salary_component",
+   "condition": "!(comp is null) && name == taxAllowance",
+   "docTypes": [
+    "SalaryAssignment"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "SalaryAssignmentHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
+   "line": 164,
+   "shared": false
+  },
+  {
+   "id": "PayrollHooks.cs:168",
+   "kind": "Error",
+   "message": "Set the tax allowance component in Payroll Settings first",
+   "pattern": "Set\\s+the\\s+tax\\s+allowance\\s+component\\s+in\\s+Payroll\\s+Settings\\s+first",
+   "field": "tax_method",
+   "condition": "!(comp is null) && d.Str(\"tax_method\") == \"Gross-up\" && taxAllowance is null",
+   "docTypes": [
+    "SalaryAssignment"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "SalaryAssignmentHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
+   "line": 168,
+   "shared": false
+  },
+  {
+   "id": "PayrollHooks.cs:171",
+   "kind": "Error",
+   "message": "{dup.Name} already starts on this date for this employee",
+   "pattern": ".+?\\s+already\\s+starts\\s+on\\s+this\\s+date\\s+for\\s+this\\s+employee",
+   "field": "from_date",
+   "condition": "!(comp is null) && dup is not null",
+   "docTypes": [
+    "SalaryAssignment"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "SalaryAssignmentHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
+   "line": 171,
+   "shared": false
+  },
+  {
+   "id": "PayrollHooks.cs:199",
+   "kind": "Error",
+   "message": "'{variable}' cannot be used in formulas: use letters, digits and _, start with a letter (max 30), and avoid reserved words such as emp, att, period, if, min, max",
+   "pattern": "'.+?'\\s+cannot\\s+be\\s+used\\s+in\\s+formulas:\\s+use\\s+letters,\\s+digits\\s+and\\s+_,\\s+start\\s+with\\s+a\\s+letter\\s+\\(max\\s+30\\),\\s+and\\s+avoid\\s+reserved\\s+words\\s+such\\s+as\\s+emp,\\s+att,\\s+period,\\s+if,\\s+min,\\s+max",
+   "field": "abbreviation",
+   "condition": "isFormula",
+   "docTypes": [
+    "SalaryComponent"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "SalaryComponentHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
+   "line": 199,
+   "shared": false
+  },
+  {
+   "id": "PayrollHooks.cs:199",
+   "kind": "Warning",
+   "message": "'{variable}' cannot be used in formulas: use letters, digits and _, start with a letter (max 30), and avoid reserved words such as emp, att, period, if, min, max",
+   "pattern": "'.+?'\\s+cannot\\s+be\\s+used\\s+in\\s+formulas:\\s+use\\s+letters,\\s+digits\\s+and\\s+_,\\s+start\\s+with\\s+a\\s+letter\\s+\\(max\\s+30\\),\\s+and\\s+avoid\\s+reserved\\s+words\\s+such\\s+as\\s+emp,\\s+att,\\s+period,\\s+if,\\s+min,\\s+max",
+   "field": null,
+   "condition": null,
+   "docTypes": [
+    "SalaryComponent"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "SalaryComponentHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
+   "line": 199,
+   "shared": false
+  },
+  {
+   "id": "PayrollHooks.cs:204",
+   "kind": "Error",
+   "message": "{sameVariable.Name} already uses the variable name {variable}",
+   "pattern": ".+?\\s+already\\s+uses\\s+the\\s+variable\\s+name\\s+.+?",
+   "field": "abbreviation",
+   "condition": "isFormula || sameVariable.Data.Str(\"calculation_type\") == \"Formula\"",
+   "docTypes": [
+    "SalaryComponent"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "SalaryComponentHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
+   "line": 204,
+   "shared": false
+  },
+  {
+   "id": "PayrollHooks.cs:204",
+   "kind": "Warning",
+   "message": "{sameVariable.Name} already uses the variable name {variable}; formulas cannot tell them apart",
+   "pattern": ".+?\\s+already\\s+uses\\s+the\\s+variable\\s+name\\s+.+?;\\s+formulas\\s+cannot\\s+tell\\s+them\\s+apart",
+   "field": null,
+   "condition": null,
+   "docTypes": [
+    "SalaryComponent"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "SalaryComponentHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
+   "line": 204,
+   "shared": false
+  },
+  {
+   "id": "PayrollHooks.cs:211",
+   "kind": "Error",
+   "message": "This is the tax allowance component of Payroll Settings; its amount comes from the gross-up, so keep it Fixed",
+   "pattern": "This\\s+is\\s+the\\s+tax\\s+allowance\\s+component\\s+of\\s+Payroll\\s+Settings;\\s+its\\s+amount\\s+comes\\s+from\\s+the\\s+gross\\-up,\\s+so\\s+keep\\s+it\\s+Fixed",
+   "field": "calculation_type",
+   "condition": "settings.Str(\"tax_allowance_component\") == name",
+   "docTypes": [
+    "SalaryComponent"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "SalaryComponentHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
+   "line": 211,
+   "shared": false
+  },
+  {
+   "id": "PayrollHooks.cs:229",
+   "kind": "Error",
+   "message": "Unknown name(s): {string.Join(\", \", unknown)}. Use another component's variable name, emp.*, att.* or period.* (see the Payroll formulas guide)",
+   "pattern": "Unknown\\s+name\\(s\\):\\s+.+?\\.\\s+Use\\s+another\\s+component's\\s+variable\\s+name,\\s+emp\\.\\*,\\s+att\\.\\*\\s+or\\s+period\\.\\*\\s+\\(see\\s+the\\s+Payroll\\s+formulas\\s+guide\\)",
+   "field": "{field}",
+   "condition": null,
+   "docTypes": [
+    "SalaryComponent"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "SalaryComponentHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
+   "line": 229,
+   "shared": false
+  },
+  {
+   "id": "PayrollHooks.cs:235",
+   "kind": "Error",
+   "message": "{ex.Message}{(ex.Position >= 0 ? $\" (at character {ex.Position + 1})\" : \"\")}",
+   "pattern": ".+?.+?",
+   "field": "{field}",
+   "condition": null,
+   "docTypes": [
+    "SalaryComponent"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "SalaryComponentHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
+   "line": 235,
+   "shared": false
+  },
+  {
+   "id": "PayrollHooks.cs:266",
+   "kind": "Error",
+   "message": "'Up to' must be greater than 'From'",
+   "pattern": "'Up\\s+to'\\s+must\\s+be\\s+greater\\s+than\\s+'From'",
+   "field": "rows[{r.Index}].to_value",
+   "condition": null,
+   "docTypes": [
+    "SalaryRateTable"
+   ],
+   "event": "Pemeriksaan K",
+   "className": "SalaryRateTableHook",
+   "method": "K",
+   "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
+   "line": 266,
+   "shared": false
+  },
+  {
+   "id": "PayrollHooks.cs:275",
+   "kind": "Error",
+   "message": "Row {b.Index + 1} overlaps row {a.Index + 1} (same keys and valid-from date)",
+   "pattern": "Row\\s+.+?\\s+overlaps\\s+row\\s+.+?\\s+\\(same\\s+keys\\s+and\\s+valid\\-from\\s+date\\)",
+   "field": "rows[{b.Index}].from_value",
+   "condition": "overlap",
+   "docTypes": [
+    "SalaryRateTable"
+   ],
+   "event": "Pemeriksaan K",
+   "className": "SalaryRateTableHook",
+   "method": "K",
+   "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
+   "line": 275,
+   "shared": false
+  },
+  {
+   "id": "PayrollHooks.cs:299",
    "kind": "Error",
    "message": "Open Payroll Settings and save it once to load the PTKP, TER, and Article 17 tables",
    "pattern": "Open\\s+Payroll\\s+Settings\\s+and\\s+save\\s+it\\s+once\\s+to\\s+load\\s+the\\s+PTKP,\\s+TER,\\s+and\\s+Article\\s+17\\s+tables",
@@ -4810,20 +6727,25 @@
    "condition": "s.Rows(\"ter_rates\").Count == 0 || s.Rows(\"ptkp_rates\").Count == 0 || s.Rows(\"tax_brackets\").Count == 0",
    "docTypes": [
     "CommissionStatement",
+    "CompensationCycle",
+    "CompensationWorksheet",
     "JobOffer",
     "PaymentEntry",
     "PayrollRun",
-    "Payslip"
+    "Payslip",
+    "SalaryAssignment",
+    "SalaryComponent",
+    "SalaryRateTable"
    ],
    "event": "Pemeriksaan SettingsAsync",
    "className": "Payroll",
    "method": "SettingsAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 164,
+   "line": 299,
    "shared": true
   },
   {
-   "id": "PayrollHooks.cs:202",
+   "id": "PayrollHooks.cs:345",
    "kind": "Error",
    "message": "{run.Name} is already submitted; create a new payroll run",
    "pattern": ".+?\\s+is\\s+already\\s+submitted;\\s+create\\s+a\\s+new\\s+payroll\\s+run",
@@ -4836,11 +6758,11 @@
    "className": "PayslipHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 202,
+   "line": 345,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:209",
+   "id": "PayrollHooks.cs:352",
    "kind": "Error",
    "message": "{emp.Name} belongs to another company",
    "pattern": ".+?\\s+belongs\\s+to\\s+another\\s+company",
@@ -4853,11 +6775,11 @@
    "className": "PayslipHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 209,
+   "line": 352,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:215",
+   "id": "PayrollHooks.cs:358",
    "kind": "Error",
    "message": "{emp.Name} already has payslip {others[0].Name} for {period}",
    "pattern": ".+?\\s+already\\s+has\\s+payslip\\s+.+?\\s+for\\s+.+?",
@@ -4870,11 +6792,11 @@
    "className": "PayslipHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 215,
+   "line": 358,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:218",
+   "id": "PayrollHooks.cs:361",
    "kind": "Error",
    "message": "{emp.Name} has no active salary assignment valid on {D.Iso(periodEnd)}",
    "pattern": ".+?\\s+has\\s+no\\s+active\\s+salary\\s+assignment\\s+valid\\s+on\\s+.+?",
@@ -4887,11 +6809,11 @@
    "className": "PayslipHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 218,
+   "line": 361,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:236",
+   "id": "PayrollHooks.cs:380",
    "kind": "Warning",
    "message": "Overtime: {ot.WeightedHours} paid hours × {ot.HourlyWage} = {ot.Amount}",
    "pattern": "Overtime:\\s+.+?\\s+paid\\s+hours\\s+×\\s+.+?\\s+=\\s+.+?",
@@ -4904,11 +6826,45 @@
    "className": "PayslipHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 236,
+   "line": 380,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:248",
+   "id": "PayrollHooks.cs:392",
+   "kind": "Error",
+   "message": "The salary assignment uses Gross-up: set the tax allowance component in Payroll Settings",
+   "pattern": "The\\s+salary\\s+assignment\\s+uses\\s+Gross\\-up:\\s+set\\s+the\\s+tax\\s+allowance\\s+component\\s+in\\s+Payroll\\s+Settings",
+   "field": "salary_assignment",
+   "condition": "grossUp",
+   "docTypes": [
+    "Payslip"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "PayslipHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
+   "line": 392,
+   "shared": false
+  },
+  {
+   "id": "PayrollHooks.cs:394",
+   "kind": "Error",
+   "message": "Tax allowance component {taxComponent.Name} must be a taxable earning that is not part of the BPJS base",
+   "pattern": "Tax\\s+allowance\\s+component\\s+.+?\\s+must\\s+be\\s+a\\s+taxable\\s+earning\\s+that\\s+is\\s+not\\s+part\\s+of\\s+the\\s+BPJS\\s+base",
+   "field": "salary_assignment",
+   "condition": "taxComponent.Data.Str(\"component_type\") != \"Earning\" || !taxComponent.Data.Bool(\"is_taxable\") || taxComponent.Data.Bool(\"in_bpjs_base\")",
+   "docTypes": [
+    "Payslip"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "PayslipHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
+   "line": 394,
+   "shared": false
+  },
+  {
+   "id": "PayrollHooks.cs:409",
    "kind": "Error",
    "message": "{comp.Name} is not a {type.ToLowerInvariant()}",
    "pattern": ".+?\\s+is\\s+not\\s+a\\s+.+?",
@@ -4921,28 +6877,11 @@
    "className": "PayslipHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 248,
+   "line": 409,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:262",
-   "kind": "Error",
-   "message": "Set the GL account of deduction component {comp.Name}",
-   "pattern": "Set\\s+the\\s+GL\\s+account\\s+of\\s+deduction\\s+component\\s+.+?",
-   "field": "{table}[{i}].salary_component",
-   "condition": "comp.Data.Str(\"account\") is null",
-   "docTypes": [
-    "Payslip"
-   ],
-   "event": "Saat simpan/submit (validasi)",
-   "className": "PayslipHook",
-   "method": "BeforeValidateAsync",
-   "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 262,
-   "shared": false
-  },
-  {
-   "id": "PayrollHooks.cs:295",
+   "id": "PayrollHooks.cs:471",
    "kind": "Error",
    "message": "Set the PTKP status of {emp.Name} (Employee, Identity & Tax)",
    "pattern": "Set\\s+the\\s+PTKP\\s+status\\s+of\\s+.+?\\s+\\(Employee,\\s+Identity\\s+\\&\\s+Tax\\)",
@@ -4955,11 +6894,62 @@
    "className": "PayslipHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 295,
+   "line": 471,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:409",
+   "id": "PayrollHooks.cs:568",
+   "kind": "Error",
+   "message": "Salary component {bad.Name} is calculated by formula but has no valid variable name",
+   "pattern": "Salary\\s+component\\s+.+?\\s+is\\s+calculated\\s+by\\s+formula\\s+but\\s+has\\s+no\\s+valid\\s+variable\\s+name",
+   "field": "earnings",
+   "condition": "!(formulas.Count == 0) && formulas.FirstOrDefault(x => !PayrollFormulas.IsValidVariable(x.Data.Str(\"abbreviation\")?.Trim())) is { } bad",
+   "docTypes": [
+    "Payslip"
+   ],
+   "event": "Pemeriksaan ApplyFormulasAsync",
+   "className": "PayslipHook",
+   "method": "ApplyFormulasAsync",
+   "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
+   "line": 568,
+   "shared": false
+  },
+  {
+   "id": "PayrollHooks.cs:607",
+   "kind": "Error",
+   "message": "Payroll formula for {emp.Name}: {ex.Message}",
+   "pattern": "Payroll\\s+formula\\s+for\\s+.+?:\\s+.+?",
+   "field": "earnings",
+   "condition": null,
+   "docTypes": [
+    "Payslip"
+   ],
+   "event": "Pemeriksaan ApplyFormulasAsync",
+   "className": "PayslipHook",
+   "method": "ApplyFormulasAsync",
+   "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
+   "line": 607,
+   "shared": false
+  },
+  {
+   "id": "PayrollHooks.cs:615",
+   "kind": "Warning",
+   "message": "'Prorate for absence' (Payroll Settings) and a pay-cut formula are both on: check that absence is not deducted twice",
+   "pattern": "'Prorate\\s+for\\s+absence'\\s+\\(Payroll\\s+Settings\\)\\s+and\\s+a\\s+pay\\-cut\\s+formula\\s+are\\s+both\\s+on:\\s+check\\s+that\\s+absence\\s+is\\s+not\\s+deducted\\s+twice",
+   "field": null,
+   "condition": "!(formulas.Count == 0) && s.Data.Bool(\"deduct_absence\") && results.Any(r => r.Type == \"Deduction\" && byName[r.Component].Data.Bool(\"is_pay_cut\"))",
+   "docTypes": [
+    "Payslip"
+   ],
+   "event": "Pemeriksaan ApplyFormulasAsync",
+   "className": "PayslipHook",
+   "method": "ApplyFormulasAsync",
+   "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
+   "line": 615,
+   "shared": false
+  },
+  {
+   "id": "PayrollHooks.cs:728",
    "kind": "Error",
    "message": "{run.Name} is submitted; cancel the payroll run first",
    "pattern": ".+?\\s+is\\s+submitted;\\s+cancel\\s+the\\s+payroll\\s+run\\s+first",
@@ -4972,11 +6962,11 @@
    "className": "PayslipHook",
    "method": "OnCancelAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 409,
+   "line": 728,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:428",
+   "id": "PayrollHooks.cs:747",
    "kind": "Error",
    "message": "{dup.Name} already covers this company, period, and unit",
    "pattern": ".+?\\s+already\\s+covers\\s+this\\s+company,\\s+period,\\s+and\\s+unit",
@@ -4989,11 +6979,11 @@
    "className": "PayrollRunHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 428,
+   "line": 747,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:448",
+   "id": "PayrollHooks.cs:767",
    "kind": "Error",
    "message": "{all.Count(s => s.DocStatus == DocStatus.Draft)} payslips are still draft; submit or delete them first",
    "pattern": ".+?\\s+payslips\\s+are\\s+still\\s+draft;\\s+submit\\s+or\\s+delete\\s+them\\s+first",
@@ -5006,11 +6996,11 @@
    "className": "PayrollRunHook",
    "method": "AfterSaveAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 448,
+   "line": 767,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:449",
+   "id": "PayrollHooks.cs:768",
    "kind": "Error",
    "message": "There are no submitted payslips in this payroll run",
    "pattern": "There\\s+are\\s+no\\s+submitted\\s+payslips\\s+in\\s+this\\s+payroll\\s+run",
@@ -5023,11 +7013,11 @@
    "className": "PayrollRunHook",
    "method": "AfterSaveAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 449,
+   "line": 768,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:451",
+   "id": "PayrollHooks.cs:770",
    "kind": "Error",
    "message": "The posting date is required",
    "pattern": "The\\s+posting\\s+date\\s+is\\s+required",
@@ -5040,11 +7030,11 @@
    "className": "PayrollRunHook",
    "method": "AfterSaveAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 451,
+   "line": 770,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:454",
+   "id": "PayrollHooks.cs:773",
    "kind": "Error",
    "message": "Set '{label}' in Payroll Settings",
    "pattern": "Set\\s+'.+?'\\s+in\\s+Payroll\\s+Settings",
@@ -5057,11 +7047,11 @@
    "className": "PayrollRunHook",
    "method": "AfterSaveAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 454,
+   "line": 773,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:475",
+   "id": "PayrollHooks.cs:794",
    "kind": "Error",
    "message": "Payroll entry is out of balance by {posting.Difference}",
    "pattern": "Payroll\\s+entry\\s+is\\s+out\\s+of\\s+balance\\s+by\\s+.+?",
@@ -5074,11 +7064,11 @@
    "className": "PayrollRunHook",
    "method": "AfterSaveAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 475,
+   "line": 794,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:499",
+   "id": "PayrollHooks.cs:818",
    "kind": "ActionFailure",
    "message": "Set the period first",
    "pattern": "Set\\s+the\\s+period\\s+first",
@@ -5091,11 +7081,11 @@
    "className": "PayrollRunCreatePayslipsAction",
    "method": "ExecuteAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 499,
+   "line": 818,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:537",
+   "id": "PayrollHooks.cs:856",
    "kind": "ActionFailure",
    "message": "{msg} Failed: {string.Join(\"; \", failed.Take(10))}",
    "pattern": ".+?\\s+Failed:\\s+.+?",
@@ -5108,11 +7098,11 @@
    "className": "PayrollRunCreatePayslipsAction",
    "method": "ExecuteAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 537,
+   "line": 856,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:566",
+   "id": "PayrollHooks.cs:885",
    "kind": "ActionFailure",
    "message": "{msg} Failed: {string.Join(\"; \", failed.Take(10))}",
    "pattern": ".+?\\s+Failed:\\s+.+?",
@@ -5125,7 +7115,109 @@
    "className": "PayrollRunSubmitPayslipsAction",
    "method": "ExecuteAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 566,
+   "line": 885,
+   "shared": false
+  },
+  {
+   "id": "ProcessDictionaryHooks.cs:61",
+   "kind": "Error",
+   "message": "Unknown type '{type}'",
+   "pattern": "Unknown\\s+type\\s+'.+?'",
+   "field": "entry_type",
+   "condition": "type is not null && !ProcessDictionaryTypes.All.Contains(type)",
+   "docTypes": [
+    "ProcessDictionaryEntry"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "ProcessDictionaryEntryHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/ProcessDictionaryHooks.cs",
+   "line": 61,
+   "shared": false
+  },
+  {
+   "id": "ProcessDictionaryHooks.cs:69",
+   "kind": "Error",
+   "message": "{type} \"{name}\" already exists ({clash.Name})",
+   "pattern": ".+?\\s+\".+?\"\\s+already\\s+exists\\s+\\(.+?\\)",
+   "field": "entry_name",
+   "condition": "clash is not null",
+   "docTypes": [
+    "ProcessDictionaryEntry"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "ProcessDictionaryEntryHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/ProcessDictionaryHooks.cs",
+   "line": 69,
+   "shared": false
+  },
+  {
+   "id": "ProcessDictionaryHooks.cs:76",
+   "kind": "Error",
+   "message": "DocType '{dt}' does not exist",
+   "pattern": "DocType\\s+'.+?'\\s+does\\s+not\\s+exist",
+   "field": "linked_doctype",
+   "condition": "!metadata.Current.TryGet(dt.Trim(), out _)",
+   "docTypes": [
+    "ProcessDictionaryEntry"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "ProcessDictionaryEntryHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/ProcessDictionaryHooks.cs",
+   "line": 76,
+   "shared": false
+  },
+  {
+   "id": "ProcessDictionaryHooks.cs:86",
+   "kind": "Error",
+   "message": "Used by process model(s) {string.Join(\", \", users.Take(5).Select(u => u.Name))}{(users.Count > 5 ? \", …\" : \"\")}. Deactivate the entry instead, or remove it from those models first",
+   "pattern": "Used\\s+by\\s+process\\s+model\\(s\\)\\s+.+?.+?\\.\\s+Deactivate\\s+the\\s+entry\\s+instead,\\s+or\\s+remove\\s+it\\s+from\\s+those\\s+models\\s+first",
+   "field": "entry_name",
+   "condition": "users.Count > 0",
+   "docTypes": [
+    "ProcessDictionaryEntry"
+   ],
+   "event": "Saat hapus",
+   "className": "ProcessDictionaryEntryHook",
+   "method": "BeforeDeleteAsync",
+   "file": "src/Apps.Erp/Hooks/ProcessDictionaryHooks.cs",
+   "line": 86,
+   "shared": false
+  },
+  {
+   "id": "ProcessModelHooks.cs:32",
+   "kind": "Error",
+   "message": "This process model is in review. Ask the process owner to return it to you before changing the diagram",
+   "pattern": "This\\s+process\\s+model\\s+is\\s+in\\s+review\\.\\s+Ask\\s+the\\s+process\\s+owner\\s+to\\s+return\\s+it\\s+to\\s+you\\s+before\\s+changing\\s+the\\s+diagram",
+   "field": "diagram",
+   "condition": "diagramChanged && prev!.WorkflowState == StateInReview && !IsOwner(c.User)",
+   "docTypes": [
+    "ProcessModel"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "ProcessModelHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/ProcessModelHooks.cs",
+   "line": 32,
+   "shared": false
+  },
+  {
+   "id": "ProcessModelHooks.cs:73",
+   "kind": "Error",
+   "message": "The diagram could not be read: {ex.Message}",
+   "pattern": "The\\s+diagram\\s+could\\s+not\\s+be\\s+read:\\s+.+?",
+   "field": "diagram",
+   "condition": null,
+   "docTypes": [
+    "ProcessModel"
+   ],
+   "event": "Pemeriksaan ParseOrThrow",
+   "className": "ProcessModelHook",
+   "method": "ParseOrThrow",
+   "file": "src/Apps.Erp/Hooks/ProcessModelHooks.cs",
+   "line": 73,
    "shared": false
   },
   {
@@ -5333,12 +7425,12 @@
    "shared": false
   },
   {
-   "id": "RecruitmentHooks.cs:23",
+   "id": "RecruitmentHooks.cs:28",
    "kind": "Error",
-   "message": "Position {pos.Name} is {pos.Data.Str(\"status\")}, not Vacant",
-   "pattern": "Position\\s+.+?\\s+is\\s+.+?,\\s+not\\s+Vacant",
+   "message": "Position {pos.Name} is {posStatus}",
+   "pattern": "Position\\s+.+?\\s+is\\s+.+?",
    "field": "position",
-   "condition": "c.Doc.DocStatus == DocStatus.Draft && pos.Data.Str(\"status\") != \"Vacant\"",
+   "condition": "posStatus is \"Closed\" or \"Frozen\"",
    "docTypes": [
     "JobRequisition"
    ],
@@ -5346,11 +7438,28 @@
    "className": "JobRequisitionHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/RecruitmentHooks.cs",
-   "line": 23,
+   "line": 28,
    "shared": false
   },
   {
-   "id": "RecruitmentHooks.cs:32",
+   "id": "RecruitmentHooks.cs:30",
+   "kind": "Error",
+   "message": "Head position {pos.Name} is {posStatus}, not Vacant",
+   "pattern": "Head\\s+position\\s+.+?\\s+is\\s+.+?,\\s+not\\s+Vacant",
+   "field": "position",
+   "condition": "c.Doc.DocStatus == DocStatus.Draft && pos.Data.Bool(\"is_manager_position\") && posStatus != \"Vacant\"",
+   "docTypes": [
+    "JobRequisition"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "JobRequisitionHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/RecruitmentHooks.cs",
+   "line": 30,
+   "shared": false
+  },
+  {
+   "id": "RecruitmentHooks.cs:46",
    "kind": "Warning",
    "message": "The salary range exceeds the maximum of grade {grade.Name} ({max})",
    "pattern": "The\\s+salary\\s+range\\s+exceeds\\s+the\\s+maximum\\s+of\\s+grade\\s+.+?\\s+\\(.+?\\)",
@@ -5363,11 +7472,79 @@
    "className": "JobRequisitionHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/RecruitmentHooks.cs",
-   "line": 32,
+   "line": 46,
    "shared": false
   },
   {
-   "id": "RecruitmentHooks.cs:61",
+   "id": "RecruitmentHooks.cs:56",
+   "kind": "Error",
+   "message": "The requisition is {c.Previous.WorkflowState}; it cannot be changed until it is approved or rejected",
+   "pattern": "The\\s+requisition\\s+is\\s+.+?;\\s+it\\s+cannot\\s+be\\s+changed\\s+until\\s+it\\s+is\\s+approved\\s+or\\s+rejected",
+   "field": "{changed}",
+   "condition": "changed is not null",
+   "docTypes": [
+    "JobRequisition"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "JobRequisitionHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/RecruitmentHooks.cs",
+   "line": 56,
+   "shared": false
+  },
+  {
+   "id": "RecruitmentHooks.cs:106",
+   "kind": "Error",
+   "message": "Position {pos.Name} is {posStatus}",
+   "pattern": "Position\\s+.+?\\s+is\\s+.+?",
+   "field": "position",
+   "condition": "posStatus is \"Closed\" or \"Frozen\"",
+   "docTypes": [
+    "JobRequisition"
+   ],
+   "event": "Saat aksi workflow (approve/reject/...)",
+   "className": "JobRequisitionHook",
+   "method": "BeforeTransitionAsync",
+   "file": "src/Apps.Erp/Hooks/RecruitmentHooks.cs",
+   "line": 106,
+   "shared": false
+  },
+  {
+   "id": "RecruitmentHooks.cs:108",
+   "kind": "Error",
+   "message": "Head position {pos.Name} is {posStatus}, not Vacant",
+   "pattern": "Head\\s+position\\s+.+?\\s+is\\s+.+?,\\s+not\\s+Vacant",
+   "field": "position",
+   "condition": "pos.Data.Bool(\"is_manager_position\") && posStatus != \"Vacant\"",
+   "docTypes": [
+    "JobRequisition"
+   ],
+   "event": "Saat aksi workflow (approve/reject/...)",
+   "className": "JobRequisitionHook",
+   "method": "BeforeTransitionAsync",
+   "file": "src/Apps.Erp/Hooks/RecruitmentHooks.cs",
+   "line": 108,
+   "shared": false
+  },
+  {
+   "id": "RecruitmentHooks.cs:128",
+   "kind": "Error",
+   "message": "Requested openings ({requested}) exceed available Vacant positions in {unitId} ({Math.Max(0, vacantCount - openReqs)} remaining)",
+   "pattern": "Requested\\s+openings\\s+\\(.+?\\)\\s+exceed\\s+available\\s+Vacant\\s+positions\\s+in\\s+.+?\\s+\\(.+?\\s+remaining\\)",
+   "field": "openings",
+   "condition": "openReqs + requested > vacantCount",
+   "docTypes": [
+    "JobRequisition"
+   ],
+   "event": "Saat aksi workflow (approve/reject/...)",
+   "className": "JobRequisitionHook",
+   "method": "BeforeTransitionAsync",
+   "file": "src/Apps.Erp/Hooks/RecruitmentHooks.cs",
+   "line": 128,
+   "shared": false
+  },
+  {
+   "id": "RecruitmentHooks.cs:159",
    "kind": "Error",
    "message": "{req.Name} is not open",
    "pattern": ".+?\\s+is\\s+not\\s+open",
@@ -5380,11 +7557,11 @@
    "className": "JobApplicantHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/RecruitmentHooks.cs",
-   "line": 61,
+   "line": 159,
    "shared": false
   },
   {
-   "id": "RecruitmentHooks.cs:66",
+   "id": "RecruitmentHooks.cs:164",
    "kind": "Error",
    "message": "{email} already applied to {req.Name} ({dup.Name})",
    "pattern": ".+?\\s+already\\s+applied\\s+to\\s+.+?\\s+\\(.+?\\)",
@@ -5397,11 +7574,11 @@
    "className": "JobApplicantHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/RecruitmentHooks.cs",
-   "line": 66,
+   "line": 164,
    "shared": false
   },
   {
-   "id": "RecruitmentHooks.cs:68",
+   "id": "RecruitmentHooks.cs:166",
    "kind": "Error",
    "message": "'Hired' is set by 'Create employee' on an accepted job offer",
    "pattern": "'Hired'\\s+is\\s+set\\s+by\\s+'Create\\s+employee'\\s+on\\s+an\\s+accepted\\s+job\\s+offer",
@@ -5414,11 +7591,28 @@
    "className": "JobApplicantHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/RecruitmentHooks.cs",
-   "line": 68,
+   "line": 166,
    "shared": false
   },
   {
-   "id": "RecruitmentHooks.cs:93",
+   "id": "RecruitmentHooks.cs:288",
+   "kind": "Error",
+   "message": "{applicant.Name} has no passed interview with feedback; record the interview result and feedback first",
+   "pattern": ".+?\\s+has\\s+no\\s+passed\\s+interview\\s+with\\s+feedback;\\s+record\\s+the\\s+interview\\s+result\\s+and\\s+feedback\\s+first",
+   "field": "job_applicant",
+   "condition": "!assessed",
+   "docTypes": [
+    "JobOffer"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "JobOfferHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/RecruitmentHooks.cs",
+   "line": 288,
+   "shared": false
+  },
+  {
+   "id": "RecruitmentHooks.cs:292",
    "kind": "Error",
    "message": "{applicant.Name} already has an active offer {other.Name}",
    "pattern": ".+?\\s+already\\s+has\\s+an\\s+active\\s+offer\\s+.+?",
@@ -5431,11 +7625,11 @@
    "className": "JobOfferHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/RecruitmentHooks.cs",
-   "line": 93,
+   "line": 292,
    "shared": false
   },
   {
-   "id": "RecruitmentHooks.cs:118",
+   "id": "RecruitmentHooks.cs:317",
    "kind": "ActionFailure",
    "message": "The applicant no longer exists",
    "pattern": "The\\s+applicant\\s+no\\s+longer\\s+exists",
@@ -5448,11 +7642,11 @@
    "className": "JobOfferCreateEmployeeAction",
    "method": "ExecuteAsync",
    "file": "src/Apps.Erp/Hooks/RecruitmentHooks.cs",
-   "line": 118,
+   "line": 317,
    "shared": false
   },
   {
-   "id": "RecruitmentHooks.cs:121",
+   "id": "RecruitmentHooks.cs:320",
    "kind": "ActionFailure",
    "message": "The offer has no employee number",
    "pattern": "The\\s+offer\\s+has\\s+no\\s+employee\\s+number",
@@ -5465,11 +7659,11 @@
    "className": "JobOfferCreateEmployeeAction",
    "method": "ExecuteAsync",
    "file": "src/Apps.Erp/Hooks/RecruitmentHooks.cs",
-   "line": 121,
+   "line": 320,
    "shared": false
   },
   {
-   "id": "RecruitmentHooks.cs:123",
+   "id": "RecruitmentHooks.cs:322",
    "kind": "ActionFailure",
    "message": "Fill gender and date of birth on applicant {applicant.Name} first",
    "pattern": "Fill\\s+gender\\s+and\\s+date\\s+of\\s+birth\\s+on\\s+applicant\\s+.+?\\s+first",
@@ -5482,11 +7676,11 @@
    "className": "JobOfferCreateEmployeeAction",
    "method": "ExecuteAsync",
    "file": "src/Apps.Erp/Hooks/RecruitmentHooks.cs",
-   "line": 123,
+   "line": 322,
    "shared": false
   },
   {
-   "id": "RecruitmentHooks.cs:158",
+   "id": "RecruitmentHooks.cs:380",
    "kind": "ActionFailure",
    "message": "Creating the employee failed: {ex.Message}",
    "pattern": "Creating\\s+the\\s+employee\\s+failed:\\s+.+?",
@@ -5499,7 +7693,7 @@
    "className": "JobOfferCreateEmployeeAction",
    "method": "ExecuteAsync",
    "file": "src/Apps.Erp/Hooks/RecruitmentHooks.cs",
-   "line": 158,
+   "line": 380,
    "shared": false
   },
   {
@@ -5867,7 +8061,7 @@
    "shared": false
   },
   {
-   "id": "TalentHooks.cs:27",
+   "id": "TalentHooks.cs:138",
    "kind": "Error",
    "message": "{d.Str(\"employee\")} already has appraisal {dup.Name} in this cycle",
    "pattern": ".+?\\s+already\\s+has\\s+appraisal\\s+.+?\\s+in\\s+this\\s+cycle",
@@ -5880,45 +8074,79 @@
    "className": "AppraisalHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
-   "line": 27,
+   "line": 138,
    "shared": false
   },
   {
-   "id": "TalentHooks.cs:36",
+   "id": "TalentHooks.cs:150",
    "kind": "Error",
    "message": "Only the reviewer fills the manager scores",
    "pattern": "Only\\s+the\\s+reviewer\\s+fills\\s+the\\s+manager\\s+scores",
    "field": "goals",
-   "condition": "me == d.Str(\"employee\") && Sig(before, \"manager_score\") != Sig(after, \"manager_score\")",
+   "condition": "me == d.Str(\"employee\") && Sig(beforeGoals, \"goal\", \"manager_score\") != Sig(afterGoals, \"goal\", \"manager_score\")",
    "docTypes": [
     "Appraisal"
    ],
-   "event": "Saat simpan/submit (validasi)",
+   "event": "Pemeriksaan Sig",
    "className": "AppraisalHook",
-   "method": "BeforeValidateAsync",
+   "method": "Sig",
    "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
-   "line": 36,
+   "line": 150,
    "shared": false
   },
   {
-   "id": "TalentHooks.cs:38",
+   "id": "TalentHooks.cs:152",
    "kind": "Error",
    "message": "Only the employee fills the self scores",
    "pattern": "Only\\s+the\\s+employee\\s+fills\\s+the\\s+self\\s+scores",
    "field": "goals",
-   "condition": "!(me == d.Str(\"employee\") && Sig(before, \"manager_score\") != Sig(after, \"manager_score\")) && me == d.Str(\"reviewer\") && me != d.Str(\"employee\") && Sig(before, \"self_score\") != Sig(after, \"self_score\")",
+   "condition": "!(me == d.Str(\"employee\") && Sig(beforeGoals, \"goal\", \"manager_score\") != Sig(afterGoals, \"goal\", \"manager_score\")) && me == d.Str(\"reviewer\") && me != d.Str(\"employee\") && Sig(beforeGoals, \"goal\", \"self_score\") != Sig(afterGoals, \"goal\", \"self_score\")",
    "docTypes": [
     "Appraisal"
    ],
-   "event": "Saat simpan/submit (validasi)",
+   "event": "Pemeriksaan Sig",
    "className": "AppraisalHook",
-   "method": "BeforeValidateAsync",
+   "method": "Sig",
    "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
-   "line": 38,
+   "line": 152,
    "shared": false
   },
   {
-   "id": "TalentHooks.cs:48",
+   "id": "TalentHooks.cs:157",
+   "kind": "Error",
+   "message": "Only the reviewer fills the manager competency scores",
+   "pattern": "Only\\s+the\\s+reviewer\\s+fills\\s+the\\s+manager\\s+competency\\s+scores",
+   "field": "competencies",
+   "condition": "!(me == d.Str(\"employee\") && Sig(beforeGoals, \"goal\", \"manager_score\") != Sig(afterGoals, \"goal\", \"manager_score\")) && !(me == d.Str(\"reviewer\") && me != d.Str(\"employee\") && Sig(beforeGoals, \"goal\", \"self_score\") != Sig(afterGoals, \"goal\", \"self_score\")) && me == d.Str(\"employee\") && Sig(beforeComp, \"competency\", \"manager_score\") != Sig(afterComp, \"competency\", \"manager_score\")",
+   "docTypes": [
+    "Appraisal"
+   ],
+   "event": "Pemeriksaan Sig",
+   "className": "AppraisalHook",
+   "method": "Sig",
+   "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
+   "line": 157,
+   "shared": false
+  },
+  {
+   "id": "TalentHooks.cs:159",
+   "kind": "Error",
+   "message": "Only the employee fills the self competency scores",
+   "pattern": "Only\\s+the\\s+employee\\s+fills\\s+the\\s+self\\s+competency\\s+scores",
+   "field": "competencies",
+   "condition": "!(me == d.Str(\"employee\") && Sig(beforeGoals, \"goal\", \"manager_score\") != Sig(afterGoals, \"goal\", \"manager_score\")) && !(me == d.Str(\"reviewer\") && me != d.Str(\"employee\") && Sig(beforeGoals, \"goal\", \"self_score\") != Sig(afterGoals, \"goal\", \"self_score\")) && !(me == d.Str(\"employee\") && Sig(beforeComp, \"competency\", \"manager_score\") != Sig(afterComp, \"competency\", \"manager_score\")) && me == d.Str(\"reviewer\") && me != d.Str(\"employee\") && Sig(beforeComp, \"competency\", \"self_score\") != Sig(afterComp, \"competency\", \"self_score\")",
+   "docTypes": [
+    "Appraisal"
+   ],
+   "event": "Pemeriksaan Sig",
+   "className": "AppraisalHook",
+   "method": "Sig",
+   "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
+   "line": 159,
+   "shared": false
+  },
+  {
+   "id": "TalentHooks.cs:202",
    "kind": "Error",
    "message": "Fill the manager score for every goal before completing",
    "pattern": "Fill\\s+the\\s+manager\\s+score\\s+for\\s+every\\s+goal\\s+before\\s+completing",
@@ -5931,16 +8159,16 @@
    "className": "AppraisalHook",
    "method": "BeforeTransitionAsync",
    "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
-   "line": 48,
+   "line": 202,
    "shared": false
   },
   {
-   "id": "TalentHooks.cs:50",
+   "id": "TalentHooks.cs:204",
    "kind": "Error",
-   "message": "The appraisal cycle is {status}; appraisals can be completed only while it is In progress",
-   "pattern": "The\\s+appraisal\\s+cycle\\s+is\\s+.+?;\\s+appraisals\\s+can\\s+be\\s+completed\\s+only\\s+while\\s+it\\s+is\\s+In\\s+progress",
-   "field": "appraisal_cycle",
-   "condition": "!(c.ToState != \"Completed\") && !(d.Rows(\"goals\").Any(r => r.Dec(\"manager_score\") <= 0)) && status != \"In progress\"",
+   "message": "Fill the manager score for every competency before completing",
+   "pattern": "Fill\\s+the\\s+manager\\s+score\\s+for\\s+every\\s+competency\\s+before\\s+completing",
+   "field": "competencies",
+   "condition": "!(c.ToState != \"Completed\") && !(d.Rows(\"goals\").Any(r => r.Dec(\"manager_score\") <= 0)) && d.Rows(\"competencies\").Any(r => r.Dec(\"manager_score\") <= 0)",
    "docTypes": [
     "Appraisal"
    ],
@@ -5948,11 +8176,368 @@
    "className": "AppraisalHook",
    "method": "BeforeTransitionAsync",
    "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
-   "line": 50,
+   "line": 204,
    "shared": false
   },
   {
-   "id": "TalentHooks.cs:63",
+   "id": "TalentHooks.cs:207",
+   "kind": "Error",
+   "message": "The appraisal cycle is {status}; appraisals can be completed only while it is In progress",
+   "pattern": "The\\s+appraisal\\s+cycle\\s+is\\s+.+?;\\s+appraisals\\s+can\\s+be\\s+completed\\s+only\\s+while\\s+it\\s+is\\s+In\\s+progress",
+   "field": "appraisal_cycle",
+   "condition": "!(c.ToState != \"Completed\") && !(d.Rows(\"goals\").Any(r => r.Dec(\"manager_score\") <= 0)) && !(d.Rows(\"competencies\").Any(r => r.Dec(\"manager_score\") <= 0)) && status != \"In progress\"",
+   "docTypes": [
+    "Appraisal"
+   ],
+   "event": "Saat aksi workflow (approve/reject/...)",
+   "className": "AppraisalHook",
+   "method": "BeforeTransitionAsync",
+   "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
+   "line": 207,
+   "shared": false
+  },
+  {
+   "id": "TalentHooks.cs:261",
+   "kind": "ActionFailure",
+   "message": "Employee is required.",
+   "pattern": "Employee\\s+is\\s+required\\.",
+   "field": null,
+   "condition": "d.Str(\"employee\") is not { Length: > 0 } empId",
+   "docTypes": [
+    "Appraisal"
+   ],
+   "event": "Saat tombol aksi diklik",
+   "className": "AppraisalCreateJobChangeAction",
+   "method": "ExecuteAsync",
+   "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
+   "line": 261,
+   "shared": false
+  },
+  {
+   "id": "TalentHooks.cs:304",
+   "kind": "Error",
+   "message": "{empId} already has talent review {dup.Name} in this cycle",
+   "pattern": ".+?\\s+already\\s+has\\s+talent\\s+review\\s+.+?\\s+in\\s+this\\s+cycle",
+   "field": "appraisal_cycle",
+   "condition": "dup is not null",
+   "docTypes": [
+    "TalentReview"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "TalentReviewHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
+   "line": 304,
+   "shared": false
+  },
+  {
+   "id": "TalentHooks.cs:313",
+   "kind": "Error",
+   "message": "Appraisal {appraisalId} belongs to a different employee",
+   "pattern": "Appraisal\\s+.+?\\s+belongs\\s+to\\s+a\\s+different\\s+employee",
+   "field": "appraisal",
+   "condition": "apr.Data.Str(\"employee\") != empId",
+   "docTypes": [
+    "TalentReview"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "TalentReviewHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
+   "line": 313,
+   "shared": false
+  },
+  {
+   "id": "TalentHooks.cs:315",
+   "kind": "Error",
+   "message": "Appraisal {appraisalId} must be Completed before linking to a Talent Review",
+   "pattern": "Appraisal\\s+.+?\\s+must\\s+be\\s+Completed\\s+before\\s+linking\\s+to\\s+a\\s+Talent\\s+Review",
+   "field": "appraisal",
+   "condition": "apr.WorkflowState != \"Completed\" && apr.DocStatus != DocStatus.Submitted",
+   "docTypes": [
+    "TalentReview"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "TalentReviewHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
+   "line": 315,
+   "shared": false
+  },
+  {
+   "id": "TalentHooks.cs:317",
+   "kind": "Error",
+   "message": "Appraisal {appraisalId} belongs to a different appraisal cycle",
+   "pattern": "Appraisal\\s+.+?\\s+belongs\\s+to\\s+a\\s+different\\s+appraisal\\s+cycle",
+   "field": "appraisal",
+   "condition": "apr.Data.Str(\"appraisal_cycle\") != d.Str(\"appraisal_cycle\")",
+   "docTypes": [
+    "TalentReview"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "TalentReviewHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
+   "line": 317,
+   "shared": false
+  },
+  {
+   "id": "TalentHooks.cs:338",
+   "kind": "Error",
+   "message": "Calibration session {cal.Name} is cancelled",
+   "pattern": "Calibration\\s+session\\s+.+?\\s+is\\s+cancelled",
+   "field": "calibration_session",
+   "condition": "cal.DocStatus == DocStatus.Cancelled",
+   "docTypes": [
+    "TalentReview"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "TalentReviewHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
+   "line": 338,
+   "shared": false
+  },
+  {
+   "id": "TalentHooks.cs:340",
+   "kind": "Error",
+   "message": "Calibration session {cal.Name} is finalized; reviews cannot be added to it",
+   "pattern": "Calibration\\s+session\\s+.+?\\s+is\\s+finalized;\\s+reviews\\s+cannot\\s+be\\s+added\\s+to\\s+it",
+   "field": "calibration_session",
+   "condition": "cal.DocStatus == DocStatus.Submitted",
+   "docTypes": [
+    "TalentReview"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "TalentReviewHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
+   "line": 340,
+   "shared": false
+  },
+  {
+   "id": "TalentHooks.cs:342",
+   "kind": "Error",
+   "message": "Calibration session {cal.Name} is for another appraisal cycle",
+   "pattern": "Calibration\\s+session\\s+.+?\\s+is\\s+for\\s+another\\s+appraisal\\s+cycle",
+   "field": "calibration_session",
+   "condition": "cal.Data.Str(\"appraisal_cycle\") != d.Str(\"appraisal_cycle\")",
+   "docTypes": [
+    "TalentReview"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "TalentReviewHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
+   "line": 342,
+   "shared": false
+  },
+  {
+   "id": "TalentHooks.cs:345",
+   "kind": "Error",
+   "message": "{empId} is not in unit {calUnit} of calibration session {cal.Name}",
+   "pattern": ".+?\\s+is\\s+not\\s+in\\s+unit\\s+.+?\\s+of\\s+calibration\\s+session\\s+.+?",
+   "field": "calibration_session",
+   "condition": "cal.Data.Str(\"organization_unit\") is { } calUnit && !(await Announcements.UnitChainAsync(m, await m.StrAsync(\"Employee\", empId, \"organization_unit\", ct), ct)).Contains(calUnit)",
+   "docTypes": [
+    "TalentReview"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "TalentReviewHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
+   "line": 345,
+   "shared": false
+  },
+  {
+   "id": "TalentHooks.cs:351",
+   "kind": "Error",
+   "message": "Calibration session {cal.Name} is finalized; 9-box levels are locked",
+   "pattern": "Calibration\\s+session\\s+.+?\\s+is\\s+finalized;\\s+9\\-box\\s+levels\\s+are\\s+locked",
+   "field": "calibration_session",
+   "condition": "cal.DocStatus == DocStatus.Submitted && (c.Previous!.Data.Str(\"performance_level\") != d.Str(\"performance_level\") || c.Previous.Data.Str(\"potential_level\") != d.Str(\"potential_level\") || NineBoxInputsChanged(c.Previous.Data, d))",
+   "docTypes": [
+    "TalentReview"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "TalentReviewHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
+   "line": 351,
+   "shared": false
+  },
+  {
+   "id": "TalentHooks.cs:355",
+   "kind": "Error",
+   "message": "Calibration session {oldCal} is finalized; the review cannot be removed from it",
+   "pattern": "Calibration\\s+session\\s+.+?\\s+is\\s+finalized;\\s+the\\s+review\\s+cannot\\s+be\\s+removed\\s+from\\s+it",
+   "field": "calibration_session",
+   "condition": "c.Previous?.Data.Str(\"calibration_session\") is { } oldCal && (await m.GetAsync(\"CalibrationSession\", oldCal, ct))?.DocStatus == DocStatus.Submitted",
+   "docTypes": [
+    "TalentReview"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "TalentReviewHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
+   "line": 355,
+   "shared": false
+  },
+  {
+   "id": "TalentHooks.cs:396",
+   "kind": "Error",
+   "message": "Position {pos} already has active succession plan {dup.Name}",
+   "pattern": "Position\\s+.+?\\s+already\\s+has\\s+active\\s+succession\\s+plan\\s+.+?",
+   "field": "position",
+   "condition": "dup is not null",
+   "docTypes": [
+    "SuccessionPlan"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "SuccessionPlanHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
+   "line": 396,
+   "shared": false
+  },
+  {
+   "id": "TalentHooks.cs:407",
+   "kind": "Error",
+   "message": "{g.Key} is listed more than once",
+   "pattern": ".+?\\s+is\\s+listed\\s+more\\s+than\\s+once",
+   "field": "candidates",
+   "condition": null,
+   "docTypes": [
+    "SuccessionPlan"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "SuccessionPlanHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
+   "line": 407,
+   "shared": false
+  },
+  {
+   "id": "TalentHooks.cs:414",
+   "kind": "Error",
+   "message": "Current incumbent {emp} cannot be listed as a succession candidate",
+   "pattern": "Current\\s+incumbent\\s+.+?\\s+cannot\\s+be\\s+listed\\s+as\\s+a\\s+succession\\s+candidate",
+   "field": "candidates",
+   "condition": "!(string.IsNullOrEmpty(emp)) && emp == incumbent",
+   "docTypes": [
+    "SuccessionPlan"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "SuccessionPlanHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
+   "line": 414,
+   "shared": false
+  },
+  {
+   "id": "TalentHooks.cs:417",
+   "kind": "Error",
+   "message": "Candidate {emp} has already left the company",
+   "pattern": "Candidate\\s+.+?\\s+has\\s+already\\s+left\\s+the\\s+company",
+   "field": "candidates",
+   "condition": "!(string.IsNullOrEmpty(emp)) && empDoc?.Data.Str(\"status\") == Hr.Left",
+   "docTypes": [
+    "SuccessionPlan"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "SuccessionPlanHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
+   "line": 417,
+   "shared": false
+  },
+  {
+   "id": "TalentHooks.cs:440",
+   "kind": "Error",
+   "message": "Completed development plans are locked and can only be modified by HR-Talent",
+   "pattern": "Completed\\s+development\\s+plans\\s+are\\s+locked\\s+and\\s+can\\s+only\\s+be\\s+modified\\s+by\\s+HR\\-Talent",
+   "field": "status",
+   "condition": "c.Previous?.Data.Str(\"status\") == \"Completed\" && !isHrOrAdmin",
+   "docTypes": [
+    "DevelopmentPlan"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "DevelopmentPlanHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
+   "line": 440,
+   "shared": false
+  },
+  {
+   "id": "TalentHooks.cs:452",
+   "kind": "Error",
+   "message": "Only the mentor, manager, or HR-Talent can mark a development plan Completed",
+   "pattern": "Only\\s+the\\s+mentor,\\s+manager,\\s+or\\s+HR\\-Talent\\s+can\\s+mark\\s+a\\s+development\\s+plan\\s+Completed",
+   "field": "status",
+   "condition": "!isApprover",
+   "docTypes": [
+    "DevelopmentPlan"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "DevelopmentPlanHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
+   "line": 452,
+   "shared": false
+  },
+  {
+   "id": "TalentHooks.cs:455",
+   "kind": "Error",
+   "message": "Add at least one development goal before completing",
+   "pattern": "Add\\s+at\\s+least\\s+one\\s+development\\s+goal\\s+before\\s+completing",
+   "field": "goals",
+   "condition": "!(!isApprover) && goals.Count == 0",
+   "docTypes": [
+    "DevelopmentPlan"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "DevelopmentPlanHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
+   "line": 455,
+   "shared": false
+  },
+  {
+   "id": "TalentHooks.cs:457",
+   "kind": "Error",
+   "message": "All development goals must be Completed before marking the plan Completed",
+   "pattern": "All\\s+development\\s+goals\\s+must\\s+be\\s+Completed\\s+before\\s+marking\\s+the\\s+plan\\s+Completed",
+   "field": "status",
+   "condition": "!(!isApprover) && !(goals.Count == 0) && goals.Any(g => g.Str(\"status\") != \"Completed\" && g.Dec(\"progress_percent\") < 100m)",
+   "docTypes": [
+    "DevelopmentPlan"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "DevelopmentPlanHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
+   "line": 457,
+   "shared": false
+  },
+  {
+   "id": "TalentHooks.cs:511",
+   "kind": "Error",
+   "message": "Annual training budget for {unit} exceeded ({spent + requested} > {budget})",
+   "pattern": "Annual\\s+training\\s+budget\\s+for\\s+.+?\\s+exceeded\\s+\\(.+?\\s+>\\s+.+?\\)",
+   "field": "estimated_cost",
+   "condition": "!(c.ToState != \"Approved\") && !(budget <= 0m) && !(string.IsNullOrEmpty(unit)) && spent + requested > budget",
+   "docTypes": [
+    "TrainingRequest"
+   ],
+   "event": "Saat aksi workflow (approve/reject/...)",
+   "className": "TrainingRequestHook",
+   "method": "BeforeTransitionAsync",
+   "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
+   "line": 511,
+   "shared": false
+  },
+  {
+   "id": "TalentHooks.cs:582",
    "kind": "Error",
    "message": "{g.Key} is listed more than once",
    "pattern": ".+?\\s+is\\s+listed\\s+more\\s+than\\s+once",
@@ -5965,7 +8550,7 @@
    "className": "TrainingEventHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
-   "line": 63,
+   "line": 582,
    "shared": false
   },
   {
@@ -6122,7 +8707,7 @@
    "shared": false
   },
   {
-   "id": "TimeHooks.cs:68",
+   "id": "TimeHooks.cs:73",
    "kind": "Error",
    "message": "Payslip {paid.Name} for {period} is already submitted; this month is locked",
    "pattern": "Payslip\\s+.+?\\s+for\\s+.+?\\s+is\\s+already\\s+submitted;\\s+this\\s+month\\s+is\\s+locked",
@@ -6142,11 +8727,11 @@
    "className": "Overtime",
    "method": "CheckNotPaidAsync",
    "file": "src/Apps.Erp/Hooks/TimeHooks.cs",
-   "line": 68,
+   "line": 73,
    "shared": true
   },
   {
-   "id": "TimeHooks.cs:91",
+   "id": "TimeHooks.cs:96",
    "kind": "Error",
    "message": "The date is required",
    "pattern": "The\\s+date\\s+is\\s+required",
@@ -6159,11 +8744,11 @@
    "className": "AttendanceHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/TimeHooks.cs",
-   "line": 91,
+   "line": 96,
    "shared": false
   },
   {
-   "id": "TimeHooks.cs:95",
+   "id": "TimeHooks.cs:100",
    "kind": "Error",
    "message": "{emp.Name} already has attendance {dup.Name} on {D.Iso(date)}",
    "pattern": ".+?\\s+already\\s+has\\s+attendance\\s+.+?\\s+on\\s+.+?",
@@ -6176,11 +8761,11 @@
    "className": "AttendanceHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/TimeHooks.cs",
-   "line": 95,
+   "line": 100,
    "shared": false
   },
   {
-   "id": "TimeHooks.cs:213",
+   "id": "TimeHooks.cs:218",
    "kind": "Error",
    "message": "The date is required",
    "pattern": "The\\s+date\\s+is\\s+required",
@@ -6193,11 +8778,11 @@
    "className": "OvertimeRequestHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/TimeHooks.cs",
-   "line": 213,
+   "line": 218,
    "shared": false
   },
   {
-   "id": "TimeHooks.cs:240",
+   "id": "TimeHooks.cs:245",
    "kind": "Error",
    "message": "'Public holiday on the shortest working day' only applies to a 6-day work week",
    "pattern": "'Public\\s+holiday\\s+on\\s+the\\s+shortest\\s+working\\s+day'\\s+only\\s+applies\\s+to\\s+a\\s+6\\-day\\s+work\\s+week",
@@ -6210,11 +8795,11 @@
    "className": "OvertimeRequestHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/TimeHooks.cs",
-   "line": 240,
+   "line": 245,
    "shared": false
   },
   {
-   "id": "TimeHooks.cs:243",
+   "id": "TimeHooks.cs:248",
    "kind": "Error",
    "message": "At most {max} overtime hours on a {dayType.ToLowerInvariant()} ({week}-day work week)",
    "pattern": "At\\s+most\\s+.+?\\s+overtime\\s+hours\\s+on\\s+a\\s+.+?\\s+\\(.+?\\-day\\s+work\\s+week\\)",
@@ -6227,11 +8812,11 @@
    "className": "OvertimeRequestHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/TimeHooks.cs",
-   "line": 243,
+   "line": 248,
    "shared": false
   },
   {
-   "id": "TimeHooks.cs:252",
+   "id": "TimeHooks.cs:257",
    "kind": "Error",
    "message": "Overtime would total {others + hours} hours in the week of {D.Iso(monday)}; the limit is {Overtime.MaxPerWeek} hours",
    "pattern": "Overtime\\s+would\\s+total\\s+.+?\\s+hours\\s+in\\s+the\\s+week\\s+of\\s+.+?;\\s+the\\s+limit\\s+is\\s+.+?\\s+hours",
@@ -6244,7 +8829,7 @@
    "className": "OvertimeRequestHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/TimeHooks.cs",
-   "line": 252,
+   "line": 257,
    "shared": false
   },
   {

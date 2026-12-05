@@ -8,4 +8,4 @@ Overtime calculation under PP 35/2021: tier multipliers (Art. 31), hour caps (Ar
 
 ## Validasi (dokumen ditolak)
 
-- `{path}`: "Payslip {paid.Name} for {period} is already submitted; this month is locked" — terjadi bila `paid is not null` (Overtime, TimeHooks.cs:68)
+- `{path}`: "Payslip {paid.Name} for {period} is already submitted; this month is locked" — terjadi bila `paid is not null` (Overtime, TimeHooks.cs:73)

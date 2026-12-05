@@ -2773,6 +2773,83 @@ table.desk-doc-table td.act-col {
   color: var(--muted-foreground);
 }
 
+.mention-picker {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--popover, var(--card));
+  color: var(--popover-foreground, var(--foreground));
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .12);
+  max-height: 20rem;
+  overflow-y: auto;
+  padding: .25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mention-picker-head {
+  position: sticky;
+  top: -.25rem;
+  z-index: 1;
+  background: var(--popover, var(--card));
+  padding: .35rem .65rem;
+  font-size: .75rem;
+  font-weight: 600;
+  color: var(--muted-foreground);
+  border-bottom: 1px solid var(--border);
+  margin-bottom: .15rem;
+}
+
+.mention-option-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  width: 100%;
+  min-height: 0;
+  text-align: left;
+  padding: .4rem .65rem;
+  border: 0;
+  border-radius: calc(var(--radius) - 2px);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-size: .875rem;
+  line-height: 1.35;
+}
+
+.mention-option-grid {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(12rem, 18rem) minmax(0, 1fr);
+  align-items: center;
+  gap: .75rem;
+}
+
+.mention-nik {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: .8rem;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mention-name {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mention-title {
+  font-size: .825rem;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .mention-item:hover,
 .mention-option-btn:hover {
   background: var(--accent);

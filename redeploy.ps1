@@ -1,4 +1,12 @@
 # Script to rebuild and redeploy the FrogFrame container upon code changes
+Write-Host "Generating AI rules catalog (tools/generate_ai_rules.py)..." -ForegroundColor Cyan
+python tools/generate_ai_rules.py
+
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "Failed to generate AI rules catalog." -ForegroundColor Red
+    exit $LASTEXITCODE
+}
+
 Write-Host "Publishing application (dotnet publish)..." -ForegroundColor Cyan
 dotnet publish src/Apps.Erp/Apps.Erp.csproj -c Release -o ./publish
 

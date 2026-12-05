@@ -18,19 +18,19 @@ Aturan yang dijalankan kode saat dokumen Expense Claim (ExpenseClaim) disimpan, 
 
 ## Validasi (dokumen ditolak): Saat cancel
 
-- `name`: "{c.Doc.Name} has been paid; cancel the payment first" — terjadi bila `await OpenItems.HasSettlementAsync(ledger, c.Doc.TenantId, c.Doc.DocType, c.Doc.Name, ct)` (ExpenseClaimHook, EmployeeFinanceHooks.cs:184)
+- `name`: "{c.Doc.Name} has been paid; cancel the payment first" — terjadi bila `await OpenItems.HasSettlementAsync(ledger, c.Doc.TenantId, c.Doc.DocType, c.Doc.Name, ct)` (ExpenseClaimHook, EmployeeFinanceHooks.cs:194)
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 
-- `{p}.receipt`: "{type.Name} requires a receipt" — terjadi bila `!(type is null) && type.Data.Bool("requires_receipt") && r.Str("receipt") is null` (ExpenseClaimHook, EmployeeFinanceHooks.cs:139)
-- `{p}.amount`: "Exceeds the {type.Name} limit ({max})" — terjadi bila `!(type is null) && max > 0 && r.Dec("amount") > max` (ExpenseClaimHook, EmployeeFinanceHooks.cs:141)
-- `{p}.amount`: "Amount must be greater than 0" — terjadi bila `!(type is null) && r.Dec("amount") <= 0` (ExpenseClaimHook, EmployeeFinanceHooks.cs:142)
+- `{p}.receipt`: "{type.Name} requires a receipt" — terjadi bila `!(type is null) && type.Data.Bool("requires_receipt") && r.Str("receipt") is null` (ExpenseClaimHook, EmployeeFinanceHooks.cs:149)
+- `{p}.amount`: "Exceeds the {type.Name} limit ({max})" — terjadi bila `!(type is null) && max > 0 && r.Dec("amount") > max` (ExpenseClaimHook, EmployeeFinanceHooks.cs:151)
+- `{p}.amount`: "Amount must be greater than 0" — terjadi bila `!(type is null) && r.Dec("amount") <= 0` (ExpenseClaimHook, EmployeeFinanceHooks.cs:152)
 
 ## Validasi (dokumen ditolak): Setelah simpan/submit (posting, efek ke dokumen lain)
 
-- `payable_account`: "The employee payable account is not set" — terjadi bila `!(!Approval.JustApproved(c))` (ExpenseClaimHook, EmployeeFinanceHooks.cs:163)
-- `items`: "The line expense account is not set" — terjadi bila `g.Key.Acc tidak ditemukan/kosong` (ExpenseClaimHook, EmployeeFinanceHooks.cs:168)
-- `employee_advance`: "The advance account is not set" — terjadi bila `!(!Approval.JustApproved(c)) && settle > 0 && adv is not null` (ExpenseClaimHook, EmployeeFinanceHooks.cs:174)
+- `payable_account`: "The employee payable account is not set" — terjadi bila `!(!Approval.JustApproved(c))` (ExpenseClaimHook, EmployeeFinanceHooks.cs:173)
+- `items`: "The line expense account is not set" — terjadi bila `g.Key.Acc tidak ditemukan/kosong` (ExpenseClaimHook, EmployeeFinanceHooks.cs:178)
+- `employee_advance`: "The advance account is not set" — terjadi bila `!(!Approval.JustApproved(c)) && settle > 0 && adv is not null` (ExpenseClaimHook, EmployeeFinanceHooks.cs:184)
 
 ## Aturan bersama yang juga berlaku
 

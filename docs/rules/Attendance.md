@@ -10,8 +10,8 @@ Aturan yang dijalankan kode saat dokumen Attendance (Attendance) disimpan, di-su
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 
-- `attendance_date`: "The date is required" — terjadi bila `d.Date("attendance_date") tidak ditemukan/kosong` (AttendanceHook, TimeHooks.cs:91)
-- `attendance_date`: "{emp.Name} already has attendance {dup.Name} on {D.Iso(date)}" — terjadi bila `dup is not null` (AttendanceHook, TimeHooks.cs:95)
+- `attendance_date`: "The date is required" — terjadi bila `d.Date("attendance_date") tidak ditemukan/kosong` (AttendanceHook, TimeHooks.cs:96)
+- `attendance_date`: "{emp.Name} already has attendance {dup.Name} on {D.Iso(date)}" — terjadi bila `dup is not null` (AttendanceHook, TimeHooks.cs:100)
 
 ## Aturan bersama yang juga berlaku
 

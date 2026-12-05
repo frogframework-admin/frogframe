@@ -10,7 +10,11 @@ Aturan yang dijalankan kode saat dokumen Position (Position) disimpan, di-submit
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 
-- `status`: "The position is still filled by {holder.Name}; move the employee first" — terjadi bila `holder is not null && status is "Closed" or "Frozen"` (PositionHook, HrHooks.cs:455)
+- `status`: "The position is still filled by {holder.Name}; move the employee first" — terjadi bila `holder is not null && status is "Closed" or "Frozen"` (PositionHook, HrHooks.cs:613)
+
+## Peringatan (dokumen tetap tersimpan): Saat simpan/submit (validasi)
+
+- "Advisory: Job profile {job.Name} recommends unit type(s) '{allowedStr}', but unit {unitId} has type '{unitType}'." — terjadi bila `!string.IsNullOrEmpty(unitType) && !allowed.Contains(unitType, StringComparer.OrdinalIgnoreCase)` (PositionHook, HrHooks.cs:605)
 
 ## Aturan bersama yang juga berlaku
 

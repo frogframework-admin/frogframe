@@ -27,11 +27,13 @@
             {
                 <div class="share-add">
                     <label class="form-label" style="font-weight:600">@T["Share with"]</label>
-                    <BbCombobox TValue="string" Value="@pickUser" ValueChanged="OnPickUserChanged" Options="CandidateOptions"
-                                SearchQuery="@searchQuery" SearchQueryChanged="@(q => searchQuery = q ?? "")"
-                                Placeholder="@(T["Select a user…"])" SearchPlaceholder="@(T["Search name or job title…"])"
-                                EmptyMessage="@(T["No matching users"])" SelectedItemText="@SelectedCandidateText"
-                                AriaLabel="@(T["Share with"])" MatchTriggerWidth="true" />
+                    <div class="fill-trigger">
+                        <BbCombobox TValue="string" Value="@pickUser" ValueChanged="OnPickUserChanged" Options="CandidateOptions"
+                                    SearchQuery="@searchQuery" SearchQueryChanged="@(q => searchQuery = q ?? "")"
+                                    Placeholder="@(T["Select a user…"])" SearchPlaceholder="@(T["Search name or job title…"])"
+                                    EmptyMessage="@(T["No matching users"])" SelectedItemText="@SelectedCandidateText"
+                                    AriaLabel="@(T["Share with"])" MatchTriggerWidth="true" />
+                    </div>
                     @if (PickedCandidate is { } pc)
                     {
                         @if (!pc.HasRoleWrite && pickWrite)

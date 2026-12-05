@@ -8,14 +8,23 @@ Aturan yang dijalankan kode saat dokumen Job Requisition (JobRequisition) disimp
 
 - **JobRequisitionHook**: Requisition: data jabatan dari posisi (harus Vacant saat draft); status, jumlah pelamar & yang diterima dihitung saat dibuka.
 
+## Validasi (dokumen ditolak): Saat aksi workflow (approve/reject/...)
+
+- `position`: "Position {pos.Name} is {posStatus}" — terjadi bila `posStatus is "Closed" or "Frozen"` (JobRequisitionHook, RecruitmentHooks.cs:106)
+- `position`: "Head position {pos.Name} is {posStatus}, not Vacant" — terjadi bila `pos.Data.Bool("is_manager_position") && posStatus != "Vacant"` (JobRequisitionHook, RecruitmentHooks.cs:108)
+- `openings`: "Requested openings ({requested}) exceed available Vacant positions in {unitId} ({Math.Max(0, vacantCount - openReqs)} remaining)" — terjadi bila `openReqs + requested > vacantCount` (JobRequisitionHook, RecruitmentHooks.cs:128)
+
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 
-- `position`: "Position {pos.Name} is {pos.Data.Str("status")}, not Vacant" — terjadi bila `c.Doc.DocStatus == DocStatus.Draft && pos.Data.Str("status") != "Vacant"` (JobRequisitionHook, RecruitmentHooks.cs:23)
+- `position`: "Position {pos.Name} is {posStatus}" — terjadi bila `posStatus is "Closed" or "Frozen"` (JobRequisitionHook, RecruitmentHooks.cs:28)
+- `position`: "Head position {pos.Name} is {posStatus}, not Vacant" — terjadi bila `c.Doc.DocStatus == DocStatus.Draft && pos.Data.Bool("is_manager_position") && posStatus != "Vacant"` (JobRequisitionHook, RecruitmentHooks.cs:30)
+- `{changed}`: "The requisition is {c.Previous.WorkflowState}; it cannot be changed until it is approved or rejected" — terjadi bila `changed is not null` (JobRequisitionHook, RecruitmentHooks.cs:56)
 
 ## Peringatan (dokumen tetap tersimpan): Saat simpan/submit (validasi)
 
-- "The salary range exceeds the maximum of grade {grade.Name} ({max})" — terjadi bila `max > 0 && d.Dec("salary_max") > max` (JobRequisitionHook, RecruitmentHooks.cs:32)
+- "The salary range exceeds the maximum of grade {grade.Name} ({max})" — terjadi bila `max > 0 && d.Dec("salary_max") > max` (JobRequisitionHook, RecruitmentHooks.cs:46)
 
 ## Aturan bersama yang juga berlaku
 
+- Approval: lihat `_shared-Approval.md`
 - Masters: lihat `_shared-Masters.md`

@@ -80,7 +80,7 @@ public sealed class ErpShareUserEnricher(IDocumentStore store) : IShareUserEnric
             var title = (!string.IsNullOrWhiteSpace(posId) ? posTitles.GetValueOrDefault(posId) : null)
                 ?? (!string.IsNullOrWhiteSpace(jobId) ? jobTitles.GetValueOrDefault(jobId) : null);
             var empDept = emp.Data.Str("department") ?? u.Attr("department");
-            result[u.Id] = new ShareUserInfo(emp.Data.Str("full_name"), title, empDept);
+            result[u.Id] = new ShareUserInfo(emp.Data.Str("full_name"), title, empDept, emp.Name);
         }
 
         return result;
