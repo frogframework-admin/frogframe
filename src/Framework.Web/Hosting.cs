@@ -310,6 +310,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IValidatorRegistry>(sp => new ValidatorRegistry(sp.GetServices<IFieldValidator>()));
         services.AddSingleton<ValidationEngine>();
         services.AddSingleton<WorkflowEngine>();
+        services.AddSingleton<DocumentApprovalService>();
         services.AddSingleton<IDocumentHandlerRegistry>(sp => new DocumentHandlerRegistry(sp.GetServices<IDocumentHandler>()));
         services.TryAddSingleton<IDocHookLogger, DocumentHookLogger>();
         services.AddSingleton<HookRunner>();

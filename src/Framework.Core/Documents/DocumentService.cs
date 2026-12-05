@@ -56,7 +56,7 @@ public sealed class WorkflowEngine(DocumentEvaluator evaluator)
     public IReadOnlyList<CompiledTransition> Available(CompiledDocType meta, Document doc, UserContext user)
     {
         if (meta.Workflow is null) return [];
-        // Dokumen draft yang dibuat sebelum workflow dipasang belum punya state → dianggap di initial state.
+        // Draft documents created before a workflow was configured have no state yet, so they are treated as being in the initial state.
         var state = CurrentState(meta, doc);
         if (state is null) return [];
         var scope = DocumentService.ScopeData(doc);
@@ -69,9 +69,9 @@ public sealed class WorkflowEngine(DocumentEvaluator evaluator)
 }
 
 /// <summary>
-/// Application service — satu-satunya jalur untuk membaca/mengubah dokumen (UI dan API sama-sama lewat sini).
-/// Urutan save (RFC §6): metadata aktif → authorize → load &amp; concurrency → normalize → permitted fields →
-/// hooks → fetch/compute → validate → persist + audit + outbox dalam satu commit.
+/// Application service — the single path for reading and changing documents (both the UI and API use this service).
+/// Save order (RFC §6): active metadata → authorize → load and check concurrency → normalize → permitted fields →
+/// hooks → fetch/compute → validate → persist + audit + outbox in one commit.
 /// </summary>
 public sealed class DocumentService(
     IMetadataProvider metadata,
@@ -88,8 +88,11 @@ public sealed class DocumentService(
     Framework.Sharing.IDocShareStore? shares = null,
     Framework.Social.IDocSocialStore? social = null,
     IEnumerable<IDocumentRenameGuard>? renameGuards = null,
-    IUserAccountRepository? users = null)
+    IUserAccountRepository? users = null,
+    DocumentApprovalService? approvalService = null)
 {
+    private readonly DocumentApprovalService _approvalService = approvalService ?? new(metadata, store, evaluator, users);
+
     private sealed class TenantLookup(IDocumentStore store, string tenantId) : IDocumentLookup
     {
         public Task<Document?> GetAsync(string docType, string name, CancellationToken ct = default) =>
@@ -199,8 +202,8 @@ public sealed class DocumentService(
     }
 
     /// <summary>
-    /// Mengambil dokumen Single (singleton per tenant). Bila belum pernah disimpan,
-    /// mengembalikan instans terinisialisasi dengan nilai default dari metadata.
+    /// Gets a Single document (one per tenant). If it has never been saved,
+    /// returns an initialized instance with defaults from the metadata.
     /// </summary>
     public Task<Document> GetSingleAsync(UserContext user, string docType, CancellationToken ct = default)
     {
@@ -211,7 +214,7 @@ public sealed class DocumentService(
     }
 
     /// <summary>
-    /// Menyimpan atau memperbarui dokumen Single (upsert singleton per tenant).
+    /// Saves or updates a Single document (upserts the tenant's singleton).
     /// </summary>
     public async Task<Document> SetSingleAsync(UserContext user, string docType, IDictionary<string, object?> data, CancellationToken ct = default)
     {
@@ -225,7 +228,7 @@ public sealed class DocumentService(
         return await UpdateAsync(user, docType, meta.Name, existing.Version, data, ct: ct);
     }
 
-    /// <summary>Memuat dokumen dalam tenant user. Dokumen di luar scope dilaporkan "tidak ditemukan" agar tidak membocorkan keberadaannya (anti-IDOR).</summary>
+    /// <summary>Loads a document within the user's tenant. Documents outside the user's scope are reported as "not found" to avoid disclosing their existence (anti-IDOR).</summary>
     private async Task<Document> LoadInScopeAsync(UserContext user, CompiledDocType meta, string name, CancellationToken ct)
     {
         var doc = await store.GetAsync(user.TenantId, meta.Name, name, ct);
@@ -298,7 +301,7 @@ public sealed class DocumentService(
         // Password fields: never sent to clients. A set value is shown as the mask so forms know one is stored.
         foreach (var f in meta.Fields.Where(f => f.Def.Type == "Password" && copy.Data.ContainsKey(f.Name)))
             copy.Data[f.Name] = Values.IsEmpty(copy.Data[f.Name]) ? null : PasswordFieldType.Mask;
-        // Field yang sudah tidak ada di metadata aktif tidak dikirim ke client.
+        // Fields no longer present in the active metadata are not sent to the client.
         foreach (var key in copy.Data.Keys.Where(k => !meta.ByName.ContainsKey(k)).ToList())
             copy.Data.Remove(key);
         return copy;
@@ -400,7 +403,7 @@ public sealed class DocumentService(
         return new ListResponse(items, result.Total, page, pageSize, columns, result.TotalCapped);
     }
 
-    /// <summary>Query untuk report/export: scope tenant + row-level + field redaction sama dengan list view, tanpa paging UI.</summary>
+    /// <summary>Query for reports/exports: applies the same tenant scope, row-level scope, and field redaction as the list view, without UI paging.</summary>
     public async Task<IReadOnlyList<Document>> QueryForReportAsync(UserContext user, string docType,
         IReadOnlyList<FilterClause> filters, string action = DocActions.Report, CancellationToken ct = default)
     {
@@ -713,7 +716,7 @@ public sealed class DocumentService(
     {
         var meta = TopLevel(target);
         permissions.Demand(user, meta, DocActions.Read);
-        // Filter hanya mempersempit hasil; server tetap memeriksa filter field saat dokumen disimpan.
+        // Filters only narrow the results; the server still checks field filters when the document is saved.
         var all = (LinkFiltersFor(target, sourceDocType, sourceField) ?? []).Concat(filters ?? []).ToList();
         var res = await ListAsync(user, target, new ListRequest(Filters: all.Count > 0 ? all : null, Search: q, PageSize: 10, SortField: null), ct, allowAllReadableFields: true);
         IReadOnlyDictionary<string, string?>? subtitles = null;
@@ -760,7 +763,7 @@ public sealed class DocumentService(
         return result;
     }
 
-    /// <summary>Filter Link statis dari field asal (bila diberikan dan memang menunjuk ke target ini).</summary>
+    /// <summary>Static Link filters from the source field, if provided and if it targets this DocType.</summary>
     public IReadOnlyList<FilterClause>? LinkFiltersFor(string target, string? sourceDocType, string? sourceField)
     {
         if (sourceDocType is null || sourceField is null || !Meta.DocTypes.TryGetValue(sourceDocType, out var src)) return null;
@@ -808,232 +811,18 @@ public sealed class DocumentService(
         return actions;
     }
 
-    private static readonly Regex EmployeeFieldConditionRegex = new(
-        @"\b([a-zA-Z_][a-zA-Z0-9_]*)\s*==\s*user\.employee\b",
-        RegexOptions.Compiled | RegexOptions.CultureInvariant);
-
-    private static readonly Regex EmptyClauseRegex = new(
-        @"(!?)\s*empty\(\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*\)",
-        RegexOptions.Compiled | RegexOptions.CultureInvariant);
-
     /// <summary>
     /// Resolves who is currently expected to act on a document (specific person fields or fallback roles) along with
     /// an ordered workflow progress stepper. Safe to call on any readable document; non-workflow submitted documents
     /// report <see cref="PendingApprovalInfo.IsFinalized"/> = true with no pending approvers.
     /// </summary>
-    public async Task<PendingApprovalInfo> GetPendingApprovalAsync(UserContext user, Document doc, CancellationToken ct = default)
-    {
-        var meta = TopLevel(doc.DocType);
-        if (meta.Workflow is null)
-        {
-            var isFinalized = doc.DocStatus == DocStatus.Submitted;
-            return new PendingApprovalInfo(false, isFinalized, null, [], []);
-        }
+    public Task<PendingApprovalInfo> GetPendingApprovalAsync(UserContext user, Document doc, CancellationToken ct = default) =>
+        _approvalService.GetPendingApprovalAsync(doc, ct);
 
-        var wf = meta.Workflow;
-        var currentState = WorkflowEngine.CurrentState(meta, doc);
-        var waitingOn = await ResolveWaitingOnAsync(meta, wf, currentState, doc, ct);
-        var steps = BuildWorkflowSteps(wf, currentState, doc);
-        var finalized = doc.DocStatus == DocStatus.Submitted && waitingOn.Count == 0;
-        return new PendingApprovalInfo(true, finalized, currentState, waitingOn, steps);
-    }
+    public static string? FormatWaitingOnSummary(PendingApprovalInfo info) =>
+        DocumentApprovalService.FormatWaitingOnSummary(info);
 
-    /// <summary>Formats a compact one-line summary of pending approvers for list/home widgets.</summary>
-    public static string? FormatWaitingOnSummary(PendingApprovalInfo info)
-    {
-        if (info.WaitingOn.Count == 0) return null;
-        return string.Join(", ", info.WaitingOn.Select(w =>
-            string.IsNullOrWhiteSpace(w.Detail) ? w.DisplayName : $"{w.DisplayName} ({w.Detail})"));
-    }
-
-    private async Task<List<PendingApproverTarget>> ResolveWaitingOnAsync(
-        CompiledDocType meta, CompiledWorkflow wf, string? currentState, Document doc, CancellationToken ct)
-    {
-        var targets = new List<PendingApproverTarget>();
-        if (string.IsNullOrEmpty(currentState) || currentState == wf.Def.InitialState) return targets;
-        if (!wf.States.TryGetValue(currentState, out var stateInfo) || stateInfo.DocStatus == DocStatus.Cancelled || stateInfo.Tone == "negative")
-            return targets;
-
-        var outgoing = wf.Transitions
-            .Where(t => t.Def.From == currentState
-                && t.Def.To != wf.Def.InitialState
-                && !(wf.States.TryGetValue(t.Def.To, out var to) && to.DocStatus == DocStatus.Cancelled))
-            .ToList();
-        if (outgoing.Count == 0) return targets;
-
-        var scope = ScopeData(doc);
-        var seenKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        IReadOnlyList<UserAccount>? cachedTenantUsers = null;
-
-        foreach (var t in outgoing)
-        {
-            var personFields = ExtractPersonConditionFields(t.Def.Condition);
-            if (personFields.Count > 0)
-            {
-                foreach (var fieldName in personFields)
-                {
-                    var empId = doc.Data.GetValueOrDefault(fieldName)?.ToString()?.Trim();
-                    if (string.IsNullOrEmpty(empId)) continue;
-
-                    var probe = new UserContext("_probe", "_probe", doc.TenantId,
-                        t.Def.AllowedRoles.ToHashSet(StringComparer.OrdinalIgnoreCase),
-                        new Dictionary<string, string> { ["employee"] = empId });
-                    if (!evaluator.Bool(t.Condition, true, scope, probe)) continue;
-
-                    if (!seenKeys.Add($"person:{empId}")) continue;
-                    var (display, detail) = await ResolveEmployeeLabelAsync(doc.TenantId, empId, ct);
-                    targets.Add(new PendingApproverTarget(display, detail, "person"));
-                }
-                continue;
-            }
-
-            var roleProbe = new UserContext("_probe", "_probe", doc.TenantId,
-                t.Def.AllowedRoles.ToHashSet(StringComparer.OrdinalIgnoreCase),
-                new Dictionary<string, string>());
-            if (!evaluator.Bool(t.Condition, true, scope, roleProbe)) continue;
-
-            foreach (var role in t.Def.AllowedRoles)
-            {
-                if (role is UserContext.SystemManager or UserContext.Administrator or "Employee") continue;
-                if (!seenKeys.Add($"role:{role}")) continue;
-
-                cachedTenantUsers ??= users is not null ? await users.ListAsync(doc.TenantId, ct) : [];
-                var holders = cachedTenantUsers
-                    .Where(u => u.IsActive && !string.IsNullOrWhiteSpace(u.FullName) && RoleGroups.Expand(u.Roles).Contains(role))
-                    .Select(u => u.FullName.Trim())
-                    .Distinct(StringComparer.OrdinalIgnoreCase)
-                    .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
-                    .ToList();
-
-                var detail = holders.Count switch
-                {
-                    0 => null,
-                    <= 3 => string.Join(", ", holders),
-                    _ => $"{string.Join(", ", holders.Take(2))} +{holders.Count - 2}"
-                };
-                targets.Add(new PendingApproverTarget(role, detail, "role"));
-            }
-        }
-
-        return targets;
-    }
-
-    private async Task<(string DisplayName, string? Detail)> ResolveEmployeeLabelAsync(string tenantId, string empId, CancellationToken ct)
-    {
-        var emp = await store.GetAsync(tenantId, "Employee", empId, ct);
-        if (emp is null) return (empId, null);
-
-        var fullName = emp.Data.GetValueOrDefault("full_name")?.ToString()?.Trim();
-        var position = emp.Data.GetValueOrDefault("position")?.ToString()?.Trim();
-        var unit = emp.Data.GetValueOrDefault("organization_unit")?.ToString()?.Trim();
-        var display = string.IsNullOrEmpty(fullName) ? empId : fullName;
-
-        string? detail = null;
-        if (!string.IsNullOrEmpty(position))
-        {
-            var posDoc = await store.GetAsync(tenantId, "Position", position, ct);
-            var posTitle = posDoc?.Data.GetValueOrDefault("position_title")?.ToString()?.Trim();
-            detail = !string.IsNullOrEmpty(posTitle) ? posTitle : position;
-        }
-        else if (!string.IsNullOrEmpty(unit))
-        {
-            var unitDoc = await store.GetAsync(tenantId, "OrganizationUnit", unit, ct);
-            var unitName = unitDoc?.Data.GetValueOrDefault("org_unit_name")?.ToString()?.Trim();
-            detail = !string.IsNullOrEmpty(unitName) ? unitName : unit;
-        }
-
-        return (display, detail);
-    }
-
-    private static List<string> ExtractPersonConditionFields(string? condition)
-    {
-        if (string.IsNullOrWhiteSpace(condition)) return [];
-        var fields = new List<string>();
-        foreach (Match m in EmployeeFieldConditionRegex.Matches(condition))
-        {
-            var field = m.Groups[1].Value;
-            if (!fields.Contains(field, StringComparer.Ordinal))
-                fields.Add(field);
-        }
-        return fields;
-    }
-
-    private static bool StaticEmptyClausesMatch(string? condition, Document doc)
-    {
-        if (string.IsNullOrWhiteSpace(condition)) return true;
-        foreach (Match m in EmptyClauseRegex.Matches(condition))
-        {
-            var negated = m.Groups[1].Value == "!";
-            var field = m.Groups[2].Value;
-            var isEmpty = Values.IsEmpty(doc.Data.GetValueOrDefault(field));
-            if (negated && isEmpty) return false;
-            if (!negated && !isEmpty) return false;
-        }
-        return true;
-    }
-
-    private static List<WorkflowStepView> BuildWorkflowSteps(CompiledWorkflow wf, string? currentState, Document doc)
-    {
-        var ordered = new List<string>();
-        var visited = new HashSet<string>(StringComparer.Ordinal);
-        var cur = wf.Def.InitialState;
-
-        while (!string.IsNullOrEmpty(cur) && visited.Add(cur))
-        {
-            ordered.Add(cur);
-            var outgoing = wf.Transitions
-                .Where(t => t.Def.From == cur && !visited.Contains(t.Def.To) && wf.States.TryGetValue(t.Def.To, out var s)
-                    && s.DocStatus != DocStatus.Cancelled && s.Tone != "negative")
-                .ToList();
-            if (outgoing.Count == 0) break;
-
-            var preferred = outgoing.FirstOrDefault(t => t.Def.To == currentState)
-                ?? outgoing.FirstOrDefault(t => StaticEmptyClausesMatch(t.Def.Condition, doc))
-                ?? outgoing[0];
-            cur = preferred.Def.To;
-        }
-
-        if (!string.IsNullOrEmpty(currentState) && !ordered.Contains(currentState, StringComparer.Ordinal))
-        {
-            var curIsNegative = wf.States.TryGetValue(currentState, out var cs) && (cs.Tone == "negative" || cs.DocStatus == DocStatus.Cancelled);
-            if (curIsNegative)
-            {
-                // Insert rejected/cancelled state cleanly right after the state that transitioned into it (or at end).
-                var predecessorIdx = -1;
-                foreach (var t in wf.Transitions.Where(t => t.Def.To == currentState))
-                {
-                    var idx = ordered.IndexOf(t.Def.From);
-                    if (idx > predecessorIdx) predecessorIdx = idx;
-                }
-                ordered.Insert(predecessorIdx >= 0 ? predecessorIdx + 1 : ordered.Count, currentState);
-                // Trim subsequent happy-path steps that were skipped because the workflow terminated negatively.
-                var stopIdx = ordered.IndexOf(currentState);
-                if (stopIdx >= 0 && stopIdx + 1 < ordered.Count)
-                    ordered.RemoveRange(stopIdx + 1, ordered.Count - stopIdx - 1);
-            }
-            else
-            {
-                ordered.Add(currentState);
-            }
-        }
-
-        var currentIdx = !string.IsNullOrEmpty(currentState) ? ordered.IndexOf(currentState) : -1;
-        var views = new List<WorkflowStepView>(ordered.Count);
-        for (var i = 0; i < ordered.Count; i++)
-        {
-            var state = ordered[i];
-            var st = wf.States.GetValueOrDefault(state);
-            var tone = st?.Tone ?? "neutral";
-            var docStatus = st?.DocStatus ?? DocStatus.Draft;
-            var isNegative = tone == "negative" || docStatus == DocStatus.Cancelled;
-            var isCurrent = i == currentIdx;
-            var isCompleted = currentIdx >= 0 && i < currentIdx;
-            views.Add(new WorkflowStepView(state, tone, isCurrent, isCompleted, isNegative, docStatus));
-        }
-        return views;
-    }
-
-    /// <summary>Mencatat pencetakan dokumen di riwayat audit (siapa, kapan, format apa).</summary>
+    /// <summary>Records document printing in the audit history (who printed it, when, and in which format).</summary>
     public async Task LogPrintAsync(UserContext user, string docType, string name, string format, CancellationToken ct = default)
     {
         var meta = TopLevel(docType);
@@ -1101,8 +890,8 @@ public sealed class DocumentService(
 
     private sealed record PreparedInsert(CompiledDocType Meta, Document Doc, DocumentContext Ctx);
 
-    /// <summary>Tahap persiapan insert yang sama untuk form, API, simulasi, dan impor: payload → pipeline validasi & hook →
-    /// cakupan baris → nomor dokumen. Tanpa <paramref name="allocateName"/> nomor urut tidak dipakai (simulasi).</summary>
+    /// <summary>Shared insert preparation for forms, APIs, simulations, and imports: payload → validation and hook pipeline →
+    /// row scope → document name. When <paramref name="allocateName"/> is false, no sequence number is consumed (simulation).</summary>
     private async Task<PreparedInsert> PrepareInsertAsync(UserContext user, string docType, IDictionary<string, object?> payload, bool allocateName, CancellationToken ct)
     {
         var meta = TopLevel(docType);
@@ -1150,7 +939,7 @@ public sealed class DocumentService(
         return new PreparedInsert(meta, doc, ctx);
     }
 
-    /// <summary>Simulasi insert (impor dry-run): seluruh aturan dijalankan, tidak ada yang disimpan dan nomor urut tidak dipakai.</summary>
+    /// <summary>Simulates an insert (import dry run): all rules are applied, nothing is saved, and no sequence number is consumed.</summary>
     public async Task<Document> ValidateInsertAsync(UserContext user, string docType, IDictionary<string, object?> payload, CancellationToken ct = default)
     {
         using var readScope = DocumentReadScope.Begin(); // one read per master document during this save
@@ -1160,8 +949,8 @@ public sealed class DocumentService(
     }
 
     /// <summary>
-    /// Insert banyak dokumen dalam SATU commit (semua atau tidak sama sekali). Gagal pada baris ke-i →
-    /// <see cref="BatchRowException"/> dengan indeks baris; tidak ada yang tersimpan.
+    /// Inserts multiple documents in ONE commit (all or nothing). If row i fails, throws
+    /// <see cref="BatchRowException"/> with the row index; nothing is saved.
     /// </summary>
     public async Task<IReadOnlyList<Document>> InsertBatchAsync(UserContext user, string docType, IReadOnlyList<IDictionary<string, object?>> payloads,
         string auditAction, CancellationToken ct = default)
@@ -1537,7 +1326,7 @@ public sealed class DocumentService(
         }
     }
 
-    /// <summary>Menjalankan aksi workflow, atau submit/cancel/amend untuk DocType tanpa workflow.</summary>
+    /// <summary>Runs a workflow action, or submit/cancel/amend for a DocType without a workflow.</summary>
     public async Task<Document> RunActionAsync(UserContext user, string docType, string name, string action, int expectedVersion,
         string? comment, CancellationToken ct = default)
     {
@@ -1595,7 +1384,7 @@ public sealed class DocumentService(
         var ctx = new DocumentContext { Meta = meta, Doc = doc, Previous = current, User = user, Operation = op, Lookup = new TenantLookup(store, user.TenantId), Comment = comment };
         ctx.Events.AddRange(transitionEvents);
 
-        // Masuk ke status submitted → dokumen harus valid penuh dan hook submit dijalankan.
+        // Transitioning to Submitted requires full document validation and runs the submit hooks.
         if (current.DocStatus == DocStatus.Draft && doc.DocStatus == DocStatus.Submitted)
         {
             await hooks.RunAsync(DocHookStage.BeforeValidate, CreateHookContext(ctx), ct);
@@ -1880,9 +1669,9 @@ public sealed class DocumentService(
         {
             if (StandardFields.All.Contains(key)) { forbidden.Add(key); continue; }
             if (!meta.ByName.TryGetValue(key, out var f)) { unknown.Add(key); continue; }
-            if (f.IsDerived) continue; // dihitung ulang server; nilai client tidak dipercaya
-            if (f.IsLayout) continue;  // HTML, Button, Heading: tidak menyimpan nilai
-            // Password: kosong atau mask = pertahankan nilai tersimpan (UI tidak pernah menerima nilai aslinya).
+            if (f.IsDerived) continue; // Recomputed by the server; client values are not trusted
+            if (f.IsLayout) continue;  // HTML, Button, and Heading fields do not store values
+            // Password: an empty value or mask preserves the stored value (the UI never receives the original).
             if (f.Def.Type == "Password" && KeepsSecret(raw)) continue;
 
             var n = f.Def.Type == "Table" ? NormalizeTable(user, f, raw, errors) : f.Type.Normalize(raw);
@@ -1910,7 +1699,7 @@ public sealed class DocumentService(
                 forbidden.Add(f.Name);
         }
 
-        // Mass-assignment ditolak eksplisit, bukan diabaikan diam-diam.
+        // Reject mass assignment explicitly rather than silently ignoring it.
         if (unknown.Count > 0) throw new InvalidPayloadException($"Unknown field(s): {string.Join(", ", unknown)}", unknown);
         if (forbidden.Count > 0) throw new PermissionDeniedException($"You are not allowed to modify field(s): {string.Join(", ", forbidden)}");
         if (errors.Count > 0) throw new ValidationFailedException(errors);
@@ -1967,7 +1756,7 @@ public sealed class DocumentService(
         ThrowIfErrors(ctx);
     }
 
-    // ---------------- Penamaan dari field, siklus, gambar ----------------
+    // ---------------- Field-based naming, link cycles, and images ----------------
 
     private static CompiledField? NamingField(CompiledDocType meta) =>
         meta.Def.Naming.Pattern.StartsWith("field:") && meta.ByName.TryGetValue(meta.Def.Naming.Pattern["field:".Length..], out var f) ? f : null;
@@ -1991,7 +1780,7 @@ public sealed class DocumentService(
         await store.GetAsync(tenantId, docType, name, ct) is not null
         || await store.GetDeletedAsync(tenantId, docType, name, ct) is not null;
 
-    /// <summary>Link ke DocType yang sama (pohon: induk departemen, atasan) tidak boleh menunjuk diri sendiri atau membentuk siklus.</summary>
+    /// <summary>Links to the same DocType (e.g. department parent or manager trees) must not point to the document itself or create a cycle.</summary>
     private static async Task CheckSelfLinkCyclesAsync(DocumentContext ctx, CancellationToken ct)
     {
         foreach (var f in ctx.Meta.Fields.Where(f => f.Def.Type == "Link" && f.Def.LinkTo == ctx.Meta.Name))
@@ -2006,13 +1795,13 @@ public sealed class DocumentService(
                 if (parent?.Data.GetValueOrDefault(f.Name) is not string next) break;
                 chain.Add(next);
                 if (next == ctx.Doc.Name) { ctx.AddError(f.Name, $"{f.Label} membentuk siklus: {string.Join(" → ", chain)}"); break; }
-                if (chain.Count(c => c == next) > 1) break; // siklus lama di atas, bukan melibatkan dokumen ini
+                if (chain.Count(c => c == next) > 1) break; // An existing cycle above this document; it does not involve this document
                 current = next;
             }
         }
     }
 
-    /// <summary>Id gambar/file harus di tenant ini yang diunggah pengguna sendiri, atau sudah milik dokumen ini (termasuk baris child table).</summary>
+    /// <summary>An image/file ID must belong to this tenant and have been uploaded by the user, or already belong to this document (including a child-table row).</summary>
     private async Task ValidateImagesAsync(DocumentContext ctx, CancellationToken ct)
     {
         foreach (var f in ctx.Meta.Fields.Where(f => FieldKinds.IsFileField(f.Def.Type)))
@@ -2084,7 +1873,7 @@ public sealed class DocumentService(
 
     private async Task FinishAsync(DocumentContext ctx, Document doc, UnitOfWork uow, AuditEntry? audit, CancellationToken ct)
     {
-        // Gambar/file baru/berganti ditautkan ke dokumen (nama final sudah diketahui); sejak itu izin lihat = izin baca dokumen.
+        // Newly added or changed image/file references are attached to the document (whose final name is now known); from then on, view access follows document read access.
         if (ctx.Operation is DocumentOperation.Insert or DocumentOperation.Update)
         {
             foreach (var f in ctx.Meta.Fields.Where(f => FieldKinds.IsFileField(f.Def.Type)))
@@ -2117,7 +1906,7 @@ public sealed class DocumentService(
         if (audit is not null && ctx.Meta.Def.Document.TrackChanges) uow.Audits.Add(audit);
         uow.Outbox.AddRange(ctx.Events);
         uow.Extensions.AddRange(ctx.Extensions.Select(e => new UnitOfWorkExtension(doc, e)));
-        try { await store.CommitAsync(uow, ct); } // event eksternal baru diproses setelah commit melalui outbox
+        try { await store.CommitAsync(uow, ct); } // External events are processed only after commit through the outbox.
         catch (UnitOfWorkValidationException ex) { throw new ValidationFailedException(ex.Errors); }
         if (uow.Outbox.Count > 0) outboxWake?.Wake();
         doc.TransientMessages.AddRange(ctx.Messages);
@@ -2155,13 +1944,13 @@ public sealed class DocumentService(
         };
     }
 
-    /// <summary>Versi bentuk muatan event (naikkan bila kunci berubah tidak kompatibel).</summary>
+    /// <summary>Event payload schema version (increment when keys change incompatibly).</summary>
     public const string EventPayloadVersion = "2";
 
     /// <summary>
-    /// Event outbox, ditulis dalam transaksi yang sama dengan dokumen. Selain identitas, membawa versi, status, dan
-    /// SNAPSHOT DATA SAAT KEJADIAN (kunci "data", JSON) — proyeksi analitik (Dunia 2) tidak perlu membaca ulang dokumen
-    /// yang mungkin sudah berubah lagi, sehingga riwayat yang direkam tepat sesuai keadaan pada versi itu.
+    /// Outbox event, written in the same transaction as the document. In addition to identity, it includes the version, status, and
+    /// a SNAPSHOT OF THE DATA AT THE TIME OF THE EVENT (the JSON "data" key), so analytical projections (World 2) do not need to reread a document
+    /// that may have changed again; the recorded history therefore matches the state at that version.
     /// </summary>
     private OutboxMessage Event(Document doc, string type, UserContext user)
     {
