@@ -36,15 +36,13 @@ public sealed record TeamOverview(
 ///   approved leave → day off (daily schedule REST/HOLIDAY or public holiday; without a schedule the holiday list and
 ///   weekly off) → attendance / clock-in → absent → not checked in yet.
 /// - Time off = approved Leave Applications (pending ones are not shown). Day off = daily schedule REST/HOLIDAY, plus for
-///   direct reports the holiday list / weekly off. Day offs are listed by name up to <see cref="MaxDayOffNames"/>;
-///   beyond that only the number is shown (a weekend or public holiday would otherwise list everyone).
+///   direct reports the holiday list / weekly off. All away employees are returned and paginated in the UI.
 /// - Employees and HR (HR-Employee-Management, HR-Time-Attendance, HR-Admin, administrators) see the away lists for the whole tenant.
 /// Reads go straight to the store; nothing here changes data.
 /// </summary>
 public sealed class TeamHomeService(IDocumentStore store, TimeProvider clock, IServiceProvider services)
 {
     public const int MaxDirectReports = 200;
-    public const int MaxDayOffNames = 15;
     public const int UpcomingDays = 7;
 
     private EssAttendanceService? Ess => services.GetService<EssAttendanceService>();
@@ -116,22 +114,22 @@ public sealed class TeamHomeService(IDocumentStore store, TimeProvider clock, IS
         // Day off outside the direct reports (company-wide view): from schedules only.
         if (companyWide)
         {
-            var names = await NamesAsync(m, schedules.Keys.Where(k => !dayOff.ContainsKey(k) && IsOff(schedules[k])), ct);
             foreach (var (emp, s) in schedules)
             {
                 if (dayOff.ContainsKey(emp) || !IsOff(s) || leaveToday.ContainsKey(emp)) continue;
-                dayOff[emp] = new(emp, s.Data.Str("employee_name") ?? names.GetValueOrDefault(emp) ?? emp, null, "Day off",
+                dayOff[emp] = new(emp, s.Data.Str("employee_name") ?? emp, null, "Day off",
                     s.Data.Bool("is_public_holiday") ? "Public holiday" : s.Data.Str("day_category"), today, today, false);
             }
         }
 
-        var away = leaveToday.Values.Select(Leave).OrderBy(a => a.FullName, StringComparer.CurrentCulture).ToList();
-        var dayOffCount = dayOff.Count;
-        if (dayOffCount <= MaxDayOffNames) away.AddRange(dayOff.Values.OrderBy(a => a.FullName, StringComparer.CurrentCulture));
-
+        var away = leaveToday.Values.Select(Leave).Concat(dayOff.Values).ToList();
         (away, upcoming) = await EnrichAwayEntriesAsync(m, directs, directPositions, away, upcoming, ct);
+        away = away
+            .OrderBy(a => a.Kind == "Time off" ? 0 : 1)
+            .ThenBy(a => a.FullName, StringComparer.CurrentCulture)
+            .ToList();
 
-        return new(today, members, away, dayOffCount > MaxDayOffNames ? dayOffCount : 0, upcoming, companyWide);
+        return new(today, members, away, 0, upcoming, companyWide);
     }
 
     private static async Task<(List<AwayEntry> Away, List<AwayEntry> Upcoming)> EnrichAwayEntriesAsync(
@@ -197,6 +195,7 @@ public sealed class TeamHomeService(IDocumentStore store, TimeProvider clock, IS
         List<AwayEntry> Apply(List<AwayEntry> list) => list
             .Select(a => a with
             {
+                FullName = empDocs.TryGetValue(a.Employee, out var ed) ? ed.Data.Str("full_name") ?? a.FullName : a.FullName,
                 Photo = photos.GetValueOrDefault(a.Employee),
                 Position = a.Position ?? positions.GetValueOrDefault(a.Employee),
             })
@@ -242,14 +241,6 @@ public sealed class TeamHomeService(IDocumentStore store, TimeProvider clock, IS
         if (att?.Data.Str("status") == "Absent" || code == "ABS")
             return new(e.Name, name, position, "Absent", "negative", null);
         return new(e.Name, name, position, "Not checked in", "neutral", null);
-    }
-
-    private static async Task<Dictionary<string, string>> NamesAsync(Masters m, IEnumerable<string> employees, CancellationToken ct)
-    {
-        var result = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var emp in employees.Take(MaxDayOffNames + 1))
-            if (await m.StrAsync("Employee", emp, "full_name", ct) is { } n) result[emp] = n;
-        return result;
     }
 
     private string? LocalTime(object? value) =>

@@ -28,7 +28,7 @@
     <header class="desk-hero home-hero">
         <div class="desk-hero-content">
             <div class="home-date">@HomeDate()</div>
-            <h1>@T[HomeClock.GreetingKey(HomeClock.LocalNow(Clock).Hour)], @FirstName(Current.User?.FullName)</h1>
+            <h1>@T[HomeClock.GreetingKey(HomeClock.LocalNow(Clock).Hour)], @(employeeFullName ?? FirstName(Current.User?.FullName))</h1>
             @if (queue is { Count: > 0 } || taskCounts.Overdue > 0 || taskCounts.DueToday > 0)
             {
                 <div class="home-chips" aria-label="@T["Summary"]">
@@ -107,18 +107,18 @@
                 <section id="approvals" class="home-section" aria-label="@T["Needs your action"]">
                     <div class="section-head-row">
                         <h2>@T["Needs your action"]</h2>
-                    </div>
-                    <div class="home-tabs" role="tablist">
-                        <button type="button" role="tab" class="home-tab @(activeGroup is null ? "active" : "")" aria-selected="@(activeGroup is null)" @onclick="() => SelectGroup(null)">
-                            @T["All"] <span class="home-tab-count">@queue.Count</span>
-                        </button>
-                        @foreach (var g in queue.GroupBy(i => i.Group).OrderBy(g => g.Key, StringComparer.Ordinal))
-                        {
-                            var key = g.Key;
-                            <button type="button" role="tab" class="home-tab @(activeGroup == key ? "active" : "")" aria-selected="@(activeGroup == key)" @onclick="() => SelectGroup(key)">
-                                @T[GroupLabel(key)] <span class="home-tab-count">@g.Count()</span>
+                        <div class="home-tabs" role="tablist">
+                            <button type="button" role="tab" class="home-tab @(activeGroup is null ? "active" : "")" aria-selected="@(activeGroup is null)" @onclick="() => SelectGroup(null)">
+                                @T["All"] <span class="home-tab-count">@queue.Count</span>
                             </button>
-                        }
+                            @foreach (var g in queue.GroupBy(i => i.Group).OrderBy(g => g.Key, StringComparer.Ordinal))
+                            {
+                                var key = g.Key;
+                                <button type="button" role="tab" class="home-tab @(activeGroup == key ? "active" : "")" aria-selected="@(activeGroup == key)" @onclick="() => SelectGroup(key)">
+                                    @T[GroupLabel(key)] <span class="home-tab-count">@g.Count()</span>
+                                </button>
+                            }
+                        </div>
                     </div>
                     <div class="desk-table-card">
                         @{
@@ -359,9 +359,11 @@
         var kpiTask = Feed.KpisAsync(u);
         var nudgeTask = TwoFactorNudgeAsync(u);
         var shortcutsTask = HomePreferences.GetShortcutsAsync(Prefs, u);
+        var employeeNameTask = LoadEmployeeNameAsync(u);
 
         await module;
         await tasks;
+        employeeFullName = await employeeNameTask;
         shortcuts = await shortcutsTask;
         queue = await queueTask;
         loaded = true;
@@ -436,6 +438,23 @@
     {
         var culture = T.Language == "id" ? CultureInfo.GetCultureInfo("id-ID") : CultureInfo.GetCultureInfo("en-GB");
         return HomeClock.LocalNow(Clock).ToString("dddd, d MMMM yyyy", culture);
+    }
+
+    private string? employeeFullName;
+
+    private async Task<string?> LoadEmployeeNameAsync(UserContext u)
+    {
+        if (u.Attr("employee") is not { Length: > 0 } empId) return null;
+        try
+        {
+            var doc = await Docs.GetAsync(u, "Employee", empId);
+            var name = doc.Data.GetValueOrDefault("full_name") as string;
+            return string.IsNullOrWhiteSpace(name) ? null : name.Trim();
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     private string FirstName(string? fullName) =>

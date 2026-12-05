@@ -8,7 +8,15 @@ using Framework.Security;
 namespace Apps.Erp.Home;
 
 /// <summary>A direct report who has no recent 1:1 and none scheduled soon.</summary>
-public sealed record CheckInDue(string Employee, string FullName, DateOnly? LastCheckIn, int? DaysSinceCheckIn, int OverdueActions, int OpenGoals);
+public sealed record CheckInDue(
+    string Employee,
+    string FullName,
+    DateOnly? LastCheckIn,
+    int? DaysSinceCheckIn,
+    int OverdueActions,
+    int OpenGoals,
+    string? Position = null,
+    string? Photo = null);
 
 /// <summary>
 /// Rules for the 1:1 cadence, shared by the home panel and the reminder job. A report is due when there is no completed
@@ -75,13 +83,42 @@ public sealed class CheckInDueService(IDocumentStore store, TimeProvider clock)
         var goals = (await m.QueryAsync("OkrObjective", [new FilterClause("reports_to", "=", me), new FilterClause("status", "=", "Active")], ct, take: 5000))
             .Where(g => ids.Contains(g.Data.Str("employee") ?? "")).ToList();
 
-        var result = new List<CheckInDue>();
+        var dueDocs = new List<(Document Emp, DateOnly? Last, int? Days, int Overdue, int Goals)>();
         foreach (var e in directs)
         {
             var (last, next, overdue) = CheckInRules.Summarize(meetings.Where(x => x.Data.Str("employee") == e.Name), today);
             if (!CheckInRules.IsDue(today, last, next)) continue;
             int? days = last is { } l ? today.DayNumber - l.DayNumber : null;
-            result.Add(new(e.Name, e.Data.Str("full_name") ?? e.Name, last, days, overdue, goals.Count(g => g.Data.Str("employee") == e.Name)));
+            dueDocs.Add((e, last, days, overdue, goals.Count(g => g.Data.Str("employee") == e.Name)));
+        }
+        if (dueDocs.Count == 0) return [];
+
+        var posIds = dueDocs.Select(x => x.Emp.Data.Str("position")).Where(p => p is { Length: > 0 }).Distinct(StringComparer.Ordinal).Cast<string>().ToList();
+        var jobIds = dueDocs.Where(x => string.IsNullOrEmpty(x.Emp.Data.Str("position")))
+            .Select(x => x.Emp.Data.Str("job_profile")).Where(j => j is { Length: > 0 }).Distinct(StringComparer.Ordinal).Cast<string>().ToList();
+
+        var posTitles = new Dictionary<string, string?>(StringComparer.Ordinal);
+        if (posIds.Count > 0)
+        {
+            foreach (var p in await m.QueryAsync("Position", [new FilterClause("name", "in", posIds)], ct, take: posIds.Count))
+                posTitles[p.Name] = p.Data.Str("position_title");
+        }
+        var jobTitles = new Dictionary<string, string?>(StringComparer.Ordinal);
+        if (jobIds.Count > 0)
+        {
+            foreach (var j in await m.QueryAsync("JobProfile", [new FilterClause("name", "in", jobIds)], ct, take: jobIds.Count))
+                jobTitles[j.Name] = j.Data.Str("job_title");
+        }
+
+        var result = new List<CheckInDue>(dueDocs.Count);
+        foreach (var (e, last, days, overdue, openGoals) in dueDocs)
+        {
+            var posId = e.Data.Str("position");
+            var jobId = e.Data.Str("job_profile");
+            var position = (posId is not null ? posTitles.GetValueOrDefault(posId) : null)
+                ?? (jobId is not null ? jobTitles.GetValueOrDefault(jobId) : null);
+            var photo = e.Data.Str("photo") ?? e.Data.Str("foto");
+            result.Add(new(e.Name, e.Data.Str("full_name") ?? e.Name, last, days, overdue, openGoals, position, photo));
         }
         return result.OrderByDescending(r => r.DaysSinceCheckIn ?? int.MaxValue).ThenBy(r => r.FullName, StringComparer.CurrentCulture).ToList();
     }

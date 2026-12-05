@@ -21,6 +21,12 @@ public sealed class UiOptions
     /// <summary>Number of entries shown per page in the Home "Who is away" panel.</summary>
     public int WhoIsAwayPageSize { get; set; } = 5;
 
+    /// <summary>Number of entries shown per page in the Home "1:1 check-ins due" panel.</summary>
+    public int CheckInsDuePageSize { get; set; } = 5;
+
+    /// <summary>Number of entries shown per page in the Home "My team today" panel.</summary>
+    public int MyTeamPageSize { get; set; } = 5;
+
     public static UiOptions From(IConfiguration? configuration)
     {
         var options = new UiOptions();
@@ -29,6 +35,8 @@ public sealed class UiOptions
         if (options.TasksPageSize < 1) options.TasksPageSize = 20;
         if (options.HistoryCommentsPageSize < 1) options.HistoryCommentsPageSize = 10;
         if (options.WhoIsAwayPageSize < 1) options.WhoIsAwayPageSize = 5;
+        if (options.CheckInsDuePageSize < 1) options.CheckInsDuePageSize = 5;
+        if (options.MyTeamPageSize < 1) options.MyTeamPageSize = 5;
         return options;
     }
 }

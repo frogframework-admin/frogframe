@@ -7814,6 +7814,8 @@ aside[data-state="collapsed"] .sidebar-user-chevron {
 .home-away-page-info { font-size: .75rem; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
 
 .home-tabs { display: flex; flex-wrap: wrap; gap: .35rem; margin-bottom: .6rem; }
+.section-head-row:has(.home-tabs) { flex-wrap: wrap; gap: .6rem 1rem; }
+.section-head-row .home-tabs { margin-bottom: 0; justify-content: flex-end; }
 .home-tab {
   display: inline-flex; align-items: center; gap: .4rem; height: 1.9rem; padding: 0 .75rem; border-radius: 999px; cursor: pointer;
   font: inherit; font-size: .8rem; font-weight: 600; color: var(--muted-foreground); background: transparent; border: 1px solid var(--border);
@@ -7856,6 +7858,7 @@ aside[data-state="collapsed"] .sidebar-user-chevron {
 .home-empty-small { font-size: .82rem; color: var(--muted-foreground); }
 .home-facts { display: flex; flex-direction: column; gap: .45rem; font-size: .84rem; }
 .home-facts .label { color: var(--muted-foreground); }
+.home-holiday-name { color: var(--destructive); font-weight: 600; }
 
 /* Panels contributed by applications (Apps.Erp) share these blocks */
 .home-today { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .75rem; }

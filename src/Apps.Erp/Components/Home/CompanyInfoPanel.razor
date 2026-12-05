@@ -13,7 +13,7 @@
         <div class="home-facts">
             @if (i.NextHolidayDate is { } date)
             {
-                <div><span class="label">@T["Next holiday"]:</span> @(i.NextHolidayName ?? "—"), @date.ToString("dddd, d MMMM", Culture)</div>
+                <div><span class="label">@T["Next holiday"]:</span> <span class="home-holiday-name">@(i.NextHolidayName ?? "—"), @date.ToString("dddd, d MMMM", Culture)</span></div>
             }
             @if (i.TeamOnLeaveToday.Count > 0)
             {

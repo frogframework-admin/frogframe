@@ -1,28 +1,46 @@
 @using Apps.Erp.Home
 @using Framework.Localization
-@inject TeamHomeService Team
+@using Framework.Web
+@using Microsoft.Extensions.Configuration
 @inject CheckInDueService CheckIns
 @inject CurrentUser Current
+@inject IConfiguration Config
 @inject UiText T
 
-@* Home page, side column (under Company info): the manager's direct reports with today's status and 1:1 check-ins due. Rules: TeamHomeService. *@
+@* Home page, side column (under Company info): 1:1 check-ins due for the manager's direct reports, with photos and job titles. *@
 @if (dueCheckIns.Count > 0)
 {
+    var checkInTotalPages = Math.Max(1, (dueCheckIns.Count + checkInPageSize - 1) / checkInPageSize);
+    var ciPage = Math.Clamp(checkInPage, 1, checkInTotalPages);
     <section class="home-card" aria-label="@T["1:1 check-ins due"]">
         <div class="section-head-row">
             <h2>@T["1:1 check-ins due"]</h2>
             <span class="home-tab-count">@dueCheckIns.Count</span>
         </div>
         <div class="home-away-list">
-            @foreach (var c in dueCheckIns)
+            @foreach (var c in dueCheckIns.Skip((ciPage - 1) * checkInPageSize).Take(checkInPageSize))
             {
                 var sub = (c.DaysSinceCheckIn is { } days ? T.Format("Last 1:1 {0} days ago", days) : T["No 1:1 yet"])
                     + (c.OverdueActions > 0 ? " · " + T.Format("{0} overdue action items", c.OverdueActions) : "");
                 <div class="home-away-row">
+                    <span class="org-avatar home-away-avatar" aria-hidden="true">
+                        @if (c.Photo is { } photo)
+                        {
+                            <img src="@($"/files/{photo}")" alt="@c.FullName" loading="lazy" />
+                        }
+                        else
+                        {
+                            @Initials(c.FullName)
+                        }
+                    </span>
                     <div class="home-approval-main">
                         <div class="home-approval-title">
                             <a class="doc-code" href="/app/Employee/@Uri.EscapeDataString(c.Employee)">@c.FullName</a>
                         </div>
+                        @if (c.Position is { } pos)
+                        {
+                            <div class="home-approval-sub" title="@pos">@pos</div>
+                        }
                         <div class="home-approval-sub" title="@sub">@sub</div>
                     </div>
                     <span class="desk-status-pill tone-pending">
@@ -31,57 +49,35 @@
                     </span>
                 </div>
             }
+            @if (checkInTotalPages > 1)
+            {
+                <div class="home-away-pager">
+                    <button type="button" class="desk-act-btn" disabled="@(ciPage <= 1)" @onclick="() => checkInPage = ciPage - 1">@T["Previous"]</button>
+                    <span class="home-away-page-info">@T.Format("Page {0} of {1}", ciPage, checkInTotalPages)</span>
+                    <button type="button" class="desk-act-btn" disabled="@(ciPage >= checkInTotalPages)" @onclick="() => checkInPage = ciPage + 1">@T["Next"]</button>
+                </div>
+            }
         </div>
     </section>
 }
 
-@if (data is { IsEmpty: false } d)
-{
-    if (d.DirectReports.Count > 0)
-    {
-        <section class="home-card" aria-label="@T["My team today"]">
-            <div class="section-head-row">
-                <h2>@T["My team today"]</h2>
-                <span class="home-tab-count">@d.DirectReports.Count</span>
-            </div>
-            <div class="home-away-list">
-                @foreach (var r in d.DirectReports)
-                {
-                    <div class="home-away-row">
-                        <div class="home-approval-main">
-                            <div class="home-approval-title">
-                                <a class="doc-code" href="/app/Employee/@Uri.EscapeDataString(r.Employee)">@r.FullName</a>
-                                @if (r.Position is { } pos)
-                                {
-                                    <span class="doc-sub">@pos</span>
-                                }
-                            </div>
-                            @if (r.Detail is { } detail)
-                            {
-                                <div class="home-approval-sub" title="@detail">@detail</div>
-                            }
-                        </div>
-                        <span class="desk-status-pill tone-@r.Tone">
-                            <span class="dot" aria-hidden="true"></span>
-                            <span>@T[r.Status]</span>
-                        </span>
-                    </div>
-                }
-            </div>
-        </section>
-    }
-}
-
 @code {
-    private TeamOverview? data;
     private List<CheckInDue> dueCheckIns = [];
+    private int checkInPageSize = 5;
+    private int checkInPage = 1;
 
     protected override async Task OnInitializedAsync()
     {
+        checkInPageSize = UiOptions.From(Config).CheckInsDuePageSize;
         if (Current.User is { } u)
-        {
-            data = await Team.OverviewAsync(u);
             dueCheckIns = (await CheckIns.DueAsync(u)).ToList();
-        }
+    }
+
+    private static string Initials(string name)
+    {
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length >= 2
+            ? string.Concat(char.ToUpperInvariant(parts[0][0]), char.ToUpperInvariant(parts[^1][0]))
+            : (parts.Length == 1 && parts[0].Length > 0 ? char.ToUpperInvariant(parts[0][0]).ToString() : "?");
     }
 }
