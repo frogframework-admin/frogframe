@@ -239,13 +239,24 @@ public sealed class InterviewHook(IDocumentStore store, IServiceProvider? servic
         var users = services?.GetService<IUserDirectory>();
         var inbox = services?.GetService<INotificationStore>();
         if (users is null || inbox is null) return;
-        if (c.Doc.Data.Str("interviewer") is { } interviewer && !string.IsNullOrEmpty(interviewer))
+        var interviewers = InterviewersOf(c.Doc.Data);
+        foreach (var interviewer in interviewers)
         {
             await Notify.ToEmployeesAsync(users, inbox, c.Doc.TenantId, [interviewer],
                 $"Interview scheduled: {c.Doc.Data.Str("applicant_name") ?? c.Doc.Data.Str("job_applicant")}",
                 $"Round: {c.Doc.Data.Str("round")} at {c.Doc.Data.Str("scheduled_at")}.",
                 "Interview", c.Doc.Name, $"interview|{c.Doc.Name}|{interviewer}", ct);
         }
+    }
+
+    private static IReadOnlyList<string> InterviewersOf(IReadOnlyDictionary<string, object?> data)
+    {
+        if (!data.TryGetValue("interviewer", out var raw) || raw is null) return [];
+        if (raw is string s) return string.IsNullOrWhiteSpace(s) ? [] : [s.Trim()];
+        if (raw is IEnumerable<string> list) return list.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Trim()).Distinct(StringComparer.Ordinal).ToList();
+        if (raw is System.Collections.IEnumerable seq)
+            return seq.Cast<object?>().Select(x => x?.ToString()?.Trim()).Where(x => !string.IsNullOrWhiteSpace(x)).Cast<string>().Distinct(StringComparer.Ordinal).ToList();
+        return [];
     }
 }
 

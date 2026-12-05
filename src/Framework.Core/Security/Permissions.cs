@@ -106,9 +106,20 @@ public sealed class PermissionService : IPermissionService
             RowScope.AllRows => true,
             RowScope.AnyOf any => any.Conditions.Any(c => c.Field == StandardFields.Owner
                 ? c.Value == owner
-                : data.TryGetValue(c.Field, out var v) && Convert.ToString(v) == c.Value),
+                : data.TryGetValue(c.Field, out var v) && MatchesValue(v, c.Value)),
             _ => false
         };
+
+    private static bool MatchesValue(object? val, string expected) => val switch
+    {
+        null => false,
+        string s => s == expected,
+        System.Collections.IEnumerable seq when val is not System.Text.Json.JsonElement =>
+            seq.Cast<object?>().Any(x => Convert.ToString(x) == expected),
+        System.Text.Json.JsonElement { ValueKind: System.Text.Json.JsonValueKind.Array } a =>
+            a.EnumerateArray().Any(e => e.ValueKind == System.Text.Json.JsonValueKind.String && e.GetString() == expected),
+        _ => Convert.ToString(val) == expected,
+    };
 
     public bool CanReadField(UserContext user, CompiledDocType meta, CompiledField field) =>
         field.Def.PermLevel == 0 || EffectiveAdmin(user, meta) ||

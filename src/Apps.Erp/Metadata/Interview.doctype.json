@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Interview",
   "module": "HR",
-  "description": "One interview round by one interviewer, with feedback (Workday Interview). The interviewer can read and fill their own.",
+  "description": "One interview round by one or more interviewers, with feedback (Workday Interview). Assigned interviewers can read and fill their own.",
   "naming": {
     "pattern": "INT-{YYYY}-{######}"
   },
@@ -67,12 +67,10 @@
     },
     {
       "name": "interviewer",
-      "type": "Link",
+      "type": "TableMultiSelect",
       "label": "Interviewer",
       "linkTo": "Employee",
       "requiredWhen": "true",
-      "lookupDialog": true,
-      "inListView": true,
       "section": "Interview",
       "column": 2
     },
@@ -179,7 +177,6 @@
     "filters": [
       "round",
       "result",
-      "interviewer",
       "scheduled_at"
     ],
     "defaultSort": [

@@ -261,9 +261,20 @@ public sealed class InMemoryDocumentStore(IEnumerable<IInMemoryUnitOfWorkExtensi
     private static bool MatchScope(Document d, RowScope scope) => scope switch
     {
         RowScope.AllRows => true,
-        RowScope.AnyOf any => any.Conditions.Any(c => Convert.ToString(d.Get(c.Field), CultureInfo.InvariantCulture) == c.Value)
+        RowScope.AnyOf any => any.Conditions.Any(c => MatchesScopeValue(d.Get(c.Field), c.Value))
                               || any.SharedNames.Contains(d.Name, StringComparer.Ordinal),
         _ => false
+    };
+
+    private static bool MatchesScopeValue(object? val, string expected) => val switch
+    {
+        null => false,
+        string s => s == expected,
+        System.Collections.IEnumerable seq when val is not System.Text.Json.JsonElement =>
+            seq.Cast<object?>().Any(x => Convert.ToString(x, CultureInfo.InvariantCulture) == expected),
+        System.Text.Json.JsonElement { ValueKind: System.Text.Json.JsonValueKind.Array } a =>
+            a.EnumerateArray().Any(e => e.ValueKind == System.Text.Json.JsonValueKind.String && e.GetString() == expected),
+        _ => Convert.ToString(val, CultureInfo.InvariantCulture) == expected,
     };
 
     private static bool Match(object? actual, string op, object? expected)

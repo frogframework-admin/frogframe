@@ -46,9 +46,14 @@ sealed partial class Tests
         await Assert.Throws<ValidationFailedException>(() => docs.InsertAsync(sys, "JobOffer", Offer()), "no interview → no offer");
         var iv = await docs.InsertAsync(sys, "Interview", new Dictionary<string, object?>
         {
-            ["job_applicant"] = app.Name, ["round"] = "User", ["scheduled_at"] = "2026-11-20T10:00:00", ["interviewer"] = "MGR-A",
+            ["job_applicant"] = app.Name, ["round"] = "User", ["scheduled_at"] = "2026-11-20T10:00:00",
+            ["interviewer"] = new List<string> { "MGR-A", "PM-B" },
             ["result"] = "Pass", ["feedback"] = "Strong analytical skills; mentioned family situation",
         });
+        var pmBUser = new UserContext("pm-b", "PM-B", "acme", new HashSet<string> { ErpRoles.Employee }, new Dictionary<string, string> { ["employee"] = "PM-B" });
+        var staffAUser = new UserContext("staff-a", "STAFF-A", "acme", new HashSet<string> { ErpRoles.Employee }, new Dictionary<string, string> { ["employee"] = "STAFF-A" });
+        Assert.Equal(iv.Name, (await docs.GetAsync(pmBUser, "Interview", iv.Name)).Name, "co-interviewer PM-B can read the interview");
+        await Assert.Throws<DocumentNotFoundException>(() => docs.GetAsync(staffAUser, "Interview", iv.Name), "non-interviewer cannot read the interview");
         var offer = await docs.InsertAsync(sys, "JobOffer", Offer());
         Assert.True(offer.Name.Length > 0, "offer allowed after a passed interview with feedback");
 

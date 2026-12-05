@@ -156,8 +156,10 @@
         }
         break;
     case "multiselect":
-        <MultiLinkInput Id="@Id" Target="@(Field.Def.LinkTo!)" Label="@Field.Label" Values="@TableMultiSelectFieldType.Items(Value)"
-                        ValuesChanged="v => Emit(v.ToList())" />
+        <div class="fill-trigger">
+            <MultiLinkInput Id="@Id" Target="@(Field.Def.LinkTo!)" Label="@Field.Label" Values="@TableMultiSelectFieldType.Items(Value)"
+                            ValuesChanged="v => Emit(v.ToList())" />
+        </div>
         break;
     case "rating":
         <BbRating Value="@RatingValue" ValueChanged="v => Emit((decimal)v)" Max="RatingMax" AllowHalf="true" AllowClear="true" AriaLabel="@Field.Label" />

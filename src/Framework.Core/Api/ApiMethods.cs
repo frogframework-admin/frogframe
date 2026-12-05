@@ -6,7 +6,7 @@ using Framework.Security;
 
 namespace Framework.Api;
 
-/// <summary>Tipe argumen method: text, number (decimal), date (DateOnly yyyy-MM-dd), boolean, list (daftar teks).</summary>
+/// <summary>Argument types supported by API methods: text, number (decimal), date (DateOnly in yyyy-MM-dd format), boolean, and list (of strings).</summary>
 public static class ArgTypes
 {
     public const string Text = "text", Number = "number", Date = "date", Boolean = "boolean", List = "list";
@@ -23,19 +23,19 @@ public sealed class ApiMethodContext
     public T? Arg<T>(string name) => Args.TryGetValue(name, out var v) && v is T t ? t : default;
 }
 
-/// <summary>Kesalahan yang memang untuk pemanggil (400), mis. data tidak cocok. Kesalahan lain tidak dibocorkan.</summary>
+/// <summary>An error safe to return to the caller (HTTP 400), such as invalid input. Other errors are not exposed.</summary>
 public sealed class ApiMethodException(string message) : Exception(message);
 
 /// <summary>
-/// Method kustom yang dibuka sebagai API (RPC): POST /api/method/{Name}.
-/// Method berjalan sebagai pemanggil — gunakan DocumentService agar permission, cakupan baris, dan validasi tetap berlaku.
+/// A custom method exposed as an API (RPC): POST /api/method/{Name}.
+/// Methods run as the caller. Use DocumentService to preserve permissions, row-level scope, and validation.
 /// </summary>
 public interface IApiMethod
 {
-    /// <summary>Huruf kecil, angka, tanda hubung, mis. "sisa-anggaran".</summary>
+    /// <summary>Lowercase letters, digits, and hyphens; for example, "sisa-anggaran".</summary>
     string Name { get; }
     string Description { get; }
-    /// <summary>Role yang boleh memanggil. Kosong = semua pengguna yang terautentikasi.</summary>
+    /// <summary>Roles allowed to call this method. An empty list allows any authenticated user.</summary>
     IReadOnlyList<string> Roles { get; }
     IReadOnlyList<ApiMethodParam> Parameters { get; }
     Task<object?> InvokeAsync(ApiMethodContext ctx, CancellationToken ct);
@@ -70,7 +70,7 @@ public sealed partial class ApiMethodRegistry
         return await m.InvokeAsync(new ApiMethodContext { User = user, Args = args, Services = services }, ct);
     }
 
-    /// <summary>Argumen divalidasi ketat: hanya parameter yang dideklarasikan (argumen asing ditolak), wajib, dan tipe.</summary>
+    /// <summary>Arguments are validated strictly: only declared arguments are accepted; required arguments and types are checked.</summary>
     public static Dictionary<string, object?> Bind(IApiMethod m, JsonElement? body)
     {
         var errors = new List<FieldError>();

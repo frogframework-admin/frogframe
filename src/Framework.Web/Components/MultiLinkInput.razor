@@ -7,7 +7,7 @@
 <BbMultiSelect TValue="string" Values="@Values" ValuesChanged="Pick" Options="AllOptions" SearchQueryChanged="Search"
                Placeholder="@($"Select {Label.ToLowerInvariant()}…")" SearchPlaceholder="@($"Search {Target}…")"
                EmptyMessage="@(loading ? "Searching…" : $"No matching {Target} found")" ShowSelectAll="false"
-               MaxDisplayTags="4" MatchTriggerWidth="true" AriaLabel="@Label" AdditionalAttributes="IdAttr" />
+               MaxDisplayTags="4" MatchTriggerWidth="true" Class="w-full" AriaLabel="@Label" AdditionalAttributes="IdAttr" />
 
 @code {
     [Parameter] public string? Id { get; set; }
@@ -49,11 +49,22 @@
         try
         {
             var found = await Docs.SearchLinkAsync(Current.Required, Target, q, ct);
-            foreach (var f in found) titles[f.Name] = f.Title ?? "";
-            options = found.Select(f => new SelectOption<string>(f.Name, string.IsNullOrEmpty(f.Title) ? f.Name : $"{f.Name} · {f.Title}")).ToList();
+            foreach (var f in found) titles[f.Name] = DisplayTitle(f);
+            options = found.Select(f => new SelectOption<string>(f.Name, FormatOption(f))).ToList();
         }
         catch (PermissionDeniedException) { options = []; }
         finally { loading = false; }
+    }
+
+    private static string DisplayTitle(LinkOption f) =>
+        string.IsNullOrEmpty(f.Title) ? (f.Subtitle ?? "")
+        : string.IsNullOrEmpty(f.Subtitle) ? f.Title
+        : $"{f.Title} · {f.Subtitle}";
+
+    private static string FormatOption(LinkOption f)
+    {
+        var t = DisplayTitle(f);
+        return string.IsNullOrEmpty(t) ? f.Name : $"{f.Name} · {t}";
     }
 
     private Task Pick(IEnumerable<string>? values) => ValuesChanged.InvokeAsync(values ?? []);

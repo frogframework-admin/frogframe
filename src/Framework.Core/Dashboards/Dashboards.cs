@@ -9,7 +9,7 @@ using Framework.Security;
 namespace Framework.Dashboards;
 
 // ============================================================================
-//  Model widget (disimpan sebagai JSON configuration — skema tabel tidak berubah saat fitur bertambah)
+//  Widget model (stored as JSON configuration; the database schema does not change as features are added)
 // ============================================================================
 
 public static class ParamTypes
@@ -18,14 +18,14 @@ public static class ParamTypes
     public static readonly IReadOnlySet<string> All = new HashSet<string> { Text, Number, Date, Boolean };
 }
 
-/// <summary>Sumber nilai parameter saat widget tampil di dashboard.</summary>
+/// <summary>Sources of parameter values when a widget is displayed on a dashboard.</summary>
 public static class ParamBindings
 {
-    public const string Default = "default";            // nilai default yang disimpan di widget
-    public const string GlobalStart = "global:start";   // filter global: tanggal mulai
-    public const string GlobalEnd = "global:end";       // filter global: tanggal akhir
+    public const string Default = "default";            // Default value stored in the widget
+    public const string GlobalStart = "global:start";   // Global filter: start date
+    public const string GlobalEnd = "global:end";       // Global filter: end date
     public const string GlobalDepartment = "global:department";
-    public const string UserId = "user:id";             // pengguna yang sedang melihat
+    public const string UserId = "user:id";             // User currently viewing the dashboard
     public const string UserDepartment = "user:department";
     public static readonly IReadOnlySet<string> All = new HashSet<string> { Default, GlobalStart, GlobalEnd, GlobalDepartment, UserId, UserDepartment };
 }
@@ -87,7 +87,7 @@ public sealed class WidgetParameter
     public string Name { get; set; } = "";
     public string Label { get; set; } = "";
     public string Type { get; set; } = ParamTypes.Text;
-    /// <summary>Nilai default / nilai uji (teks invarian: angka "123.5", tanggal "yyyy-MM-dd", boolean "true").</summary>
+    /// <summary>Default/test value (invariant text: number "123.5", date "yyyy-MM-dd", boolean "true").</summary>
     public string? DefaultValue { get; set; }
     public string Binding { get; set; } = ParamBindings.Default;
 }
@@ -95,9 +95,9 @@ public sealed class WidgetParameter
 public sealed class VisualConfig
 {
     public string Type { get; set; } = ChartTypes.Bar;
-    /// <summary>Kolom kategori/label (sumbu X). Tidak dipakai untuk Number dan Table.</summary>
+    /// <summary>Category/label column (X-axis). Not used for Number or Table charts.</summary>
     public string? XColumn { get; set; }
-    /// <summary>Kolom nilai (sumbu Y), wajib numerik. Pie/Doughnut/Number memakai satu kolom.</summary>
+    /// <summary>Value columns (Y-axis); must be numeric. Pie, Doughnut, and Number charts use one column.</summary>
     public List<string> YColumns { get; set; } = [];
     /// <summary>Second category column: heatmap vertical axis or sankey target node.</summary>
     public string? GroupColumn { get; set; }
@@ -111,7 +111,7 @@ public sealed class WidgetConfig
     public string Sql { get; set; } = "";
     public List<WidgetParameter> Parameters { get; set; } = [];
     public VisualConfig Visual { get; set; } = new();
-    /// <summary>Role yang boleh melihat widget. Kosong = semua pengguna tenant.</summary>
+    /// <summary>Roles allowed to view the widget. An empty list allows all users in the tenant.</summary>
     public List<string> Roles { get; set; } = [];
 }
 
@@ -131,7 +131,7 @@ public sealed class WidgetDef
 public sealed class DashboardItem
 {
     public string WidgetId { get; set; } = "";
-    /// <summary>Lebar kartu dalam kolom grid (1–3).</summary>
+    /// <summary>Card width in grid columns (1–3).</summary>
     public int Span { get; set; } = 1;
 }
 
@@ -167,7 +167,7 @@ public static class DashboardJson
 }
 
 // ============================================================================
-//  Analisis SQL: parameter @Nama, satu statement SELECT/WITH saja
+//  SQL analysis: @Name parameters; one SELECT/WITH statement only
 // ============================================================================
 
 public sealed record SqlAnalysis(bool Ok, string? Error, string ParameterizedSql, IReadOnlyList<string> Parameters);
@@ -177,9 +177,9 @@ public static class SqlGuard
     public const int MaxLength = 10_000;
 
     /// <summary>
-    /// Memindai query: @Nama di luar string literal, identifier berkutip, dan komentar diganti placeholder $1, $2, …
-    /// (nama sama → nomor sama). Menolak lebih dari satu statement, dollar-quoting, dan perintah selain SELECT/WITH.
-    /// Ini lapisan pertama; pertahanan utama tetap koneksi read-only + transaksi READ ONLY di eksekutor.
+    /// Scans the query: @Name parameters outside string literals, quoted identifiers, and comments are replaced with $1, $2, …
+    /// (repeated names use the same number). Rejects multiple statements, dollar-quoting, and commands other than SELECT/WITH.
+    /// This is the first layer; the primary safeguard remains the read-only connection and READ ONLY transaction in the executor.
     /// </summary>
     public static SqlAnalysis Analyze(string? sql)
     {
@@ -189,7 +189,7 @@ public static class SqlGuard
         var sb = new StringBuilder(sql.Length);
         var names = new List<string>();
         var i = 0;
-        var significant = new StringBuilder(); // teks tanpa string/komentar untuk cek keyword
+        var significant = new StringBuilder(); // Text without strings/comments, used to check the keyword
         while (i < sql.Length)
         {
             var c = sql[i];
@@ -241,7 +241,7 @@ public static class SqlGuard
                 var rest = sql[(i + 1)..];
                 if (!string.IsNullOrWhiteSpace(StripComments(rest))) return Fail("Hanya satu statement yang diizinkan (hapus ';' di tengah query)");
                 i++;
-                continue; // titik koma penutup diabaikan
+                continue; // Ignore a trailing semicolon
             }
             sb.Append(c);
             significant.Append(c);
@@ -279,12 +279,12 @@ public static class SqlGuard
 }
 
 // ============================================================================
-//  Eksekusi query (implementasi PostgreSQL ada di Framework.Persistence.PostgreSql)
+//  Query execution (the PostgreSQL implementation is in Framework.Persistence.PostgreSql)
 // ============================================================================
 
 public sealed record ResultColumn(string Name, string Kind); // Kind: number | text | date | boolean
-/// <summary>Nilai parameter beserta tipe yang dideklarasikan — tipe tetap dikirim walau nilainya NULL
-/// (pola filter opsional "(@X IS NULL OR kolom = @X)" butuh tipe yang pasti).</summary>
+/// <summary>Parameter value and its declared type. The type is sent even when the value is NULL
+/// (optional filters such as "(@X IS NULL OR column = @X)" require a known type).</summary>
 public sealed record SqlParam(object? Value, string Type);
 public sealed record QueryResultSet(IReadOnlyList<ResultColumn> Columns, IReadOnlyList<object?[]> Rows, bool Truncated, long ElapsedMs);
 
@@ -294,8 +294,8 @@ public sealed class ReportingUnavailableException(string message) : Exception(me
 public interface IReportingQueryExecutor
 {
     bool IsAvailable { get; }
-    /// <param name="parameters">Nilai sudah dikonversi ke tipe .NET (string, decimal, DateOnly, bool, null), sesuai urutan placeholder.</param>
-    /// <param name="timeout">Batas waktu khusus panggilan ini (mis. laporan file); null = bawaan konfigurasi.</param>
+    /// <param name="parameters">Values converted to .NET types (string, decimal, DateOnly, bool, null), in placeholder order.</param>
+    /// <param name="timeout">Timeout for this call (e.g. a file report); null uses the configured default.</param>
     Task<QueryResultSet> ExecuteAsync(string tenantId, string parameterizedSql, IReadOnlyList<SqlParam> parameters, int limit, CancellationToken ct = default, TimeSpan? timeout = null);
 }
 
@@ -307,7 +307,7 @@ public sealed class UnavailableReportingExecutor : IReportingQueryExecutor
 }
 
 // ============================================================================
-//  Penyimpanan widget & layout
+//  Widget and layout storage
 // ============================================================================
 
 public interface IWidgetStore
@@ -398,7 +398,7 @@ public sealed class InMemoryWidgetStore : IWidgetStore
 }
 
 // ============================================================================
-//  Layanan dashboard: validasi, binding parameter, izin
+//  Dashboard service: validation, parameter binding, and permissions
 // ============================================================================
 
 public sealed record DashboardFilters(DateOnly? Start, DateOnly? End, string? Department);
@@ -418,7 +418,7 @@ public sealed class DashboardService(IWidgetStore store, IReportingQueryExecutor
         if (!CanDesign(user)) throw new PermissionDeniedException("Designing dashboard widgets is restricted to System Manager.");
     }
 
-    /// <summary>Langkah 1: deteksi parameter. Tipe awal ditebak dari nama (…Date/Tanggal → tanggal, Is…/Aktif → boolean).</summary>
+    /// <summary>Step 1: detect parameters. Initial types are inferred from names (…Date/Tanggal → date, Is…/Aktif → boolean).</summary>
     public static (SqlAnalysis Analysis, List<WidgetParameter> Parameters) DetectParameters(string sql, IReadOnlyList<WidgetParameter>? existing = null)
     {
         var a = SqlGuard.Analyze(sql);
@@ -437,7 +437,7 @@ public sealed class DashboardService(IWidgetStore store, IReportingQueryExecutor
         return (a, list);
     }
 
-    /// <summary>Konversi nilai teks ke tipe parameter. Gagal → pesan yang jelas (bukan dieksekusi sebagai teks).</summary>
+    /// <summary>Converts a text value to the parameter type. Invalid values produce a clear error instead of being executed as text.</summary>
     public static object? Convert(WidgetParameter p, string? raw)
     {
         if (string.IsNullOrWhiteSpace(raw)) return null;
@@ -480,7 +480,7 @@ public sealed class DashboardService(IWidgetStore store, IReportingQueryExecutor
         return await executor.ExecuteAsync(user.TenantId, a.ParameterizedSql, values, limit, ct);
     }
 
-    /// <summary>Langkah 2: pratinjau dengan nilai uji (maks. previewLimit baris).</summary>
+    /// <summary>Step 2: preview using test values (up to previewLimit rows).</summary>
     public Task<QueryResultSet> PreviewAsync(UserContext user, string sql, IReadOnlyList<WidgetParameter> parameters, CancellationToken ct = default)
     {
         DemandDesigner(user);
@@ -519,7 +519,7 @@ public sealed class DashboardService(IWidgetStore store, IReportingQueryExecutor
         return errors;
     }
 
-    /// <summary>Langkah 4: simpan. Query divalidasi ulang dan dijalankan sekali (dengan nilai default) agar konfigurasi pasti cocok dengan kolom.</summary>
+    /// <summary>Step 4: save. The query is revalidated and run once with default values to ensure the configuration matches its columns.</summary>
     public async Task<WidgetDef> SaveAsync(UserContext user, WidgetDef widget, bool pin = false, CancellationToken ct = default)
     {
         DemandDesigner(user);
@@ -532,7 +532,7 @@ public sealed class DashboardService(IWidgetStore store, IReportingQueryExecutor
 
         var now = clock.GetUtcNow();
         var existing = string.IsNullOrEmpty(widget.Id) ? null : await store.GetAsync(user.TenantId, widget.Id, ct);
-        widget.TenantId = user.TenantId; // tenant selalu dari identitas
+        widget.TenantId = user.TenantId; // Always take the tenant from the user's identity
         if (existing is null)
         {
             widget.Id = "w_" + Guid.NewGuid().ToString("N")[..12];
@@ -741,7 +741,7 @@ public sealed class DashboardService(IWidgetStore store, IReportingQueryExecutor
         await store.SaveLayoutAsync(user.TenantId, layout, ct);
     }
 
-    /// <summary>Runtime: parameter diikat ke filter global dashboard / konteks pengguna, lalu dieksekusi.</summary>
+    /// <summary>Runtime: binds parameters to dashboard-wide filters or user context, then executes the query.</summary>
     public async Task<WidgetRun> RunWidgetAsync(UserContext user, WidgetDef widget, DashboardFilters filters, CancellationToken ct = default)
     {
         if (!CanSee(user, widget)) return new WidgetRun(widget, null, "Anda tidak memiliki akses ke widget ini");
@@ -756,14 +756,14 @@ public sealed class DashboardService(IWidgetStore store, IReportingQueryExecutor
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // Satu widget yang gagal tidak boleh menjatuhkan seluruh halaman dashboard.
+            // A failing widget must not take down the entire dashboard page.
             return new WidgetRun(widget, null, $"Widget gagal dijalankan ({ex.GetType().Name}): {ex.Message}");
         }
     }
 }
 
 // ============================================================================
-//  Katalog view pelaporan (nama & kolom), dipakai sinkronisasi skema dan panduan di UI
+//  Reporting view catalog (names and columns), used for schema synchronization and UI guidance
 // ============================================================================
 
 public sealed record ReportingView(string Name, string Title, IReadOnlyList<(string Column, string Type)> Columns);
@@ -781,7 +781,7 @@ public static class ReportingCatalog
         return sb.ToString();
     }
 
-    /// <summary>Field yang diekspos ke view: hanya level izin 0; child table jadi view sendiri; gambar tidak diekspos.</summary>
+    /// <summary>Fields exposed in views: permission level 0 only; child tables get their own views; images are not exposed.</summary>
     public static bool Exposed(CompiledField f) => f.Def.PermLevel == 0 && FieldKinds.IsReported(f.Def.Type);
 
     public static string TypeLabel(CompiledField f) =>

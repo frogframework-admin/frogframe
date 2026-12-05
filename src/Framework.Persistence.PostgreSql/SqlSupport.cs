@@ -187,9 +187,12 @@ internal sealed class SqlQueryBuilder(CompiledDocType? meta)
     private string AnyOfScope(RowScope.AnyOf any)
     {
         var parts = any.Conditions.Select(c =>
-            c.Field == StandardFields.Owner
-                ? $"d.owner = {Param(c.Value, NpgsqlDbType.Text)}"
-                : $"{MatchField(c.Field)} = {Param(c.Value, NpgsqlDbType.Text)}").ToList();
+        {
+            if (c.Field == StandardFields.Owner)
+                return $"d.owner = {Param(c.Value, NpgsqlDbType.Text)}";
+            var p = Param(c.Value, NpgsqlDbType.Text);
+            return $"({MatchField(c.Field)} = {p} OR (jsonb_typeof({MatchJsonField(c.Field)}) = 'array' AND jsonb_exists({MatchJsonField(c.Field)}, {p})))";
+        }).ToList();
         // Row sharing: documents shared with the user, by name (resolved from frogframe_doc_shares beforehand).
         if (any.SharedNames.Count > 0)
             parts.Add($"d.name = ANY({Param(any.SharedNames.ToArray(), NpgsqlDbType.Array | NpgsqlDbType.Text)})");
@@ -202,6 +205,13 @@ internal sealed class SqlQueryBuilder(CompiledDocType? meta)
         if (!System.Text.RegularExpressions.Regex.IsMatch(field, "^[a-z][a-z0-9_]{0,63}$"))
             throw new InvalidPayloadException($"Field '{field}' tidak dapat dipakai dalam query", [field]);
         return $"(d.data ->> '{field}')";
+    }
+
+    private static string MatchJsonField(string field)
+    {
+        if (!System.Text.RegularExpressions.Regex.IsMatch(field, "^[a-z][a-z0-9_]{0,63}$"))
+            throw new InvalidPayloadException($"Field '{field}' tidak dapat dipakai dalam query", [field]);
+        return $"(d.data -> '{field}')";
     }
 
     public string Search(string term, IReadOnlyList<string> fields)
