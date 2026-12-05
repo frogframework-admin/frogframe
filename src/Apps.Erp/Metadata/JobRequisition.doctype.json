@@ -17,13 +17,31 @@
   "workflow": "JobRequisitionApproval",
   "fields": [
     {
+      "name": "job_profile",
+      "type": "Link",
+      "label": "Job profile",
+      "linkTo": "JobProfile",
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "lookupDialog": true,
+      "requiredWhen": "true",
+      "section": "Requisition",
+      "description": "Select a job profile first to auto-fill job title and filter positions"
+    },
+    {
       "name": "job_title",
       "type": "Data",
       "label": "Job title",
-      "requiredWhen": "true",
+      "requiredWhen": "empty(job_profile)",
       "maxLength": 140,
       "inListView": true,
-      "section": "Requisition"
+      "section": "Requisition",
+      "description": "Empty = from Job profile"
     },
     {
       "name": "company",
@@ -50,24 +68,24 @@
       "linkFilters": [
         {
           "field": "status",
+          "op": "!=",
+          "value": "Closed"
+        },
+        {
+          "field": "status",
+          "op": "!=",
+          "value": "Frozen"
+        },
+        {
+          "field": "job_profile",
           "op": "=",
-          "value": "Vacant"
+          "value": "$job_profile"
         }
       ],
       "lookupDialog": true,
       "section": "Requisition",
       "column": 2,
-      "description": "Vacant position to fill (Position staffing model)"
-    },
-    {
-      "name": "job_profile",
-      "type": "Link",
-      "label": "Job profile",
-      "linkTo": "JobProfile",
-      "requiredWhen": "true",
-      "section": "Requisition",
-      "column": 2,
-      "description": "Empty = from the position (hook)"
+      "description": "Position to fill (filtered by Job profile)"
     },
     {
       "name": "grade",
@@ -231,6 +249,18 @@
         "read",
         "create",
         "write",
+        "submit",
+        "report"
+      ],
+      "scope": "owner"
+    },
+    {
+      "role": "Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "submit",
         "report"
       ],
       "scope": "match:organization_unit=department"
@@ -238,9 +268,22 @@
     {
       "role": "Manager",
       "actions": [
-        "read"
+        "read",
+        "create",
+        "write",
+        "submit",
+        "report"
       ],
       "scope": "match:hiring_manager=employee"
+    },
+    {
+      "role": "Manager",
+      "actions": [
+        "read",
+        "write",
+        "submit"
+      ],
+      "scope": "match:unit_head=employee"
     },
     {
       "role": "HR-Admin",

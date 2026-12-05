@@ -201,7 +201,7 @@ public sealed class ValidationEngine(DocumentEvaluator evaluator, IValidatorRegi
                     var linked = await lookup.GetAsync(f.Def.LinkTo!, s, ct);
                     if (linked is null)
                         errors.Add(new(path, $"{f.Label}: {f.Def.LinkTo} '{s}' tidak ditemukan"));
-                    else if (f.Def.LinkFilters.FirstOrDefault(lf => !LinkFilters.Matches(linked, lf)) is { } failed)
+                    else if (f.Def.LinkFilters.FirstOrDefault(lf => !LinkFilters.Matches(linked, lf, data)) is { } failed)
                         errors.Add(new(path, $"{f.Label}: {f.Def.LinkTo} '{s}' tidak memenuhi syarat ({LinkFilters.Describe(failed)})"));
                 }
             }

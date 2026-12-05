@@ -107,6 +107,54 @@ sealed partial class Tests
         var stranger = new UserContext("pm-b", "PM-B", "acme", new HashSet<string> { ErpRoles.Employee }, new Dictionary<string, string> { ["employee"] = "PM-B" });
         await Assert.Throws<Exception>(() => docs.RunActionAsync(stranger, "JobRequisition", pending.Name, "Reject", unchanged.Version, "no"),
             "only the unit head or HR may reject");
+
+        // A manager whose user department ("IT") differs from org unit code ("DEPT-A") can create, save, and submit a requisition
+        // even when the selected non-head staff position is already Filled; a Filled head position is still rejected.
+        var staffPos = await docs.InsertAsync(sys, "Position", new Dictionary<string, object?>
+        {
+            ["position_title"] = "IT Support Staff", ["job_profile"] = "JOB-STD", ["organization_unit"] = "DEPT-A",
+            ["is_manager_position"] = false, ["effective_from"] = "2026-01-01",
+        });
+        var staffA = await docs.GetAsync(sys, "Employee", "STAFF-A");
+        await docs.UpdateAsync(sys, "Employee", "STAFF-A", staffA.Version, new Dictionary<string, object?> { ["position"] = staffPos.Name });
+        staffPos = await docs.InsertAsync(sys, "Position", new Dictionary<string, object?>
+        {
+            ["position_title"] = "IT Support Staff 2", ["job_profile"] = "JOB-STD", ["organization_unit"] = "DEPT-A",
+            ["is_manager_position"] = false, ["effective_from"] = "2026-01-01", ["status"] = "Filled",
+        });
+        // Touch the first staffPos so PositionHook marks it Filled by STAFF-A.
+        var staffPosLoaded = await docs.GetAsync(sys, "Position", (await docs.GetAsync(sys, "Employee", "STAFF-A")).Data.Str("position")!);
+        await docs.UpdateAsync(sys, "Position", staffPosLoaded.Name, staffPosLoaded.Version, new Dictionary<string, object?>());
+        Assert.Equal("Filled", (await docs.GetAsync(sys, "Position", staffPosLoaded.Name)).Data.Str("status"), "staff position is Filled");
+
+        var itMgr = new UserContext("it02", "IT Manager", "acme", new HashSet<string> { "Manager", ErpRoles.Employee },
+            new Dictionary<string, string> { ["employee"] = "PM-B", ["department"] = "IT" });
+        var itDraft = await docs.InsertAsync(itMgr, "JobRequisition", new Dictionary<string, object?>
+        {
+            ["company"] = "ACME", ["organization_unit"] = "DEPT-A", ["job_profile"] = "JOB-STD",
+            ["position"] = staffPosLoaded.Name, ["openings"] = 2, ["hiring_manager"] = "PM-B",
+        });
+        Assert.Equal("Standard Staff", itDraft.Data.Str("job_title"), "empty job_title defaults from JobProfile");
+        var itPending = await docs.RunActionAsync(itMgr, "JobRequisition", itDraft.Name, "Submit for approval", itDraft.Version, null);
+        Assert.Equal("Pending Unit Head", itPending.WorkflowState, "filled non-head staff position allowed on submit");
+        var itPendingHr = await docs.RunActionAsync(sys, "JobRequisition", itPending.Name, "Approve (Unit Head)", itPending.Version, null);
+        var itApproved = await docs.RunActionAsync(sys, "JobRequisition", itPendingHr.Name, "Approve (HR)", itPendingHr.Version, null);
+        Assert.Equal("Approved", itApproved.WorkflowState, "filled non-head staff position allowed on final HR approval");
+
+        var headPos = await docs.InsertAsync(sys, "Position", new Dictionary<string, object?>
+        {
+            ["position_title"] = "Dept A Head", ["job_profile"] = "JOB-STD", ["organization_unit"] = "DEPT-A",
+            ["is_manager_position"] = true, ["effective_from"] = "2026-01-01",
+        });
+        var mgrADoc = await docs.GetAsync(sys, "Employee", "MGR-A");
+        await docs.UpdateAsync(sys, "Employee", "MGR-A", mgrADoc.Version, new Dictionary<string, object?> { ["position"] = headPos.Name });
+        headPos = await docs.GetAsync(sys, "Position", headPos.Name);
+        await docs.UpdateAsync(sys, "Position", headPos.Name, headPos.Version, new Dictionary<string, object?>());
+        await Assert.Throws<ValidationFailedException>(() => docs.InsertAsync(itMgr, "JobRequisition", new Dictionary<string, object?>
+        {
+            ["company"] = "ACME", ["organization_unit"] = "DEPT-A", ["job_profile"] = "JOB-STD",
+            ["position"] = headPos.Name, ["openings"] = 1, ["hiring_manager"] = "PM-B",
+        }), "filled head position is rejected on requisition");
     }
 
     [Test]

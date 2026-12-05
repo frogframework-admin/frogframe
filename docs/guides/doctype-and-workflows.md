@@ -97,7 +97,55 @@ stateDiagram-v2
 ### Key Workflow Rules
 1. **Never Downgrade DocStatus**: A document cannot transition backward from locked or cancelled state directly to draft. To revise a rejected or cancelled document, use the **Amend** action, which creates a new draft version (e.g., `PR-2026-00001-1`).
 2. **Mandatory Action Comments**: Actions such as "Reject" or "Cancel" require user comments before the transition is accepted.
-3. **Role & Condition Guards**: Each transition specifies eligible roles and optional Boolean expressions evaluated safely by the AST interpreter (e.g., `total <= 10000000 && user.department == 'IT'`).
+3. **Role & Condition Guards**: Each transition specifies eligible roles and optional Boolean expressions evaluated safely by the AST interpreter (e.g., `hiring_manager == user.employee || has_role('HR-Recruitment')`).
+
+### Permissions: Actions & Row-Level Scopes
+
+DocType permissions (`permissions[]` in `*.doctype.json`) control **which actions** a role may perform and **which rows** are in scope:
+
+| Action | Meaning |
+|---|---|
+| `read` | View the document in lists, forms, and API reads (also required before running any workflow action). |
+| `create` | Insert a new **Draft** document (`DocStatus = 0`). |
+| `write` | Edit an existing Draft document (or permitted fields). |
+| `submit` | Submit a document (`DocStatus 0 → 1`) when the DocType uses `allowSubmit: true` without a workflow, or grant submission capability alongside workflow rules. |
+| `cancel` / `amend` | Cancel a submitted document (`DocStatus 1 → 2`) or amend a cancelled/rejected document into a new draft (`-1`). |
+| `delete`, `report`, `export` | Delete drafts, run reports, or export lists to Excel/CSV. |
+
+**`create` vs. `submit`**:
+- **`create`** only creates a **Draft** record (`InsertAsync`, `DocStatus = 0`).
+- **`submit`** transitions a document into the approval/submitted lifecycle (`RunActionAsync`). When a **workflow** is attached, transitions are governed by `WorkflowEngine` (role + `condition` + `read` scope); when **no workflow** is attached (`allowSubmit: true`), `RunActionAsync` explicitly demands the `submit` permission.
+
+**Row-level `scope` values** (`Permissions.ScopeFor`):
+- `"all"` — Every document of this DocType in the tenant.
+- `"owner"` — Only documents where `doc.Owner == user.Id` (the creator).
+- `"match:<doc_field>=<user_attr>"` — Only documents where `<doc_field>` equals the user's `<user_attr>` claim (fail-closed: if the user lacks that attribute, no rows match). Examples:
+  - `match:hiring_manager=employee` → Matches when the document's `hiring_manager` field equals `user.employee` (the logged-in user's linked Employee ID).
+  - `match:unit_head=employee` → Matches when `unit_head` equals `user.employee`.
+  - `match:organization_unit=department` → Matches when `organization_unit` equals `user.department`.
+
+When a role has multiple permission rules for the same action, their scopes are combined with **OR** (`RowScope.AnyOf`).
+
+### Workflow Execution & Designer Algorithm
+
+At runtime, **available actions** and **transitions** follow this exact pipeline (`WorkflowEngine` & `DocumentService.RunActionAsync`):
+
+1. **Resolve current state** (`WorkflowEngine.CurrentState`):
+   - Uses `doc.WorkflowState`; if null and `doc.DocStatus == Draft`, falls back to `workflow.InitialState`.
+2. **Filter available transitions** (`WorkflowEngine.Available`):
+   - A transition `t` is available to `user` if and only if:
+     1. `t.From == currentState`
+     2. `t.AllowedRoles` contains at least one role held by `user`
+     3. `t.Condition` evaluates to `true` (evaluated against document fields, `owner`, and `user.id` / `user.employee` / `user.department`).
+3. **Execute transition** (`DocumentService.RunActionAsync`):
+   - Verifies `read` permission and row scope (`LoadInScopeAsync`), plus optimistic concurrency (`expectedVersion`).
+   - Finds the matching transition in `Available(...)` (or throws `PermissionDeniedException`).
+   - Enforces `requireComment` if set on the transition.
+   - Runs `BeforeTransition` hooks, updates `WorkflowState = t.To`, `DocStatus = States[t.To].DocStatus`, and `WorkflowVersion`.
+   - If `DocStatus` changes from `Draft (0)` to `Submitted (1)`, runs `BeforeValidate` hooks, the full validation pipeline, and `IBeforeSubmit` handlers.
+   - Commits the updated document, audit log entry, and outbox event atomically in one `UnitOfWork`.
+4. **Designer graph checks** (`WorkflowGraph.Warnings`):
+   - Uses BFS from `InitialState` (`Reachable`) to flag **Unreachable** states, **StuckDraft** states (`DocStatus == 0` with no outgoing transition), **NoRoles** transitions, and **Duplicate** `(From, Action)` pairs.
 
 ---
 

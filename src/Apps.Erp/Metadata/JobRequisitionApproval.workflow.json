@@ -43,10 +43,11 @@
       "allowedRoles": [
         "HR-Recruitment",
         "HR-Admin",
+        "Manager",
         "Employee",
         "System Manager"
       ],
-      "condition": "hiring_manager == user.employee || has_role('HR-Recruitment') || has_role('HR-Admin') || has_role('System Manager')"
+      "condition": "owner == user.id || hiring_manager == user.employee || has_role('HR-Recruitment') || has_role('HR-Admin') || has_role('System Manager')"
     },
     {
       "from": "Pending Unit Head",

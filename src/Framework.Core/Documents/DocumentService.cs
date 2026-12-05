@@ -32,7 +32,7 @@ public sealed record ListRequest(
 
 public sealed record ListResponse(IReadOnlyList<Dictionary<string, object?>> Items, int Total, int Page, int PageSize, IReadOnlyList<string> Columns, bool TotalCapped = false);
 
-public sealed record LinkOption(string Name, string? Title);
+public sealed record LinkOption(string Name, string? Title, string? Subtitle = null);
 
 /// <summary>An approver person or role expected to act on the document's active workflow state.</summary>
 public sealed record PendingApproverTarget(string DisplayName, string? Detail, string Kind);
@@ -691,7 +691,48 @@ public sealed class DocumentService(
         // Filter hanya mempersempit hasil; server tetap memeriksa filter field saat dokumen disimpan.
         var all = (LinkFiltersFor(target, sourceDocType, sourceField) ?? []).Concat(filters ?? []).ToList();
         var res = await ListAsync(user, target, new ListRequest(Filters: all.Count > 0 ? all : null, Search: q, PageSize: 10, SortField: null), ct, allowAllReadableFields: true);
-        return res.Items.Select(i => new LinkOption((string)i[StandardFields.Name]!, i.GetValueOrDefault("_title")?.ToString())).ToList();
+        IReadOnlyDictionary<string, string?>? subtitles = null;
+        if (string.Equals(target, "Employee", StringComparison.Ordinal) && res.Items.Count > 0)
+            subtitles = await EmployeePositionSubtitlesAsync(user.TenantId, res.Items, ct);
+        return res.Items.Select(i =>
+        {
+            var name = (string)i[StandardFields.Name]!;
+            return new LinkOption(name, i.GetValueOrDefault("_title")?.ToString(), subtitles?.GetValueOrDefault(name));
+        }).ToList();
+    }
+
+    private async Task<Dictionary<string, string?>> EmployeePositionSubtitlesAsync(
+        string tenantId, IReadOnlyList<Dictionary<string, object?>> items, CancellationToken ct)
+    {
+        var posIds = items.Select(i => i.GetValueOrDefault("position") as string).Where(s => s is { Length: > 0 }).Distinct(StringComparer.Ordinal).Cast<string>().ToList();
+        var jobIds = items.Where(i => string.IsNullOrEmpty(i.GetValueOrDefault("position") as string))
+            .Select(i => i.GetValueOrDefault("job_profile") as string).Where(s => s is { Length: > 0 }).Distinct(StringComparer.Ordinal).Cast<string>().ToList();
+
+        var posTitles = new Dictionary<string, string?>(StringComparer.Ordinal);
+        if (posIds.Count > 0)
+        {
+            var q = new StoreQuery(tenantId, "Position", RowScope.All, [new FilterClause(StandardFields.Name, "in", posIds)], null, [], [], 0, posIds.Count);
+            foreach (var d in (await store.QueryAsync(q, ct)).Items)
+                posTitles[d.Name] = d.Data.GetValueOrDefault("position_title")?.ToString();
+        }
+        var jobTitles = new Dictionary<string, string?>(StringComparer.Ordinal);
+        if (jobIds.Count > 0)
+        {
+            var q = new StoreQuery(tenantId, "JobProfile", RowScope.All, [new FilterClause(StandardFields.Name, "in", jobIds)], null, [], [], 0, jobIds.Count);
+            foreach (var d in (await store.QueryAsync(q, ct)).Items)
+                jobTitles[d.Name] = d.Data.GetValueOrDefault("job_title")?.ToString();
+        }
+
+        var result = new Dictionary<string, string?>(StringComparer.Ordinal);
+        foreach (var i in items)
+        {
+            var name = (string)i[StandardFields.Name]!;
+            var posId = i.GetValueOrDefault("position") as string;
+            var jobId = i.GetValueOrDefault("job_profile") as string;
+            result[name] = (posId is not null ? posTitles.GetValueOrDefault(posId) : null)
+                ?? (jobId is not null ? jobTitles.GetValueOrDefault(jobId) : null);
+        }
+        return result;
     }
 
     /// <summary>Filter Link statis dari field asal (bila diberikan dan memang menunjuk ke target ini).</summary>

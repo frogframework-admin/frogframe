@@ -221,6 +221,7 @@
       "label": "Position",
       "linkTo": "Position",
       "lookupDialog": true,
+      "inListView": true,
       "tab": "Job",
       "section": "Placement",
       "requiredWhen": "org_staffing_model == 'Position' && status != 'Left'"

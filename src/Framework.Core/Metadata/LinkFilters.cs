@@ -24,10 +24,10 @@ public static class LinkFilters
     private static object? Actual(Document doc, string field) =>
         doc.Get(field);
 
-    public static bool Matches(Document doc, LinkFilterDef f)
+    public static bool Matches(Document doc, LinkFilterDef f, IReadOnlyDictionary<string, object?>? contextData = null)
     {
         var actual = Actual(doc, f.Field);
-        var expected = ToValue(f.Value);
+        if (!TryResolveExpected(f.Value, contextData, out var expected)) return true;
         return f.Op switch
         {
             "=" => Values.AreEqual(actual, expected),
@@ -40,6 +40,30 @@ public static class LinkFilters
     public static string Describe(LinkFilterDef f) =>
         $"{f.Field} {f.Op} {(f.Value.ValueKind == JsonValueKind.Undefined ? "" : f.Value.GetRawText())}";
 
-    public static IReadOnlyList<FilterClause> ToClauses(IEnumerable<LinkFilterDef> filters) =>
-        filters.Select(f => new FilterClause(f.Field, f.Op, ToValue(f.Value))).ToList();
+    public static IReadOnlyList<FilterClause> ToClauses(IEnumerable<LinkFilterDef> filters, IReadOnlyDictionary<string, object?>? contextData = null)
+    {
+        var list = new List<FilterClause>();
+        foreach (var f in filters)
+        {
+            if (TryResolveExpected(f.Value, contextData, out var expected))
+                list.Add(new FilterClause(f.Field, f.Op, expected));
+        }
+        return list;
+    }
+
+    private static bool TryResolveExpected(JsonElement raw, IReadOnlyDictionary<string, object?>? contextData, out object? expected)
+    {
+        expected = ToValue(raw);
+        if (expected is string s && s.StartsWith('$') && s.Length > 1)
+        {
+            var field = s[1..];
+            if (contextData is null || !contextData.TryGetValue(field, out var val) || val is null || (val is string vs && string.IsNullOrWhiteSpace(vs)))
+            {
+                expected = null;
+                return false;
+            }
+            expected = val;
+        }
+        return true;
+    }
 }

@@ -23,13 +23,17 @@ public sealed class JobRequisitionHook(IDocumentStore store) : IBeforeValidate<J
         var d = c.Doc.Data;
         if (await m.GetAsync("Position", d.Str("position"), ct) is { } pos)
         {
-            if (c.Doc.DocStatus == DocStatus.Draft && pos.Data.Str("status") != "Vacant")
-                throw Errors.One("position", $"Position {pos.Name} is {pos.Data.Str("status")}, not Vacant");
+            var posStatus = pos.Data.Str("status");
+            if (posStatus is "Closed" or "Frozen")
+                throw Errors.One("position", $"Position {pos.Name} is {posStatus}");
+            if (c.Doc.DocStatus == DocStatus.Draft && pos.Data.Bool("is_manager_position") && posStatus != "Vacant")
+                throw Errors.One("position", $"Head position {pos.Name} is {posStatus}, not Vacant");
             d.SetIfEmpty("job_profile", pos.Data.Str("job_profile"));
             d.SetIfEmpty("organization_unit", pos.Data.Str("organization_unit"));
             d.SetIfEmpty("grade", pos.Data.Str("grade"));
             d.SetIfEmpty("company", pos.Data.Str("company"));
         }
+        d.SetIfEmpty("job_title", await m.StrAsync("JobProfile", d.Str("job_profile"), "job_title", ct));
         if (string.IsNullOrEmpty(d.Str("unit_head")) && d.Str("organization_unit") is { } unitId)
         {
             var headPos = await m.StrAsync("OrganizationUnit", unitId, "manager_position", ct);
@@ -95,21 +99,34 @@ public sealed class JobRequisitionHook(IDocumentStore store) : IBeforeValidate<J
         if (c.ToState is not ("Pending Unit Head" or "Approved")) return;
         var m = new Masters(store, c.Doc.TenantId);
         var d = c.Doc.Data;
-        if (await m.GetAsync("Position", d.Str("position"), ct) is { } pos && pos.Data.Str("status") != "Vacant")
-            throw Errors.One("position", $"Position {pos.Name} is {pos.Data.Str("status")}, not Vacant");
+        if (await m.GetAsync("Position", d.Str("position"), ct) is { } pos)
+        {
+            var posStatus = pos.Data.Str("status");
+            if (posStatus is "Closed" or "Frozen")
+                throw Errors.One("position", $"Position {pos.Name} is {posStatus}");
+            if (pos.Data.Bool("is_manager_position") && posStatus != "Vacant")
+                throw Errors.One("position", $"Head position {pos.Name} is {posStatus}, not Vacant");
+        }
 
         if (d.Str("position") is null && d.Str("organization_unit") is { } unitId)
         {
             var unitDoc = await m.GetAsync("OrganizationUnit", unitId, ct);
             if (unitDoc?.Data.Str("staffing_model") == "Position")
             {
-                var vacantCount = (await m.QueryAsync("Position",
-                        [new FilterClause("organization_unit", "=", unitId), new FilterClause("status", "=", "Vacant")], ct, take: 5000))
-                    .Count(p => d.Str("job_profile") is null || p.Data.Str("job_profile") == d.Str("job_profile"));
-                var openReqs = await CommittedOpeningsAsync(m, unitId, d.Str("job_profile"), c.Doc.Name, ct);
-                var requested = (int)d.Dec("openings");
-                if (openReqs + requested > vacantCount)
-                    throw Errors.One("openings", $"Requested openings ({requested}) exceed available Vacant positions in {unitId} ({Math.Max(0, vacantCount - openReqs)} remaining)");
+                var unitPositions = (await m.QueryAsync("Position", [new FilterClause("organization_unit", "=", unitId)], ct, take: 5000))
+                    .Where(p => p.Data.Str("status") is not ("Closed" or "Frozen"))
+                    .Where(p => d.Str("job_profile") is null || p.Data.Str("job_profile") == d.Str("job_profile"))
+                    .ToList();
+                // Non-head (staff/functional) positions allow multiple active holders, so a single open non-head seat satisfies any openings count.
+                var hasSharedStaffSeat = unitPositions.Any(p => !p.Data.Bool("is_manager_position"));
+                if (!hasSharedStaffSeat)
+                {
+                    var vacantCount = unitPositions.Count(p => p.Data.Str("status") == "Vacant");
+                    var openReqs = await CommittedOpeningsAsync(m, unitId, d.Str("job_profile"), c.Doc.Name, ct);
+                    var requested = (int)d.Dec("openings");
+                    if (openReqs + requested > vacantCount)
+                        throw Errors.One("openings", $"Requested openings ({requested}) exceed available Vacant positions in {unitId} ({Math.Max(0, vacantCount - openReqs)} remaining)");
+                }
             }
         }
     }

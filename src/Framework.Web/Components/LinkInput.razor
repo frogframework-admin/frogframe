@@ -37,17 +37,35 @@
     private readonly Dictionary<string, string> titles = new();
     private string query = "";
     private bool loading;
+    private string? lastFiltersKey;
     private CancellationTokenSource? cts;
 
     private Dictionary<string, object> IdAttr => Id is null ? new() : new() { ["id"] = Id };
     private string? SelectedText => Value is null ? null : titles.TryGetValue(Value, out var t) ? $"{Value} · {t}" : Value;
 
-    protected override async Task OnInitializedAsync() => await Load("");
+    private string FiltersKey() => LookupFilters is null or { Count: 0 }
+        ? ""
+        : string.Join("|", LookupFilters.Select(f => $"{f.Field}{f.Op}{f.Value}"));
+
+    protected override async Task OnInitializedAsync()
+    {
+        lastFiltersKey = FiltersKey();
+        await Load("");
+    }
 
     protected override async Task OnParametersSetAsync()
     {
+        var key = FiltersKey();
+        if (lastFiltersKey is not null && key != lastFiltersKey)
+        {
+            lastFiltersKey = key;
+            await Load(query);
+        }
         // Pastikan judul nilai terpilih tersedia meski tidak ada di hasil pencarian terakhir.
-        if (Value is not null && !titles.ContainsKey(Value)) await Load(Value);
+        else if (Value is not null && !titles.ContainsKey(Value))
+        {
+            await Load(Value);
+        }
     }
 
     private async Task Search(string q)
@@ -70,12 +88,23 @@
         try
         {
             var found = await Docs.SearchLinkAsync(Current.Required, Target, q, ct, filters: LookupFilters);
-            foreach (var f in found) titles[f.Name] = f.Title ?? "";
-            options = found.Select(f => new SelectOption<string>(f.Name, string.IsNullOrEmpty(f.Title) ? f.Name : $"{f.Name} · {f.Title}")).ToList();
+            foreach (var f in found) titles[f.Name] = DisplayTitle(f);
+            options = found.Select(f => new SelectOption<string>(f.Name, FormatOption(f))).ToList();
         }
         catch (PermissionDeniedException) { options = []; }
         catch (Exception) { options = []; }
         finally { loading = false; }
+    }
+
+    private static string DisplayTitle(LinkOption f) =>
+        string.IsNullOrEmpty(f.Title) ? (f.Subtitle ?? "")
+        : string.IsNullOrEmpty(f.Subtitle) ? f.Title
+        : $"{f.Title} · {f.Subtitle}";
+
+    private static string FormatOption(LinkOption f)
+    {
+        var t = DisplayTitle(f);
+        return string.IsNullOrEmpty(t) ? f.Name : $"{f.Name} · {t}";
     }
 
     private Task Pick(string? v) => ValueChanged.InvokeAsync(v);
