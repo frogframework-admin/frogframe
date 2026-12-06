@@ -1,6 +1,8 @@
+using Framework.Assignments;
 using Framework.Documents;
 using Framework.Jobs;
 using Framework.Metadata;
+using Framework.Notifications;
 using Framework.Persistence;
 using Framework.Security;
 
@@ -47,10 +49,13 @@ public sealed class DocShareService(
     IUserDirectory users,
     INotificationStore notifications,
     TimeProvider clock,
-    IShareUserEnricher? enricher = null)
+    IShareUserEnricher? enricher = null,
+    INotificationLiveFeed? liveFeed = null,
+    IAssignmentStore? assignments = null)
 {
     public const string AuditShared = "Shared";
     public const string AuditUnshared = "Unshared";
+    public const string ShareRevokedCloseNote = "Document share removed";
 
     private CompiledDocType TopLevel(string docType)
     {
@@ -158,7 +163,11 @@ public sealed class DocShareService(
         ShareAsync(actor, docType, name, userId, canWrite, canShare, expiresAt: null, ct);
 
     /// <summary>Shares the document with a user (with an optional or required expiration), or changes the rights of an existing share.</summary>
-    public async Task<DocShare> ShareAsync(UserContext actor, string docType, string name, string userId, bool canWrite, bool canShare, DateTimeOffset? expiresAt, CancellationToken ct = default)
+    public Task<DocShare> ShareAsync(UserContext actor, string docType, string name, string userId, bool canWrite, bool canShare, DateTimeOffset? expiresAt, CancellationToken ct = default) =>
+        ShareAsync(actor, docType, name, userId, canWrite, canShare, expiresAt, note: null, notify: true, ct);
+
+    /// <summary>Shares the document with a user (with optional expiration, note, and notification control), or changes the rights of an existing share.</summary>
+    public async Task<DocShare> ShareAsync(UserContext actor, string docType, string name, string userId, bool canWrite, bool canShare, DateTimeOffset? expiresAt, string? note, bool notify = true, CancellationToken ct = default)
     {
         var meta = TopLevel(docType);
         await documents.GetAsync(actor, docType, name, ct);
@@ -174,6 +183,10 @@ public sealed class DocShareService(
         var u = await users.FindAsync(target, ct);
         if (u is null || u.TenantId != actor.TenantId) throw new InvalidPayloadException($"User '{target}' was not found.", ["user"]);
         if (string.Equals(u.Id, doc.Owner, StringComparison.OrdinalIgnoreCase)) throw new InvalidPayloadException($"{u.FullName} owns this document already.", ["user"]);
+
+        var trimmedNote = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+        if (trimmedNote is { Length: > DocShareLimits.MaxNoteLength })
+            throw new InvalidPayloadException($"Note cannot exceed {DocShareLimits.MaxNoteLength} characters.", ["note"]);
 
         var now = clock.GetUtcNow();
         expiresAt = expiresAt?.ToUniversalTime();
@@ -202,12 +215,19 @@ public sealed class DocShareService(
         var share = new DocShare(actor.TenantId, docType, name, u.Id, canWrite, canShare, actor.Id, previous?.SharedAt ?? now, expiresAt, elevatedWrite);
         await shares.UpsertAsync(share, ct);
         var rightsText = RightsText(share);
+        var noteSuffix = trimmedNote is not null ? $" — {trimmedNote}" : "";
         await AuditAsync(doc, actor, AuditShared, previous is null
-            ? $"Shared with {u.FullName} ({rightsText})"
-            : $"Share with {u.FullName} changed from {RightsText(previous)} to {rightsText}", ct);
-        if (previous is null)
-            notifications.Add(new Notification(Guid.NewGuid(), actor.TenantId, u.Id, $"{actor.FullName} shared {meta.Title} {name} with you",
-                $"Access: {rightsText}.", docType, name, now));
+            ? $"Shared with {u.FullName} ({rightsText}){noteSuffix}"
+            : $"Share with {u.FullName} changed from {RightsText(previous)} to {rightsText}{noteSuffix}", ct);
+        if (notify && previous is null)
+        {
+            var body = trimmedNote is not null ? $"Access: {rightsText}. {trimmedNote}" : $"Access: {rightsText}.";
+            var notification = new Notification(Guid.NewGuid(), actor.TenantId, u.Id, $"{actor.FullName} shared {meta.Title} {name} with you",
+                body, docType, name, now);
+            notifications.Add(notification);
+            if (liveFeed is not null)
+                await liveFeed.PublishAsync(notification, ct);
+        }
         return share;
     }
 
@@ -225,6 +245,31 @@ public sealed class DocShareService(
         await shares.RemoveAsync(actor.TenantId, docType, name, userId, ct);
         var u = await users.FindAsync(share.UserId, ct);
         await AuditAsync(doc, actor, AuditUnshared, self ? "Left the share" : $"Stopped sharing with {u?.FullName ?? share.UserId}", ct);
+
+        // Cancel open assignments on this document if the user no longer has read access after unsharing.
+        if (assignments is not null && u is not null
+            && !await permissions.CanAccessAsync(shares, u, meta, DocActions.Read, doc, ct, clock))
+        {
+            var openAssignments = await assignments.QueryAsync(new AssignmentQuery(
+                actor.TenantId,
+                AssignedTo: u.Id,
+                Statuses: [AssignmentStatus.Open],
+                DocType: docType,
+                DocName: name), ct);
+            var now = clock.GetUtcNow();
+            foreach (var a in openAssignments)
+            {
+                var updated = a with
+                {
+                    Status = AssignmentStatus.Cancelled,
+                    ClosedAt = now,
+                    ClosedBy = actor.Id,
+                    CloseNote = ShareRevokedCloseNote
+                };
+                if (await assignments.UpdateAsync(updated, a.Version, ct))
+                    await AuditAsync(doc, actor, AssignmentAuditActions.Cancelled, $"Assignment for {u.FullName} cancelled ({ShareRevokedCloseNote})", ct);
+            }
+        }
         return true;
     }
 

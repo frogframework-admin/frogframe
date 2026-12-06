@@ -18,6 +18,17 @@ public sealed record AssignmentNotificationOptions(bool SendEmail = false);
 
 public sealed record TaskItem(Assignment Assignment, string DocTypeTitle, string? DocTitle, string? AssignedToName = null, string? AssignedByName = null);
 
+/// <summary>Candidate user for the Assign To picker, enriched with employee display name, job title, and current access state.</summary>
+public sealed record AssignmentCandidate(
+    string UserId,
+    string FullName,
+    string? Title,
+    bool CanRead,
+    bool CanWrite,
+    bool HasRoleRead,
+    bool HasRoleWrite,
+    bool NeedsShare);
+
 public sealed record AssignDocumentsRequest(
     IReadOnlyList<string> Assignees,
     DateOnly? DueDate = null,
@@ -45,7 +56,8 @@ public sealed class AssignmentService(
     IUserDirectory users,
     TimeProvider clock,
     OutboxWakeSignal? outboxWake = null,
-    Framework.Sharing.IDocShareStore? shares = null)
+    Framework.Sharing.IDocShareStore? shares = null,
+    IShareUserEnricher? enricher = null)
 {
     /// <summary>
     /// Today in the application time zone (<see cref="Framework.Metadata.FieldTypeSettings.DefaultTimeZone"/>), not the
@@ -63,7 +75,7 @@ public sealed class AssignmentService(
     private async Task<Document> LoadInScopeAsync(UserContext user, CompiledDocType meta, string name, CancellationToken ct)
     {
         var doc = await docs.GetAsync(user.TenantId, meta.Name, name, ct);
-        if (doc is null || !await permissions.InScopeAsync(shares, user, meta, DocActions.Read, doc, ct))
+        if (doc is null || !await permissions.CanAccessAsync(shares, user, meta, DocActions.Read, doc, ct, clock))
             throw new DocumentNotFoundException(meta.Title, name);
         return doc;
     }
@@ -77,25 +89,70 @@ public sealed class AssignmentService(
         user.IsAdmin
         || string.Equals(user.Id, a.AssignedBy, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Active tenant users who can read this document within their row scope.</summary>
+    /// <summary>Active tenant users who can read this document within their row scope (or via active share).</summary>
     public async Task<IReadOnlyList<UserContext>> ListEligibleAssigneesAsync(UserContext actor, string docType, string docName, CancellationToken ct = default)
     {
         var meta = TopLevel(docType);
-        permissions.Demand(actor, meta, DocActions.Read);
         var doc = await LoadInScopeAsync(actor, meta, docName, ct);
         var tenantUsers = await users.ListAsync(actor.TenantId, ct);
         var eligible = new List<UserContext>();
         foreach (var u in tenantUsers)
-            if (u.TenantId == actor.TenantId && permissions.Can(u, meta, DocActions.Read)
-                && await permissions.InScopeAsync(shares, u, meta, DocActions.Read, doc, ct))
+            if (u.TenantId == actor.TenantId && await permissions.CanAccessAsync(shares, u, meta, DocActions.Read, doc, ct, clock))
                 eligible.Add(u);
         return eligible.OrderBy(u => u.FullName, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// <summary>
+    /// Enriched assignee candidates for the Assign To picker, showing employee name, job title/department,
+    /// and whether the user needs a share before being assigned.
+    /// </summary>
+    public async Task<IReadOnlyList<AssignmentCandidate>> ListCandidatesAsync(
+        UserContext actor,
+        string docType,
+        string docName,
+        bool includeShareable = false,
+        CancellationToken ct = default)
+    {
+        var meta = TopLevel(docType);
+        var doc = await LoadInScopeAsync(actor, meta, docName, ct);
+        var tenantUsers = (await users.ListAsync(actor.TenantId, ct))
+            .Where(u => u.TenantId == actor.TenantId)
+            .ToList();
+        var extra = enricher is not null && tenantUsers.Count > 0
+            ? await enricher.EnrichAsync(actor.TenantId, tenantUsers, ct)
+            : null;
+
+        var candidates = new List<AssignmentCandidate>(tenantUsers.Count);
+        foreach (var u in tenantUsers)
+        {
+            var hasRoleRead = permissions.Can(u, meta, DocActions.Read);
+            var hasRoleWrite = permissions.Can(u, meta, DocActions.Write);
+            var canRead = await permissions.CanAccessAsync(shares, u, meta, DocActions.Read, doc, ct, clock);
+            if (!canRead && !includeShareable)
+                continue;
+            var canWrite = await permissions.CanAccessAsync(shares, u, meta, DocActions.Write, doc, ct, clock);
+
+            ShareUserInfo? info = null;
+            extra?.TryGetValue(u.Id, out info);
+            var displayName = !string.IsNullOrWhiteSpace(info?.DisplayName) ? info.DisplayName! : u.FullName;
+            var title = !string.IsNullOrWhiteSpace(info?.Title)
+                ? info.Title
+                : !string.IsNullOrWhiteSpace(info?.Department)
+                    ? info.Department
+                    : u.Attr("department");
+
+            candidates.Add(new AssignmentCandidate(u.Id, displayName, title, canRead, canWrite, hasRoleRead, hasRoleWrite, NeedsShare: !canRead));
+        }
+
+        return candidates
+            .OrderBy(c => c.NeedsShare ? 1 : 0)
+            .ThenBy(c => c.FullName, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
     }
 
     public async Task<IReadOnlyList<Assignment>> ListForDocumentAsync(UserContext actor, string docType, string docName, CancellationToken ct = default)
     {
         var meta = TopLevel(docType);
-        permissions.Demand(actor, meta, DocActions.Read);
         _ = await LoadInScopeAsync(actor, meta, docName, ct);
         return await assignments.QueryAsync(new AssignmentQuery(actor.TenantId, DocType: meta.Name, DocName: docName), ct);
     }
@@ -111,7 +168,6 @@ public sealed class AssignmentService(
         CancellationToken ct = default)
     {
         var meta = TopLevel(docType);
-        permissions.Demand(actor, meta, DocActions.Read);
         var doc = await LoadInScopeAsync(actor, meta, docName, ct);
 
         var distinctAssignees = (assignees ?? [])
@@ -146,7 +202,7 @@ public sealed class AssignmentService(
                 fieldErrors.Add(new FieldError("assignees", $"User '{id}' was not found or is inactive."));
                 continue;
             }
-            if (!permissions.Can(target, meta, DocActions.Read) || !await permissions.InScopeAsync(shares, target, meta, DocActions.Read, doc, ct))
+            if (!await permissions.CanAccessAsync(shares, target, meta, DocActions.Read, doc, ct, clock))
             {
                 fieldErrors.Add(new FieldError("assignees", $"User '{target.FullName}' does not have access to this document."));
                 continue;
@@ -292,7 +348,7 @@ public sealed class AssignmentService(
             var target = await users.FindAsync(nextAssignee, ct);
             if (target is null || target.TenantId != actor.TenantId)
                 errors.Add(new FieldError("assignedTo", $"User '{nextAssignee}' was not found or is inactive."));
-            else if (!permissions.Can(target, meta, DocActions.Read) || !await permissions.InScopeAsync(shares, target, meta, DocActions.Read, doc, ct))
+            else if (!await permissions.CanAccessAsync(shares, target, meta, DocActions.Read, doc, ct, clock))
                 errors.Add(new FieldError("assignedTo", $"User '{target.FullName}' does not have access to this document."));
             else
             {
@@ -435,14 +491,14 @@ public sealed class AssignmentService(
             var key = (a.DocType, a.DocName);
             if (!docCache.TryGetValue(key, out var cached))
             {
-                if (!metadata.Current.TryGet(a.DocType, out var meta) || meta.Def.IsChild || !permissions.Can(actor, meta, DocActions.Read))
+                if (!metadata.Current.TryGet(a.DocType, out var meta) || meta.Def.IsChild)
                 {
                     cached = (null, null, false);
                 }
                 else
                 {
                     var doc = await docs.GetAsync(actor.TenantId, a.DocType, a.DocName, ct);
-                    var allowed = doc is not null && await permissions.InScopeAsync(shares, actor, meta, DocActions.Read, doc, ct);
+                    var allowed = doc is not null && await permissions.CanAccessAsync(shares, actor, meta, DocActions.Read, doc, ct, clock);
                     cached = (meta, doc, allowed);
                 }
                 docCache[key] = cached;
@@ -559,8 +615,7 @@ public sealed class AssignmentNotifier(
             var target = tenantUsers.FirstOrDefault(u => string.Equals(u.Id, recipientId, StringComparison.OrdinalIgnoreCase));
             if (target is null || target.TenantId != message.TenantId) return;
             if (string.Equals(target.Id, actor, StringComparison.OrdinalIgnoreCase)) return;
-            if (!permissions.Can(target, meta, DocActions.Read)) return;
-            if (!await permissions.InScopeAsync(shares, target, meta, DocActions.Read, doc, ct)) return;
+            if (!await permissions.CanAccessAsync(shares, target, meta, DocActions.Read, doc, ct, clock)) return;
 
             var id = new Guid(MD5.HashData(Encoding.UTF8.GetBytes($"{message.TenantId}|assignment|{assignmentId}|{keySuffix}|{target.Id}")));
             var notification = new Notification(id, message.TenantId, target.Id, subject, body, docType, name, clock.GetUtcNow());
@@ -710,7 +765,7 @@ public sealed class AssignmentReminderJob : IScheduledJob
             var doc = await docs.GetAsync(context.TenantId, a.DocType, a.DocName, ct);
             if (doc is null)
                 continue;
-            if (!permissions.Can(target, meta, DocActions.Read) || !await permissions.InScopeAsync(shares, target, meta, DocActions.Read, doc, ct))
+            if (!await permissions.CanAccessAsync(shares, target, meta, DocActions.Read, doc, ct))
                 continue;
 
             var title = string.IsNullOrWhiteSpace(meta.Title) ? a.DocType : meta.Title;

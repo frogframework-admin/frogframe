@@ -10,7 +10,7 @@
 @inject TimeProvider Clock
 @inject UiText T
 
-<AdminDrawer Open="@Open" OpenChanged="OnOpenChanged" Title="@($"{T["Share"]} · {Name}")" WidthScale="1.2"
+<AdminDrawer Open="@Open" OpenChanged="OnOpenChanged" Title="@($"{T["Share"]} · {Name}")" WidthScale="1.35"
              Description="@(T["Give specific people access to this document. Normal shares use their role permissions; temporary write access can be granted for this document only (max 30 days)."])">
     <ChildContent>
         @if (error is not null)
@@ -53,7 +53,24 @@
                         }
                         else if (pc.AlreadyHasAccess)
                         {
-                            <p class="small muted">@T.Format("{0} can already see this document through their role.", pc.FullName)</p>
+                            <p class="small muted">
+                                @if (IsRedundantReadShare)
+                                {
+                                    @T.Format("{0} already has read access through their role. Select Write/Reshare to grant extra rights, or use Assign to request action.", pc.FullName)
+                                }
+                                else
+                                {
+                                    @T.Format("{0} can already see this document through their role.", pc.FullName)
+                                }
+                            </p>
+                            @if (IsRedundantReadShare && OnSwitchToAssign.HasDelegate)
+                            {
+                                <div>
+                                    <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="SwitchToAssignAsync">
+                                        <LucideIcon Name="user-plus" Size="14" /> @T["Assign instead"]
+                                    </BbButton>
+                                </div>
+                            }
                         }
                     }
                     <div class="share-rights">
@@ -63,7 +80,7 @@
                         </label>
                         <label><BbCheckbox @bind-Checked="pickShare" Disabled="@(!rights.CanGrantShare)" /> @T["Reshare"]</label>
                     </div>
-                    <div style="display:flex;flex-direction:column;gap:.35rem">
+                    <div class="fill-trigger" style="display:flex;flex-direction:column;gap:.35rem">
                         <label class="form-label" style="font-size:.82rem;font-weight:600">
                             @T[RequiresExpiry ? "Expires in (required, max 30 days)" : "Expires in (optional)"]
                         </label>
@@ -79,6 +96,13 @@
                                    value="@customDateText"
                                    @onchange="@(e => customDateText = e.Value?.ToString())" />
                         }
+                    </div>
+                    <div style="display:flex;flex-direction:column;gap:.35rem">
+                        <label class="form-label" style="font-size:.82rem;font-weight:600">@T["Note"]</label>
+                        <BbTextarea @bind-Value="shareNote"
+                                    Rows="2"
+                                    MaxLength="@DocShareLimits.MaxNoteLength"
+                                    Placeholder="@(T["Optional message for the recipient…"])" />
                     </div>
                     <BbButton Size="ButtonSize.Small" Disabled="@(!CanSubmitAdd)" OnClick="AddAsync">
                         <LucideIcon Name="share-2" Size="14" /> @T["Share"]
@@ -202,6 +226,8 @@
     [Parameter] public EventCallback<bool> OpenChanged { get; set; }
     /// <summary>Raised after a change; <c>true</c> when the current user left a share (they may lose access).</summary>
     [Parameter] public EventCallback<bool> OnChanged { get; set; }
+    /// <summary>Optional callback to switch directly to the Assign drawer (e.g. when a user already has read access).</summary>
+    [Parameter] public EventCallback OnSwitchToAssign { get; set; }
 
     private bool loading, busy, wasOpen;
     private string? error;
@@ -213,6 +239,7 @@
     private bool pickWrite, pickShare;
     private string expiryMode = "none";
     private string? customDateText;
+    private string shareNote = "";
     private string? editingExpiryUserId;
     private string editExpiryMode = "7";
     private string? editCustomDateText;
@@ -220,6 +247,7 @@
     private ShareCandidate? PickedCandidate => candidates.FirstOrDefault(c => c.UserId == pickUser);
     private string? SelectedCandidateText => PickedCandidate is { } pc ? FormatCandidateLabel(pc) : null;
     private bool RequiresExpiry => PickedCandidate is { HasRoleWrite: false } && pickWrite;
+    private bool IsRedundantReadShare => PickedCandidate is { AlreadyHasAccess: true } && !pickWrite && !pickShare;
 
     private bool CanPickWrite =>
         rights.CanGrantWrite && (PickedCandidate is not { HasRoleWrite: false } || rights.CanGrantElevatedWrite);
@@ -234,6 +262,7 @@
     private bool CanSubmitAdd =>
         !busy
         && !string.IsNullOrEmpty(pickUser)
+        && !IsRedundantReadShare
         && (!pickWrite || CanPickWrite)
         && (!RequiresExpiry || ResolveExpiry() is not null);
 
@@ -348,11 +377,24 @@
     private static string FormatExpiry(DateTimeOffset exp) =>
         exp.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
 
-    private IReadOnlyList<SelectOption<string>> CandidateOptions =>
-        candidates.Where(c => shares.All(s => !string.Equals(s.Share.UserId, c.UserId, StringComparison.OrdinalIgnoreCase)))
-                  .Where(MatchesSearch)
-                  .Select(c => new SelectOption<string>(c.UserId, FormatCandidateLabel(c)))
-                  .ToList();
+    private HashSet<string> DuplicateCandidateNames =>
+        candidates
+            .GroupBy(c => c.FullName, StringComparer.OrdinalIgnoreCase)
+            .Where(g => g.Count() > 1)
+            .Select(g => g.Key)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    private IReadOnlyList<SelectOption<string>> CandidateOptions
+    {
+        get
+        {
+            var duplicates = DuplicateCandidateNames;
+            return candidates.Where(c => shares.All(s => !string.Equals(s.Share.UserId, c.UserId, StringComparison.OrdinalIgnoreCase)))
+                      .Where(MatchesSearch)
+                      .Select(c => new SelectOption<string>(c.UserId, FormatCandidateLabel(c, duplicates)))
+                      .ToList();
+        }
+    }
 
     private bool MatchesSearch(ShareCandidate c)
     {
@@ -363,11 +405,13 @@
             || c.UserId.Contains(q, StringComparison.OrdinalIgnoreCase);
     }
 
-    private string FormatCandidateLabel(ShareCandidate c)
+    private string FormatCandidateLabel(ShareCandidate c, HashSet<string>? duplicateNames = null)
     {
+        var duplicates = duplicateNames ?? DuplicateCandidateNames;
+        var baseName = duplicates.Contains(c.FullName) ? $"{c.FullName} (@{c.UserId})" : c.FullName;
         var label = string.IsNullOrWhiteSpace(c.Title) || string.Equals(c.Title, c.FullName, StringComparison.OrdinalIgnoreCase)
-            ? c.FullName
-            : $"{c.FullName} — {c.Title}";
+            ? baseName
+            : $"{baseName} — {c.Title}";
         return c.HasRoleRead ? label : $"{label} ({T["no read role"]})";
     }
 
@@ -388,7 +432,7 @@
             rights = await Sharing.RightsAsync(user, DocType, Name);
             shares = await Sharing.ListAsync(user, DocType, Name);
             candidates = rights.CanManage ? await Sharing.CandidatesAsync(user, DocType, Name) : [];
-            pickUser = null; searchQuery = ""; pickWrite = false; pickShare = false; expiryMode = "none"; customDateText = null; editingExpiryUserId = null;
+            pickUser = null; searchQuery = ""; pickWrite = false; pickShare = false; expiryMode = "none"; customDateText = null; shareNote = ""; editingExpiryUserId = null;
         }
         catch (Exception ex) when (IsDomainError(ex)) { error = ex.Message; }
         finally { loading = false; }
@@ -401,7 +445,7 @@
         {
             var name = PickedCandidate?.FullName ?? pickUser;
             var expiresAt = ResolveExpiry();
-            await Sharing.ShareAsync(Current.Required, DocType, Name, pickUser, pickWrite, pickShare, expiresAt);
+            await Sharing.ShareAsync(Current.Required, DocType, Name, pickUser, pickWrite, pickShare, expiresAt, shareNote, notify: true);
             Toasts.Success(T.Format("{0} shared with {1}.", Name, name), T["Shared"]);
         }, left: false);
     }
@@ -448,6 +492,8 @@
 
     private static bool IsDomainError(Exception ex) =>
         ex is PermissionDeniedException or InvalidPayloadException or DocumentNotFoundException or InvalidStateException;
+
+    private Task SwitchToAssignAsync() => OnSwitchToAssign.InvokeAsync();
 
     private static string Initials(string name) =>
         string.Concat(name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(p => char.ToUpperInvariant(p[0])));

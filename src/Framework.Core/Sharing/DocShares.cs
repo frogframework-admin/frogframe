@@ -47,6 +47,8 @@ public static class DocShareLimits
     public const int MaxSharesPerDocument = 200;
     /// <summary>Maximum duration (in days) for a temporary elevated write share.</summary>
     public const int MaxElevatedWriteDays = 30;
+    /// <summary>Maximum length of an optional share note.</summary>
+    public const int MaxNoteLength = 500;
 }
 
 public sealed class InMemoryDocShareStore(TimeProvider? clock = null) : IDocShareStore

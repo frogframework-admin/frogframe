@@ -33,4 +33,19 @@ public static class RowAccess
         var share = await shares.FindAsync(user.TenantId, meta.Name, docName, user.Id, ct);
         return share is { CanWrite: true, ElevatedWrite: true } && share.IsActive((clock ?? TimeProvider.System).GetUtcNow());
     }
+
+    /// <summary>
+    /// True when the user can perform <paramref name="action"/> on <paramref name="doc"/> either through role
+    /// permission + row scope/share, or through an active <see cref="DocShare.ElevatedWrite"/> share (for read/write).
+    /// </summary>
+    public static async Task<bool> CanAccessAsync(this IPermissionService permissions, IDocShareStore? shares,
+        UserContext user, CompiledDocType meta, string action, Document doc, CancellationToken ct = default,
+        TimeProvider? clock = null)
+    {
+        if (permissions.Can(user, meta, action) && await permissions.InScopeAsync(shares, user, meta, action, doc, ct, clock))
+            return true;
+        if (action is DocActions.Read or DocActions.Write)
+            return await HasElevatedWriteAsync(shares, user, meta, doc.Name, ct, clock);
+        return false;
+    }
 }

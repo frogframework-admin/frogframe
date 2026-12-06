@@ -7,6 +7,7 @@
 @using Framework.Presence
 @using Framework.Integrations
 @using Framework.Notifications
+@using Framework.Sharing
 @using Framework.Web.Printing
 @using Microsoft.Extensions.Configuration
 @inject DocumentService Docs
@@ -29,6 +30,7 @@
 @inject IPdfRenderer PdfRenderer
 @inject IUserDirectory Users
 @inject AssignmentService AssignmentsSvc
+@inject DocShareService SharingSvc
 @inject INotificationLiveFeed LiveNotifications
 @inject UiText T
 @inject IConfiguration Config
@@ -161,7 +163,7 @@ else if (meta is not null && doc is not null)
             {
                 <BbButton Variant="ButtonVariant.Ghost" OnClick="@(() => isShareDrawerOpen = true)"
                           AdditionalAttributes="@(new Dictionary<string, object> { ["title"] = T["Share this document with specific people"] })">
-                    <LucideIcon Name="share-2" Size="16" /> @T["Share"]
+                    <LucideIcon Name="share-2" Size="16" /> @T["Share"]@(shareCount > 0 ? $" ({shareCount})" : "")
                 </BbButton>
             }
         }
@@ -748,12 +750,13 @@ else if (meta is not null && doc is not null)
         @if (!IsNew && !meta.Def.IsSingle)
         {
             <ShareDrawer DocType="@DocType" Name="@Name" DocTypeTitle="@T.Title(meta)"
-                         Open="@isShareDrawerOpen" OpenChanged="@(v => isShareDrawerOpen = v)" OnChanged="OnSharesChanged" />
+                         Open="@isShareDrawerOpen" OpenChanged="@(v => isShareDrawerOpen = v)"
+                         OnChanged="OnSharesChanged" OnSwitchToAssign="SwitchFromShareToAssign" />
         }
         <AdminDrawer Open="@isAssignDrawerOpen"
                      OpenChanged="v => isAssignDrawerOpen = v"
                      Title="@($"{T["Assign To"]} · {Name}")"
-                     WidthScale="1.3">
+                     WidthScale="1.5">
             <ChildContent>
                 @if (assignError is not null)
                 {
@@ -762,21 +765,23 @@ else if (meta is not null && doc is not null)
                     </BbAlert>
                 }
 
-                <div style="display:flex;flex-direction:column;gap:1rem">
-                    <div>
+                <div style="display:flex;flex-direction:column;gap:1rem;width:100%">
+                    <div style="width:100%">
                         <label class="form-label" style="display:block;margin-bottom:.35rem;font-weight:600">@T["Assign To"] *</label>
                         @if (AvailableAssigneeOptions.Any())
                         {
-                            <BbMultiSelect TValue="string"
-                                           Values="@assignSelectedUsers"
-                                           ValuesChanged="OnAssigneesSelected"
-                                           Options="AvailableAssigneeOptions"
-                                           Placeholder="@(T["Select teammates…"])"
-                                           SearchPlaceholder="@(T["Search users…"])"
-                                           EmptyMessage="@(T["No matching users"])"
-                                           ShowSelectAll="false"
-                                           MaxDisplayTags="4"
-                                           MatchTriggerWidth="true" />
+                            <div class="fill-trigger">
+                                <BbMultiSelect TValue="string"
+                                               Values="@assignSelectedUsers"
+                                               ValuesChanged="OnAssigneesSelected"
+                                               Options="AvailableAssigneeOptions"
+                                               Placeholder="@(T["Select teammates by name or job title…"])"
+                                               SearchPlaceholder="@(T["Search name or job title…"])"
+                                               EmptyMessage="@(T["No matching users"])"
+                                               ShowSelectAll="false"
+                                               MaxDisplayTags="4"
+                                               MatchTriggerWidth="true" />
+                            </div>
                         }
                         else
                         {
@@ -786,21 +791,79 @@ else if (meta is not null && doc is not null)
                         }
                     </div>
 
-                    <div class="row" style="gap:1rem">
-                        <div style="flex:1">
-                            <label class="form-label" style="display:block;margin-bottom:.35rem;font-weight:600">@T["Due Date"]</label>
-                            <BbDatePicker Value="@assignDueDate"
-                                          ValueChanged="d => assignDueDate = d"
-                                          DateFormat="d MMM yyyy"
-                                          Placeholder="@(T["Optional"])" />
+                    @if (SelectedNeedsShareCandidates.Count > 0)
+                    {
+                        var requiresElevated = SelectedNeedsShareCandidates.Any(c => !c.HasRoleRead || (assignGrantWrite && !c.HasRoleWrite));
+                        <div style="padding:.75rem;border:1px solid var(--bb-border);border-radius:var(--radius);display:flex;flex-direction:column;gap:.55rem;background:var(--bb-muted-bg, transparent)">
+                            <div class="small" style="font-weight:600">
+                                @T.Format("{0} selected user(s) do not have access yet and will be shared automatically.", SelectedNeedsShareCandidates.Count)
+                            </div>
+                            <div class="share-rights">
+                                <label><BbCheckbox Checked="true" Disabled="true" /> @T["Read"]</label>
+                                <label>
+                                    <BbCheckbox Checked="@assignGrantWrite"
+                                                CheckedChanged="OnAssignGrantWriteChanged"
+                                                Disabled="@(!CanAssignGrantWrite || AssignMustUseElevatedWrite)" /> @T["Write"]
+                                </label>
+                            </div>
+                            @if (requiresElevated)
+                            {
+                                <div class="small muted">@T["Temporary edit access (level-0 fields, max 30 days) requires an expiration."]</div>
+                            }
+                            <div class="fill-trigger">
+                                <label class="form-label" style="display:block;margin-bottom:.25rem;font-size:.82rem;font-weight:600">
+                                    @T[requiresElevated ? "Share expires in (required, max 30 days)" : "Share expires in (optional)"]
+                                </label>
+                                <BbSelect TValue="string" Value="@assignShareExpiryDays"
+                                          ValueChanged="@(v => OnAssignShareExpiryChanged(v, requiresElevated))"
+                                          Options="@AssignShareExpiryOptions(requiresElevated)" />
+                            </div>
                         </div>
-                        <div style="flex:1">
+                    }
+                    else if (SelectedReadOnlyDraftCandidates.Count > 0 && shareRights.CanManage && shareRights.CanGrantWrite)
+                    {
+                        var elevatedForDraft = SelectedReadOnlyDraftCandidates.Any(c => !c.HasRoleWrite);
+                        if (!elevatedForDraft || shareRights.CanGrantElevatedWrite)
+                        {
+                            <div style="padding:.7rem .75rem;border:1px dashed var(--bb-border);border-radius:var(--radius);display:flex;flex-direction:column;gap:.45rem">
+                                <label class="small" style="display:inline-flex;align-items:center;gap:.45rem;cursor:pointer">
+                                    <BbCheckbox Checked="@assignGrantWrite" CheckedChanged="OnAssignGrantWriteChanged" />
+                                    <span>@T.Format("Also grant Write access on this draft to {0} read-only assignee(s)", SelectedReadOnlyDraftCandidates.Count)</span>
+                                </label>
+                                @if (assignGrantWrite && elevatedForDraft)
+                                {
+                                    <div class="fill-trigger">
+                                        <label class="form-label" style="display:block;margin-bottom:.25rem;font-size:.82rem;font-weight:600">
+                                            @T["Temporary write expires in (required, max 30 days)"]
+                                        </label>
+                                        <BbSelect TValue="string" Value="@assignShareExpiryDays"
+                                                  ValueChanged="@(v => OnAssignShareExpiryChanged(v, true))"
+                                                  Options="@AssignShareExpiryOptions(true)" />
+                                    </div>
+                                }
+                            </div>
+                        }
+                    }
+
+                    <div class="row" style="gap:1rem;width:100%">
+                        <div style="flex:1;min-width:0">
+                            <label class="form-label" style="display:block;margin-bottom:.35rem;font-weight:600">@T["Due Date"]</label>
+                            <div class="fill-trigger">
+                                <BbDatePicker Value="@assignDueDate"
+                                              ValueChanged="d => assignDueDate = d"
+                                              DateFormat="d MMM yyyy"
+                                              Placeholder="@(T["Optional"])" />
+                            </div>
+                        </div>
+                        <div style="flex:1;min-width:0">
                             <label class="form-label" style="display:block;margin-bottom:.35rem;font-weight:600">@T["Priority"]</label>
-                            <BbSelect TValue="string" @bind-Value="assignPriorityStr" Options="AssignPriorityOptions" />
+                            <div class="fill-trigger">
+                                <BbSelect TValue="string" @bind-Value="assignPriorityStr" Options="AssignPriorityOptions" />
+                            </div>
                         </div>
                     </div>
 
-                    <div>
+                    <div style="width:100%">
                         <label class="form-label" style="display:block;margin-bottom:.35rem;font-weight:600">@T["Note"]</label>
                         <BbTextarea @bind-Value="assignDescription"
                                     Rows="3"
@@ -845,11 +908,21 @@ else if (meta is not null && doc is not null)
                                         <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap">
                                             <div style="display:flex;align-items:center;gap:.45rem;flex-wrap:wrap">
                                                 <span class="assignment-avatar-chip">@Initials(UserDisplayName(a.AssignedTo))</span>
-                                                <strong>@UserDisplayName(a.AssignedTo)</strong>
+                                                <div>
+                                                    <strong>@UserDisplayName(a.AssignedTo)</strong>
+                                                    @if (UserJobTitle(a.AssignedTo) is { } jobTitle)
+                                                    {
+                                                        <div class="muted small">@jobTitle</div>
+                                                    }
+                                                </div>
                                                 <BbBadge Variant="@PriorityBadgeVariant(a.Priority)">@T[a.Priority.ToString()]</BbBadge>
                                                 @if (!a.IsOpen)
                                                 {
                                                     <BbBadge Variant="@(a.Status == AssignmentStatus.Completed ? BadgeVariant.SoftSuccess : BadgeVariant.Outline)">@T[a.Status.ToString()]</BbBadge>
+                                                }
+                                                else if (!AssigneeHasReadAccess(a.AssignedTo))
+                                                {
+                                                    <BbBadge Variant="BadgeVariant.Destructive">@T["No access"]</BbBadge>
                                                 }
                                                 else if (overdue)
                                                 {
@@ -954,7 +1027,9 @@ else if (meta is not null && doc is not null)
     private IReadOnlyList<UserContext> mentionUsers = [];
     private IReadOnlyDictionary<string, Framework.Sharing.ShareUserInfo> mentionUserDetails = new Dictionary<string, Framework.Sharing.ShareUserInfo>();
     private IReadOnlyList<Assignment> assignments = [];
-    private IReadOnlyList<UserContext> eligibleAssignees = [];
+    private IReadOnlyList<AssignmentCandidate> assignCandidates = [];
+    private ShareRights shareRights = new(false, false, false);
+    private int shareCount;
     private IReadOnlyList<Assignment> OpenAssignments => assignments.Where(a => a.IsOpen).ToList();
     private string historyFilter = "all";
     private string historySearchQuery = "";
@@ -1301,8 +1376,7 @@ else if (meta is not null && doc is not null)
             mentionUserDetails = userEnricher is not null && mentionUsers.Count > 0
                 ? await userEnricher.EnrichAsync(User.TenantId, mentionUsers)
                 : new Dictionary<string, Framework.Sharing.ShareUserInfo>();
-            assignments = IsNew ? [] : await AssignmentsSvc.ListForDocumentAsync(User, DocType, Name);
-            eligibleAssignees = IsNew ? [] : await AssignmentsSvc.ListEligibleAssigneesAsync(User, DocType, Name);
+            await LoadAssignAndShareStateAsync();
             newComment = ""; mentionQuery = ""; showMentionPicker = false;
 
             if (!IsNew)
@@ -2171,15 +2245,49 @@ else if (meta is not null && doc is not null)
     /// <summary>Share of this document with the current user (row sharing); a write share makes the form editable.</summary>
     private Framework.Sharing.DocShare? myShare;
 
+    private async Task LoadAssignAndShareStateAsync()
+    {
+        if (IsNew || meta is null)
+        {
+            assignments = [];
+            assignCandidates = [];
+            shareRights = new(false, false, false);
+            shareCount = 0;
+            return;
+        }
+        if (!meta.Def.IsSingle)
+        {
+            shareRights = await SharingSvc.RightsAsync(User, DocType, Name);
+            shareCount = (await SharingSvc.ListAsync(User, DocType, Name)).Count;
+        }
+        else
+        {
+            shareRights = new(false, false, false);
+            shareCount = 0;
+        }
+        assignments = await AssignmentsSvc.ListForDocumentAsync(User, DocType, Name);
+        assignCandidates = await AssignmentsSvc.ListCandidatesAsync(User, DocType, Name, includeShareable: !meta.Def.IsSingle && shareRights.CanManage);
+    }
+
     private async Task OnSharesChanged(bool leftShare)
     {
         if (leftShare) { await Load(); return; } // may no longer be visible: Load shows "not found"
         myShare = await Docs.ShareForAsync(User, DocType, Name);
         audit = await Docs.GetAuditAsync(User, DocType, Name);
+        await LoadAssignAndShareStateAsync();
     }
+
+    private void SwitchFromShareToAssign()
+    {
+        isShareDrawerOpen = false;
+        OpenAssignDrawer();
+    }
+
     private bool assignBusy;
     private string? assignError;
     private List<string> assignSelectedUsers = [];
+    private bool assignGrantWrite;
+    private string assignShareExpiryDays = "none";
     private DateTime? assignDueDate;
     private string assignPriorityStr = nameof(AssignmentPriority.Medium);
     private string assignDescription = "";
@@ -2194,24 +2302,119 @@ else if (meta is not null && doc is not null)
         new(nameof(AssignmentPriority.High), T["High"])
     ];
 
+    private IReadOnlyList<AssignmentCandidate> SelectedCandidates =>
+        assignSelectedUsers
+            .Select(id => assignCandidates.FirstOrDefault(c => string.Equals(c.UserId, id, StringComparison.OrdinalIgnoreCase)))
+            .Where(c => c is not null)
+            .Cast<AssignmentCandidate>()
+            .ToList();
+
+    private IReadOnlyList<AssignmentCandidate> SelectedNeedsShareCandidates =>
+        SelectedCandidates.Where(c => c.NeedsShare).ToList();
+
+    private IReadOnlyList<AssignmentCandidate> SelectedReadOnlyDraftCandidates =>
+        doc?.DocStatus == DocStatus.Draft
+            ? SelectedCandidates.Where(c => !c.NeedsShare && !c.CanWrite).ToList()
+            : [];
+
+    private bool AssignMustUseElevatedWrite =>
+        SelectedNeedsShareCandidates.Any(c => !c.HasRoleRead);
+
+    private bool CanAssignGrantWrite =>
+        shareRights.CanGrantWrite
+        && (!SelectedNeedsShareCandidates.Any(c => !c.HasRoleWrite) || shareRights.CanGrantElevatedWrite);
+
+    private IReadOnlyList<SelectOption<string>> AssignShareExpiryOptions(bool required)
+    {
+        var opts = new List<SelectOption<string>>();
+        if (!required) opts.Add(new("none", T["No expiration"]));
+        opts.Add(new("1", T["1 day"]));
+        opts.Add(new("3", T["3 days"]));
+        opts.Add(new("7", T["7 days"]));
+        opts.Add(new("14", T["14 days"]));
+        opts.Add(new("30", T["30 days"]));
+        return opts;
+    }
+
+    private HashSet<string> DuplicateAssignNames =>
+        assignCandidates
+            .GroupBy(c => c.FullName, StringComparer.OrdinalIgnoreCase)
+            .Where(g => g.Count() > 1)
+            .Select(g => g.Key)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    private string FormatAssignCandidateLabel(AssignmentCandidate c, HashSet<string> duplicateNames)
+    {
+        var baseName = duplicateNames.Contains(c.FullName) ? $"{c.FullName} (@{c.UserId})" : c.FullName;
+        var label = string.IsNullOrWhiteSpace(c.Title) || string.Equals(c.Title, c.FullName, StringComparison.OrdinalIgnoreCase)
+            ? baseName
+            : $"{baseName} — {c.Title}";
+        if (!c.NeedsShare) return label;
+        return c.HasRoleRead
+            ? $"{label} ({T["Needs share"]})"
+            : $"{label} ({T["Needs temp edit share"]})";
+    }
+
     private IEnumerable<SelectOption<string>> AvailableAssigneeOptions
     {
         get
         {
             var alreadyOpen = OpenAssignments.Select(a => a.AssignedTo).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            return eligibleAssignees
-                .Where(u => !alreadyOpen.Contains(u.Id))
-                .Select(u => new SelectOption<string>(u.Id, $"{u.FullName} (@{u.Id})"));
+            var isDraft = doc?.DocStatus == DocStatus.Draft;
+            var duplicates = DuplicateAssignNames;
+            return assignCandidates
+                .Where(c => !alreadyOpen.Contains(c.UserId))
+                .Where(c => !c.NeedsShare || c.HasRoleRead || (shareRights.CanGrantElevatedWrite && isDraft))
+                .Select(c => new SelectOption<string>(c.UserId, FormatAssignCandidateLabel(c, duplicates)));
         }
     }
 
-    private void OnAssigneesSelected(IEnumerable<string> values) =>
+    private void OnAssigneesSelected(IEnumerable<string> values)
+    {
         assignSelectedUsers = values.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (AssignMustUseElevatedWrite)
+        {
+            assignGrantWrite = true;
+            if (assignShareExpiryDays == "none") assignShareExpiryDays = "7";
+        }
+        else if (!CanAssignGrantWrite)
+        {
+            assignGrantWrite = false;
+        }
+    }
+
+    private void OnAssignGrantWriteChanged(bool value)
+    {
+        assignGrantWrite = value;
+        var needsExpiry = (SelectedNeedsShareCandidates.Any(c => !c.HasRoleRead || (value && !c.HasRoleWrite)))
+            || (value && SelectedReadOnlyDraftCandidates.Any(c => !c.HasRoleWrite));
+        if (needsExpiry && assignShareExpiryDays == "none")
+            assignShareExpiryDays = "7";
+    }
+
+    private void OnAssignShareExpiryChanged(string? value, bool required) =>
+        assignShareExpiryDays = string.IsNullOrEmpty(value) ? (required ? "7" : "none") : value;
+
+    private DateTimeOffset? ResolveAssignShareExpiry(bool required)
+    {
+        var now = Clock.GetUtcNow();
+        return assignShareExpiryDays switch
+        {
+            "1" => now.AddDays(1),
+            "3" => now.AddDays(3),
+            "7" => now.AddDays(7),
+            "14" => now.AddDays(14),
+            "30" => now.AddDays(30),
+            _ => required ? now.AddDays(7) : null
+        };
+    }
 
     private void OpenAssignDrawer()
     {
         assignError = null;
         assignSelectedUsers = [];
+        assignGrantWrite = false;
+        assignShareExpiryDays = "none";
         assignDueDate = null;
         assignPriorityStr = nameof(AssignmentPriority.Medium);
         assignDescription = "";
@@ -2226,18 +2429,33 @@ else if (meta is not null && doc is not null)
         assignBusy = true;
         try
         {
+            // Auto-share selected users who need access (or opted into write access on a draft) without duplicate share notifications.
+            var toShare = SelectedNeedsShareCandidates
+                .Concat(assignGrantWrite ? SelectedReadOnlyDraftCandidates : [])
+                .DistinctBy(c => c.UserId, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            foreach (var c in toShare)
+            {
+                var grantWrite = assignGrantWrite || !c.HasRoleRead;
+                var requiresExpiry = grantWrite && !c.HasRoleWrite;
+                var expiresAt = ResolveAssignShareExpiry(requiresExpiry);
+                await SharingSvc.ShareAsync(User, DocType, Name, c.UserId, grantWrite, canShare: false, expiresAt, note: null, notify: false);
+            }
+
             DateOnly? due = assignDueDate is { } dt ? DateOnly.FromDateTime(dt.Date) : null;
             var priority = Enum.TryParse<AssignmentPriority>(assignPriorityStr, out var p) ? p : AssignmentPriority.Medium;
             var created = await AssignmentsSvc.AssignAsync(User, DocType, Name, assignSelectedUsers, due, priority, assignDescription);
             assignSelectedUsers = [];
+            assignGrantWrite = false;
+            assignShareExpiryDays = "none";
             assignDueDate = null;
             assignDescription = "";
-            assignments = await AssignmentsSvc.ListForDocumentAsync(User, DocType, Name);
+            await LoadAssignAndShareStateAsync();
             audit = await Docs.GetAuditAsync(User, DocType, Name);
             if (created.Count > 0)
                 Toasts.Success(T.Format("Assigned to {0} user(s).", created.Count), T["Assigned"]);
         }
-        catch (Exception ex) when (ex is ValidationFailedException or PermissionDeniedException or DocumentNotFoundException)
+        catch (Exception ex) when (ex is ValidationFailedException or PermissionDeniedException or DocumentNotFoundException or InvalidPayloadException)
         {
             assignError = ex.Message;
         }
@@ -2331,8 +2549,26 @@ else if (meta is not null && doc is not null)
     private bool CanEditAssignment(Assignment a) =>
         User.IsAdmin || string.Equals(User.Id, a.AssignedBy, StringComparison.OrdinalIgnoreCase);
 
-    private string UserDisplayName(string userId) =>
-        mentionUsers.FirstOrDefault(u => string.Equals(u.Id, userId, StringComparison.OrdinalIgnoreCase))?.FullName ?? userId;
+    private string UserDisplayName(string userId)
+    {
+        if (mentionUserDetails.TryGetValue(userId, out var info) && !string.IsNullOrWhiteSpace(info.DisplayName))
+            return info.DisplayName!;
+        return mentionUsers.FirstOrDefault(u => string.Equals(u.Id, userId, StringComparison.OrdinalIgnoreCase))?.FullName ?? userId;
+    }
+
+    private string? UserJobTitle(string userId)
+    {
+        if (mentionUserDetails.TryGetValue(userId, out var info))
+        {
+            var title = !string.IsNullOrWhiteSpace(info.Title) ? info.Title : info.Department;
+            if (!string.IsNullOrWhiteSpace(title) && !string.Equals(title, UserDisplayName(userId), StringComparison.OrdinalIgnoreCase))
+                return title;
+        }
+        return null;
+    }
+
+    private bool AssigneeHasReadAccess(string userId) =>
+        assignCandidates.Any(c => string.Equals(c.UserId, userId, StringComparison.OrdinalIgnoreCase) && c.CanRead);
 
     private static string Initials(string? name)
     {

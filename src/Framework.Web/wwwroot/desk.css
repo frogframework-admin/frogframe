@@ -3109,21 +3109,25 @@ code {
   line-height: 1.35 !important;
 }
 
-/* Combobox & date picker mengisi lebar kolom form; teks rata kiri dan dipotong rapi. */
+/* Combobox, multi-select & date picker fill the full column width; text is left-aligned and truncated cleanly. */
 .fill-trigger,
 .fill-trigger>div {
   width: 100%;
+  max-width: 100%;
 }
 
-/* Hanya trigger combobox dan tombol date picker — bukan tombol ikon lookup di sampingnya. */
+/* Trigger buttons for combobox, multi-select, select, and date picker — excluding adjacent lookup icon buttons. */
 .fill-trigger button[role=combobox],
+.fill-trigger button[aria-haspopup],
 .fill-trigger>button {
   width: 100%;
+  max-width: 100%;
   text-align: start;
   font-weight: 400;
 }
 
-.fill-trigger button[role=combobox] {
+.fill-trigger button[role=combobox],
+.fill-trigger button[aria-haspopup] {
   justify-content: space-between;
 }
 
@@ -3131,7 +3135,8 @@ code {
   justify-content: flex-start;
 }
 
-.fill-trigger button[role=combobox]>span:first-child {
+.fill-trigger button[role=combobox]>span:first-child,
+.fill-trigger button[aria-haspopup]>span:first-child {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3846,15 +3851,6 @@ input.code-input {
   background-image: image-set(url('/_content/Framework.Web/img/cover-login-dark.webp') type('image/webp'),
       url('/_content/Framework.Web/img/cover-login-dark.jpg') type('image/jpeg'),
       url('/_content/Framework.Web/img/cover-login-dark.png') type('image/png')) !important;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not(.light) .login-split-cover {
-    background-image: url('/_content/Framework.Web/img/cover-login-dark.jpg');
-    background-image: image-set(url('/_content/Framework.Web/img/cover-login-dark.webp') type('image/webp'),
-        url('/_content/Framework.Web/img/cover-login-dark.jpg') type('image/jpeg'),
-        url('/_content/Framework.Web/img/cover-login-dark.png') type('image/png'));
-  }
 }
 
 @media (min-width: 1024px) {

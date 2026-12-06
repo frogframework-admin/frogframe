@@ -346,4 +346,70 @@ sealed partial class Tests
         await Assert.Throws<InvalidStateException>(() =>
             docs.UpdateAsync(it, "SecureNote", sec1.Name, submitted.Version, new Dictionary<string, object?> { ["subject"] = "Submitted" }), "submitted doc locked");
     }
+
+    private sealed class AssignShareStubEnricher(IReadOnlyDictionary<string, ShareUserInfo> map) : IShareUserEnricher
+    {
+        public Task<IReadOnlyDictionary<string, ShareUserInfo>> EnrichAsync(string tenantId, IReadOnlyList<UserContext> users, CancellationToken ct = default) =>
+            Task.FromResult(map);
+    }
+
+    [Test]
+    public async Task RowSharing_note_live_notification_unshare_cancels_assignment_and_enriched_candidates()
+    {
+        UserContext ana = ShareUser("ana", "acme", "Staff"),
+            budi = ShareUser("budi", "acme", "Staff"),
+            other = ShareUser("other", "acme", "Other");
+        var clock = new ShareClock(new DateTimeOffset(2026, 6, 1, 9, 0, 0, TimeSpan.Zero));
+        var enricher = new AssignShareStubEnricher(new Dictionary<string, ShareUserInfo>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["ana"] = new("Ana Wijaya", "Finance Lead", "Finance"),
+            ["budi"] = new("Budi Santoso", "Procurement Officer", "Procurement"),
+            ["other"] = new("Oki Pratama", "IT Support", "IT")
+        });
+
+        await using var provider = BuildShareProvider([ana, budi, other], s =>
+        {
+            s.AddSingleton<TimeProvider>(clock);
+            s.AddSingleton<IShareUserEnricher>(enricher);
+        });
+        var docs = provider.GetRequiredService<DocumentService>();
+        var sharing = provider.GetRequiredService<DocShareService>();
+        var assignSvc = provider.GetRequiredService<Framework.Assignments.AssignmentService>();
+        var inbox = provider.GetRequiredService<INotificationStore>();
+        var liveFeed = provider.GetRequiredService<Framework.Notifications.INotificationLiveFeed>();
+        const string DT = "ShareNote";
+
+        var n1 = await docs.InsertAsync(ana, DT, new Dictionary<string, object?> { ["subject"] = "Vendor review" });
+
+        // Enriched candidates show display name, job title, and NeedsShare flag.
+        var candidates = await assignSvc.ListCandidatesAsync(ana, DT, n1.Name, includeShareable: true);
+        var budiCand = candidates.Single(c => c.UserId == "budi");
+        Assert.Equal("Budi Santoso", budiCand.FullName, "enriched display name");
+        Assert.Equal("Procurement Officer", budiCand.Title, "enriched job title");
+        Assert.True(budiCand.NeedsShare && budiCand.HasRoleRead, "budi needs row share");
+
+        // Share with note publishes real-time live notification and stores note in audit + inbox.
+        Notification? liveReceived = null;
+        using var sub = liveFeed.Subscribe("acme", "budi", n => { liveReceived = n; return Task.CompletedTask; });
+        await sharing.ShareAsync(ana, DT, n1.Name, "budi", canWrite: false, canShare: false, expiresAt: null, note: "Please double-check vendor pricing.", notify: true);
+        Assert.True(liveReceived is not null && liveReceived.Body.Contains("Please double-check vendor pricing."), "live share notification received with note");
+        var audit = await docs.GetAuditAsync(ana, DT, n1.Name);
+        Assert.True(audit.Any(a => a.Action == DocShareService.AuditShared && a.Comment is not null && a.Comment.Contains("Please double-check vendor pricing.")), "share note recorded in audit");
+
+        // Assign budi, then unshare -> open assignment is automatically cancelled because budi loses read access.
+        var assignedBudi = await assignSvc.AssignAsync(ana, DT, n1.Name, ["budi"], description: "Check pricing");
+        Assert.Equal(1, assignedBudi.Count, "budi assigned after share");
+        await sharing.UnshareAsync(ana, DT, n1.Name, "budi");
+        var afterUnshare = await assignSvc.ListForDocumentAsync(ana, DT, n1.Name);
+        Assert.Equal(Framework.Assignments.AssignmentStatus.Cancelled, afterUnshare.Single(a => a.AssignedTo == "budi").Status, "open assignment cancelled on unshare");
+        Assert.Equal(DocShareService.ShareRevokedCloseNote, afterUnshare.Single(a => a.AssignedTo == "budi").CloseNote, "close note explains share removal");
+
+        // Auto-share with notify: false + elevated write allows assigning a user without a read role, with no duplicate share notification.
+        await sharing.ShareAsync(ana, DT, n1.Name, "other", canWrite: true, canShare: false, expiresAt: clock.Now.AddDays(5), note: null, notify: false);
+        Assert.Equal(0, inbox.ForUser("acme", "other").Count, "notify:false suppresses duplicate share notification");
+        var assignedOther = await assignSvc.AssignAsync(ana, DT, n1.Name, ["other"], description: "Fill IT details");
+        Assert.Equal(1, assignedOther.Count, "user with elevated write share can be assigned");
+        var otherTasks = await assignSvc.ListMyTasksAsync(other);
+        Assert.Equal(1, otherTasks.Count, "assigned task is visible in My Tasks via elevated write share");
+    }
 }
