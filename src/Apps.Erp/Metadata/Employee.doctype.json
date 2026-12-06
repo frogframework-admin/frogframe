@@ -69,6 +69,16 @@
       "description": "Linked user id; the user's employee attribute = this employee number"
     },
     {
+      "name": "create_user_account",
+      "type": "Check",
+      "label": "Create user account",
+      "default": false,
+      "visibleWhen": "empty(user_id)",
+      "section": "Identity",
+      "column": 2,
+      "description": "Create a login account automatically using employee number as username and the default password"
+    },
+    {
       "name": "place_of_birth",
       "type": "Data",
       "label": "Place of birth",

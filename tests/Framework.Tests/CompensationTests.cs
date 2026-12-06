@@ -86,11 +86,14 @@ sealed partial class Tests
         var staffA = await docs.GetAsync(sys, "Employee", "STAFF-A");
         await docs.UpdateAsync(sys, "Employee", "STAFF-A", staffA.Version, new Dictionary<string, object?> { ["grade"] = "G5" });
         foreach (var (emp, pay) in new[] { ("STAFF-A", 10_000_000m), ("STAFF-B", 8_000_000m) })
-            await docs.InsertAsync(sys, "SalaryAssignment", new Dictionary<string, object?>
+        {
+            var sa = await docs.InsertAsync(sys, "SalaryAssignment", new Dictionary<string, object?>
             {
                 ["employee"] = emp, ["company"] = "ACME", ["from_date"] = "2026-01-01", ["is_active"] = true,
                 ["earnings"] = new List<Dictionary<string, object?>> { new() { ["salary_component"] = "Basic", ["amount"] = pay } },
             });
+            await docs.RunActionAsync(sys, "SalaryAssignment", sa.Name, DocActions.Submit, sa.Version, null);
+        }
 
         // A completed appraisal gives STAFF-A a rating; STAFF-B stays "Not rated".
         await docs.InsertAsync(sys, "AppraisalCycle", new Dictionary<string, object?>

@@ -11,14 +11,14 @@ Aturan yang dijalankan kode saat dokumen Organization Unit (OrganizationUnit) di
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 
-- `effective_to`: "The effective end date must be on or after the effective start date" — terjadi bila `from is not null && to is not null && to < from` (OrganizationUnitHook, HrHooks.cs:651)
-- `parent_org_unit`: "Circular organization hierarchy detected involving unit '{code}'" — terjadi bila `curCode == code || sameBase` (OrganizationUnitHook, HrHooks.cs:676)
-- `effective_from`: "Active validity period overlaps with version {other.Name} for unit {baseCode}" — terjadi bila `Hr.Overlaps(from, to, other.Data.Date("effective_from"), other.Data.Date("effective_to"))` (OrganizationUnitHook, HrHooks.cs:700)
-- `{status == "Closed" ? "status" : "effective_to"}`: "Cannot close unit {code} while active position {activePositions[0].Name} is still assigned to it" — terjadi bila `!hasSuccessor` (OrganizationUnitHook, HrHooks.cs:720)
+- `effective_to`: "The effective end date must be on or after the effective start date" — terjadi bila `from is not null && to is not null && to < from` (OrganizationUnitHook, HrHooks.cs:666)
+- `parent_org_unit`: "Circular organization hierarchy detected involving unit '{code}'" — terjadi bila `curCode == code || sameBase` (OrganizationUnitHook, HrHooks.cs:691)
+- `effective_from`: "Active validity period overlaps with version {other.Name} for unit {baseCode}" — terjadi bila `Hr.Overlaps(from, to, other.Data.Date("effective_from"), other.Data.Date("effective_to"))` (OrganizationUnitHook, HrHooks.cs:715)
+- `{status == "Closed" ? "status" : "effective_to"}`: "Cannot close unit {code} while active position {activePositions[0].Name} is still assigned to it" — terjadi bila `!hasSuccessor` (OrganizationUnitHook, HrHooks.cs:735)
 
 ## Peringatan (dokumen tetap tersimpan): Saat simpan/submit (validasi)
 
-- "Advisory: unit type '{unitTypeDoc.Name}' recommends parent type '{expectedParent}', but parent '{parentDoc.Name}' has type '{actualParentType}'" — terjadi bila `actualParentType is not null && actualParentType != expectedParent` (OrganizationUnitHook, HrHooks.cs:661)
+- "Advisory: unit type '{unitTypeDoc.Name}' recommends parent type '{expectedParent}', but parent '{parentDoc.Name}' has type '{actualParentType}'" — terjadi bila `actualParentType is not null && actualParentType != expectedParent` (OrganizationUnitHook, HrHooks.cs:676)
 
 ## Tombol aksi: Activate planned structure
 

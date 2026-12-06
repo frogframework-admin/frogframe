@@ -363,7 +363,7 @@ internal static class ErpEvents
         JobChangeApply = "erp.jobchange.apply", SeparationApply = "erp.separation.apply", FiscalYearStatus = "erp.fiscalyear.status",
         TaxInvoiceCreate = "erp.taxinvoice.create", PurchaseFollowUps = "erp.purchase.followups",
         QuotationWon = "erp.quotation.won", QuotationBilled = "erp.quotation.billed", AdvanceTouch = "erp.touch",
-        EmployeeUser = "erp.employee.user", PaymentRunExecute = "erp.paymentrun.execute",
+        EmployeeUser = "erp.employee.user", EmployeeSalaryDraft = "erp.employee.salary_draft", PaymentRunExecute = "erp.paymentrun.execute",
         FaceActivated = "erp.face.activated", AttendanceCorrectionApply = "erp.attendance.correction", BiodataApply = "erp.biodata.apply";
 
     public static void Emit(HookContext c, string type, Dictionary<string, string?> payload)

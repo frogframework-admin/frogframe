@@ -1,12 +1,16 @@
 @page "/admin/users"
 @using System.Security.Cryptography
 @using Microsoft.AspNetCore.Identity
+@using Microsoft.Extensions.Configuration
 @using Microsoft.Extensions.Logging
 @inject UserManager<UserAccount> Users
 @inject RoleCatalog RoleCatalogSvc
 @inject IUserAccountRepository Accounts
 @inject IRoleStore RoleStore
 @inject IMetadataProvider Metadata
+@inject IDocumentStore DocStore
+@inject DocumentService Docs
+@inject IConfiguration Config
 @inject CurrentUser Current
 @inject ToastService Toasts
 @inject DialogService Dialogs
@@ -162,22 +166,32 @@ else
         <ChildContent>
             @if (edit is not null)
             {
+                var hasEmployee = !string.IsNullOrEmpty(edit.EmployeeId);
                 @if (error is not null)
                 {
                     <BbAlert Variant="AlertVariant.Danger"><BbAlertDescription>@error</BbAlertDescription></BbAlert>
                 }
 
+                @if (Metadata.Current.TryGet("Employee", out _))
+                {
+                    <BbField>
+                        <BbFieldLabel>Employee</BbFieldLabel>
+                        <div class="fill-trigger"><LinkInput Target="Employee" Label="Employee" Value="@edit.EmployeeId" ValueChanged="OnEmployeeChanged" ShowLookup="true" /></div>
+                        <BbFieldDescription>Selecting an employee auto-fills and locks Full Name, Username (NIK), Email, and Department.</BbFieldDescription>
+                    </BbField>
+                }
+
                 <div class="form-cols cols-2">
                     <BbField>
                         <BbFieldLabel For="u-name">Full name</BbFieldLabel>
-                        <FormTextInput Id="u-name" Immediate="true" @bind-Value="edit.FullName" Placeholder="e.g. John Doe" />
+                        <FormTextInput Id="u-name" Immediate="true" Disabled="@hasEmployee" @bind-Value="edit.FullName" Placeholder="e.g. John Doe" />
                     </BbField>
                     @if (isNew)
                     {
                         <BbField>
                             <BbFieldLabel For="u-user">Username</BbFieldLabel>
-                            <FormTextInput Id="u-user" Immediate="true" @bind-Value="edit.UserName" Placeholder="e.g. jdoe" />
-                            <BbFieldDescription>Lowercase letters, numbers, dots, or underscores. Serves as permanent user ID.</BbFieldDescription>
+                            <FormTextInput Id="u-user" Immediate="true" Disabled="@hasEmployee" @bind-Value="edit.UserName" Placeholder="e.g. jdoe" />
+                            <BbFieldDescription>Lowercase letters, numbers, dots, hyphens, or underscores. Serves as permanent user ID.</BbFieldDescription>
                         </BbField>
                     }
                     else
@@ -192,22 +206,14 @@ else
                 <div class="form-cols cols-2">
                     <BbField>
                         <BbFieldLabel For="u-email">Email</BbFieldLabel>
-                        <FormTextInput Id="u-email" Type="email" Immediate="true" @bind-Value="edit.Email" Placeholder="e.g. jdoe@company.com" />
+                        <FormTextInput Id="u-email" Type="email" Immediate="true" Disabled="@hasEmployee" @bind-Value="edit.Email" Placeholder="e.g. jdoe@company.com" />
                     </BbField>
                     <BbField>
                         <BbFieldLabel For="u-dept">Department</BbFieldLabel>
-                        <FormTextInput Id="u-dept" Immediate="true" @bind-Value="edit.Department" Placeholder="e.g. IT, Finance, HR" />
+                        <FormTextInput Id="u-dept" Immediate="true" Disabled="@hasEmployee" @bind-Value="edit.Department" Placeholder="e.g. IT, Finance, HR" />
                         <BbFieldDescription>Used for data scope &quot;match:department&quot;.</BbFieldDescription>
                     </BbField>
                 </div>
-
-                @if (Metadata.Current.TryGet("Employee", out _))
-                {
-                    <BbField>
-                        <BbFieldLabel>Employee</BbFieldLabel>
-                        <div class="fill-trigger"><LinkInput Target="Employee" Label="Employee" Value="@edit.EmployeeId" ValueChanged="v => edit.EmployeeId = v" ShowLookup="true" /></div>
-                    </BbField>
-                }
 
                 <div class="props-sub">Roles &amp; Permissions</div>
                 <div class="role-check-grid">
@@ -282,6 +288,7 @@ else
     private IReadOnlyList<UserAccount> accounts = [];
     private IReadOnlyList<RoleDef> storedRoles = [];
     private UserAccount? edit;
+    private string? originalEmployeeId;
     private bool isDrawerOpen;
     private bool bulkEditOpen;
     private bool isNew, busy;
@@ -453,6 +460,7 @@ else
     private void StartCreate()
     {
         edit = new UserAccount { TenantId = Current.Required.TenantId, Roles = ["Employee"] };
+        originalEmployeeId = null;
         isNew = true; error = null; tempPassword = null;
         isDrawerOpen = true;
     }
@@ -462,8 +470,24 @@ else
         // Selalu muat ulang dari penyimpanan, dan pastikan akun milik tenant yang sama.
         var fresh = await Accounts.FindByIdAsync(a.Id);
         if (fresh is null || fresh.TenantId != Current.Required.TenantId) return;
-        edit = fresh; isNew = false; error = null; tempPassword = null;
+        edit = fresh; originalEmployeeId = fresh.EmployeeId; isNew = false; error = null; tempPassword = null;
         isDrawerOpen = true;
+    }
+
+    private async Task OnEmployeeChanged(string? employeeId)
+    {
+        if (edit is null) return;
+        edit.EmployeeId = string.IsNullOrWhiteSpace(employeeId) ? null : employeeId;
+        if (edit.EmployeeId is null) return;
+        var emp = await DocStore.GetAsync(Current.Required.TenantId, "Employee", edit.EmployeeId);
+        if (emp is null) return;
+        edit.FullName = Str(emp.Data, "full_name") ?? emp.Name;
+        if (isNew)
+        {
+            edit.UserName = (Str(emp.Data, "employee_number") ?? emp.Name).Trim().ToLowerInvariant();
+        }
+        edit.Email = Str(emp.Data, "work_email") ?? Str(emp.Data, "personal_email");
+        edit.Department = Str(emp.Data, "organization_unit");
     }
 
     private void CloseDrawer()
@@ -515,12 +539,19 @@ else
         if (isNew)
         {
             edit.UserName = (edit.UserName ?? "").Trim().ToLowerInvariant();
-            if (!System.Text.RegularExpressions.Regex.IsMatch(edit.UserName, "^[a-z0-9._]{3,40}$"))
+            if (!System.Text.RegularExpressions.Regex.IsMatch(edit.UserName, "^[a-z0-9._-]{3,40}$"))
             {
-                error = "Username must be 3–40 characters: lowercase letters, numbers, dots, or underscores.";
+                error = "Username must be 3–40 characters: lowercase letters, numbers, dots, hyphens, or underscores.";
                 Toasts.Error(error, "Failed to Save");
                 return;
             }
+        }
+        if (!string.IsNullOrEmpty(edit.EmployeeId)
+            && accounts.Any(a => a.Id != edit.Id && string.Equals(a.EmployeeId, edit.EmployeeId, StringComparison.OrdinalIgnoreCase)))
+        {
+            error = $"Employee {edit.EmployeeId} is already linked to another user account.";
+            Toasts.Error(error, "Failed to Save");
+            return;
         }
         else if (edit.Id == Current.Required.Id && (!edit.IsActive || (!edit.Roles.Contains(UserContext.SystemManager) && !edit.Roles.Contains(UserContext.Administrator))))
         {
@@ -539,7 +570,8 @@ else
             edit.Email = string.IsNullOrWhiteSpace(edit.Email) ? null : edit.Email.Trim();
             if (isNew)
             {
-                var password = NewTemporaryPassword();
+                var password = ResolveDefaultOrTempPassword();
+                edit.MustChangePassword = true;
                 var result = await Users.CreateAsync(edit, password);
                 if (!result.Succeeded)
                 {
@@ -548,7 +580,7 @@ else
                     return;
                 }
                 (tempPassword, tempFor) = (password, edit.UserName);
-                Toasts.Success($"Account {edit.UserName} created.", "New User");
+                Toasts.Success($"Account {edit.UserName} created. The user must change the password on first login.", "New User");
             }
             else
             {
@@ -563,6 +595,7 @@ else
                 await Users.UpdateSecurityStampAsync(edit);
                 Toasts.Success("Changes will take effect once user sessions refresh (within a few minutes).", "Saved");
             }
+            await SyncEmployeeUserLinkAsync(edit);
             isDrawerOpen = false;
             await Reload();
         }
@@ -588,7 +621,7 @@ else
                 Toasts.Error("User not found.", "Failed");
                 return;
             }
-            var password = NewTemporaryPassword();
+            var password = ResolveDefaultOrTempPassword();
             await Users.RemovePasswordAsync(user);
             var result = await Users.AddPasswordAsync(user, password);
             if (!result.Succeeded)
@@ -596,8 +629,10 @@ else
                 Toasts.Error(string.Join(" ", result.Errors.Select(e => e.Description)), "Failed to reset password");
                 return;
             }
+            user.MustChangePassword = true;
+            await Users.UpdateAsync(user);
             (tempPassword, tempFor) = (password, user.UserName);
-            Toasts.Success($"Temporary password for {user.UserName} successfully generated.", "Reset Password");
+            Toasts.Success($"Password for {user.UserName} reset to default. The user must change it on next login.", "Reset Password");
             if (isDrawerOpen && edit?.Id == target.Id)
             {
                 CloseDrawer();
@@ -630,6 +665,33 @@ else
         Toasts.Success($"Two-factor authentication for {user.UserName} has been turned off. They can set it up again after signing in.", "Two-factor reset");
         CloseDrawer();
         await Reload();
+    }
+
+    private static string? Str(IDictionary<string, object?> d, string key) =>
+        d.TryGetValue(key, out var v) && v is not null ? v.ToString() is { Length: > 0 } s ? s : null : null;
+
+    private string ResolveDefaultOrTempPassword() =>
+        Config["Security:DefaultUserPassword"] is { Length: > 0 } p && !string.IsNullOrWhiteSpace(p) ? p : NewTemporaryPassword();
+
+    private async Task SyncEmployeeUserLinkAsync(UserAccount saved)
+    {
+        var sys = UserContext.System(Current.Required.TenantId);
+        if (!string.IsNullOrEmpty(originalEmployeeId) && originalEmployeeId != saved.EmployeeId)
+        {
+            if (await DocStore.GetAsync(Current.Required.TenantId, "Employee", originalEmployeeId) is { } oldEmp
+                && Str(oldEmp.Data, "user_id") == saved.Id)
+            {
+                await Docs.UpdateAsync(sys, "Employee", oldEmp.Name, oldEmp.Version, new Dictionary<string, object?> { ["user_id"] = null });
+            }
+        }
+        if (!string.IsNullOrEmpty(saved.EmployeeId))
+        {
+            if (await DocStore.GetAsync(Current.Required.TenantId, "Employee", saved.EmployeeId) is { } newEmp
+                && Str(newEmp.Data, "user_id") != saved.Id)
+            {
+                await Docs.UpdateAsync(sys, "Employee", newEmp.Name, newEmp.Version, new Dictionary<string, object?> { ["user_id"] = saved.Id });
+            }
+        }
     }
 
     /// <summary>Password sementara acak yang memenuhi kebijakan (≥10 karakter, huruf besar, huruf kecil, angka).</summary>

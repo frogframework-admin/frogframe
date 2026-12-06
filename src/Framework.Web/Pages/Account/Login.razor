@@ -183,7 +183,16 @@
                 if (await Users.FindByNameAsync(userName) is { } user)
                 {
                     user.LastLoginAt = Clock.GetUtcNow();
+                    var defaultPw = Config["Security:DefaultUserPassword"];
+                    if (!string.IsNullOrEmpty(defaultPw) && Input.Password == defaultPw && !user.MustChangePassword)
+                        user.MustChangePassword = true;
                     await Users.UpdateAsync(user);
+                    if (user.MustChangePassword)
+                    {
+                        await SignIn.RefreshSignInAsync(user);
+                        Nav.NavigateTo("/account/password?required=1", forceLoad: true);
+                        return;
+                    }
                 }
                 Nav.NavigateTo(SafeReturnUrl, forceLoad: true);
                 return;

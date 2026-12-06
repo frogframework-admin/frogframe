@@ -1,9 +1,11 @@
 using System.Security.Claims;
 using Framework.Security;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Server;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -23,6 +25,8 @@ public static class FrogFrameClaims
     public const string Email = "frogframe:email";
     /// <summary>Set only while a platform administrator acts in another tenant (see Tenancy.TenantSwitch): their own tenant.</summary>
     public const string HomeTenant = "frogframe:home_tenant";
+    /// <summary>Set when the user must change their default or temporary password before accessing the application.</summary>
+    public const string MustChangePasswordClaim = "frogframe:must_change_password";
 
     /// <summary>Atribut UserContext ↔ klaim. Tambah baris di sini untuk atribut baru (mis. cost center).</summary>
     public static readonly IReadOnlyDictionary<string, string> AttributeClaims = new Dictionary<string, string>
@@ -90,6 +94,7 @@ public sealed class FrogFrameClaimsFactory(IOptions<IdentityOptions> options) : 
         identity.AddClaims(ClaimsUserMapper.ToClaims(user));
         // Enrolment state for Security:TwoFactor:RequiredForRoles. Changing it changes the security stamp, so the claim stays current.
         if (user.TwoFactorEnabled) identity.AddClaim(new Claim(TwoFactorSetup.EnabledClaim, "1"));
+        if (user.MustChangePassword) identity.AddClaim(new Claim(FrogFrameClaims.MustChangePasswordClaim, "1"));
         return Task.FromResult(new ClaimsPrincipal(identity));
     }
 }
@@ -363,6 +368,53 @@ public static class IdentityServiceCollectionExtensions
         foreach (var claim in context.CurrentPrincipal.FindAll(c => c.Type is "amr" || c.Type == ClaimTypes.AuthenticationMethod))
             if (!target.HasClaim(claim.Type, claim.Value)) target.AddClaim(new Claim(claim.Type, claim.Value));
         return Task.CompletedTask;
+    }
+    /// <summary>Place after UseAuthorization and UseFrogFrameTwoFactorRequirement.</summary>
+    public static Microsoft.AspNetCore.Builder.IApplicationBuilder UseFrogFramePasswordChangeRequirement(this Microsoft.AspNetCore.Builder.IApplicationBuilder app) =>
+        app.UseMiddleware<PasswordChangeRequirementMiddleware>();
+}
+
+/// <summary>
+/// Enforces password change when <see cref="UserAccount.MustChangePassword"/> is set (e.g. default or reset password).
+/// Redirects browser requests to /account/password?required=1 and returns 403 for API calls until changed.
+/// </summary>
+public sealed class PasswordChangeRequirementMiddleware(Microsoft.AspNetCore.Http.RequestDelegate next)
+{
+    public const string ChangePasswordPath = "/account/password";
+
+    public async Task InvokeAsync(Microsoft.AspNetCore.Http.HttpContext context)
+    {
+        var user = context.User;
+        if (user.Identity?.IsAuthenticated != true
+            || user.HasClaim(c => c.Type == ApiKeyDefaults.KeyIdClaim)
+            || !user.HasClaim(FrogFrameClaims.MustChangePasswordClaim, "1"))
+        {
+            await next(context);
+            return;
+        }
+
+        var path = context.Request.Path;
+        if (path.StartsWithSegments(ChangePasswordPath)
+            || path.StartsWithSegments("/account/logout")
+            || path.StartsWithSegments("/api/auth")
+            || path.StartsWithSegments("/health")
+            || path.StartsWithSegments("/_framework")
+            || path.StartsWithSegments("/_content")
+            || path.StartsWithSegments("/error")
+            || Path.HasExtension(path.Value))
+        {
+            await next(context);
+            return;
+        }
+
+        if (path.StartsWithSegments("/api") || path.StartsWithSegments("/_blazor"))
+        {
+            context.Response.StatusCode = Microsoft.AspNetCore.Http.StatusCodes.Status403Forbidden;
+            context.Response.ContentType = "application/problem+json";
+            await context.Response.WriteAsync("{\"title\":\"Password change required\",\"status\":403,\"detail\":\"You must change your default password at /account/password before continuing.\"}");
+            return;
+        }
+        context.Response.Redirect(ChangePasswordPath + "?required=1");
     }
 }
 

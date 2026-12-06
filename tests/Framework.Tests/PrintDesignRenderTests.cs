@@ -1,4 +1,5 @@
 using Framework.Documents;
+using Framework.Metadata;
 using Framework.Printing;
 using Framework.Security;
 using Framework.Web.Printing;
@@ -235,13 +236,14 @@ sealed partial class Tests
         await docs.InsertAsync(sys, "SalaryComponent", new Dictionary<string, object?> { ["component_name"] = "Kantin", ["component_type"] = "Benefit", ["account"] = "2160", ["is_active"] = true, ["is_taxable"] = true });
         await docs.SetSingleAsync(sys, "PayrollSettings", new Dictionary<string, object?> { ["base_salary_component"] = "Gaji Pokok", ["salary_expense_account"] = "5100", ["salary_payable_account"] = "2110", ["pph21_payable_account"] = "2110" });
 
-        await docs.InsertAsync(sys, "SalaryAssignment", new Dictionary<string, object?>
+        var sa = await docs.InsertAsync(sys, "SalaryAssignment", new Dictionary<string, object?>
         {
             ["employee"] = "STAFF-A", ["company"] = "ACME", ["from_date"] = "2026-01-01", ["is_active"] = true,
             ["bpjs_employment"] = true, ["pension_member"] = true, ["bpjs_health"] = true,
             ["earnings"] = new List<Dictionary<string, object?>> { new() { ["salary_component"] = "Gaji Pokok", ["amount"] = 5_000_000m } },
             ["benefits"] = new List<Dictionary<string, object?>> { new() { ["salary_component"] = "Kantin", ["amount"] = 850_000m } }
         });
+        await docs.RunActionAsync(sys, "SalaryAssignment", sa.Name, DocActions.Submit, sa.Version, null);
 
         var run = await docs.InsertAsync(hrPayroll, "PayrollRun", new Dictionary<string, object?> { ["company"] = "ACME", ["period"] = "2026-12", ["posting_date"] = "2026-12-31" });
         var slip = await docs.InsertAsync(hrPayroll, "Payslip", new Dictionary<string, object?> { ["payroll_run"] = run.Name, ["employee"] = "STAFF-A" });

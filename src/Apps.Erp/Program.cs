@@ -145,6 +145,7 @@ app.UseFrogFrameTenantStatus(); // suspended tenants: sign out / 403 (see /platf
 app.UseFrogFrameLocalization();
 app.UseAuthorization();
 app.UseFrogFrameTwoFactorRequirement(); // Security:TwoFactor:RequiredForRoles (no-op when empty)
+app.UseFrogFramePasswordChangeRequirement(); // MustChangePassword (redirects to /account/password?required=1)
 app.UseRateLimiter(); // tiered limits: sign-in and password reset per IP; API read/write/heavy per user or key (docs/guides/rate-limiting.md)
 app.UseAntiforgery();
 app.MapStaticAssets();

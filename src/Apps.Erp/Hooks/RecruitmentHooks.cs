@@ -2,6 +2,7 @@ using Framework.Actions;
 using Framework.Documents;
 using Framework.Hooks;
 using Framework.Jobs;
+using Framework.Metadata;
 using Framework.Notifications;
 using Framework.Persistence;
 using Framework.Security;
@@ -343,6 +344,7 @@ public sealed class JobOfferCreateEmployeeAction(IDocumentStore store) : IFormAc
                     ["employee"] = emp.Name, ["from_date"] = o.Str("proposed_start_date"), ["is_active"] = true,
                     ["earnings"] = new List<Dictionary<string, object?>> { new() { ["salary_component"] = baseComponent, ["amount"] = o.Dec("base_salary") } },
                 }, $"From {ctx.Doc.Name}", ct);
+                await ctx.Docs.RunActionAsync(sys, "SalaryAssignment", sa.Name, DocActions.Submit, sa.Version, null, ct);
                 note = $", salary assignment {sa.Name}";
             }
             else note = " (no salary assignment: set 'Base salary component' in Payroll Settings)";

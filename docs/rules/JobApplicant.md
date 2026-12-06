@@ -10,9 +10,9 @@ Aturan yang dijalankan kode saat dokumen Job Applicant (JobApplicant) disimpan, 
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 
-- `job_requisition`: "{req.Name} is not open" — terjadi bila `c.Previous is null && req.DocStatus != DocStatus.Submitted` (JobApplicantHook, RecruitmentHooks.cs:159)
-- `email`: "{email} already applied to {req.Name} ({dup.Name})" — terjadi bila `dup is not null` (JobApplicantHook, RecruitmentHooks.cs:164)
-- `status`: "'Hired' is set by 'Create employee' on an accepted job offer" — terjadi bila `d.Str("status") == "Hired" && d.Str("employee") is null && !c.User.IsAdmin` (JobApplicantHook, RecruitmentHooks.cs:166)
+- `job_requisition`: "{req.Name} is not open" — terjadi bila `c.Previous is null && req.DocStatus != DocStatus.Submitted` (JobApplicantHook, RecruitmentHooks.cs:160)
+- `email`: "{email} already applied to {req.Name} ({dup.Name})" — terjadi bila `dup is not null` (JobApplicantHook, RecruitmentHooks.cs:165)
+- `status`: "'Hired' is set by 'Create employee' on an accepted job offer" — terjadi bila `d.Str("status") == "Hired" && d.Str("employee") is null && !c.User.IsAdmin` (JobApplicantHook, RecruitmentHooks.cs:167)
 
 ## Aturan bersama yang juga berlaku
 

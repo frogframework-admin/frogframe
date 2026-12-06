@@ -482,6 +482,7 @@ public sealed class CompensationApplyAction(IDocumentStore store, TimeProvider? 
                         ["bpjs_health"] = current.Data.Bool("bpjs_health"),
                         ["remarks"] = $"Merit {line.Dec("merit_percent"):0.##}% from {ctx.Doc.Name} ({sheet.Name})",
                     }, $"Created from Compensation Cycle {ctx.Doc.Name}", ct);
+                    await sys.ActionAsync("SalaryAssignment", sa.Name, DocActions.Submit, null, ct);
                     var index = i;
                     await MultiRater.PatchAsync(store, tenant, "CompensationWorksheet", sheet.Name, doc =>
                     {

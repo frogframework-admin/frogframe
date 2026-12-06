@@ -219,13 +219,14 @@ sealed partial class Tests
             ["pph21_payable_account"] = "2120"
         });
 
-        await docs.InsertAsync(sys, "SalaryAssignment", new Dictionary<string, object?>
+        var sa = await docs.InsertAsync(sys, "SalaryAssignment", new Dictionary<string, object?>
         {
             ["employee"] = "STAFF-A", ["company"] = "ACME", ["from_date"] = "2026-01-01", ["is_active"] = true,
             ["bpjs_employment"] = false, ["pension_member"] = false, ["bpjs_health"] = false,
             ["earnings"] = new List<Dictionary<string, object?>> { new() { ["salary_component"] = "Gaji Pokok", ["amount"] = 5_000_000m } },
             ["benefits"] = new List<Dictionary<string, object?>> { new() { ["salary_component"] = "BPJS Kes Perusahaan", ["amount"] = 200_000m } }
         });
+        await docs.RunActionAsync(sys, "SalaryAssignment", sa.Name, DocActions.Submit, sa.Version, null);
 
         // Validation checks on AdditionalSalaryHook.
         await Assert.Throws<ValidationFailedException>(() =>

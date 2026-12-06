@@ -168,7 +168,7 @@ public sealed class SalaryAssignmentHook(IDocumentStore store) : IBeforeValidate
         if (d.Str("tax_method") == "Gross-up" && taxAllowance is null)
             errors.Add("tax_method", "Set the tax allowance component in Payroll Settings first");
         var dup = (await m.QueryAsync("SalaryAssignment", [new FilterClause("employee", "=", d.Str("employee")), new FilterClause("from_date", "=", d.Str("from_date"))], ct, take: 5))
-            .FirstOrDefault(x => x.Name != c.Doc.Name);
+            .FirstOrDefault(x => x.Name != c.Doc.Name && x.DocStatus != DocStatus.Cancelled);
         if (dup is not null) errors.Add("from_date", $"{dup.Name} already starts on this date for this employee");
         errors.ThrowIfAny();
     }
@@ -353,10 +353,10 @@ internal static class Payroll
         return start.AddMonths(1).AddDays(-1);
     }
 
-    /// <summary>Penugasan gaji aktif dengan tanggal berlaku terakhir ≤ akhir periode.</summary>
+    /// <summary>Penugasan gaji aktif &amp; tersubmit dengan tanggal berlaku terakhir ≤ akhir periode.</summary>
     public static async Task<Document?> AssignmentAsync(Masters m, string employee, DateOnly periodEnd, CancellationToken ct) =>
         (await m.QueryAsync("SalaryAssignment", [new FilterClause("employee", "=", employee)], ct, take: 200))
-            .Where(a => a.Data.Bool("is_active") && a.Data.Date("from_date") <= periodEnd)
+            .Where(a => a.DocStatus == DocStatus.Submitted && a.Data.Bool("is_active") && a.Data.Date("from_date") <= periodEnd)
             .OrderByDescending(a => a.Data.Date("from_date")).FirstOrDefault();
 
     public static List<Dictionary<string, object?>> CopyRows(IEnumerable<Dictionary<string, object?>> rows) =>

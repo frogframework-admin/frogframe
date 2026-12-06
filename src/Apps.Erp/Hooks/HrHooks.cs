@@ -1,9 +1,11 @@
 using Framework.Actions;
 using Framework.Documents;
 using Framework.Hooks;
+using Framework.Metadata;
 using Framework.Persistence;
 using Framework.Security;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Apps.Erp.Hooks;
@@ -580,8 +582,21 @@ public sealed class EmployeeHook(IDocumentStore store) : IBeforeValidate<Employe
         var oldPos = c.Previous?.Data.Str("position"); var newPos = c.Doc.Data.Str("position");
         if (oldPos != newPos || c.Previous?.Data.Str("status") != c.Doc.Data.Str("status"))
             ErpEvents.Emit(c, ErpEvents.PositionSync, new() { ["old_position"] = oldPos, ["new_position"] = newPos });
-        if (c.Previous is null && c.Doc.Data.Str("user_id") is null && c.Doc.Data.Str("work_email") is not null)
-            ErpEvents.Emit(c, ErpEvents.EmployeeUser, new());
+
+        var d = c.Doc.Data;
+        var prev = c.Previous?.Data;
+        if (d.Str("user_id") is null && (c.Previous is null || (d.Bool("create_user_account") && prev is not null && !prev.Bool("create_user_account"))))
+            ErpEvents.Emit(c, ErpEvents.EmployeeUser, new() { ["force"] = d.Bool("create_user_account") ? "1" : "0" });
+        else if (prev is not null && d.Str("user_id") is not null
+                 && (prev.Str("full_name") != d.Str("full_name")
+                     || prev.Str("work_email") != d.Str("work_email")
+                     || prev.Str("personal_email") != d.Str("personal_email")
+                     || prev.Str("organization_unit") != d.Str("organization_unit")))
+            ErpEvents.Emit(c, ErpEvents.EmployeeUser, new() { ["sync"] = "1" });
+
+        if (c.Previous is null)
+            ErpEvents.Emit(c, ErpEvents.EmployeeSalaryDraft, new());
+
         return Task.CompletedTask;
     }
 }
@@ -1425,7 +1440,11 @@ internal static class HrApply
             // The job change stays applied; a salary that cannot be saved is reported to HR (HrNotices) instead of lost.
             if (component is null)
                 problems.Add($"{empName}: salary from {jc.Name} was not saved (no salary component: set 'Base salary component' in Payroll Settings)");
-            else try { await sys.InsertAsync("SalaryAssignment", salPayload, $"Created from Job Change {jc.Name}", ct); }
+            else try
+            {
+                var sa = await sys.InsertAsync("SalaryAssignment", salPayload, $"Created from Job Change {jc.Name}", ct);
+                await sys.ActionAsync("SalaryAssignment", sa.Name, DocActions.Submit, null, ct);
+            }
             catch (Exception ex) when (ex is ValidationFailedException or InvalidPayloadException or PermissionDeniedException)
             {
                 problems.Add($"{empName}: salary from {jc.Name} was not saved ({ex.Message}); create the Salary Assignment manually");
@@ -1525,20 +1544,23 @@ internal static class HrApply
         }
     }
 
-    public static async Task<string?> EnsureUserAsync(IServiceProvider services, string tenant, Document emp, string email, CancellationToken ct)
+    public static async Task<string?> EnsureUserAsync(IServiceProvider services, string tenant, Document emp, CancellationToken ct)
     {
         await using var scope = services.CreateAsyncScope();
         var repo = scope.ServiceProvider.GetService<IUserAccountRepository>();
         if (repo is null) return null;
-        var userName = email.Trim().ToLowerInvariant();
-        var normalizedEmail = userName.ToUpperInvariant();
-        if (await repo.FindByNormalizedEmailAsync(normalizedEmail, ct) is { } existing)
+        var userName = (emp.Data.Str("employee_number") ?? emp.Name).Trim().ToLowerInvariant();
+        var normalizedUserName = userName.ToUpperInvariant();
+        var email = (emp.Data.Str("work_email") ?? emp.Data.Str("personal_email"))?.Trim();
+        if (await repo.FindByNormalizedUserNameAsync(normalizedUserName, ct) is { } existing)
         {
             if (existing.TenantId != tenant) return null;
             if (existing.EmployeeId is null)
             {
                 existing.EmployeeId = emp.Name;
                 existing.Department ??= emp.Data.Str("organization_unit");
+                existing.Email ??= email;
+                existing.NormalizedEmail ??= email?.ToUpperInvariant();
                 await repo.UpdateAsync(existing, ct);
             }
             return existing.EmployeeId == emp.Name ? existing.Id : null;
@@ -1546,19 +1568,41 @@ internal static class HrApply
 
         var account = new UserAccount
         {
-            Id = userName, UserName = userName, Email = userName, FullName = emp.Data.Str("full_name") ?? emp.Name, TenantId = tenant,
-            Department = emp.Data.Str("organization_unit"), EmployeeId = emp.Name, Roles = ["Employee"], CreatedAt = DateTimeOffset.UtcNow,
+            Id = userName,
+            UserName = userName,
+            Email = email,
+            FullName = emp.Data.Str("full_name") ?? emp.Name,
+            TenantId = tenant,
+            Department = emp.Data.Str("organization_unit"),
+            EmployeeId = emp.Name,
+            Roles = ["Employee"],
+            MustChangePassword = true,
+            CreatedAt = DateTimeOffset.UtcNow,
         };
+        var defaultPw = scope.ServiceProvider.GetService<IConfiguration>()?["Security:DefaultUserPassword"];
         if (scope.ServiceProvider.GetService<UserManager<UserAccount>>() is { } manager)
         {
-            var result = await manager.CreateAsync(account);
+            IdentityResult result;
+            if (!string.IsNullOrWhiteSpace(defaultPw))
+            {
+                result = await manager.CreateAsync(account, defaultPw);
+                if (!result.Succeeded && result.Errors.All(e => e.Code.StartsWith("Password", StringComparison.Ordinal)))
+                {
+                    account.PasswordHash = manager.PasswordHasher.HashPassword(account, defaultPw);
+                    result = await manager.CreateAsync(account);
+                }
+            }
+            else
+            {
+                result = await manager.CreateAsync(account);
+            }
             if (!result.Succeeded)
                 throw new InvalidOperationException($"Creating the user for {emp.Name} failed: {string.Join("; ", result.Errors.Select(e => e.Description))}");
         }
         else
         {
-            account.NormalizedUserName = normalizedEmail;
-            account.NormalizedEmail = normalizedEmail;
+            account.NormalizedUserName = normalizedUserName;
+            account.NormalizedEmail = email?.ToUpperInvariant();
             await repo.CreateAsync(account, ct);
         }
         return account.Id;

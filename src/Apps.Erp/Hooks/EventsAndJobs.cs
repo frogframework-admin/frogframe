@@ -1,8 +1,10 @@
 using Framework.Documents;
 using Framework.Jobs;
 using Framework.Metadata;
+using Framework.Notifications;
 using Framework.Persistence;
 using Framework.Security;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -81,13 +83,97 @@ public sealed class ErpEventHandler(IServiceProvider services, IDocumentStore st
 
             case ErpEvents.EmployeeUser:
             {
-                var hs = await m.SingleAsync("HRSettings", ct);
-                if (!hs.Bool("auto_create_user")) break;
                 var emp = await m.GetAsync("Employee", name, ct);
-                if (emp is null || emp.Data.Str("user_id") is not null || emp.Data.Str("status") == Hr.Left) break;
-                if (emp.Data.Str("work_email") is not { } email) break;
-                if (await HrApply.EnsureUserAsync(services, tenant, emp, email, ct) is { } userId)
+                if (emp is null) break;
+                if (p.GetValueOrDefault("sync") == "1")
+                {
+                    if (emp.Data.Str("user_id") is { } uid && services.GetService<IUserAccountRepository>() is { } repo
+                        && await repo.FindByIdAsync(uid, ct) is { } acc)
+                    {
+                        acc.FullName = emp.Data.Str("full_name") ?? emp.Name;
+                        var newEmail = (emp.Data.Str("work_email") ?? emp.Data.Str("personal_email"))?.Trim();
+                        acc.Email = newEmail;
+                        acc.NormalizedEmail = newEmail?.ToUpperInvariant();
+                        var deptChanged = acc.Department != emp.Data.Str("organization_unit");
+                        acc.Department = emp.Data.Str("organization_unit");
+                        if (services.GetService<UserManager<UserAccount>>() is { } um)
+                        {
+                            await um.UpdateAsync(acc);
+                            if (deptChanged) await um.UpdateSecurityStampAsync(acc);
+                        }
+                        else
+                        {
+                            await repo.UpdateAsync(acc, ct);
+                        }
+                    }
+                    break;
+                }
+                var force = p.GetValueOrDefault("force") == "1";
+                var hs = await m.SingleAsync("HRSettings", ct);
+                if (!force && !hs.Bool("auto_create_user")) break;
+                if (emp.Data.Str("user_id") is not null || emp.Data.Str("status") == Hr.Left) break;
+                if (await HrApply.EnsureUserAsync(services, tenant, emp, ct) is { } userId)
                     await sys.UpdateAsync("Employee", emp.Name, new Dictionary<string, object?> { ["user_id"] = userId }, ct);
+                break;
+            }
+
+            case ErpEvents.EmployeeSalaryDraft:
+            {
+                var emp = await m.GetAsync("Employee", name, ct);
+                if (emp is null || emp.Data.Str("status") == Hr.Left) break;
+                var existing = (await m.QueryAsync("SalaryAssignment", [new FilterClause("employee", "=", emp.Name)], ct, take: 5))
+                    .Any(x => x.DocStatus != DocStatus.Cancelled);
+                if (existing) break;
+
+                var empCompany = emp.Data.Str("company");
+                var hireDate = emp.Data.Date("hire_date") ?? Hr.Today(services.GetService<TimeProvider>() ?? TimeProvider.System);
+                var ps = await m.SingleAsync("PayrollSettings", ct);
+                var baseComp = ps.Str("base_salary_component");
+                var taxAllowance = ps.Str("tax_allowance_component");
+
+                var components = (await m.QueryAsync("SalaryComponent", [], ct, take: 2000))
+                    .Where(c => c.Data.Bool("is_active")
+                                && c.Data.Str("calculation_type") != "Formula"
+                                && c.Data.Bool("include_in_new_employee")
+                                && c.Name != taxAllowance
+                                && (c.Data.Str("company") is null || c.Data.Str("company") == empCompany))
+                    .OrderBy(c => c.Name, StringComparer.Ordinal)
+                    .ToList();
+                if (components.Count == 0) break;
+
+                var (gradeMin, _, _) = await Comp.RangeAsync(m, emp.Data.Str("grade"), empCompany, hireDate, ct);
+                var earnings = new List<Dictionary<string, object?>>();
+                var deductions = new List<Dictionary<string, object?>>();
+                var benefits = new List<Dictionary<string, object?>>();
+                foreach (var comp in components)
+                {
+                    var amt = comp.Data.Dec("default_amount");
+                    if (amt <= 0m && comp.Name == baseComp && gradeMin > 0m) amt = gradeMin;
+                    var row = new Dictionary<string, object?> { ["salary_component"] = comp.Name, ["amount"] = amt };
+                    var type = comp.Data.Str("component_type");
+                    if (type == "Deduction") deductions.Add(row);
+                    else if (type == "Benefit") benefits.Add(row);
+                    else earnings.Add(row);
+                }
+
+                var sa = await sys.InsertAsync("SalaryAssignment", new Dictionary<string, object?>
+                {
+                    ["employee"] = emp.Name,
+                    ["from_date"] = D.Iso(hireDate),
+                    ["is_active"] = true,
+                    ["earnings"] = earnings,
+                    ["deductions"] = deductions,
+                    ["benefits"] = benefits,
+                    ["remarks"] = "Auto-created draft on employee onboarding",
+                }, $"Auto-created draft salary assignment for {emp.Name}", ct);
+
+                if (services.GetService<IUserDirectory>() is { } dir && services.GetService<INotificationStore>() is { } inbox)
+                {
+                    await Notify.ToRoleAsync(dir, inbox, tenant, ErpRoles.HrComben,
+                        $"Draft Salary Assignment {sa.Name} for {emp.Data.Str("full_name") ?? emp.Name}",
+                        $"Review the salary components and amounts for {emp.Name}, then submit {sa.Name} so payroll can include them.",
+                        "SalaryAssignment", sa.Name, $"emp-salary-draft|{emp.Name}", ct);
+                }
                 break;
             }
 

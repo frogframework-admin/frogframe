@@ -11,15 +11,15 @@ Aturan yang dijalankan kode saat dokumen Job Offer (JobOffer) disimpan, di-submi
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 
-- `job_applicant`: "{applicant.Name} has no passed interview with feedback; record the interview result and feedback first" — terjadi bila `!assessed` (JobOfferHook, RecruitmentHooks.cs:288)
-- `job_applicant`: "{applicant.Name} already has an active offer {other.Name}" — terjadi bila `other is not null` (JobOfferHook, RecruitmentHooks.cs:292)
+- `job_applicant`: "{applicant.Name} has no passed interview with feedback; record the interview result and feedback first" — terjadi bila `!assessed` (JobOfferHook, RecruitmentHooks.cs:289)
+- `job_applicant`: "{applicant.Name} already has an active offer {other.Name}" — terjadi bila `other is not null` (JobOfferHook, RecruitmentHooks.cs:293)
 
 ## Tombol aksi gagal: Saat tombol aksi diklik
 
-- "The applicant no longer exists" — terjadi bila `applicant is null` (JobOfferCreateEmployeeAction, RecruitmentHooks.cs:317)
-- "The offer has no employee number" — terjadi bila `!(applicant is null) && number is null` (JobOfferCreateEmployeeAction, RecruitmentHooks.cs:320)
-- "Fill gender and date of birth on applicant {applicant.Name} first" — terjadi bila `!(applicant is null) && !(number is null) && a.Str("gender") is null || a.Str("date_of_birth") is null` (JobOfferCreateEmployeeAction, RecruitmentHooks.cs:322)
-- "Creating the employee failed: {ex.Message}" (JobOfferCreateEmployeeAction, RecruitmentHooks.cs:380)
+- "The applicant no longer exists" — terjadi bila `applicant is null` (JobOfferCreateEmployeeAction, RecruitmentHooks.cs:318)
+- "The offer has no employee number" — terjadi bila `!(applicant is null) && number is null` (JobOfferCreateEmployeeAction, RecruitmentHooks.cs:321)
+- "Fill gender and date of birth on applicant {applicant.Name} first" — terjadi bila `!(applicant is null) && !(number is null) && a.Str("gender") is null || a.Str("date_of_birth") is null` (JobOfferCreateEmployeeAction, RecruitmentHooks.cs:323)
+- "Creating the employee failed: {ex.Message}" (JobOfferCreateEmployeeAction, RecruitmentHooks.cs:382)
 
 ## Tombol aksi: Create employee
 

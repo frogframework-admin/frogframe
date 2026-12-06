@@ -32,8 +32,8 @@ Aturan yang dijalankan kode saat dokumen Compensation Cycle (CompensationCycle) 
 - "Set 'Base salary component' in Payroll Settings first." — terjadi bila `!(!IsVisible(ctx.User, ctx.Doc)) && !(eff is null) && baseComponent is null` (CompensationApplyAction, CompensationHooks.cs:443)
 - "There are no worksheets. Generate them first." — terjadi bila `!(!IsVisible(ctx.User, ctx.Doc)) && !(eff is null) && !(baseComponent is null) && sheets.Count == 0` (CompensationApplyAction, CompensationHooks.cs:446)
 - "{open.Count} worksheets are not approved yet: {string.Join(", ", open.Take(10).Select(s => s.Data.Str("manager_name") ?? s.Name))}." — terjadi bila `!(!IsVisible(ctx.User, ctx.Doc)) && !(eff is null) && !(baseComponent is null) && !(sheets.Count == 0) && open.Count > 0` (CompensationApplyAction, CompensationHooks.cs:449)
-- "{created} salary assignments created; {problems.Count} need attention: {string.Join("; ", problems.Take(10))}. Fix them and run again." — terjadi bila `!(!IsVisible(ctx.User, ctx.Doc)) && !(eff is null) && !(baseComponent is null) && !(sheets.Count == 0) && !(line.Dec("merit_amount") <= 0m || line.Str("salary_assignment") is not null) && !(index >= rows.Count || rows[index].Str("employee") != emp)` (CompensationApplyAction, CompensationHooks.cs:508)
-- "Not available." — terjadi bila `!IsVisible(ctx.User, ctx.Doc)` (CompensationCancelAction, CompensationHooks.cs:524)
+- "{created} salary assignments created; {problems.Count} need attention: {string.Join("; ", problems.Take(10))}. Fix them and run again." — terjadi bila `!(!IsVisible(ctx.User, ctx.Doc)) && !(eff is null) && !(baseComponent is null) && !(sheets.Count == 0) && !(line.Dec("merit_amount") <= 0m || line.Str("salary_assignment") is not null) && !(index >= rows.Count || rows[index].Str("employee") != emp)` (CompensationApplyAction, CompensationHooks.cs:509)
+- "Not available." — terjadi bila `!IsVisible(ctx.User, ctx.Doc)` (CompensationCancelAction, CompensationHooks.cs:525)
 
 ## Tombol aksi: Generate worksheets
 

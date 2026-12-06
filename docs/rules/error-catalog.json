@@ -2445,7 +2445,7 @@
    "shared": false
   },
   {
-   "id": "CompensationHooks.cs:508",
+   "id": "CompensationHooks.cs:509",
    "kind": "ActionFailure",
    "message": "{created} salary assignments created; {problems.Count} need attention: {string.Join(\"; \", problems.Take(10))}. Fix them and run again.",
    "pattern": ".+?\\s+salary\\s+assignments\\s+created;\\s+.+?\\s+need\\s+attention:\\s+.+?\\.\\s+Fix\\s+them\\s+and\\s+run\\s+again\\.",
@@ -2458,11 +2458,11 @@
    "className": "CompensationApplyAction",
    "method": "ExecuteAsync",
    "file": "src/Apps.Erp/Hooks/CompensationHooks.cs",
-   "line": 508,
+   "line": 509,
    "shared": false
   },
   {
-   "id": "CompensationHooks.cs:524",
+   "id": "CompensationHooks.cs:525",
    "kind": "ActionFailure",
    "message": "Not available.",
    "pattern": "Not\\s+available\\.",
@@ -2475,7 +2475,7 @@
    "className": "CompensationCancelAction",
    "method": "ExecuteAsync",
    "file": "src/Apps.Erp/Hooks/CompensationHooks.cs",
-   "line": 524,
+   "line": 525,
    "shared": false
   },
   {
@@ -4168,7 +4168,7 @@
    "shared": false
   },
   {
-   "id": "HrHooks.cs:465",
+   "id": "HrHooks.cs:467",
    "kind": "Error",
    "message": "An organization unit type cannot be its own parent type",
    "pattern": "An\\s+organization\\s+unit\\s+type\\s+cannot\\s+be\\s+its\\s+own\\s+parent\\s+type",
@@ -4181,11 +4181,11 @@
    "className": "OrganizationUnitTypeHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 465,
+   "line": 467,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:469",
+   "id": "HrHooks.cs:471",
    "kind": "Error",
    "message": "Type code {code} is already used by {dup.Name}",
    "pattern": "Type\\s+code\\s+.+?\\s+is\\s+already\\s+used\\s+by\\s+.+?",
@@ -4198,11 +4198,11 @@
    "className": "OrganizationUnitTypeHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 469,
+   "line": 471,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:479",
+   "id": "HrHooks.cs:481",
    "kind": "Error",
    "message": "Job profile {jp} appears more than once in the position template",
    "pattern": "Job\\s+profile\\s+.+?\\s+appears\\s+more\\s+than\\s+once\\s+in\\s+the\\s+position\\s+template",
@@ -4215,11 +4215,11 @@
    "className": "OrganizationUnitTypeHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 479,
+   "line": 481,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:481",
+   "id": "HrHooks.cs:483",
    "kind": "Error",
    "message": "Job profile {jp} is inactive",
    "pattern": "Job\\s+profile\\s+.+?\\s+is\\s+inactive",
@@ -4232,11 +4232,11 @@
    "className": "OrganizationUnitTypeHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 481,
+   "line": 483,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:482",
+   "id": "HrHooks.cs:484",
    "kind": "Error",
    "message": "The quantity must be at least 1",
    "pattern": "The\\s+quantity\\s+must\\s+be\\s+at\\s+least\\s+1",
@@ -4249,11 +4249,11 @@
    "className": "OrganizationUnitTypeHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 482,
+   "line": 484,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:486",
+   "id": "HrHooks.cs:488",
    "kind": "Error",
    "message": "The head position line must have quantity 1",
    "pattern": "The\\s+head\\s+position\\s+line\\s+must\\s+have\\s+quantity\\s+1",
@@ -4266,11 +4266,11 @@
    "className": "OrganizationUnitTypeHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 486,
+   "line": 488,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:489",
+   "id": "HrHooks.cs:491",
    "kind": "Error",
    "message": "Only one line can be the head position",
    "pattern": "Only\\s+one\\s+line\\s+can\\s+be\\s+the\\s+head\\s+position",
@@ -4283,11 +4283,11 @@
    "className": "OrganizationUnitTypeHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 489,
+   "line": 491,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:498",
+   "id": "HrHooks.cs:500",
    "kind": "Warning",
    "message": "Position template updated. Run 'Sync positions to units' to update existing units.",
    "pattern": "Position\\s+template\\s+updated\\.\\s+Run\\s+'Sync\\s+positions\\s+to\\s+units'\\s+to\\s+update\\s+existing\\s+units\\.",
@@ -4300,11 +4300,11 @@
    "className": "OrganizationUnitTypeHook",
    "method": "TplSig",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 498,
+   "line": 500,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:505",
+   "id": "HrHooks.cs:507",
    "kind": "Error",
    "message": "System organization unit types cannot be deleted",
    "pattern": "System\\s+organization\\s+unit\\s+types\\s+cannot\\s+be\\s+deleted",
@@ -4317,11 +4317,11 @@
    "className": "OrganizationUnitTypeHook",
    "method": "BeforeDeleteAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 505,
+   "line": 507,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:531",
+   "id": "HrHooks.cs:533",
    "kind": "Error",
    "message": "The Left status is applied through Employee Separation",
    "pattern": "The\\s+Left\\s+status\\s+is\\s+applied\\s+through\\s+Employee\\s+Separation",
@@ -4334,11 +4334,11 @@
    "className": "EmployeeHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 531,
+   "line": 533,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:542",
+   "id": "HrHooks.cs:544",
    "kind": "Error",
    "message": "Position {pos.Name} is {pos.Data.Str(\"status\")}",
    "pattern": "Position\\s+.+?\\s+is\\s+.+?",
@@ -4351,11 +4351,11 @@
    "className": "EmployeeHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 542,
+   "line": 544,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:544",
+   "id": "HrHooks.cs:546",
    "kind": "Error",
    "message": "Head position {pos.Name} is already filled by {holder.Name}",
    "pattern": "Head\\s+position\\s+.+?\\s+is\\s+already\\s+filled\\s+by\\s+.+?",
@@ -4368,11 +4368,11 @@
    "className": "EmployeeHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 544,
+   "line": 546,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:573",
+   "id": "HrHooks.cs:575",
    "kind": "Error",
    "message": "The probation end date is before the date of joining",
    "pattern": "The\\s+probation\\s+end\\s+date\\s+is\\s+before\\s+the\\s+date\\s+of\\s+joining",
@@ -4385,11 +4385,11 @@
    "className": "EmployeeHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 573,
+   "line": 575,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:574",
+   "id": "HrHooks.cs:576",
    "kind": "Error",
    "message": "An employee cannot report to themselves",
    "pattern": "An\\s+employee\\s+cannot\\s+report\\s+to\\s+themselves",
@@ -4402,11 +4402,11 @@
    "className": "EmployeeHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 574,
+   "line": 576,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:605",
+   "id": "HrHooks.cs:620",
    "kind": "Warning",
    "message": "Advisory: Job profile {job.Name} recommends unit type(s) '{allowedStr}', but unit {unitId} has type '{unitType}'.",
    "pattern": "Advisory:\\s+Job\\s+profile\\s+.+?\\s+recommends\\s+unit\\s+type\\(s\\)\\s+'.+?',\\s+but\\s+unit\\s+.+?\\s+has\\s+type\\s+'.+?'\\.",
@@ -4419,11 +4419,11 @@
    "className": "PositionHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 605,
+   "line": 620,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:613",
+   "id": "HrHooks.cs:628",
    "kind": "Error",
    "message": "The position is still filled by {holder.Name}; move the employee first",
    "pattern": "The\\s+position\\s+is\\s+still\\s+filled\\s+by\\s+.+?;\\s+move\\s+the\\s+employee\\s+first",
@@ -4436,11 +4436,11 @@
    "className": "PositionHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 613,
+   "line": 628,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:651",
+   "id": "HrHooks.cs:666",
    "kind": "Error",
    "message": "The effective end date must be on or after the effective start date",
    "pattern": "The\\s+effective\\s+end\\s+date\\s+must\\s+be\\s+on\\s+or\\s+after\\s+the\\s+effective\\s+start\\s+date",
@@ -4453,11 +4453,11 @@
    "className": "OrganizationUnitHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 651,
+   "line": 666,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:661",
+   "id": "HrHooks.cs:676",
    "kind": "Warning",
    "message": "Advisory: unit type '{unitTypeDoc.Name}' recommends parent type '{expectedParent}', but parent '{parentDoc.Name}' has type '{actualParentType}'",
    "pattern": "Advisory:\\s+unit\\s+type\\s+'.+?'\\s+recommends\\s+parent\\s+type\\s+'.+?',\\s+but\\s+parent\\s+'.+?'\\s+has\\s+type\\s+'.+?'",
@@ -4470,11 +4470,11 @@
    "className": "OrganizationUnitHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 661,
+   "line": 676,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:676",
+   "id": "HrHooks.cs:691",
    "kind": "Error",
    "message": "Circular organization hierarchy detected involving unit '{code}'",
    "pattern": "Circular\\s+organization\\s+hierarchy\\s+detected\\s+involving\\s+unit\\s+'.+?'",
@@ -4487,11 +4487,11 @@
    "className": "OrganizationUnitHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 676,
+   "line": 691,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:700",
+   "id": "HrHooks.cs:715",
    "kind": "Error",
    "message": "Active validity period overlaps with version {other.Name} for unit {baseCode}",
    "pattern": "Active\\s+validity\\s+period\\s+overlaps\\s+with\\s+version\\s+.+?\\s+for\\s+unit\\s+.+?",
@@ -4504,11 +4504,11 @@
    "className": "OrganizationUnitHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 700,
+   "line": 715,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:720",
+   "id": "HrHooks.cs:735",
    "kind": "Error",
    "message": "Cannot close unit {code} while active position {activePositions[0].Name} is still assigned to it",
    "pattern": "Cannot\\s+close\\s+unit\\s+.+?\\s+while\\s+active\\s+position\\s+.+?\\s+is\\s+still\\s+assigned\\s+to\\s+it",
@@ -4521,11 +4521,11 @@
    "className": "OrganizationUnitHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 720,
+   "line": 735,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:879",
+   "id": "HrHooks.cs:894",
    "kind": "ActionFailure",
    "message": "{units.Count} unit(s) checked: {created} position(s) created, {closed} vacant position(s) closed.",
    "pattern": ".+?\\s+unit\\(s\\)\\s+checked:\\s+.+?\\s+position\\(s\\)\\s+created,\\s+.+?\\s+vacant\\s+position\\(s\\)\\s+closed\\.",
@@ -4538,11 +4538,11 @@
    "className": "OrganizationUnitTypeSyncPositionsAction",
    "method": "ExecuteAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 879,
+   "line": 894,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:899",
+   "id": "HrHooks.cs:914",
    "kind": "Error",
    "message": "Position {pos.Name} is {pos.Data.Str(\"status\")}",
    "pattern": "Position\\s+.+?\\s+is\\s+.+?",
@@ -4555,11 +4555,11 @@
    "className": "EmployeeAssignmentHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 899,
+   "line": 914,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:907",
+   "id": "HrHooks.cs:922",
    "kind": "Error",
    "message": "The end date must be on or after the start date",
    "pattern": "The\\s+end\\s+date\\s+must\\s+be\\s+on\\s+or\\s+after\\s+the\\s+start\\s+date",
@@ -4572,11 +4572,11 @@
    "className": "EmployeeAssignmentHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 907,
+   "line": 922,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:912",
+   "id": "HrHooks.cs:927",
    "kind": "Error",
    "message": "An Acting (Plt.) assignment must specify either 'Acting for' or a 'Position'",
    "pattern": "An\\s+Acting\\s+\\(Plt\\.\\)\\s+assignment\\s+must\\s+specify\\s+either\\s+'Acting\\s+for'\\s+or\\s+a\\s+'Position'",
@@ -4589,11 +4589,11 @@
    "className": "EmployeeAssignmentHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 912,
+   "line": 927,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:914",
+   "id": "HrHooks.cs:929",
    "kind": "Error",
    "message": "An employee cannot be Acting for themselves",
    "pattern": "An\\s+employee\\s+cannot\\s+be\\s+Acting\\s+for\\s+themselves",
@@ -4606,11 +4606,11 @@
    "className": "EmployeeAssignmentHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 914,
+   "line": 929,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:916",
+   "id": "HrHooks.cs:931",
    "kind": "Error",
    "message": "A Dotted-line assignment must specify either a 'Dotted-line manager' or a 'Project'",
    "pattern": "A\\s+Dotted\\-line\\s+assignment\\s+must\\s+specify\\s+either\\s+a\\s+'Dotted\\-line\\s+manager'\\s+or\\s+a\\s+'Project'",
@@ -4623,11 +4623,11 @@
    "className": "EmployeeAssignmentHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 916,
+   "line": 931,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:918",
+   "id": "HrHooks.cs:933",
    "kind": "Error",
    "message": "An employee cannot be their own dotted-line manager",
    "pattern": "An\\s+employee\\s+cannot\\s+be\\s+their\\s+own\\s+dotted\\-line\\s+manager",
@@ -4640,11 +4640,11 @@
    "className": "EmployeeAssignmentHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 918,
+   "line": 933,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:936",
+   "id": "HrHooks.cs:951",
    "kind": "Error",
    "message": "Overlaps with active assignment {other.Name}",
    "pattern": "Overlaps\\s+with\\s+active\\s+assignment\\s+.+?",
@@ -4657,11 +4657,11 @@
    "className": "EmployeeAssignmentHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 936,
+   "line": 951,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:965",
+   "id": "HrHooks.cs:980",
    "kind": "Error",
    "message": "The effective date is before the employee's date of joining",
    "pattern": "The\\s+effective\\s+date\\s+is\\s+before\\s+the\\s+employee's\\s+date\\s+of\\s+joining",
@@ -4674,11 +4674,11 @@
    "className": "JobChangeHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 965,
+   "line": 980,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:969",
+   "id": "HrHooks.cs:984",
    "kind": "Error",
    "message": "Position {np} is {pos.Data.Str(\"status\")}",
    "pattern": "Position\\s+.+?\\s+is\\s+.+?",
@@ -4691,11 +4691,11 @@
    "className": "JobChangeHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 969,
+   "line": 984,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:971",
+   "id": "HrHooks.cs:986",
    "kind": "Error",
    "message": "Head position {np} is still filled by {holder.Name}",
    "pattern": "Head\\s+position\\s+.+?\\s+is\\s+still\\s+filled\\s+by\\s+.+?",
@@ -4708,11 +4708,11 @@
    "className": "JobChangeHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 971,
+   "line": 986,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:991",
+   "id": "HrHooks.cs:1006",
    "kind": "Error",
    "message": "This change has already been applied to the employee; create a new Job Change to reverse it",
    "pattern": "This\\s+change\\s+has\\s+already\\s+been\\s+applied\\s+to\\s+the\\s+employee;\\s+create\\s+a\\s+new\\s+Job\\s+Change\\s+to\\s+reverse\\s+it",
@@ -4725,11 +4725,11 @@
    "className": "JobChangeHook",
    "method": "OnCancelAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 991,
+   "line": 1006,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:1012",
+   "id": "HrHooks.cs:1027",
    "kind": "Error",
    "message": "The last working date is before the date of joining",
    "pattern": "The\\s+last\\s+working\\s+date\\s+is\\s+before\\s+the\\s+date\\s+of\\s+joining",
@@ -4742,11 +4742,11 @@
    "className": "EmployeeSeparationHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 1012,
+   "line": 1027,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:1015",
+   "id": "HrHooks.cs:1030",
    "kind": "Error",
    "message": "Separation {other.Name} already exists",
    "pattern": "Separation\\s+.+?\\s+already\\s+exists",
@@ -4759,11 +4759,11 @@
    "className": "EmployeeSeparationHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 1015,
+   "line": 1030,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:1032",
+   "id": "HrHooks.cs:1047",
    "kind": "Error",
    "message": "The separation has already been applied; reactivate the employee through HR (status) before cancelling",
    "pattern": "The\\s+separation\\s+has\\s+already\\s+been\\s+applied;\\s+reactivate\\s+the\\s+employee\\s+through\\s+HR\\s+\\(status\\)\\s+before\\s+cancelling",
@@ -4776,11 +4776,11 @@
    "className": "EmployeeSeparationHook",
    "method": "OnCancelAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 1032,
+   "line": 1047,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:1220",
+   "id": "HrHooks.cs:1235",
    "kind": "Error",
    "message": "Overlaps with contract {o.Name}",
    "pattern": "Overlaps\\s+with\\s+contract\\s+.+?",
@@ -4793,11 +4793,11 @@
    "className": "EmploymentContractHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 1220,
+   "line": 1235,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:1230",
+   "id": "HrHooks.cs:1245",
    "kind": "Error",
    "message": "Total fixed-term (PKWT) duration including renewals is {months} months, exceeding {maxMonths} months",
    "pattern": "Total\\s+fixed\\-term\\s+\\(PKWT\\)\\s+duration\\s+including\\s+renewals\\s+is\\s+.+?\\s+months,\\s+exceeding\\s+.+?\\s+months",
@@ -4810,11 +4810,11 @@
    "className": "EmploymentContractHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 1230,
+   "line": 1245,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:1253",
+   "id": "HrHooks.cs:1268",
    "kind": "Error",
    "message": "Overlaps with allocation {other.Name}",
    "pattern": "Overlaps\\s+with\\s+allocation\\s+.+?",
@@ -4827,11 +4827,11 @@
    "className": "LeaveAllocationHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 1253,
+   "line": 1268,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:1333",
+   "id": "HrHooks.cs:1348",
    "kind": "Error",
    "message": "{type.Name} is only for {gender.ToLowerInvariant()} employees",
    "pattern": ".+?\\s+is\\s+only\\s+for\\s+.+?\\s+employees",
@@ -4844,11 +4844,11 @@
    "className": "LeaveApplicationHook",
    "method": "CheckAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 1333,
+   "line": 1348,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:1336",
+   "id": "HrHooks.cs:1351",
    "kind": "Error",
    "message": "There are no working days in this date range",
    "pattern": "There\\s+are\\s+no\\s+working\\s+days\\s+in\\s+this\\s+date\\s+range",
@@ -4861,11 +4861,11 @@
    "className": "LeaveApplicationHook",
    "method": "CheckAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 1336,
+   "line": 1351,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:1338",
+   "id": "HrHooks.cs:1353",
    "kind": "Error",
    "message": "At most {max} consecutive days for {type.Name}",
    "pattern": "At\\s+most\\s+.+?\\s+consecutive\\s+days\\s+for\\s+.+?",
@@ -4878,11 +4878,11 @@
    "className": "LeaveApplicationHook",
    "method": "CheckAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 1338,
+   "line": 1353,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:1344",
+   "id": "HrHooks.cs:1359",
    "kind": "Error",
    "message": "Overlaps with application {clash.Name}",
    "pattern": "Overlaps\\s+with\\s+application\\s+.+?",
@@ -4895,11 +4895,11 @@
    "className": "LeaveApplicationHook",
    "method": "CheckAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 1344,
+   "line": 1359,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:1350",
+   "id": "HrHooks.cs:1365",
    "kind": "Error",
    "message": "There is no {type.Name} allocation for this period",
    "pattern": "There\\s+is\\s+no\\s+.+?\\s+allocation\\s+for\\s+this\\s+period",
@@ -4912,11 +4912,11 @@
    "className": "LeaveApplicationHook",
    "method": "CheckAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 1350,
+   "line": 1365,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:1359",
+   "id": "HrHooks.cs:1374",
    "kind": "Error",
    "message": "Only {balance} days of {type.Name} remain",
    "pattern": "Only\\s+.+?\\s+days\\s+of\\s+.+?\\s+remain",
@@ -4929,11 +4929,11 @@
    "className": "LeaveApplicationHook",
    "method": "CheckAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 1359,
+   "line": 1374,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:1556",
+   "id": "HrHooks.cs:1600",
    "kind": "Error",
    "message": "Creating the user for {emp.Name} failed: {string.Join(\"; \", result.Errors.Select(e => e.Description))}",
    "pattern": "Creating\\s+the\\s+user\\s+for\\s+.+?\\s+failed:\\s+.+?",
@@ -4944,11 +4944,11 @@
    "className": "HrApply",
    "method": "EnsureUserAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 1556,
+   "line": 1600,
    "shared": true
   },
   {
-   "id": "HrHooks.cs:1586",
+   "id": "HrHooks.cs:1630",
    "kind": "Error",
    "message": "You cannot evaluate your own probation",
    "pattern": "You\\s+cannot\\s+evaluate\\s+your\\s+own\\s+probation",
@@ -4961,11 +4961,11 @@
    "className": "ProbationEvaluationHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 1586,
+   "line": 1630,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:1588",
+   "id": "HrHooks.cs:1632",
    "kind": "Error",
    "message": "Only the employee's direct manager (or HR) can evaluate this probation",
    "pattern": "Only\\s+the\\s+employee's\\s+direct\\s+manager\\s+\\(or\\s+HR\\)\\s+can\\s+evaluate\\s+this\\s+probation",
@@ -4978,11 +4978,11 @@
    "className": "ProbationEvaluationHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 1588,
+   "line": 1632,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:1596",
+   "id": "HrHooks.cs:1640",
    "kind": "Error",
    "message": "Extended until date must be after the probation end date",
    "pattern": "Extended\\s+until\\s+date\\s+must\\s+be\\s+after\\s+the\\s+probation\\s+end\\s+date",
@@ -4995,11 +4995,11 @@
    "className": "ProbationEvaluationHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 1596,
+   "line": 1640,
    "shared": false
   },
   {
-   "id": "HrHooks.cs:1664",
+   "id": "HrHooks.cs:1708",
    "kind": "Warning",
    "message": "{emp} has no active {string.Join(\" or \", required)} on {D.Iso(on)}; issue {level} directly only if the company regulation allows it for this violation",
    "pattern": ".+?\\s+has\\s+no\\s+active\\s+.+?\\s+on\\s+.+?;\\s+issue\\s+.+?\\s+directly\\s+only\\s+if\\s+the\\s+company\\s+regulation\\s+allows\\s+it\\s+for\\s+this\\s+violation",
@@ -5012,7 +5012,7 @@
    "className": "DisciplinaryActionHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/HrHooks.cs",
-   "line": 1664,
+   "line": 1708,
    "shared": false
   },
   {
@@ -7563,7 +7563,7 @@
    "shared": false
   },
   {
-   "id": "RecruitmentHooks.cs:28",
+   "id": "RecruitmentHooks.cs:29",
    "kind": "Error",
    "message": "Position {pos.Name} is {posStatus}",
    "pattern": "Position\\s+.+?\\s+is\\s+.+?",
@@ -7576,11 +7576,11 @@
    "className": "JobRequisitionHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/RecruitmentHooks.cs",
-   "line": 28,
+   "line": 29,
    "shared": false
   },
   {
-   "id": "RecruitmentHooks.cs:30",
+   "id": "RecruitmentHooks.cs:31",
    "kind": "Error",
    "message": "Head position {pos.Name} is {posStatus}, not Vacant",
    "pattern": "Head\\s+position\\s+.+?\\s+is\\s+.+?,\\s+not\\s+Vacant",
@@ -7593,11 +7593,11 @@
    "className": "JobRequisitionHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/RecruitmentHooks.cs",
-   "line": 30,
+   "line": 31,
    "shared": false
   },
   {
-   "id": "RecruitmentHooks.cs:46",
+   "id": "RecruitmentHooks.cs:47",
    "kind": "Warning",
    "message": "The salary range exceeds the maximum of grade {grade.Name} ({max})",
    "pattern": "The\\s+salary\\s+range\\s+exceeds\\s+the\\s+maximum\\s+of\\s+grade\\s+.+?\\s+\\(.+?\\)",
@@ -7610,11 +7610,11 @@
    "className": "JobRequisitionHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/RecruitmentHooks.cs",
-   "line": 46,
+   "line": 47,
    "shared": false
   },
   {
-   "id": "RecruitmentHooks.cs:56",
+   "id": "RecruitmentHooks.cs:57",
    "kind": "Error",
    "message": "The requisition is {c.Previous.WorkflowState}; it cannot be changed until it is approved or rejected",
    "pattern": "The\\s+requisition\\s+is\\s+.+?;\\s+it\\s+cannot\\s+be\\s+changed\\s+until\\s+it\\s+is\\s+approved\\s+or\\s+rejected",
@@ -7627,11 +7627,11 @@
    "className": "JobRequisitionHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/RecruitmentHooks.cs",
-   "line": 56,
+   "line": 57,
    "shared": false
   },
   {
-   "id": "RecruitmentHooks.cs:106",
+   "id": "RecruitmentHooks.cs:107",
    "kind": "Error",
    "message": "Position {pos.Name} is {posStatus}",
    "pattern": "Position\\s+.+?\\s+is\\s+.+?",
@@ -7644,11 +7644,11 @@
    "className": "JobRequisitionHook",
    "method": "BeforeTransitionAsync",
    "file": "src/Apps.Erp/Hooks/RecruitmentHooks.cs",
-   "line": 106,
+   "line": 107,
    "shared": false
   },
   {
-   "id": "RecruitmentHooks.cs:108",
+   "id": "RecruitmentHooks.cs:109",
    "kind": "Error",
    "message": "Head position {pos.Name} is {posStatus}, not Vacant",
    "pattern": "Head\\s+position\\s+.+?\\s+is\\s+.+?,\\s+not\\s+Vacant",
@@ -7661,11 +7661,11 @@
    "className": "JobRequisitionHook",
    "method": "BeforeTransitionAsync",
    "file": "src/Apps.Erp/Hooks/RecruitmentHooks.cs",
-   "line": 108,
+   "line": 109,
    "shared": false
   },
   {
-   "id": "RecruitmentHooks.cs:128",
+   "id": "RecruitmentHooks.cs:129",
    "kind": "Error",
    "message": "Requested openings ({requested}) exceed available Vacant positions in {unitId} ({Math.Max(0, vacantCount - openReqs)} remaining)",
    "pattern": "Requested\\s+openings\\s+\\(.+?\\)\\s+exceed\\s+available\\s+Vacant\\s+positions\\s+in\\s+.+?\\s+\\(.+?\\s+remaining\\)",
@@ -7678,11 +7678,11 @@
    "className": "JobRequisitionHook",
    "method": "BeforeTransitionAsync",
    "file": "src/Apps.Erp/Hooks/RecruitmentHooks.cs",
-   "line": 128,
+   "line": 129,
    "shared": false
   },
   {
-   "id": "RecruitmentHooks.cs:159",
+   "id": "RecruitmentHooks.cs:160",
    "kind": "Error",
    "message": "{req.Name} is not open",
    "pattern": ".+?\\s+is\\s+not\\s+open",
@@ -7695,11 +7695,11 @@
    "className": "JobApplicantHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/RecruitmentHooks.cs",
-   "line": 159,
+   "line": 160,
    "shared": false
   },
   {
-   "id": "RecruitmentHooks.cs:164",
+   "id": "RecruitmentHooks.cs:165",
    "kind": "Error",
    "message": "{email} already applied to {req.Name} ({dup.Name})",
    "pattern": ".+?\\s+already\\s+applied\\s+to\\s+.+?\\s+\\(.+?\\)",
@@ -7712,11 +7712,11 @@
    "className": "JobApplicantHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/RecruitmentHooks.cs",
-   "line": 164,
+   "line": 165,
    "shared": false
   },
   {
-   "id": "RecruitmentHooks.cs:166",
+   "id": "RecruitmentHooks.cs:167",
    "kind": "Error",
    "message": "'Hired' is set by 'Create employee' on an accepted job offer",
    "pattern": "'Hired'\\s+is\\s+set\\s+by\\s+'Create\\s+employee'\\s+on\\s+an\\s+accepted\\s+job\\s+offer",
@@ -7729,11 +7729,11 @@
    "className": "JobApplicantHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/RecruitmentHooks.cs",
-   "line": 166,
+   "line": 167,
    "shared": false
   },
   {
-   "id": "RecruitmentHooks.cs:288",
+   "id": "RecruitmentHooks.cs:289",
    "kind": "Error",
    "message": "{applicant.Name} has no passed interview with feedback; record the interview result and feedback first",
    "pattern": ".+?\\s+has\\s+no\\s+passed\\s+interview\\s+with\\s+feedback;\\s+record\\s+the\\s+interview\\s+result\\s+and\\s+feedback\\s+first",
@@ -7746,11 +7746,11 @@
    "className": "JobOfferHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/RecruitmentHooks.cs",
-   "line": 288,
+   "line": 289,
    "shared": false
   },
   {
-   "id": "RecruitmentHooks.cs:292",
+   "id": "RecruitmentHooks.cs:293",
    "kind": "Error",
    "message": "{applicant.Name} already has an active offer {other.Name}",
    "pattern": ".+?\\s+already\\s+has\\s+an\\s+active\\s+offer\\s+.+?",
@@ -7763,11 +7763,11 @@
    "className": "JobOfferHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/RecruitmentHooks.cs",
-   "line": 292,
+   "line": 293,
    "shared": false
   },
   {
-   "id": "RecruitmentHooks.cs:317",
+   "id": "RecruitmentHooks.cs:318",
    "kind": "ActionFailure",
    "message": "The applicant no longer exists",
    "pattern": "The\\s+applicant\\s+no\\s+longer\\s+exists",
@@ -7780,11 +7780,11 @@
    "className": "JobOfferCreateEmployeeAction",
    "method": "ExecuteAsync",
    "file": "src/Apps.Erp/Hooks/RecruitmentHooks.cs",
-   "line": 317,
+   "line": 318,
    "shared": false
   },
   {
-   "id": "RecruitmentHooks.cs:320",
+   "id": "RecruitmentHooks.cs:321",
    "kind": "ActionFailure",
    "message": "The offer has no employee number",
    "pattern": "The\\s+offer\\s+has\\s+no\\s+employee\\s+number",
@@ -7797,11 +7797,11 @@
    "className": "JobOfferCreateEmployeeAction",
    "method": "ExecuteAsync",
    "file": "src/Apps.Erp/Hooks/RecruitmentHooks.cs",
-   "line": 320,
+   "line": 321,
    "shared": false
   },
   {
-   "id": "RecruitmentHooks.cs:322",
+   "id": "RecruitmentHooks.cs:323",
    "kind": "ActionFailure",
    "message": "Fill gender and date of birth on applicant {applicant.Name} first",
    "pattern": "Fill\\s+gender\\s+and\\s+date\\s+of\\s+birth\\s+on\\s+applicant\\s+.+?\\s+first",
@@ -7814,11 +7814,11 @@
    "className": "JobOfferCreateEmployeeAction",
    "method": "ExecuteAsync",
    "file": "src/Apps.Erp/Hooks/RecruitmentHooks.cs",
-   "line": 322,
+   "line": 323,
    "shared": false
   },
   {
-   "id": "RecruitmentHooks.cs:380",
+   "id": "RecruitmentHooks.cs:382",
    "kind": "ActionFailure",
    "message": "Creating the employee failed: {ex.Message}",
    "pattern": "Creating\\s+the\\s+employee\\s+failed:\\s+.+?",
@@ -7831,7 +7831,7 @@
    "className": "JobOfferCreateEmployeeAction",
    "method": "ExecuteAsync",
    "file": "src/Apps.Erp/Hooks/RecruitmentHooks.cs",
-   "line": 380,
+   "line": 382,
    "shared": false
   },
   {

@@ -130,6 +130,25 @@
       "description": "Basic salary + fixed allowances (BPJS wage = upah pokok + tunjangan tetap). On a pay cut: lowers the BPJS wage base"
     },
     {
+      "name": "include_in_new_employee",
+      "type": "Check",
+      "label": "Include in new employee",
+      "default": false,
+      "visibleWhen": "calculation_type == 'Fixed'",
+      "section": "Treatment",
+      "description": "Automatically include this fixed component in the draft Salary Assignment when a new employee is created"
+    },
+    {
+      "name": "default_amount",
+      "type": "Currency",
+      "label": "Default amount",
+      "min": 0,
+      "visibleWhen": "calculation_type == 'Fixed' && include_in_new_employee",
+      "section": "Treatment",
+      "column": 2,
+      "description": "Initial amount for new employees (0 = use grade minimum for base salary, or 0 for manual entry by HR-Comben)"
+    },
+    {
       "name": "account",
       "type": "Link",
       "label": "GL account",

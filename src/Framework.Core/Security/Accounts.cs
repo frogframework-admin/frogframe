@@ -34,6 +34,8 @@ public sealed class UserAccount
     public int AccessFailedCount { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset? LastLoginAt { get; set; }
+    /// <summary>When true, the user must change their password before accessing the application.</summary>
+    public bool MustChangePassword { get; set; }
 
     // Two-factor authentication (TOTP authenticator app + one-time recovery codes)
     public bool TwoFactorEnabled { get; set; }

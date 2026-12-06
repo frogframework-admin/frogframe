@@ -9,9 +9,9 @@
   },
   "document": {
     "trackChanges": true,
-    "allowSubmit": false,
-    "allowCancel": false,
-    "allowAmend": false,
+    "allowSubmit": true,
+    "allowCancel": true,
+    "allowAmend": true,
     "allowDelete": true
   },
   "fields": [
@@ -158,6 +158,9 @@
         "read",
         "create",
         "write",
+        "submit",
+        "cancel",
+        "amend",
         "report",
         "export"
       ],
@@ -204,6 +207,9 @@
         "read",
         "create",
         "write",
+        "submit",
+        "cancel",
+        "amend",
         "delete",
         "report",
         "export"

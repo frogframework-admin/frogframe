@@ -10,7 +10,7 @@ Aturan yang dijalankan kode saat dokumen Disciplinary Action (DisciplinaryAction
 
 ## Peringatan (dokumen tetap tersimpan): Saat simpan/submit (validasi)
 
-- "{emp} has no active {string.Join(" or ", required)} on {D.Iso(on)}; issue {level} directly only if the company regulation allows it for this violation" — terjadi bila `!active` (DisciplinaryActionHook, HrHooks.cs:1664)
+- "{emp} has no active {string.Join(" or ", required)} on {D.Iso(on)}; issue {level} directly only if the company regulation allows it for this violation" — terjadi bila `!active` (DisciplinaryActionHook, HrHooks.cs:1708)
 
 ## Aturan bersama yang juga berlaku
 
