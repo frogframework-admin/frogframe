@@ -64,6 +64,7 @@
       "name": "user_id",
       "type": "Data",
       "label": "User account",
+      "readOnlyWhen": "!has_role('HR-Employee-Management') && !has_role('System Manager') && !has_role('Administrator') && user.id != 'system'",
       "section": "Identity",
       "column": 2,
       "description": "Linked user id; the user's employee attribute = this employee number"
@@ -74,6 +75,7 @@
       "label": "Create user account",
       "default": false,
       "visibleWhen": "empty(user_id)",
+      "readOnlyWhen": "!has_role('HR-Employee-Management') && !has_role('System Manager') && !has_role('Administrator') && user.id != 'system'",
       "section": "Identity",
       "column": 2,
       "description": "Create a login account automatically using employee number as username and the default password"
@@ -191,6 +193,7 @@
       "label": "Company",
       "linkTo": "Company",
       "requiredWhen": "true",
+      "readOnlyWhen": "!has_role('HR-Employee-Management') && !has_role('System Manager') && !has_role('Administrator') && user.id != 'system'",
       "inListView": true,
       "tab": "Job",
       "section": "Placement"
@@ -201,6 +204,7 @@
       "label": "Organization unit",
       "linkTo": "OrganizationUnit",
       "requiredWhen": "empty(position)",
+      "readOnlyWhen": "!has_role('HR-Employee-Management') && !has_role('System Manager') && !has_role('Administrator') && user.id != 'system'",
       "lookupDialog": true,
       "inListView": true,
       "tab": "Job",
@@ -234,7 +238,8 @@
       "inListView": true,
       "tab": "Job",
       "section": "Placement",
-      "requiredWhen": "org_staffing_model == 'Position' && status != 'Left'"
+      "requiredWhen": "org_staffing_model == 'Position' && status != 'Left'",
+      "readOnlyWhen": "!has_role('HR-Employee-Management') && !has_role('System Manager') && !has_role('Administrator') && user.id != 'system'"
     },
     {
       "name": "org_staffing_model",
@@ -250,6 +255,7 @@
       "label": "Job profile",
       "linkTo": "JobProfile",
       "requiredWhen": "true",
+      "readOnlyWhen": "!has_role('HR-Employee-Management') && !has_role('System Manager') && !has_role('Administrator') && user.id != 'system'",
       "lookupDialog": true,
       "inListView": true,
       "tab": "Job",
@@ -262,6 +268,7 @@
       "type": "Link",
       "label": "Grade",
       "linkTo": "Grade",
+      "readOnlyWhen": "!has_role('HR-Employee-Management') && !has_role('System Manager') && !has_role('Administrator') && user.id != 'system'",
       "tab": "Job",
       "section": "Placement",
       "column": 2
@@ -271,6 +278,7 @@
       "type": "Link",
       "label": "Work location",
       "linkTo": "Location",
+      "readOnlyWhen": "!has_role('HR-Employee-Management') && !has_role('System Manager') && !has_role('Administrator') && user.id != 'system'",
       "linkFilters": [
         {
           "field": "is_group",
@@ -287,6 +295,7 @@
       "type": "Link",
       "label": "Cost center",
       "linkTo": "CostCenter",
+      "readOnlyWhen": "!has_role('HR-Employee-Management') && !has_role('System Manager') && !has_role('Administrator') && user.id != 'system'",
       "linkFilters": [
         {
           "field": "is_group",
@@ -304,6 +313,7 @@
       "type": "Link",
       "label": "Reports to",
       "linkTo": "Employee",
+      "readOnlyWhen": "!has_role('HR-Employee-Management') && !has_role('System Manager') && !has_role('Administrator') && user.id != 'system'",
       "lookupDialog": true,
       "tab": "Job",
       "section": "Manager & approvers",
@@ -314,6 +324,7 @@
       "type": "Link",
       "label": "Leave approver",
       "linkTo": "Employee",
+      "readOnlyWhen": "!has_role('HR-Employee-Management') && !has_role('System Manager') && !has_role('Administrator') && user.id != 'system'",
       "lookupDialog": true,
       "tab": "Job",
       "section": "Manager & approvers",
@@ -325,6 +336,7 @@
       "type": "Link",
       "label": "Expense approver",
       "linkTo": "Employee",
+      "readOnlyWhen": "!has_role('HR-Employee-Management') && !has_role('System Manager') && !has_role('Administrator') && user.id != 'system'",
       "lookupDialog": true,
       "tab": "Job",
       "section": "Manager & approvers",
@@ -336,6 +348,7 @@
       "type": "Select",
       "label": "Employment type",
       "requiredWhen": "true",
+      "readOnlyWhen": "!has_role('HR-Employee-Management') && !has_role('System Manager') && !has_role('Administrator') && user.id != 'system'",
       "options": [
         "Permanent (PKWTT)",
         "Fixed-term (PKWT)",
@@ -353,6 +366,7 @@
       "type": "Date",
       "label": "Date of joining",
       "requiredWhen": "true",
+      "readOnlyWhen": "!has_role('HR-Employee-Management') && !has_role('System Manager') && !has_role('Administrator') && user.id != 'system'",
       "tab": "Job",
       "section": "Employment status"
     },
@@ -360,6 +374,7 @@
       "name": "original_hire_date",
       "type": "Date",
       "label": "Original hire date",
+      "readOnlyWhen": "!has_role('HR-Employee-Management') && !has_role('System Manager') && !has_role('Administrator') && user.id != 'system'",
       "tab": "Job",
       "section": "Employment status",
       "description": "For rehired employees (length of service)"
@@ -368,6 +383,7 @@
       "name": "probation_end_date",
       "type": "Date",
       "label": "Probation end date",
+      "readOnlyWhen": "!has_role('HR-Employee-Management') && !has_role('System Manager') && !has_role('Administrator') && user.id != 'system'",
       "tab": "Job",
       "section": "Employment status",
       "column": 2
@@ -377,6 +393,7 @@
       "type": "Select",
       "label": "Status",
       "requiredWhen": "true",
+      "readOnlyWhen": "!has_role('HR-Employee-Management') && !has_role('System Manager') && !has_role('Administrator') && user.id != 'system'",
       "options": [
         "Active",
         "Unpaid leave",
@@ -404,6 +421,7 @@
       "type": "Link",
       "label": "Last Job Change applied",
       "linkTo": "JobChange",
+      "readOnlyWhen": "!has_role('HR-Employee-Management') && !has_role('System Manager') && !has_role('Administrator') && user.id != 'system'",
       "noCopy": true,
       "tab": "Job",
       "section": "Employment status",
@@ -414,6 +432,7 @@
       "name": "last_job_change_date",
       "type": "Date",
       "label": "Effective date of last Job Change",
+      "readOnlyWhen": "!has_role('HR-Employee-Management') && !has_role('System Manager') && !has_role('Administrator') && user.id != 'system'",
       "noCopy": true,
       "tab": "Job",
       "section": "Employment status",
@@ -424,6 +443,7 @@
       "type": "Link",
       "label": "Holiday list",
       "linkTo": "HolidayList",
+      "readOnlyWhen": "!has_role('HR-Employee-Management') && !has_role('System Manager') && !has_role('Administrator') && user.id != 'system'",
       "tab": "Job",
       "section": "Schedule"
     },
@@ -432,6 +452,7 @@
       "type": "Link",
       "label": "Shift type",
       "linkTo": "ShiftType",
+      "readOnlyWhen": "!has_role('HR-Employee-Management') && !has_role('System Manager') && !has_role('Administrator') && user.id != 'system'",
       "tab": "Job",
       "section": "Schedule",
       "column": 2
@@ -440,6 +461,7 @@
       "name": "attendance_mode",
       "type": "Select",
       "label": "Mobile attendance",
+      "readOnlyWhen": "!has_role('HR-Employee-Management') && !has_role('System Manager') && !has_role('Administrator') && user.id != 'system'",
       "options": [
         "Assigned location",
         "Any office",
@@ -455,6 +477,7 @@
       "name": "ess_device_id",
       "type": "Data",
       "label": "ESS registered phone",
+      "readOnlyWhen": "!has_role('HR-Employee-Management') && !has_role('System Manager') && !has_role('Administrator') && user.id != 'system'",
       "tab": "Job",
       "section": "Schedule",
       "column": 2,
@@ -465,6 +488,7 @@
       "type": "Link",
       "label": "Leave policy",
       "linkTo": "LeavePolicy",
+      "readOnlyWhen": "!has_role('HR-Employee-Management') && !has_role('System Manager') && !has_role('Administrator') && user.id != 'system'",
       "tab": "Job",
       "section": "Schedule",
       "column": 2
@@ -674,7 +698,8 @@
     {
       "role": "Employee",
       "actions": [
-        "read"
+        "read",
+        "write"
       ],
       "scope": "match:employee_number=employee",
       "permLevel": 1

@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Apps.Erp;
 using Apps.Erp.Hooks;
 using Framework.Documents;
 using Framework.Metadata;
@@ -176,5 +177,74 @@ sealed partial class Tests
         var c4 = MakeCtx("/app/Employee", mustChange: false);
         await middleware.InvokeAsync(c4);
         Assert.True(nextCalled, "normal route allowed after change");
+    }
+
+    [Test]
+    public async Task Employee_shared_with_employee_locks_job_fields_and_allows_identity_family_history()
+    {
+        await using var sp = BuildEssRequestProvider();
+        var (docs, _, _) = await MatrixSetupAsync(sp);
+        var shares = sp.GetRequiredService<Framework.Sharing.IDocShareStore>();
+        var sys = UserContext.System("acme");
+
+        // Share STAFF-A's Employee document with STAFF-A (elevated write, as HR would do for onboarding).
+        var emp = await docs.GetAsync(sys, "Employee", "STAFF-A");
+        var now = DateTimeOffset.UtcNow;
+        await shares.UpsertAsync(new Framework.Sharing.DocShare(
+            "acme", "Employee", "STAFF-A", "staff-a",
+            CanWrite: true, CanShare: false, ElevatedWrite: true,
+            ExpiresAt: now.AddDays(7), SharedBy: "hr", SharedAt: now));
+
+        var staffA = new UserContext(
+            "staff-a", "Staff A", "acme",
+            new HashSet<string> { "Employee" },
+            new Dictionary<string, string> { ["employee"] = "STAFF-A", ["department"] = "IT" });
+
+        // 1. Employee CAN edit Identity, Personal details (permLevel 1), Contact, and Family & History.
+        var updated = await docs.UpdateAsync(staffA, "Employee", "STAFF-A", emp.Version, new Dictionary<string, object?>
+        {
+            ["preferred_name"] = "Adi",
+            ["personal_email"] = "adi.personal@example.com",
+            ["current_address"] = "Jl. Merdeka No. 10",
+            ["emergency_contacts"] = new List<Dictionary<string, object?>>
+            {
+                new() { ["full_name"] = "Ibu Adi", ["relationship"] = "Mother", ["phone"] = "08123456789" },
+            },
+        });
+        Assert.Equal("Adi", updated.Data.Str("preferred_name"), "identity field editable");
+        Assert.Equal("adi.personal@example.com", updated.Data.Str("personal_email"), "permLevel 1 personal_email editable when shared");
+
+        // 2. Employee CANNOT edit any Job tab field (Company, Organization Unit, Job Profile, Grade, Position, Status, etc.).
+        foreach (var (field, value) in new (string, object?)[]
+        {
+            ("company", "OTHER"),
+            ("organization_unit", "OTHER"),
+            ("job_profile", "OTHER"),
+            ("grade", "G9"),
+            ("location", "LOC-2"),
+            ("cost_center", "CC-2"),
+            ("position", "POS-2"),
+            ("reports_to", "MGR-B"),
+            ("employment_type", "Casual"),
+            ("hire_date", "2020-01-01"),
+            ("status", "Left"),
+            ("holiday_list", "HL-2"),
+            ("shift_type", "SH-2"),
+            ("leave_policy", "LP-2"),
+            ("user_id", "other-user"),
+        })
+        {
+            await Assert.Throws<PermissionDeniedException>(
+                () => docs.UpdateAsync(staffA, "Employee", "STAFF-A", updated.Version, new Dictionary<string, object?> { [field] = value }),
+                $"employee cannot edit {field}");
+        }
+
+        // 3. HR-Employee-Management CAN still edit Job tab fields.
+        var hrEmpMgmt = MatrixUser("HR-EMP", ErpRoles.HrEmployeeManagement, "Employee");
+        var hrUpdated = await docs.UpdateAsync(hrEmpMgmt, "Employee", "STAFF-A", updated.Version, new Dictionary<string, object?>
+        {
+            ["employment_type"] = "Fixed-term (PKWT)",
+        });
+        Assert.Equal("Fixed-term (PKWT)", hrUpdated.Data.Str("employment_type"), "HR-Employee-Management can edit Job fields");
     }
 }
