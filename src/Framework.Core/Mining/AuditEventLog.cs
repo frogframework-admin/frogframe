@@ -31,9 +31,14 @@ public static class AuditEventLog
     public const string Cancelled = "Cancelled";
     public const string Amended = "Amended";
 
-    /// <summary>Audit action of a new document ("Dibuat", or "Dibuat lewat impor …" for imports).</summary>
+    /// <summary>Audit action of a new document ("Dibuat", "Dibuat lewat impor …", or "Created through import …").</summary>
     private const string InsertActionPrefix = "Dibuat";
+    private const string CreatedActionPrefix = "Created";
     private const string UpdateAction = "Diubah";
+
+    private static bool IsInsertAction(string action) =>
+        action.StartsWith(InsertActionPrefix, StringComparison.Ordinal)
+        || action.StartsWith(CreatedActionPrefix, StringComparison.Ordinal);
 
     /// <summary>
     /// One event per meaningful audit entry: creation → "Created"; a workflow transition → the state reached
@@ -47,7 +52,7 @@ public static class AuditEventLog
         {
             string? activity = null;
             if (!string.IsNullOrWhiteSpace(a.ToState)) activity = a.ToState;
-            else if (a.Action.StartsWith(InsertActionPrefix, StringComparison.Ordinal)) activity = o.IncludeCreated ? Created : null;
+            else if (IsInsertAction(a.Action)) activity = o.IncludeCreated ? Created : null;
             else if (string.Equals(a.Action, DocActions.Submit, StringComparison.OrdinalIgnoreCase)) activity = Submitted;
             else if (string.Equals(a.Action, DocActions.Cancel, StringComparison.OrdinalIgnoreCase)) activity = Cancelled;
             else if (string.Equals(a.Action, "Amend", StringComparison.OrdinalIgnoreCase)) activity = o.IncludeAmended ? Amended : null;
@@ -55,7 +60,7 @@ public static class AuditEventLog
             if (activity is not null) yield return new MiningEvent(a.DocName, activity, a.At, a.Actor);
 
             // Status field changes (updates, and the initial value on creation).
-            if (o.StatusField is { Length: > 0 } sf && (a.Action == UpdateAction || a.Action.StartsWith(InsertActionPrefix, StringComparison.Ordinal)))
+            if (o.StatusField is { Length: > 0 } sf && (a.Action == UpdateAction || IsInsertAction(a.Action)))
                 foreach (var c in a.Changes.Where(c => c.Field == sf && !string.IsNullOrWhiteSpace(c.New) && c.New != c.Old))
                     yield return new MiningEvent(a.DocName, c.New!, a.At, a.Actor);
         }
