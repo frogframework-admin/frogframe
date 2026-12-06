@@ -12,21 +12,21 @@ Aturan yang dijalankan kode saat dokumen Payroll Run (PayrollRun) disimpan, di-s
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 
-- `period`: "{dup.Name} already covers this company, period, and unit" — terjadi bila `dup is not null` (PayrollRunHook, PayrollHooks.cs:816)
+- `period`: "{dup.Name} already covers this company, period, and unit" — terjadi bila `dup is not null` (PayrollRunHook, PayrollHooks.cs:837)
 
 ## Validasi (dokumen ditolak): Setelah simpan/submit (posting, efek ke dokumen lain)
 
-- `name`: "{all.Count(s => s.DocStatus == DocStatus.Draft)} payslips are still draft; submit or delete them first" — terjadi bila `!(c.Doc.DocStatus != DocStatus.Submitted || c.Previous?.DocStatus != DocStatus.Draft) && all.Any(s => s.DocStatus == DocStatus.Draft)` (PayrollRunHook, PayrollHooks.cs:836)
-- `name`: "There are no submitted payslips in this payroll run" — terjadi bila `!(c.Doc.DocStatus != DocStatus.Submitted || c.Previous?.DocStatus != DocStatus.Draft) && all.Count == 0` (PayrollRunHook, PayrollHooks.cs:837)
-- `posting_date`: "The posting date is required" — terjadi bila `!(c.Doc.DocStatus != DocStatus.Submitted || c.Previous?.DocStatus != DocStatus.Draft) && !(all.Count == 0)` (PayrollRunHook, PayrollHooks.cs:839)
-- `name`: "Set '{label}' in Payroll Settings" — terjadi bila `!(c.Doc.DocStatus != DocStatus.Submitted || c.Previous?.DocStatus != DocStatus.Draft) && !(all.Count == 0)` (PayrollRunHook, PayrollHooks.cs:842)
-- `name`: "Payroll entry is out of balance by {posting.Difference}" — terjadi bila `!(c.Doc.DocStatus != DocStatus.Submitted || c.Previous?.DocStatus != DocStatus.Draft) && !(all.Count == 0) && posting.Difference != 0` (PayrollRunHook, PayrollHooks.cs:863)
+- `name`: "{all.Count(s => s.DocStatus == DocStatus.Draft)} payslips are still draft; submit or delete them first" — terjadi bila `!(c.Doc.DocStatus != DocStatus.Submitted || c.Previous?.DocStatus != DocStatus.Draft) && all.Any(s => s.DocStatus == DocStatus.Draft)` (PayrollRunHook, PayrollHooks.cs:857)
+- `name`: "There are no submitted payslips in this payroll run" — terjadi bila `!(c.Doc.DocStatus != DocStatus.Submitted || c.Previous?.DocStatus != DocStatus.Draft) && all.Count == 0` (PayrollRunHook, PayrollHooks.cs:858)
+- `posting_date`: "The posting date is required" — terjadi bila `!(c.Doc.DocStatus != DocStatus.Submitted || c.Previous?.DocStatus != DocStatus.Draft) && !(all.Count == 0)` (PayrollRunHook, PayrollHooks.cs:860)
+- `name`: "Set '{label}' in Payroll Settings" — terjadi bila `!(c.Doc.DocStatus != DocStatus.Submitted || c.Previous?.DocStatus != DocStatus.Draft) && !(all.Count == 0)` (PayrollRunHook, PayrollHooks.cs:863)
+- `name`: "Payroll entry is out of balance by {posting.Difference}" — terjadi bila `!(c.Doc.DocStatus != DocStatus.Submitted || c.Previous?.DocStatus != DocStatus.Draft) && !(all.Count == 0) && posting.Difference != 0` (PayrollRunHook, PayrollHooks.cs:890)
 
 ## Tombol aksi gagal: Saat tombol aksi diklik
 
-- "Set the period first" — terjadi bila `period is null` (PayrollRunCreatePayslipsAction, PayrollHooks.cs:887)
-- "{msg} Failed: {string.Join("; ", failed.Take(10))}" — terjadi bila `!(period is null)` (PayrollRunCreatePayslipsAction, PayrollHooks.cs:925)
-- "{msg} Failed: {string.Join("; ", failed.Take(10))}" (PayrollRunSubmitPayslipsAction, PayrollHooks.cs:954)
+- "Set the period first" — terjadi bila `period is null` (PayrollRunCreatePayslipsAction, PayrollHooks.cs:914)
+- "{msg} Failed: {string.Join("; ", failed.Take(10))}" — terjadi bila `!(period is null)` (PayrollRunCreatePayslipsAction, PayrollHooks.cs:952)
+- "{msg} Failed: {string.Join("; ", failed.Take(10))}" (PayrollRunSubmitPayslipsAction, PayrollHooks.cs:981)
 
 ## Tombol aksi: Create payslips
 

@@ -190,6 +190,16 @@ ON CONFLICT (tenant_id, doctype, name) DO UPDATE
 SET data = EXCLUDED.data, modified = NOW(), modified_by = EXCLUDED.modified_by;
 
 INSERT INTO frogframe_documents (tenant_id, doctype, name, owner, docstatus, created, modified, modified_by, version, schema_version, data)
+VALUES ('acme', 'SalaryRateTable', 'KANTIN', 'admin', 0, NOW(), NOW(), 'admin', 1, 1, '{"table_code":"KANTIN","is_active":true,"description":"Tarif tunjangan/fasilitas kantin per kehadiran berdasarkan Management level (job_level)","rows":[{"idx":1,"key1":"Staff","amount":50000,"valid_from":"2026-01-01"},{"idx":2,"key1":"Supervisor","amount":75000,"valid_from":"2026-01-01"},{"idx":3,"key1":"Manager","amount":100000,"valid_from":"2026-01-01"},{"idx":4,"key1":"Senior Manager","amount":100000,"valid_from":"2026-01-01"},{"idx":5,"key1":"Director","amount":100000,"valid_from":"2026-01-01"},{"idx":6,"key1":"Executive","amount":100000,"valid_from":"2026-01-01"},{"idx":7,"key1":null,"amount":50000,"valid_from":"2026-01-01"}]}'::jsonb)
+ON CONFLICT (tenant_id, doctype, name) DO UPDATE 
+SET data = EXCLUDED.data, modified = NOW(), modified_by = EXCLUDED.modified_by;
+
+INSERT INTO frogframe_documents (tenant_id, doctype, name, owner, docstatus, created, modified, modified_by, version, schema_version, data)
+VALUES ('acme', 'SalaryComponent', 'Kantin', 'admin', 0, NOW(), NOW(), 'admin', 1, 1, '{"component_name":"Kantin","component_type":"Benefit","abbreviation":"KANTIN","is_active":true,"calculation_type":"Formula","formula":"att.present_days * lookup(\u0027KANTIN\u0027, emp.job_level)","is_taxable":true,"is_regular":false,"in_bpjs_base":false,"is_pay_cut":false,"account":"2160","description":"Fasilitas kantin per kehadiran: Staff 50.000, Supervisor 75.000, Manager ke atas 100.000"}'::jsonb)
+ON CONFLICT (tenant_id, doctype, name) DO UPDATE 
+SET data = EXCLUDED.data, modified = NOW(), modified_by = EXCLUDED.modified_by;
+
+INSERT INTO frogframe_documents (tenant_id, doctype, name, owner, docstatus, created, modified, modified_by, version, schema_version, data)
 VALUES ('acme', 'SalaryAssignment', 'SA-00001', 'admin', 0, NOW(), NOW(), 'admin', 1, 1, '{"employee":"EMP-0001","from_date":"2026-01-01","is_active":true,"bpjs_employment":true,"pension_member":true,"bpjs_health":true,"earnings":[{"idx":1,"salary_component":"Gaji Pokok","amount":6500000},{"idx":2,"salary_component":"Tunjangan Transport & Makan","amount":2000000}]}'::jsonb)
 ON CONFLICT (tenant_id, doctype, name) DO UPDATE 
 SET data = EXCLUDED.data, modified = NOW(), modified_by = EXCLUDED.modified_by;

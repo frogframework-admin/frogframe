@@ -4,6 +4,10 @@
 
 @* Page footer on each page: text is inserted into @page margin box (supported by Chrome/Edge). *@
 <style>@((MarkupString)$"@page {{ size: {PageSize}; @bottom-left {{ content: \"{CssString(PageFooter)}\"; white-space: pre-wrap; font: 7.5pt 'Public Sans', 'Segoe UI', Arial, 'Liberation Sans', 'DejaVu Sans', sans-serif; color: #6b7280; }} }}")</style>
+@if (!string.IsNullOrWhiteSpace(Model.CustomCss))
+{
+    <style>@((MarkupString)Model.CustomCss)</style>
+}
 
 <div class="pf" style="@DesignStyle">
     <div class="sheet">
@@ -31,6 +35,12 @@
             </header>
             }
 
+            @if (Model.CustomHtmlRendered is not null)
+            {
+                <div class="custom-print-body">@((MarkupString)Model.CustomHtmlRendered)</div>
+            }
+            else
+            {
             <div class="head">
                 <div>
                     <h1 class="title">@Model.Title</h1>
@@ -134,6 +144,7 @@
             }
 
             @if (Model.FooterNote is not null) { <p class="note">@Model.FooterNote</p> }
+            }
 
             @if (Model.ShowLetterhead && Model.Letterhead.FooterText is { } lhFoot) { <div class="running lh-foot">@lhFoot</div> }
             <div class="running">@FooterText</div>

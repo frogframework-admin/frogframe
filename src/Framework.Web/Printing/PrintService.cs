@@ -77,6 +77,10 @@ public sealed record PrintModel
     public bool TablesAsRecords { get; init; }
     /// <summary>Name of the designed print format used, if any.</summary>
     public string? FormatName { get; init; }
+    /// <summary>Rendered HTML body when <see cref="PrintFormatDesign.UseCustomHtml"/> is active.</summary>
+    public string? CustomHtmlRendered { get; init; }
+    /// <summary>Validated custom CSS rules accompanying <see cref="CustomHtmlRendered"/>.</summary>
+    public string? CustomCss { get; init; }
 }
 
 /// <summary>Kop surat per tenant. Ganti implementasinya untuk membaca dari pengaturan/database.</summary>
@@ -97,8 +101,11 @@ public sealed class ConfigLetterheadProvider(IConfiguration config) : ILetterhea
 // ---------- Penyusun model cetak ----------
 
 public sealed class PrintService(DocumentService docs, IMetadataProvider metadata, IPermissionService permissions,
-    ILetterheadProvider letterheads, TimeProvider clock, Framework.Printing.PrintDesignService? designs = null)
+    ILetterheadProvider letterheads, TimeProvider clock, Framework.Printing.PrintDesignService? designs = null,
+    IEnumerable<IPrintContextEnricher>? enrichers = null)
 {
+    public IPrintContextEnricher? GetEnricher(string docType) =>
+        enrichers?.FirstOrDefault(e => string.Equals(e.DocType, docType, StringComparison.OrdinalIgnoreCase));
     /// <summary>
     /// Columns of a child table when the print format names none: the value fields in form order, without yes/no flags
     /// (rarely useful on paper) and without a "{link}_name" copy next to its Link column (the Link prints its title).
@@ -126,6 +133,73 @@ public sealed class PrintService(DocumentService docs, IMetadataProvider metadat
     /// <summary>Live preview of an unsaved format in the designer (the document is still read with the user's permissions).</summary>
     public Task<PrintModel> BuildPreviewAsync(UserContext user, string docType, string name, Framework.Printing.PrintFormatDesign draft, CancellationToken ct = default) =>
         BuildCoreAsync(user, docType, name, draft, ct);
+
+    /// <summary>
+    /// Live preview using synthetic sample data when the designer user has no readable document of <paramref name="docType"/>
+    /// (for example when <c>restrictAdmin</c> is enabled on <c>Payslip</c>, or before the first record is created).
+    /// </summary>
+    public async Task<PrintModel> BuildSamplePreviewAsync(UserContext user, string docType, Framework.Printing.PrintFormatDesign draft, CancellationToken ct = default)
+    {
+        var meta = metadata.Current.Get(docType);
+        var pf = draft.Format ?? meta.Def.PrintFormat ?? new PrintFormatDef();
+        var lh = await LetterheadAsync(user, draft.Letterhead, ct);
+        var now = clock.GetUtcNow();
+        var verCode = "0000-0000-0000";
+
+        string? customHtmlRendered = null;
+        string? customCss = null;
+        if (draft.UseCustomHtml && !string.IsNullOrWhiteSpace(draft.CustomHtml))
+        {
+            var ctx = BuildSampleTemplateContext(meta, lh, user, now, verCode, GetEnricher(docType));
+            customHtmlRendered = PrintTemplateEngine.Render(draft.CustomHtml, ctx);
+            customCss = PrintTemplateEngine.SanitizeCss(draft.CustomCss);
+        }
+
+        var sampleSections = (pf.Sections ?? meta.Layout.SelectMany(t => t.Sections)
+            .Select(s => new PrintSectionDef
+            {
+                Title = s.SubTab is null ? s.Title : string.IsNullOrWhiteSpace(s.ParentTitle) ? s.SubTab : $"{s.ParentTitle} · {s.SubTab}",
+                Fields = s.Columns.SelectMany(c => c.Fields).Where(f => f.Def.Type != "Table" && !f.IsLayout).Select(f => f.Name).ToList()
+            }).Where(s => s.Fields.Count > 0))
+            .Select(sd => new PrintSection(sd.Title, sd.Fields
+                .Where(fn => meta.ByName.TryGetValue(fn, out var cf) && !cf.IsLayout && cf.Def.Type is not ("Table" or "Password") && !pf.TotalFields.Contains(fn))
+                .Select(fn => new PrintField(meta.ByName[fn].Label, $"[{meta.ByName[fn].Label}]"))
+                .ToList()))
+            .Where(s => s.Fields.Count > 0)
+            .ToList();
+
+        return new PrintModel
+        {
+            Letterhead = lh,
+            ShowLetterhead = draft.ShowLetterhead,
+            Paper = draft.Paper,
+            Landscape = draft.Landscape,
+            Accent = draft.Accent,
+            FieldColumns = draft.FieldColumns,
+            TwoLineFields = draft.TwoLineFields,
+            TablesAsRecords = draft.TablesAsRecords,
+            FormatName = draft.Name,
+            CustomHtmlRendered = customHtmlRendered,
+            CustomCss = customCss,
+            Title = pf.Title ?? meta.Title,
+            DocName = $"{docType.ToUpperInvariant()}-SAMPLE",
+            DocType = docType,
+            StateLabel = "Sample",
+            StateTone = "neutral",
+            Watermark = pf.Watermark ? "SAMPLE" : null,
+            Created = now,
+            Sections = sampleSections,
+            Tables = [],
+            Totals = pf.TotalFields.Where(meta.ByName.ContainsKey).Select(t => new PrintField(meta.ByName[t].Label, "Rp0")).ToList(),
+            AmountInWords = pf.AmountInWordsField is not null ? "Nol rupiah" : null,
+            Signatures = [],
+            FooterNote = pf.FooterNote,
+            PrintedBy = user.FullName,
+            PrintedAt = now,
+            VerificationCode = verCode,
+            Version = 1,
+        };
+    }
 
     private async Task<Letterhead> LetterheadAsync(UserContext user, string? name, CancellationToken ct)
     {
@@ -237,9 +311,22 @@ public sealed class PrintService(DocumentService docs, IMetadataProvider metadat
             : doc.DocStatus == DocStatus.Cancelled ? (stateLabel ?? "CANCELLED").ToUpperInvariant()
             : tone == "pending" ? "BELUM DISETUJUI" : null;
 
+        var lh = await LetterheadAsync(user, design?.Letterhead, ct);
+        var now = clock.GetUtcNow();
+        var verCode = Code($"{doc.TenantId}|{doc.DocType}|{doc.Name}|{doc.Version}|{doc.Modified:O}", 12);
+
+        string? customHtmlRendered = null;
+        string? customCss = null;
+        if (design is { UseCustomHtml: true } && !string.IsNullOrWhiteSpace(design.CustomHtml))
+        {
+            var ctx = await BuildTemplateContextAsync(user, doc, meta, Readable, lh, stateLabel, now, verCode, ct);
+            customHtmlRendered = PrintTemplateEngine.Render(design.CustomHtml, ctx);
+            customCss = PrintTemplateEngine.SanitizeCss(design.CustomCss);
+        }
+
         return new PrintModel
         {
-            Letterhead = await LetterheadAsync(user, design?.Letterhead, ct),
+            Letterhead = lh,
             ShowLetterhead = design?.ShowLetterhead ?? true,
             Paper = design?.Paper ?? "A4",
             Landscape = design?.Landscape ?? false,
@@ -248,6 +335,8 @@ public sealed class PrintService(DocumentService docs, IMetadataProvider metadat
             TwoLineFields = design?.TwoLineFields ?? false,
             TablesAsRecords = design?.TablesAsRecords ?? false,
             FormatName = design?.Name,
+            CustomHtmlRendered = customHtmlRendered,
+            CustomCss = customCss,
             Title = pf.Title ?? meta.Title,
             DocName = doc.Name,
             DocType = docType,
@@ -262,10 +351,154 @@ public sealed class PrintService(DocumentService docs, IMetadataProvider metadat
             Signatures = signatures,
             FooterNote = pf.FooterNote,
             PrintedBy = user.FullName,
-            PrintedAt = clock.GetUtcNow(),
-            VerificationCode = Code($"{doc.TenantId}|{doc.DocType}|{doc.Name}|{doc.Version}|{doc.Modified:O}", 12),
+            PrintedAt = now,
+            VerificationCode = verCode,
             Version = doc.Version,
         };
+    }
+
+    private async Task<Dictionary<string, object?>> BuildTemplateContextAsync(
+        UserContext user,
+        Document doc,
+        CompiledDocType meta,
+        Func<CompiledField, bool> readable,
+        Letterhead lh,
+        string? stateLabel,
+        DateTimeOffset now,
+        string verCode,
+        CancellationToken ct)
+    {
+        var docMap = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["name"] = doc.Name,
+            ["owner"] = doc.Owner,
+            ["version"] = doc.Version,
+            ["created"] = doc.Created,
+            ["modified"] = doc.Modified,
+        };
+        foreach (var f in meta.Fields)
+        {
+            if (f.IsLayout || f.Def.Type is "Table" or "Password" || !readable(f)) continue;
+            docMap[f.Name] = doc.Data.GetValueOrDefault(f.Name);
+        }
+
+        var tablesMap = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
+        foreach (var tf in meta.TableFields.Where(readable))
+        {
+            var child = metadata.Current.Get(tf.Def.ChildDocType!);
+            var allowedCols = child.Fields.Where(c => !c.IsLayout && c.Def.Type != "Password").Select(c => c.Name).ToList();
+            var rows = new List<Dictionary<string, object?>>();
+            foreach (var r in doc.Data.GetValueOrDefault(tf.Name) as List<Dictionary<string, object?>> ?? [])
+            {
+                var copy = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
+                foreach (var col in allowedCols)
+                    copy[col] = r.GetValueOrDefault(col);
+                rows.Add(copy);
+            }
+            tablesMap[tf.Name] = rows;
+            docMap[tf.Name] = rows;
+        }
+
+        var root = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["doc"] = docMap,
+            ["tables"] = tablesMap,
+            ["letterhead"] = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["companyName"] = lh.CompanyName,
+                ["address"] = lh.Address ?? "",
+                ["contact"] = lh.Contact ?? "",
+                ["taxId"] = lh.TaxId ?? "",
+                ["logoDataUri"] = lh.LogoDataUri ?? "",
+            },
+            ["meta"] = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["docType"] = meta.Name,
+                ["title"] = meta.Title,
+                ["docName"] = doc.Name,
+                ["state"] = stateLabel ?? "",
+                ["version"] = doc.Version,
+                ["printedBy"] = user.FullName,
+                ["printedAt"] = now,
+                ["verificationCode"] = verCode,
+            }
+        };
+
+        if (GetEnricher(meta.Name) is { } enricher)
+        {
+            foreach (var kv in await enricher.EnrichAsync(user, doc, ct))
+                root[kv.Key] = kv.Value;
+            ApplyLetterheadFallback(root, lh);
+        }
+        return root;
+    }
+
+    private static Dictionary<string, object?> BuildSampleTemplateContext(
+        CompiledDocType meta,
+        Letterhead lh,
+        UserContext user,
+        DateTimeOffset now,
+        string verCode,
+        IPrintContextEnricher? enricher)
+    {
+        var docMap = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["name"] = $"{meta.Name.ToUpperInvariant()}-SAMPLE",
+            ["owner"] = user.Id,
+            ["version"] = 1,
+            ["created"] = now,
+            ["modified"] = now,
+        };
+        foreach (var f in meta.Fields.Where(f => !f.IsLayout && f.Def.Type is not ("Table" or "Password")))
+            docMap[f.Name] = f.Type.Editor == "number" ? 100_000m : $"[{f.Label}]";
+
+        var tablesMap = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
+        foreach (var tf in meta.TableFields)
+            tablesMap[tf.Name] = new List<Dictionary<string, object?>>();
+
+        var root = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["doc"] = docMap,
+            ["tables"] = tablesMap,
+            ["letterhead"] = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["companyName"] = lh.CompanyName,
+                ["address"] = lh.Address ?? "",
+                ["contact"] = lh.Contact ?? "",
+                ["taxId"] = lh.TaxId ?? "",
+                ["logoDataUri"] = lh.LogoDataUri ?? "",
+            },
+            ["meta"] = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["docType"] = meta.Name,
+                ["title"] = meta.Title,
+                ["docName"] = $"{meta.Name.ToUpperInvariant()}-SAMPLE",
+                ["state"] = "Sample",
+                ["version"] = 1,
+                ["printedBy"] = user.FullName,
+                ["printedAt"] = now,
+                ["verificationCode"] = verCode,
+            }
+        };
+
+        if (enricher is not null)
+        {
+            foreach (var kv in enricher.SampleContext())
+                root[kv.Key] = kv.Value;
+            ApplyLetterheadFallback(root, lh);
+        }
+        return root;
+    }
+
+    private static void ApplyLetterheadFallback(Dictionary<string, object?> root, Letterhead lh)
+    {
+        if (root.TryGetValue("company", out var coObj) && coObj is IDictionary<string, object?> co)
+        {
+            if (string.IsNullOrWhiteSpace(co.TryGetValue("name", out var n) ? n as string : null) && !string.IsNullOrWhiteSpace(lh.CompanyName))
+                co["name"] = lh.CompanyName;
+            if (string.IsNullOrWhiteSpace(co.TryGetValue("address", out var a) ? a as string : null) && !string.IsNullOrWhiteSpace(lh.Address))
+                co["address"] = lh.Address!;
+        }
     }
 
     private static string Code(string input, int length)

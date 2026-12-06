@@ -149,7 +149,7 @@ public sealed class SalaryAssignmentHook(IDocumentStore store) : IBeforeValidate
         var errors = new Errors();
         var settings = await m.SingleAsync("PayrollSettings", ct);
         var taxAllowance = settings.Str("tax_allowance_component");
-        foreach (var (table, type) in new[] { ("earnings", "Earning"), ("deductions", "Deduction") })
+        foreach (var (table, type) in new[] { ("earnings", "Earning"), ("deductions", "Deduction"), ("benefits", "Benefit") })
         {
             var rows = d.Rows(table);
             for (var i = 0; i < rows.Count; i++)
@@ -212,6 +212,8 @@ public sealed class AdditionalSalaryHook(IDocumentStore store) : IBeforeValidate
             errors.Add("salary_component", $"{comp.Name} belongs to company {compCo}, not {empCo}");
         else if (compType == "Deduction" && !comp.Data.Bool("is_pay_cut") && comp.Data.Str("account") is null)
             errors.Add("salary_component", $"Set the GL account of deduction component {comp.Name}");
+        else if (compType == "Benefit" && comp.Data.Str("account") is null)
+            errors.Add("salary_component", $"Set the GL account of benefit component {comp.Name}");
 
         errors.ThrowIfAny();
     }
@@ -232,6 +234,7 @@ public sealed class SalaryComponentHook(IDocumentStore store, IMetadataProvider 
         var variable = d.Str("abbreviation")?.Trim();
         d["abbreviation"] = variable;
         if (d.Str("component_type") != "Deduction") d["is_pay_cut"] = false;
+        if (d.Str("component_type") == "Benefit") { d["is_regular"] = false; d["in_bpjs_base"] = false; }
         var isFormula = d.Str("calculation_type") == "Formula";
         if (!isFormula) { d["formula"] = null; d["condition"] = null; }
 
@@ -405,11 +408,12 @@ public sealed class PayslipHook(IDocumentStore store) : IBeforeValidate<Payslip>
         if (assignment is null) { errors.Add("employee", $"{emp.Name} has no active salary assignment valid on {D.Iso(periodEnd)}"); errors.ThrowIfAny(); return; }
         d["salary_assignment"] = assignment.Name;
         var s = await Payroll.SettingsAsync(m, ct);
-        var fresh = c.Previous is null && d.Rows("earnings").Count == 0;
+        var fresh = c.Previous is null && d.Rows("earnings").Count == 0 && d.Rows("benefits").Count == 0;
         if (fresh)
         {
             d["earnings"] = Payroll.CopyRows(assignment.Data.Rows("earnings"));
             d["deductions"] = Payroll.CopyRows(assignment.Data.Rows("deductions"));
+            d["benefits"] = Payroll.CopyRows(assignment.Data.Rows("benefits"));
             // Urutan: hari kerja & ringkasan absensi → komponen formula (nilai sebulan penuh) → lembur → proporsi pendapatan regular.
             var days = await AttendanceAsync(m, s, emp, d, period, ct);
             await ApplyFormulasAsync(c, m, s, emp, d, run.Data.Str("company"), periodEnd, ct);
@@ -435,6 +439,7 @@ public sealed class PayslipHook(IDocumentStore store) : IBeforeValidate<Payslip>
             {
                 var earnings = d.Rows("earnings");
                 var deductions = d.Rows("deductions");
+                var benefits = d.Rows("benefits");
                 foreach (var add in additional)
                 {
                     var compName = add.Data.Str("salary_component");
@@ -444,10 +449,12 @@ public sealed class PayslipHook(IDocumentStore store) : IBeforeValidate<Payslip>
                     var compType = comp?.Data.Str("component_type") ?? add.Data.Str("component_type") ?? "Earning";
                     var row = new Dictionary<string, object?> { ["salary_component"] = compName, ["amount"] = amt };
                     if (compType == "Deduction") deductions.Add(row);
+                    else if (compType == "Benefit") benefits.Add(row);
                     else earnings.Add(row);
                 }
                 d["earnings"] = earnings;
                 d["deductions"] = deductions;
+                d["benefits"] = benefits;
             }
         }
 
@@ -466,8 +473,9 @@ public sealed class PayslipHook(IDocumentStore store) : IBeforeValidate<Payslip>
             d["earnings"] = d.Rows("earnings").Where(r => r.Str("salary_component") != taxComponentName).ToList();
 
         // Komponen: tanda pajak/regular/BPJS dan akun dari master. Potongan bertanda "pay cut" mengurangi bruto/dasar BPJS sesuai tandanya.
-        decimal gross = 0, taxable = 0, regular = 0, bpjsBase = 0, other = 0;
-        foreach (var (table, type) in new[] { ("earnings", "Earning"), ("deductions", "Deduction") })
+        // Benefit: muncul di payslip (dan menambah bruto PPh 21 bila Taxable), tetapi tidak menambah gross_earnings atau net_pay.
+        decimal gross = 0, taxable = 0, regular = 0, bpjsBase = 0, other = 0, totalBenefits = 0;
+        foreach (var (table, type) in new[] { ("earnings", "Earning"), ("deductions", "Deduction"), ("benefits", "Benefit") })
         {
             var rows = d.Rows(table);
             for (var i = 0; i < rows.Count; i++)
@@ -487,6 +495,16 @@ public sealed class PayslipHook(IDocumentStore store) : IBeforeValidate<Payslip>
                     if (isTaxable) taxable += amount;
                     if (isRegular) regular += amount;
                     if (inBpjs) bpjsBase += amount;
+                }
+                else if (type == "Benefit")
+                {
+                    var account = comp.Data.Str("account");
+                    r["account"] = account;
+                    r["is_taxable"] = isTaxable; r["is_regular"] = false; r["in_bpjs_base"] = false;
+                    if (account is null)
+                        errors.Add($"{table}[{i}].salary_component", $"Set the GL account of benefit component {comp.Name}");
+                    totalBenefits += amount;
+                    if (isTaxable) taxable += amount;
                 }
                 else
                 {
@@ -619,6 +637,7 @@ public sealed class PayslipHook(IDocumentStore store) : IBeforeValidate<Payslip>
         d["employee_contributions"] = employeeContrib;
         d["pph21_withheld"] = pph - dtp;
         d["other_deductions"] = other;
+        d["total_benefits"] = totalBenefits;
         d["net_pay"] = gross - employeeContrib - (pph - dtp) - other;
     }
 
@@ -639,13 +658,14 @@ public sealed class PayslipHook(IDocumentStore store) : IBeforeValidate<Payslip>
         var names = formulas.Select(x => x.Name).ToHashSet(StringComparer.Ordinal);
         var earnings = d.Rows("earnings").Where(r => !names.Contains(r.Str("salary_component") ?? "")).ToList();
         var deductions = d.Rows("deductions").Where(r => !names.Contains(r.Str("salary_component") ?? "")).ToList();
+        var benefits = d.Rows("benefits").Where(r => !names.Contains(r.Str("salary_component") ?? "")).ToList();
 
         // Variabel: semua nama komponen yang sah (0 bila tidak ada di payslip), diisi jumlah baris yang ada.
         var byName = comps.ToDictionary(x => x.Name, StringComparer.Ordinal);
         var values = new Dictionary<string, decimal>(StringComparer.Ordinal);
         foreach (var x in comps)
             if (x.Data.Str("abbreviation")?.Trim() is { } v && PayrollFormulas.IsValidVariable(v)) values.TryAdd(v, 0m);
-        foreach (var r in earnings.Concat(deductions))
+        foreach (var r in earnings.Concat(deductions).Concat(benefits))
             if (byName.GetValueOrDefault(r.Str("salary_component") ?? "")?.Data.Str("abbreviation")?.Trim() is { } v && values.ContainsKey(v))
                 values[v] += r.Dec("amount");
 
@@ -676,10 +696,11 @@ public sealed class PayslipHook(IDocumentStore store) : IBeforeValidate<Payslip>
         catch (ExpressionException ex) { throw Errors.One("earnings", $"Payroll formula for {emp.Name}: {ex.Message}"); }
 
         foreach (var r in results)
-            (r.Type == "Deduction" ? deductions : earnings).Add(new Dictionary<string, object?>
+            (r.Type == "Deduction" ? deductions : r.Type == "Benefit" ? benefits : earnings).Add(new Dictionary<string, object?>
                 { ["salary_component"] = r.Component, ["amount"] = r.Amount, ["calculation_note"] = r.Note });
         d["earnings"] = earnings;
         d["deductions"] = deductions;
+        d["benefits"] = benefits;
         if (s.Data.Bool("deduct_absence") && results.Any(r => r.Type == "Deduction" && byName[r.Component].Data.Bool("is_pay_cut")))
             c.Messages.Add("'Prorate for absence' (Payroll Settings) and a pay-cut formula are both on: check that absence is not deducted twice");
     }
@@ -851,6 +872,12 @@ public sealed class PayrollRunHook(ILedgerReader ledger, IDocumentStore store, T
             var p = slip.Data; var emp = p.Str("employee"); var cc = p.Str("cost_center");
             foreach (var e in p.Rows("earnings")) posting.Dr(e.Str("account") ?? salaryExpense, e.Dec("amount"), costCenter: cc);
             posting.Dr(employerExpense, p.Dec("employer_contributions"), costCenter: cc);
+            foreach (var b in p.Rows("benefits"))
+            {
+                var amt = b.Dec("amount");
+                posting.Dr(employerExpense, amt, costCenter: cc);
+                posting.Cr(b.Str("account")!, amt, "Employee", emp);
+            }
             foreach (var x in p.Rows("deductions")) posting.Cr(x.Str("account")!, x.Dec("amount"), "Employee", emp);
             posting.Cr(payable, p.Dec("net_pay"), "Employee", emp, "PayrollRun", c.Doc.Name);
             pph += p.Dec("pph21_withheld");

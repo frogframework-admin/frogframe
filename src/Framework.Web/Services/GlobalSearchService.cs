@@ -191,7 +191,7 @@ public sealed class GlobalSearchService(
                             Subtitle: $"Create new draft {dt.Title.ToLower()}",
                             Category: AwesomebarCategory.Action,
                             Href: $"/app/{dt.Name}/new",
-                            Icon: "plus-circle",
+                            Icon: "file-plus",
                             Badge: "Create"
                         ));
                     }
@@ -210,7 +210,7 @@ public sealed class GlobalSearchService(
                             Subtitle: $"Create new draft {dt.Title.ToLower()}",
                             Category: AwesomebarCategory.Action,
                             Href: $"/app/{dt.Name}/new",
-                            Icon: "plus-circle",
+                            Icon: "file-plus",
                             Badge: "Create"
                         ));
                     }
@@ -268,7 +268,7 @@ public sealed class GlobalSearchService(
                     Subtitle: $"Report · Based on {rep.DocType}",
                     Category: AwesomebarCategory.Report,
                     Href: $"/reports/{Uri.EscapeDataString(rep.Name)}",
-                    Icon: "bar-chart-2",
+                    Icon: "chart-column",
                     Badge: "Report"
                 ));
             }

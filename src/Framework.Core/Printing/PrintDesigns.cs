@@ -55,6 +55,10 @@ public sealed record PrintFormatDesign
     public bool TablesAsRecords { get; init; }
     /// <summary>Child tables left out of the print.</summary>
     public List<string> HiddenTables { get; init; } = [];
+    /// <summary>When true, renders <see cref="CustomHtml"/> (and optional <see cref="CustomCss"/>) instead of field blocks and tables.</summary>
+    public bool UseCustomHtml { get; init; }
+    public string? CustomHtml { get; init; }
+    public string? CustomCss { get; init; }
     public PrintFormatDef Format { get; init; } = new();
 }
 
@@ -187,6 +191,12 @@ public sealed partial class PrintDesignService(IPrintDesignStore store, IMetadat
         if (!Papers.Contains(d.Paper)) errors.Add(new("paper", "Paper must be A4, A5, Letter or Legal."));
         if (d.FieldColumns is < 1 or > 3) errors.Add(new("fieldColumns", "Fields per row must be 1, 2 or 3."));
         if (!HexColor().IsMatch(d.Accent)) errors.Add(new("accent", "Colour must look like #3f3d9a."));
+        if (d.UseCustomHtml)
+        {
+            foreach (var msg in PrintTemplateEngine.Validate(d.CustomHtml, d.CustomCss))
+                errors.Add(new("customHtml", msg));
+            return errors;
+        }
         bool Value(string f) => meta.ByName.TryGetValue(f, out var cf) ? !cf.IsLayout && cf.Def.Type is not ("Table" or "Password")
             : StandardFields.All.Contains(f);
         foreach (var (s, i) in (d.Format.Sections ?? []).Select((s, i) => (s, i)))
@@ -222,7 +232,13 @@ public sealed partial class PrintDesignService(IPrintDesignStore store, IMetadat
     public async Task<Stored<PrintFormatDesign>> SaveFormatAsync(UserContext user, Guid? id, PrintFormatDesign design, int? expectedVersion, CancellationToken ct = default)
     {
         Demand(user);
-        design = design with { Name = design.Name.Trim(), Letterhead = Blank(design.Letterhead) };
+        design = design with
+        {
+            Name = design.Name.Trim(),
+            Letterhead = Blank(design.Letterhead),
+            CustomHtml = design.UseCustomHtml ? design.CustomHtml : Blank(design.CustomHtml),
+            CustomCss = Blank(design.CustomCss),
+        };
         var errors = Validate(design).ToList();
         if (design.Letterhead is { } lh && (await LetterheadsAsync(user.TenantId, ct)).All(l => l.Design.Name != lh))
             errors.Add(new("letterhead", $"Letterhead '{lh}' does not exist."));

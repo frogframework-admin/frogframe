@@ -16,6 +16,7 @@ Aturan yang dijalankan kode saat dokumen Additional Salary (AdditionalSalary) di
 - `salary_component`: "{comp.Name} is the tax allowance; it is calculated on the payslip when the PPh 21 method is Gross-up" — terjadi bila `comp.Name == taxAllowance` (AdditionalSalaryHook, PayrollHooks.cs:210)
 - `salary_component`: "{comp.Name} belongs to company {compCo}, not {empCo}" — terjadi bila `comp.Data.Str("company") is { } compCo && emp.Data.Str("company") is { } empCo && compCo != empCo` (AdditionalSalaryHook, PayrollHooks.cs:212)
 - `salary_component`: "Set the GL account of deduction component {comp.Name}" — terjadi bila `compType == "Deduction" && !comp.Data.Bool("is_pay_cut") && comp.Data.Str("account") is null` (AdditionalSalaryHook, PayrollHooks.cs:214)
+- `salary_component`: "Set the GL account of benefit component {comp.Name}" — terjadi bila `compType == "Benefit" && comp.Data.Str("account") is null` (AdditionalSalaryHook, PayrollHooks.cs:216)
 
 ## Aturan bersama yang juga berlaku
 

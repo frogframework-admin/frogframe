@@ -205,6 +205,11 @@ sealed partial class Tests
             ["component_name"] = "Adjustment Negatif", ["component_type"] = "Deduction",
             ["is_pay_cut"] = true, ["is_taxable"] = true, ["is_regular"] = false, ["in_bpjs_base"] = false, ["is_active"] = true
         });
+        await docs.InsertAsync(sys, "SalaryComponent", new Dictionary<string, object?>
+        {
+            ["component_name"] = "BPJS Kes Perusahaan", ["component_type"] = "Benefit",
+            ["is_taxable"] = true, ["account"] = "2110", ["is_active"] = true
+        });
 
         await docs.SetSingleAsync(sys, "PayrollSettings", new Dictionary<string, object?>
         {
@@ -218,7 +223,8 @@ sealed partial class Tests
         {
             ["employee"] = "STAFF-A", ["company"] = "ACME", ["from_date"] = "2026-01-01", ["is_active"] = true,
             ["bpjs_employment"] = false, ["pension_member"] = false, ["bpjs_health"] = false,
-            ["earnings"] = new List<Dictionary<string, object?>> { new() { ["salary_component"] = "Gaji Pokok", ["amount"] = 5_000_000m } }
+            ["earnings"] = new List<Dictionary<string, object?>> { new() { ["salary_component"] = "Gaji Pokok", ["amount"] = 5_000_000m } },
+            ["benefits"] = new List<Dictionary<string, object?>> { new() { ["salary_component"] = "BPJS Kes Perusahaan", ["amount"] = 200_000m } }
         });
 
         // Validation checks on AdditionalSalaryHook.
@@ -283,9 +289,14 @@ sealed partial class Tests
         var slip = payslips.Single(s => s.Data.Str("employee") == "STAFF-A");
         var earnings = slip.Data.Rows("earnings");
         var deductions = slip.Data.Rows("deductions");
+        var benefits = slip.Data.Rows("benefits");
 
         Assert.Equal(750_000m, earnings.Single(r => r.Str("salary_component") == "Adjustment Positif").Dec("amount"), "submitted positive adjustment pulled");
         Assert.Equal(250_000m, deductions.Single(r => r.Str("salary_component") == "Adjustment Negatif").Dec("amount"), "submitted negative adjustment pulled");
+        Assert.Equal(200_000m, benefits.Single(r => r.Str("salary_component") == "BPJS Kes Perusahaan").Dec("amount"), "benefit copied from assignment");
+        Assert.Equal(200_000m, slip.Data.Dec("total_benefits"), "total_benefits recorded");
+        Assert.Equal(6_250_000m, slip.Data.Dec("gross_earnings"), "benefit does not inflate gross_earnings (5,000,000 + 500,000 formula + 750,000 adjustment)");
+        Assert.Equal(6_200_000m, slip.Data.Dec("taxable_gross"), "taxable_gross = 6,250,000 - 250,000 + 200,000");
         Assert.True(!earnings.Any(r => r.Dec("amount") == 999_000m || r.Dec("amount") == 888_000m), "draft and other-period adjustments ignored");
     }
 }

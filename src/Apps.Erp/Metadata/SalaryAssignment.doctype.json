@@ -77,11 +77,26 @@
       "description": "Recurring deductions, e.g. loan installment"
     },
     {
+      "name": "benefits",
+      "type": "Table",
+      "label": "Benefits",
+      "childDocType": "SalaryDetail",
+      "section": "Monthly pay",
+      "description": "Company-paid benefits shown on the payslip without affecting take-home pay (e.g. private insurance, employer BPJS)"
+    },
+    {
       "name": "total_earnings",
       "type": "Currency",
       "label": "Total earnings",
       "compute": "sum(earnings.amount)",
       "inListView": true,
+      "section": "Monthly pay"
+    },
+    {
+      "name": "total_benefits",
+      "type": "Currency",
+      "label": "Total benefits",
+      "compute": "sum(benefits.amount)",
       "section": "Monthly pay"
     },
     {

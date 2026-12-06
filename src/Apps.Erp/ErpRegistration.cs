@@ -280,6 +280,7 @@ public static class ErpRegistration
         services.AddDocHook<PayrollRun, PayrollRunHook>();
         services.AddFormAction<PayrollRun, PayrollRunCreatePayslipsAction>();
         services.AddFormAction<PayrollRun, PayrollRunSubmitPayslipsAction>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<Framework.Printing.IPrintContextEnricher, Printing.PayslipPrintEnricher>());
 
         // CRM
         services.AddDocHook<Lead, LeadHook>();

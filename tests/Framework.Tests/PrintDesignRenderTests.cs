@@ -99,4 +99,162 @@ sealed partial class Tests
         }
         catch (PdfUnavailableException) { /* no Chrome on this machine: HTML checks above still apply */ }
     }
+
+    [Test]
+    public async Task Print_custom_html_template_enforces_security_and_permlevel_redaction()
+    {
+        await using var provider = BuildPrintProvider(s =>
+        {
+            s.TryAddSingleton<ILetterheadProvider, ConfigLetterheadProvider>();
+            s.TryAddSingleton<PrintService>();
+            s.TryAddSingleton<PrintHtmlRenderer>();
+        });
+        var docs = provider.GetRequiredService<DocumentService>();
+        var printer = provider.GetRequiredService<PrintService>();
+        var htmlRenderer = provider.GetRequiredService<PrintHtmlRenderer>();
+        var designs = provider.GetRequiredService<PrintDesignService>();
+        var ana = new UserContext("ana", "Ana Sales", "acme", new HashSet<string> { "Sales" }, new Dictionary<string, string>());
+        var fin = new UserContext("fia", "Fia Finance", "acme", new HashSet<string> { "Finance" }, new Dictionary<string, string>());
+
+        // Reject unsafe HTML, event handlers, external URLs, unsafe CSS, triple-braces, and unclosed blocks.
+        foreach (var (badHtml, badCss, label) in new (string, string?, string)[]
+        {
+            ("<script>alert(1)</script>", null, "script tag"),
+            ("<iframe src=\"about:blank\"></iframe>", null, "iframe tag"),
+            ("<div onclick=\"alert(1)\">x</div>", null, "inline event handler"),
+            ("<img src=\"https://evil.example/track.png\" />", null, "external img URL"),
+            ("<div>{{{ doc.customer }}}</div>", null, "triple brace"),
+            ("<div>{{#each tables.items}}{{ item }}</div>", null, "unclosed block"),
+            ("<div>ok</div>", "@import url('https://evil.example/a.css');", "css import"),
+            ("<div>ok</div>", ".bg { background: url('file:///etc/passwd'); }", "css file URL"),
+            ("<div>ok</div>", "body { color: red; }</style><script>alert(1)</script>", "css style breakout"),
+        })
+        {
+            await Assert.Throws<ValidationFailedException>(() => designs.SaveFormatAsync(PrintAdmin, null, new PrintFormatDesign
+            {
+                DocType = "PrintInvoice", Name = "Bad", UseCustomHtml = true, CustomHtml = badHtml, CustomCss = badCss
+            }, null), $"rejected {label}");
+        }
+
+        // Save valid custom HTML template with loops, conditionals, number formatting, and permLevel-1 field reference.
+        await designs.SaveFormatAsync(PrintAdmin, null, new PrintFormatDesign
+        {
+            DocType = "PrintInvoice",
+            Name = "Custom Slip",
+            IsDefault = true,
+            ShowLetterhead = false,
+            UseCustomHtml = true,
+            CustomCss = ".inv-box { border: 1px solid #111; }",
+            CustomHtml = """
+                <div class="inv-box">
+                  <h1>{{ doc.customer }}</h1>
+                  {{#if doc.cost}}<div class="secret-cost">Cost: {{ doc.cost | number }}</div>{{/if}}
+                  <ul>{{#each tables.items}}<li>{{ @number }}. {{ item }} = {{ amount | currency }}</li>{{/each}}</ul>
+                </div>
+                """
+        }, null);
+
+        var inv = await docs.InsertAsync(ana, "PrintInvoice", new Dictionary<string, object?>
+        {
+            ["customer"] = "PT Aman <script>evil()</script>",
+            ["total"] = 1_500_000m,
+            ["items"] = new List<Dictionary<string, object?>>
+            {
+                new() { ["item"] = "Layanan", ["qty"] = 1, ["rate"] = 1_500_000m, ["amount"] = 1_500_000m }
+            }
+        });
+        await docs.UpdateAsync(PrintAdmin, "PrintInvoice", inv.Name, inv.Version, new Dictionary<string, object?> { ["cost"] = 900_000m });
+
+        var salesModel = await printer.BuildAsync(ana, "PrintInvoice", inv.Name);
+        var salesHtml = await htmlRenderer.RenderAsync(salesModel);
+        Assert.True(salesHtml.Contains("PT Aman &lt;script&gt;evil()&lt;/script&gt;"), "interpolated values are HTML-encoded");
+        Assert.True(salesHtml.Contains("1. Layanan = Rp1.500.000"), "loop and currency filter rendered");
+        Assert.True(!salesHtml.Contains("secret-cost") && !salesHtml.Contains("900.000"), "permLevel 1 field redacted for Sales in custom HTML");
+
+        var finModel = await printer.BuildAsync(fin, "PrintInvoice", inv.Name);
+        var finHtml = await htmlRenderer.RenderAsync(finModel);
+        Assert.True(finHtml.Contains("Cost: 900.000"), "permLevel 1 field visible to Finance in custom HTML");
+    }
+
+    [Test]
+    public async Task Print_payslip_custom_preset_renders_two_column_rahasia_slip_and_sample_preview()
+    {
+        await using var sp = BuildEssRequestProvider(s =>
+        {
+            s.TryAddSingleton<ILetterheadProvider, ConfigLetterheadProvider>();
+            s.TryAddSingleton<PrintService>();
+            s.TryAddSingleton<PrintHtmlRenderer>();
+        });
+        var (docs, _, _) = await MatrixSetupAsync(sp);
+        var sys = UserContext.System("acme");
+        var hrPayroll = MatrixUser("HR-PAYROLL", Apps.Erp.ErpRoles.HrPayroll, "Employee");
+        var designs = sp.GetRequiredService<PrintDesignService>();
+        var printer = sp.GetRequiredService<PrintService>();
+        var htmlRenderer = sp.GetRequiredService<PrintHtmlRenderer>();
+
+        var enricher = printer.GetEnricher("Payslip");
+        Assert.True(enricher is not null && enricher.Presets.Count >= 2, "PayslipPrintEnricher registered with presets");
+        var preset = enricher!.Presets[0];
+
+        var saved = await designs.SaveFormatAsync(PrintAdmin, null, new PrintFormatDesign
+        {
+            DocType = "Payslip",
+            Name = preset.Name,
+            IsDefault = true,
+            Paper = preset.Paper,
+            Landscape = preset.Landscape,
+            ShowLetterhead = preset.ShowLetterhead,
+            UseCustomHtml = true,
+            CustomHtml = preset.Html,
+            CustomCss = preset.Css
+        }, null);
+
+        // System Manager (blocked from real Payslip records by restrictAdmin) still gets a rich sample preview in Print Designer.
+        var samplePreview = await printer.BuildSamplePreviewAsync(PrintAdmin, "Payslip", saved.Design);
+        var sampleHtml = await htmlRenderer.RenderAsync(samplePreview);
+        Assert.True(sampleHtml.Contains("PAYSLIP") && sampleHtml.Contains("CONFIDENTIAL") && sampleHtml.Contains("EARNINGS") && sampleHtml.Contains("BENEFITS"), "sample preview renders full 2-column slip");
+
+        // Real Payslip printed by HR-Payroll renders enriched Employee + Pendapatan + Potongan + Benefit (Kantin).
+        await docs.InsertAsync(sys, "Bank", new Dictionary<string, object?> { ["bank_code"] = "014", ["bank_name"] = "Bank Central Asia" });
+        var staffA = await docs.GetAsync(sys, "Employee", "STAFF-A");
+        await docs.UpdateAsync(sys, "Employee", "STAFF-A", staffA.Version, new Dictionary<string, object?>
+        {
+            ["ptkp_status"] = "K/3",
+            ["npwp"] = "4730233235180000",
+            ["bank_accounts"] = new List<Dictionary<string, object?>>
+            {
+                new() { ["bank"] = "014", ["account_no"] = "201901200005", ["account_holder"] = "Staff A", ["currency"] = "IDR", ["is_default"] = true }
+            }
+        });
+
+        await docs.InsertAsync(sys, "Account", new Dictionary<string, object?> { ["account_code"] = "5100", ["account_name"] = "Salary Expense", ["root_type"] = "Expense", ["report_type"] = "Profit and Loss", ["normal_balance"] = "Debit", ["is_group"] = false });
+        await docs.InsertAsync(sys, "Account", new Dictionary<string, object?> { ["account_code"] = "2110", ["account_name"] = "Salary Payable", ["root_type"] = "Liability", ["report_type"] = "Balance Sheet", ["normal_balance"] = "Credit", ["is_group"] = false });
+        await docs.InsertAsync(sys, "Account", new Dictionary<string, object?> { ["account_code"] = "2160", ["account_name"] = "Accruals", ["root_type"] = "Liability", ["report_type"] = "Balance Sheet", ["normal_balance"] = "Credit", ["is_group"] = false });
+
+        await docs.InsertAsync(sys, "SalaryComponent", new Dictionary<string, object?> { ["component_name"] = "Gaji Pokok", ["component_type"] = "Earning", ["is_active"] = true, ["is_taxable"] = true, ["is_regular"] = true, ["in_bpjs_base"] = true });
+        await docs.InsertAsync(sys, "SalaryComponent", new Dictionary<string, object?> { ["component_name"] = "Kantin", ["component_type"] = "Benefit", ["account"] = "2160", ["is_active"] = true, ["is_taxable"] = true });
+        await docs.SetSingleAsync(sys, "PayrollSettings", new Dictionary<string, object?> { ["base_salary_component"] = "Gaji Pokok", ["salary_expense_account"] = "5100", ["salary_payable_account"] = "2110", ["pph21_payable_account"] = "2110" });
+
+        await docs.InsertAsync(sys, "SalaryAssignment", new Dictionary<string, object?>
+        {
+            ["employee"] = "STAFF-A", ["company"] = "ACME", ["from_date"] = "2026-01-01", ["is_active"] = true,
+            ["bpjs_employment"] = true, ["pension_member"] = true, ["bpjs_health"] = true,
+            ["earnings"] = new List<Dictionary<string, object?>> { new() { ["salary_component"] = "Gaji Pokok", ["amount"] = 5_000_000m } },
+            ["benefits"] = new List<Dictionary<string, object?>> { new() { ["salary_component"] = "Kantin", ["amount"] = 850_000m } }
+        });
+
+        var run = await docs.InsertAsync(hrPayroll, "PayrollRun", new Dictionary<string, object?> { ["company"] = "ACME", ["period"] = "2026-12", ["posting_date"] = "2026-12-31" });
+        var slip = await docs.InsertAsync(hrPayroll, "Payslip", new Dictionary<string, object?> { ["payroll_run"] = run.Name, ["employee"] = "STAFF-A" });
+
+        var realModel = await printer.BuildAsync(hrPayroll, "Payslip", slip.Name);
+        var realHtml = await htmlRenderer.RenderAsync(realModel);
+        foreach (var expected in new[]
+        {
+            "PAYSLIP", "CONFIDENTIAL", "STAFF-A", "December 2026", "4730233235180000", "201901200005", "K/3",
+            "5.000.000", "Kantin", "850.000", "Total Earnings", "Net Pay",
+            "Working days in period", "Attendance summary", "On time (ONT) days",
+            "Official Electronic Document", "No wet signature is required", "Document ID:", "Issued:", slip.Name
+        })
+            Assert.True(realHtml.Contains(expected), $"Payslip HTML contains '{expected}'");
+    }
 }

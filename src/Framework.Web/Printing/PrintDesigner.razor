@@ -147,9 +147,100 @@ else
                             </div>
                             <label>Title on paper<BbInput Value="@fmt.Format.Title" Placeholder="@meta.Title" ValueChanged="v => Edit(f => f.Title = string.IsNullOrWhiteSpace(v) ? null : v)" /></label>
                             <label class="pd-check"><input type="checkbox" checked="@fmt.Format.Watermark" @onchange="e => Edit(f => f.Watermark = e.Value is true)" /> DRAFT / NOT APPROVED watermark on unfinished documents</label>
+                            <div class="pd-states">
+                                <span class="pd-label">Design mode</span>
+                                <label class="pd-check">
+                                    <input type="radio" name="pd-mode" checked="@(!fmt.UseCustomHtml)" @onchange="() => SetCustomHtmlMode(false)" />
+                                    Visual blocks &amp; tables (drag-free standard layout)
+                                </label>
+                                <label class="pd-check">
+                                    <input type="radio" name="pd-mode" checked="@fmt.UseCustomHtml" @onchange="() => SetCustomHtmlMode(true)" />
+                                    Custom HTML &amp; CSS template (multi-column, custom tables, custom stamps)
+                                </label>
+                            </div>
                         </div>
                     </details>
 
+                    @if (fmt.UseCustomHtml)
+                    {
+                        var enricher = Printer.GetEnricher(meta.Name);
+                        <details open class="pd-group">
+                            <summary>Custom HTML &amp; CSS template</summary>
+                            <div class="pd-grid">
+                                <div style="display:flex;gap:.4rem;flex-wrap:wrap;align-items:center">
+                                    <span class="small muted">Presets:</span>
+                                    @if (enricher is { Presets.Count: > 0 })
+                                    {
+                                        @foreach (var p in enricher.Presets)
+                                        {
+                                            var preset = p;
+                                            <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" Title="@preset.Description"
+                                                      OnClick="() => ApplyPreset(preset)">
+                                                <LucideIcon Name="sparkles" Size="13" /> @preset.Name
+                                            </BbButton>
+                                        }
+                                    }
+                                    <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="() => ApplyGenericStarter(meta)">
+                                        Starter HTML
+                                    </BbButton>
+                                    <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" Style="margin-left:auto" OnClick="ChangedAsync">
+                                        <LucideIcon Name="refresh-cw" Size="13" /> Refresh preview
+                                    </BbButton>
+                                </div>
+
+                                <label>
+                                    HTML template (safe Mustache syntax: <code>{{ var }}</code>, <code>{{ amount | number }}</code>, <code>{{#each list}}…{{/each}}</code>, <code>{{#if cond}}…{{/if}}</code>)
+                                    <textarea class="pd-text" rows="16" style="font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.8rem;line-height:1.4"
+                                              value="@(fmt.CustomHtml ?? "")"
+                                              @onchange="e => Change(fmt with { CustomHtml = (string?)e.Value ?? string.Empty })"></textarea>
+                                </label>
+
+                                <label>
+                                    Custom CSS (optional, scoped to this print document)
+                                    <textarea class="pd-text" rows="8" style="font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.8rem;line-height:1.4"
+                                              value="@(fmt.CustomCss ?? "")"
+                                              @onchange="e => Change(fmt with { CustomCss = (string?)e.Value })"></textarea>
+                                </label>
+                            </div>
+                        </details>
+
+                        <details class="pd-group">
+                            <summary>Available variables &amp; filters</summary>
+                            <div class="pd-grid" style="font-size:.8rem">
+                                <div>
+                                    <strong>Filters:</strong>
+                                    <code>| number</code> (e.g. <code>5.000.000</code>),
+                                    <code>| currency</code> (e.g. <code>Rp5.000.000</code>),
+                                    <code>| date</code>,
+                                    <code>| upper</code>,
+                                    <code>| default:'-'</code>
+                                </div>
+                                @if (enricher is { Variables.Count: > 0 })
+                                {
+                                    <div>
+                                        <strong>Enriched @meta.Title variables:</strong>
+                                        <ul style="margin:.35rem 0 0 1.1rem;padding:0;display:flex;flex-direction:column;gap:.2rem">
+                                            @foreach (var v in enricher.Variables)
+                                            {
+                                                <li><code>{{ @v.Variable }}</code> — @v.Description</li>
+                                            }
+                                        </ul>
+                                    </div>
+                                }
+                                <div>
+                                    <strong>Document fields (<code>doc.*</code>):</strong>
+                                    <div style="margin-top:.25rem;line-height:1.6">
+                                        @foreach (var f in meta.Fields.Where(x => !x.IsLayout && x.Def.Type is not ("Table" or "Password")))
+                                        {
+                                            <code style="margin-right:.35rem">doc.@f.Name</code>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        </details>
+                    }
+                    else
+                    {
                     <details open class="pd-group">
                         <summary>Field blocks</summary>
                         @for (var si = 0; si < Sections.Count; si++)
@@ -230,6 +321,7 @@ else
                     }
 
                     <label>Note at the bottom (optional)<textarea class="pd-text" rows="2" @onchange="e => Edit(f => f.FooterNote = string.IsNullOrWhiteSpace((string?)e.Value) ? null : (string?)e.Value)">@fmt.Format.FooterNote</textarea></label>
+                    }
 
                     @if (fmtErrors.Count > 0) { <ul class="error-list pd-errors">@foreach (var e in fmtErrors) { <li>@e</li> }</ul> }
                     <div class="row" style="gap:.5rem;flex-wrap:wrap">
@@ -246,13 +338,21 @@ else
                 @if (Meta is not null && fmt is not null)
                 {
                     <div class="pd-preview-bar">
-                        <span class="muted small">Preview with</span>
-                        <select class="pd-native" value="@(sampleName ?? "")" @onchange="e => SelectSampleAsync((string?)e.Value)" aria-label="Sample document">
-                            @foreach (var (n, t) in samples) { <option value="@n">@t</option> }
-                        </select>
-                        @if (fmtId is not null && sampleName is not null)
+                        @if (samples.Count > 0)
                         {
-                            <a class="small" target="_blank" href="@($"/print/{docType}/{sampleName}?format={Uri.EscapeDataString(fmt.Name)}")">Open print view (saved version) ↗</a>
+                            <span class="muted small">Preview with</span>
+                            <select class="pd-native" value="@(sampleName ?? "")" @onchange="e => SelectSampleAsync((string?)e.Value)" aria-label="Sample document">
+                                @foreach (var (n, t) in samples) { <option value="@n">@t</option> }
+                            </select>
+                            @if (fmtId is not null && sampleName is not null)
+                            {
+                                <a class="small" target="_blank" href="@($"/print/{docType}/{sampleName}?format={Uri.EscapeDataString(fmt.Name)}")">Open print view (saved version) ↗</a>
+                            }
+                        }
+                        else
+                        {
+                            <BbBadge Variant="BadgeVariant.Outline">Sample preview data</BbBadge>
+                            <span class="muted small">Previewing with synthetic sample values (no readable @Meta.Title records for your role).</span>
                         }
                     </div>
                     @if (previewError is not null) { <BbAlert Variant="AlertVariant.Warning"><BbAlertDescription>@previewError</BbAlertDescription></BbAlert> }
@@ -439,10 +539,78 @@ else
     {
         previewError = null;
         if (fmt is null || docType is null) { preview = null; return; }
-        if (sampleName is null) { preview = null; previewError = "There is no document of this type you can see yet; create one to preview."; return; }
         if (fmtErrors.Count > 0) { previewError = "Fix the problems on the left to update the preview."; return; }
-        try { preview = await Printer.BuildPreviewAsync(User, docType, sampleName, fmt); }
-        catch (Exception ex) when (ex is DocumentNotFoundException or PermissionDeniedException or KeyNotFoundException) { preview = null; previewError = ex.Message; }
+        try
+        {
+            preview = sampleName is not null
+                ? await Printer.BuildPreviewAsync(User, docType, sampleName, fmt)
+                : await Printer.BuildSamplePreviewAsync(User, docType, fmt);
+        }
+        catch (Exception ex) when (ex is DocumentNotFoundException or PermissionDeniedException or KeyNotFoundException)
+        {
+            preview = null;
+            previewError = ex.Message;
+        }
+    }
+
+    private void SetCustomHtmlMode(bool custom)
+    {
+        if (fmt is null || Meta is not { } meta) return;
+        var next = fmt with { UseCustomHtml = custom };
+        if (custom && string.IsNullOrWhiteSpace(next.CustomHtml))
+        {
+            if (Printer.GetEnricher(meta.Name)?.Presets.FirstOrDefault() is { } preset)
+            {
+                next = next with
+                {
+                    CustomHtml = preset.Html,
+                    CustomCss = preset.Css,
+                    Paper = preset.Paper,
+                    Landscape = preset.Landscape,
+                    ShowLetterhead = preset.ShowLetterhead
+                };
+            }
+            else
+            {
+                next = next with { CustomHtml = BuildGenericStarterHtml(meta) };
+            }
+        }
+        Change(next);
+    }
+
+    private void ApplyPreset(PrintPreset preset)
+    {
+        if (fmt is null) return;
+        Change(fmt with
+        {
+            UseCustomHtml = true,
+            CustomHtml = preset.Html,
+            CustomCss = preset.Css,
+            Paper = preset.Paper,
+            Landscape = preset.Landscape,
+            ShowLetterhead = preset.ShowLetterhead
+        });
+    }
+
+    private void ApplyGenericStarter(CompiledDocType meta)
+    {
+        if (fmt is null) return;
+        Change(fmt with { UseCustomHtml = true, CustomHtml = BuildGenericStarterHtml(meta) });
+    }
+
+    private static string BuildGenericStarterHtml(CompiledDocType meta)
+    {
+        var fields = meta.Fields.Where(f => !f.IsLayout && f.Def.Type is not ("Table" or "Password")).Take(6).ToList();
+        var rows = string.Join("\n    ", fields.Select(f => $"<tr><td style=\"width:160px;font-weight:600\">{f.Label}</td><td>{{{{ doc.{f.Name} }}}}</td></tr>"));
+        return $$$"""
+            <div>
+              <h2 style="margin:0 0 4px 0">{{{meta.Title}}} — {{ doc.name }}</h2>
+              <hr style="border:0;border-top:1px solid #222;margin:8px 0 12px 0" />
+              <table style="width:100%;border-collapse:collapse">
+                {{{rows}}}
+              </table>
+            </div>
+            """;
     }
 
     private async Task SaveFormat()

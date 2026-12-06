@@ -10,8 +10,8 @@ Aturan yang dijalankan kode saat dokumen Salary Rate Table (SalaryRateTable) dis
 
 ## Validasi (dokumen ditolak): Pemeriksaan K
 
-- `rows[{r.Index}].to_value`: "'Up to' must be greater than 'From'" (SalaryRateTableHook, PayrollHooks.cs:310)
-- `rows[{b.Index}].from_value`: "Row {b.Index + 1} overlaps row {a.Index + 1} (same keys and valid-from date)" — terjadi bila `overlap` (SalaryRateTableHook, PayrollHooks.cs:319)
+- `rows[{r.Index}].to_value`: "'Up to' must be greater than 'From'" (SalaryRateTableHook, PayrollHooks.cs:313)
+- `rows[{b.Index}].from_value`: "Row {b.Index + 1} overlaps row {a.Index + 1} (same keys and valid-from date)" — terjadi bila `overlap` (SalaryRateTableHook, PayrollHooks.cs:322)
 
 ## Aturan bersama yang juga berlaku
 

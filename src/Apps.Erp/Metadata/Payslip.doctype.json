@@ -253,6 +253,15 @@
       "section": "Deductions"
     },
     {
+      "name": "benefits",
+      "type": "Table",
+      "label": "Benefits",
+      "childDocType": "PayslipDetail",
+      "tab": "Pay",
+      "section": "Benefits",
+      "description": "Company-paid benefits shown for transparency; excluded from gross earnings and take-home pay"
+    },
+    {
       "name": "gross_earnings",
       "type": "Currency",
       "label": "Gross earnings",
@@ -286,6 +295,16 @@
       "tab": "Pay",
       "section": "Summary",
       "column": 2
+    },
+    {
+      "name": "total_benefits",
+      "type": "Currency",
+      "label": "Total benefits",
+      "readOnlyWhen": "true",
+      "tab": "Pay",
+      "section": "Summary",
+      "column": 2,
+      "description": "Sum of employer-paid benefits (not part of net pay)"
     },
     {
       "name": "net_pay",

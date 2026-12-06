@@ -10,31 +10,32 @@ Aturan yang dijalankan kode saat dokumen Payslip (Payslip) disimpan, di-submit, 
 
 ## Validasi (dokumen ditolak): Pemeriksaan ApplyFormulasAsync
 
-- `earnings`: "Salary component {bad.Name} is calculated by formula but has no valid variable name" — terjadi bila `!(formulas.Count == 0) && formulas.FirstOrDefault(x => !PayrollFormulas.IsValidVariable(x.Data.Str("abbreviation")?.Trim())) is { } bad` (PayslipHook, PayrollHooks.cs:637)
-- `earnings`: "Payroll formula for {emp.Name}: {ex.Message}" (PayslipHook, PayrollHooks.cs:676)
+- `earnings`: "Salary component {bad.Name} is calculated by formula but has no valid variable name" — terjadi bila `!(formulas.Count == 0) && formulas.FirstOrDefault(x => !PayrollFormulas.IsValidVariable(x.Data.Str("abbreviation")?.Trim())) is { } bad` (PayslipHook, PayrollHooks.cs:656)
+- `earnings`: "Payroll formula for {emp.Name}: {ex.Message}" (PayslipHook, PayrollHooks.cs:696)
 
 ## Validasi (dokumen ditolak): Saat cancel
 
-- `name`: "{run.Name} is submitted; cancel the payroll run first" — terjadi bila `run is not null && run.DocStatus == DocStatus.Submitted` (PayslipHook, PayrollHooks.cs:797)
+- `name`: "{run.Name} is submitted; cancel the payroll run first" — terjadi bila `run is not null && run.DocStatus == DocStatus.Submitted` (PayslipHook, PayrollHooks.cs:818)
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 
-- `payroll_run`: "{run.Name} is already submitted; create a new payroll run" — terjadi bila `run.DocStatus != DocStatus.Draft && c.Doc.DocStatus == DocStatus.Draft && c.Previous is null` (PayslipHook, PayrollHooks.cs:389)
-- `employee`: "{emp.Name} belongs to another company" — terjadi bila `emp.Data.Str("company") != run.Data.Str("company")` (PayslipHook, PayrollHooks.cs:396)
-- `employee`: "{emp.Name} already has payslip {others[0].Name} for {period}" — terjadi bila `others.Count > 0` (PayslipHook, PayrollHooks.cs:402)
-- `employee`: "{emp.Name} has no active salary assignment valid on {D.Iso(periodEnd)}" — terjadi bila `assignment is null` (PayslipHook, PayrollHooks.cs:405)
-- `salary_assignment`: "The salary assignment uses Gross-up: set the tax allowance component in Payroll Settings" — terjadi bila `grossUp` (PayslipHook, PayrollHooks.cs:461)
-- `salary_assignment`: "Tax allowance component {taxComponent.Name} must be a taxable earning that is not part of the BPJS base" — terjadi bila `taxComponent.Data.Str("component_type") != "Earning" || !taxComponent.Data.Bool("is_taxable") || taxComponent.Data.Bool("in_bpjs_base")` (PayslipHook, PayrollHooks.cs:463)
-- `{table}[{i}].salary_component`: "{comp.Name} is not a {type.ToLowerInvariant()}" — terjadi bila `comp.Data.Str("component_type") != type` (PayslipHook, PayrollHooks.cs:478)
-- `employee`: "Set the PTKP status of {emp.Name} (Employee, Identity & Tax)" — terjadi bila `!(string.IsNullOrWhiteSpace(compName) || amt <= 0m) && !(comp is null)` (PayslipHook, PayrollHooks.cs:540)
+- `payroll_run`: "{run.Name} is already submitted; create a new payroll run" — terjadi bila `run.DocStatus != DocStatus.Draft && c.Doc.DocStatus == DocStatus.Draft && c.Previous is null` (PayslipHook, PayrollHooks.cs:392)
+- `employee`: "{emp.Name} belongs to another company" — terjadi bila `emp.Data.Str("company") != run.Data.Str("company")` (PayslipHook, PayrollHooks.cs:399)
+- `employee`: "{emp.Name} already has payslip {others[0].Name} for {period}" — terjadi bila `others.Count > 0` (PayslipHook, PayrollHooks.cs:405)
+- `employee`: "{emp.Name} has no active salary assignment valid on {D.Iso(periodEnd)}" — terjadi bila `assignment is null` (PayslipHook, PayrollHooks.cs:408)
+- `salary_assignment`: "The salary assignment uses Gross-up: set the tax allowance component in Payroll Settings" — terjadi bila `grossUp` (PayslipHook, PayrollHooks.cs:468)
+- `salary_assignment`: "Tax allowance component {taxComponent.Name} must be a taxable earning that is not part of the BPJS base" — terjadi bila `taxComponent.Data.Str("component_type") != "Earning" || !taxComponent.Data.Bool("is_taxable") || taxComponent.Data.Bool("in_bpjs_base")` (PayslipHook, PayrollHooks.cs:470)
+- `{table}[{i}].salary_component`: "{comp.Name} is not a {type.ToLowerInvariant()}" — terjadi bila `comp.Data.Str("component_type") != type` (PayslipHook, PayrollHooks.cs:486)
+- `{table}[{i}].salary_component`: "Set the GL account of benefit component {comp.Name}" — terjadi bila `account is null` (PayslipHook, PayrollHooks.cs:505)
+- `employee`: "Set the PTKP status of {emp.Name} (Employee, Identity & Tax)" — terjadi bila `!(string.IsNullOrWhiteSpace(compName) || amt <= 0m) && !(comp is null)` (PayslipHook, PayrollHooks.cs:558)
 
 ## Peringatan (dokumen tetap tersimpan): Pemeriksaan ApplyFormulasAsync
 
-- "'Prorate for absence' (Payroll Settings) and a pay-cut formula are both on: check that absence is not deducted twice" — terjadi bila `!(formulas.Count == 0) && s.Data.Bool("deduct_absence") && results.Any(r => r.Type == "Deduction" && byName[r.Component].Data.Bool("is_pay_cut"))` (PayslipHook, PayrollHooks.cs:684)
+- "'Prorate for absence' (Payroll Settings) and a pay-cut formula are both on: check that absence is not deducted twice" — terjadi bila `!(formulas.Count == 0) && s.Data.Bool("deduct_absence") && results.Any(r => r.Type == "Deduction" && byName[r.Component].Data.Bool("is_pay_cut"))` (PayslipHook, PayrollHooks.cs:705)
 
 ## Peringatan (dokumen tetap tersimpan): Saat simpan/submit (validasi)
 
-- "Overtime: {ot.WeightedHours} paid hours × {ot.HourlyWage} = {ot.Amount}" (PayslipHook, PayrollHooks.cs:424)
+- "Overtime: {ot.WeightedHours} paid hours × {ot.HourlyWage} = {ot.Amount}" (PayslipHook, PayrollHooks.cs:428)
 
 ## Aturan bersama yang juga berlaku
 

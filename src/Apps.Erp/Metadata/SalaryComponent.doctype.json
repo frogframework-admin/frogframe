@@ -30,7 +30,8 @@
       "requiredWhen": "true",
       "options": [
         "Earning",
-        "Deduction"
+        "Deduction",
+        "Benefit"
       ],
       "default": "Earning",
       "inListView": true
@@ -105,9 +106,9 @@
       "type": "Check",
       "label": "Taxable (PPh 21)",
       "default": true,
-      "visibleWhen": "component_type == 'Earning' || is_pay_cut",
+      "visibleWhen": "component_type == 'Earning' || component_type == 'Benefit' || is_pay_cut",
       "section": "Treatment",
-      "description": "Part of gross income for PPh 21. On a pay cut: the cut lowers the taxable gross"
+      "description": "Part of gross income for PPh 21. On a benefit: employer-paid taxable benefit/natura. On a pay cut: lowers the taxable gross"
     },
     {
       "name": "is_regular",
@@ -147,7 +148,7 @@
       ],
       "section": "Treatment",
       "column": 2,
-      "description": "Earning: expense account (empty = Payroll Settings salary expense). Deduction: the account credited, e.g. employee loan receivable. Pay cut: empty = salary expense"
+      "description": "Earning: expense account (empty = Payroll Settings salary expense). Deduction: credited account, e.g. loan receivable. Benefit: liability/payable account credited (debited to Employer BPJS/benefit expense). Pay cut: empty = salary expense"
     },
     {
       "name": "description",
