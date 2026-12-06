@@ -380,8 +380,31 @@ internal static class Payroll
 ///   Pegawai yang mulai bekerja di tengah tahun tidak disetahunkan (penghasilan riil setahun dari payslip yang ada).
 /// - DTP (PMK 105/2025): bila diaktifkan dan karyawan memenuhi syarat, PPh 21 masa itu dibayarkan tunai ke karyawan (tidak dipotong).
 /// </summary>
-public sealed class PayslipHook(IDocumentStore store) : IBeforeValidate<Payslip>, IOnCancel<Payslip>
+public sealed class PayslipHook(IDocumentStore store) : IBeforeValidate<Payslip>, IOnCancel<Payslip>, IOnLoad<Payslip>
 {
+    internal static string FormatAttendanceDateWithDay(DateOnly date) =>
+        $"{D.Iso(date)} ({date.ToString("ddd", System.Globalization.CultureInfo.InvariantCulture)})";
+
+    public async Task OnLoadAsync(HookContext c, CancellationToken ct)
+    {
+        var d = c.Doc.Data;
+        if (d.Str("period") is not { } period || d.Str("employee") is not { } empId) return;
+        var existingRows = d.Rows("attendance_records");
+        if (!string.IsNullOrEmpty(d.Str("attendance_from_date")) && existingRows.Count > 0)
+        {
+            foreach (var row in existingRows)
+            {
+                if (row.Str("attendance_date") is { Length: 10 } raw && DateOnly.TryParseExact(raw, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var parsed))
+                    row["attendance_date"] = FormatAttendanceDateWithDay(parsed);
+            }
+            return;
+        }
+        var m = new Masters(store, c.Doc.TenantId);
+        var emp = await m.GetAsync("Employee", empId, ct);
+        if (emp is null) return;
+        var includeSummary = string.IsNullOrEmpty(d.Str("attendance_from_date"));
+        await FillAttendanceTabAsync(m, emp, d, Payroll.PeriodEnd(period), ct, includeSummary);
+    }
     public async Task BeforeValidateAsync(HookContext c, CancellationToken ct)
     {
         var m = new Masters(store, c.Doc.TenantId);
@@ -739,7 +762,7 @@ public sealed class PayslipHook(IDocumentStore store) : IBeforeValidate<Payslip>
         .ToList());
 
     /// <summary>Attendance codes of the payslip's employment days in the month, for payroll formulas and review (docs/guides/attendance-codes.md).</summary>
-    private static async Task FillAttendanceSummaryAsync(Masters m, Document emp, IDictionary<string, object?> d, DateOnly from, DateOnly to, CancellationToken ct)
+    internal static async Task FillAttendanceSummaryAsync(Masters m, Document emp, IDictionary<string, object?> d, DateOnly from, DateOnly to, CancellationToken ct)
     {
         if (to < from) return;
         var row = (await AttendanceDays.RecapAsync(m.Store, m.Tenant, from, to, ct, employee: emp.Name)).FirstOrDefault();
@@ -764,12 +787,53 @@ public sealed class PayslipHook(IDocumentStore store) : IBeforeValidate<Payslip>
     }
 
     /// <summary>
+    /// Populates the Attendance and Daily attendance tabs using HR Settings' monthly attendance cut-off
+    /// (e.g. 21st of previous month to 20th of current month): cut-off dates, attendance code summary, and daily attendance records.
+    /// </summary>
+    internal static async Task FillAttendanceTabAsync(Masters m, Document emp, IDictionary<string, object?> d, DateOnly periodAnchor, CancellationToken ct, bool includeSummary = true)
+    {
+        var (cutoffStart, cutoffEnd) = await AttendanceDays.RecapCutOffAsync(m.Store, m.Tenant, ct);
+        var (attStart, attEnd) = AttendanceDays.RecapRange(periodAnchor.Year, periodAnchor.Month, cutoffStart, cutoffEnd);
+        d["attendance_from_date"] = D.Iso(attStart);
+        d["attendance_to_date"] = D.Iso(attEnd);
+
+        if (includeSummary)
+        {
+            var attFrom = emp.Data.Date("hire_date") is { } h && h > attStart ? h : attStart;
+            var attTo = emp.Data.Date("separation_date") is { } x && x < attEnd ? x : attEnd;
+            await FillAttendanceSummaryAsync(m, emp, d, attFrom, attTo, ct);
+        }
+
+        var records = (await m.QueryAsync("Attendance", [new FilterClause("employee", "=", emp.Name)], ct, take: 5000))
+            .Select(x => (Doc: x, Date: x.Data.Date("attendance_date")))
+            .Where(x => x.Date is { } ad && ad >= attStart && ad <= attEnd)
+            .OrderBy(x => x.Date)
+            .ThenBy(x => x.Doc.Name, StringComparer.Ordinal)
+            .Select(x => new Dictionary<string, object?>
+            {
+                ["attendance_date"] = FormatAttendanceDateWithDay(x.Date!.Value),
+                ["attendance"] = x.Doc.Name,
+                ["shift_type"] = x.Doc.Data.Str("shift_type"),
+                ["status"] = x.Doc.Data.Str("status"),
+                ["attendance_code"] = x.Doc.Data.Str("attendance_code"),
+                ["check_in"] = x.Doc.Data.GetValueOrDefault("check_in"),
+                ["check_out"] = x.Doc.Data.GetValueOrDefault("check_out"),
+                ["working_hours"] = x.Doc.Data.Dec("working_hours"),
+                ["late_minutes"] = x.Doc.Data.GetValueOrDefault("late_minutes"),
+                ["early_out_minutes"] = x.Doc.Data.GetValueOrDefault("early_out_minutes"),
+            })
+            .ToList();
+        d["attendance_records"] = records;
+    }
+
+    /// <summary>
     /// Hari kerja periode (kalender libur & libur mingguan karyawan), dibatasi tanggal masuk/keluar, dikurangi cuti tidak dibayar yang
     /// disetujui dan (opsional) absensi Absent; juga mengisi ringkasan absensi. Null bila periode tidak punya hari kerja.
     /// </summary>
     private static async Task<(decimal Working, decimal Payable)?> AttendanceAsync(Masters m, Payroll.Settings s, Document emp, IDictionary<string, object?> d, string period, CancellationToken ct)
     {
         var end = Payroll.PeriodEnd(period); var start = new DateOnly(end.Year, end.Month, 1);
+        await FillAttendanceTabAsync(m, emp, d, end, ct);
         var working = await LeaveMath.WorkingDaysAsync(m, emp, start, end, false, ct);
         if (working <= 0) return null;
         var from = emp.Data.Date("hire_date") is { } h && h > start ? h : start;
@@ -792,7 +856,6 @@ public sealed class PayslipHook(IDocumentStore store) : IBeforeValidate<Payslip>
 
         var payable = Math.Max(0m, employed - unpaid - absent);
         d["working_days"] = working; d["unpaid_leave_days"] = unpaid; d["absent_days"] = absent; d["payable_days"] = payable;
-        await FillAttendanceSummaryAsync(m, emp, d, from, to, ct);
         return (working, payable);
     }
 

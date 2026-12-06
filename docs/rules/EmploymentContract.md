@@ -10,8 +10,8 @@ Aturan yang dijalankan kode saat dokumen Employment Contract (EmploymentContract
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 
-- `start_date`: "Overlaps with contract {o.Name}" — terjadi bila `Hr.Overlaps(start, end, o.Data.Date("start_date"), o.Data.Date("end_date"))` (EmploymentContractHook, HrHooks.cs:1235)
-- `end_date`: "Total fixed-term (PKWT) duration including renewals is {months} months, exceeding {maxMonths} months" — terjadi bila `months > maxMonths` (EmploymentContractHook, HrHooks.cs:1245)
+- `start_date`: "Overlaps with contract {o.Name}" — terjadi bila `Hr.Overlaps(start, end, o.Data.Date("start_date"), o.Data.Date("end_date"))` (EmploymentContractHook, HrHooks.cs:1290)
+- `end_date`: "Total fixed-term (PKWT) duration including renewals is {months} months, exceeding {maxMonths} months" — terjadi bila `months > maxMonths` (EmploymentContractHook, HrHooks.cs:1300)
 
 ## Aturan bersama yang juga berlaku
 

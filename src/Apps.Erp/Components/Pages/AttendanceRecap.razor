@@ -41,7 +41,18 @@ else
         </div>
         <div class="row" style="gap:.5rem;flex-wrap:wrap;align-items:center">
             <input type="search" class="auth-input" style="min-width:14rem;width:auto" value="@search" @oninput="OnSearchInput" placeholder="@T["Search employee, position, unit..."]" aria-label="@T["Search"]" />
-            <input type="month" class="auth-input" style="width:auto" value="@month" @onchange="e => ChangeMonthAsync(e.Value as string)" aria-label="@T["Month"]" />
+            <select class="auth-input" style="width:auto" value="@selectedMonth" @onchange="OnMonthSelectChangedAsync" aria-label="@T["Month"]">
+                @for (var m = 1; m <= 12; m++)
+                {
+                    <option value="@m">@($"{m:00} - {T[CultureInfo.InvariantCulture.DateTimeFormat.GetMonthName(m)]}")</option>
+                }
+            </select>
+            <select class="auth-input" style="width:auto" value="@selectedYear" @onchange="OnYearSelectChangedAsync" aria-label="@T["Year"]">
+                @foreach (var y in YearOptions)
+                {
+                    <option value="@y">@y</option>
+                }
+            </select>
             <select class="auth-input" style="width:auto" value="@unit" @onchange="e => ChangeUnitAsync(e.Value as string)" aria-label="@T["Unit"]">
                 <option value="">@T["All units"]</option>
                 @foreach (var u in units)
@@ -167,8 +178,11 @@ else
     private ElementReference tableRef;
     private bool resizeInitPending;
     private string month = "";
+    private int selectedMonth = 1;
+    private int selectedYear = 2026;
     private int cutoffStartDay = 1;
     private int cutoffEndDay = 31;
+    private IEnumerable<int> YearOptions => Enumerable.Range(Math.Min(2021, Today.Year - 5), Math.Max(7, Today.Year - 2021 + 2)).Reverse();
     private string unit = "";
     private string search = "";
     private int pageSize = 25;
@@ -237,7 +251,9 @@ else
     protected override async Task OnInitializedAsync()
     {
         if (!CanView) return;
-        month = Today.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+        selectedYear = Today.Year;
+        selectedMonth = Today.Month;
+        month = $"{selectedYear:0000}-{selectedMonth:00}";
         (cutoffStartDay, cutoffEndDay) = await AttendanceDays.RecapCutOffAsync(Store, Current.Required.TenantId, default);
         units = (await new Masters(Store, Current.Required.TenantId).QueryAsync("Employee", [], default, take: 20000))
             .Select(e => e.Data.Str("organization_unit")).OfType<string>().Distinct().Order(StringComparer.CurrentCultureIgnoreCase).ToList();
@@ -269,10 +285,20 @@ else
         }
     }
 
-    private async Task ChangeMonthAsync(string? value)
+    private async Task OnMonthSelectChangedAsync(ChangeEventArgs e)
     {
-        if (string.IsNullOrWhiteSpace(value) || !DateOnly.TryParseExact(value + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _)) return;
-        month = value;
+        if (!int.TryParse(e.Value?.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var m) || m is < 1 or > 12) return;
+        selectedMonth = m;
+        month = $"{selectedYear:0000}-{selectedMonth:00}";
+        notice = null;
+        await LoadAsync();
+    }
+
+    private async Task OnYearSelectChangedAsync(ChangeEventArgs e)
+    {
+        if (!int.TryParse(e.Value?.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var y) || y is < 1900 or > 2100) return;
+        selectedYear = y;
+        month = $"{selectedYear:0000}-{selectedMonth:00}";
         notice = null;
         await LoadAsync();
     }

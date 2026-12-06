@@ -237,6 +237,8 @@ public sealed class FieldDef
     public LookupAddDef? AddFromLookup { get; set; }
     /// <summary>Auto Repeat / Duplicate: excludes this field from being copied into recurring documents.</summary>
     public bool NoCopy { get; set; }
+    /// <summary>View/filter selector field that remains interactive even when the document is read-only (does not mark the form dirty when changed).</summary>
+    public bool InteractiveWhenReadOnly { get; set; }
 }
 
 /// <summary>

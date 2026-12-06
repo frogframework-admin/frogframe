@@ -10,9 +10,9 @@ Aturan yang dijalankan kode saat dokumen Probation Evaluation (ProbationEvaluati
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 
-- `employee`: "You cannot evaluate your own probation" — terjadi bila `string.IsNullOrEmpty(me) || me == empId` (ProbationEvaluationHook, HrHooks.cs:1630)
-- `reviewer`: "Only the employee's direct manager (or HR) can evaluate this probation" — terjadi bila `!(string.IsNullOrEmpty(me) || me == empId) && d.Str("reviewer") != manager || me != manager` (ProbationEvaluationHook, HrHooks.cs:1632)
-- `extended_until`: "Extended until date must be after the probation end date" — terjadi bila `ext is not null && end is not null && ext <= end` (ProbationEvaluationHook, HrHooks.cs:1640)
+- `employee`: "You cannot evaluate your own probation" — terjadi bila `string.IsNullOrEmpty(me) || me == empId` (ProbationEvaluationHook, HrHooks.cs:1685)
+- `reviewer`: "Only the employee's direct manager (or HR) can evaluate this probation" — terjadi bila `!(string.IsNullOrEmpty(me) || me == empId) && d.Str("reviewer") != manager || me != manager` (ProbationEvaluationHook, HrHooks.cs:1687)
+- `extended_until`: "Extended until date must be after the probation end date" — terjadi bila `ext is not null && end is not null && ext <= end` (ProbationEvaluationHook, HrHooks.cs:1695)
 
 ## Aturan bersama yang juga berlaku
 

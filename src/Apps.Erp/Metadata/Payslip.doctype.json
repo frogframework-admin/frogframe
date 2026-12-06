@@ -116,20 +116,39 @@
       "description": "Working days within employment dates âˆ’ unpaid leave âˆ’ absence. Regular earnings are prorated by payable Ã· working days"
     },
     {
+      "name": "attendance_from_date",
+      "type": "Date",
+      "label": "Attendance from date",
+      "readOnlyWhen": "true",
+      "tab": "Attendance",
+      "section": "Attendance period",
+      "description": "Start date of the monthly attendance cut-off period (HR Settings › Attendance cut-off)"
+    },
+    {
+      "name": "attendance_to_date",
+      "type": "Date",
+      "label": "Attendance to date",
+      "readOnlyWhen": "true",
+      "tab": "Attendance",
+      "section": "Attendance period",
+      "column": 2,
+      "description": "End date of the monthly attendance cut-off period (HR Settings › Attendance cut-off)"
+    },
+    {
       "name": "att_on_time_days",
       "type": "Float",
       "label": "On time (ONT) days",
       "readOnlyWhen": "true",
-      "tab": "Pay",
+      "tab": "Attendance",
       "section": "Attendance summary",
-      "description": "Counted from Attendance codes of the payslip month when the payslip is created (see the monthly attendance recap). LI/EO days count as late and as early out."
+      "description": "Counted from Attendance codes within the attendance cut-off period when the payslip is created (see the monthly attendance recap). LI/EO days count as late and as early out."
     },
     {
       "name": "att_late_days",
       "type": "Float",
       "label": "Late in (LI) days",
       "readOnlyWhen": "true",
-      "tab": "Pay",
+      "tab": "Attendance",
       "section": "Attendance summary"
     },
     {
@@ -137,7 +156,7 @@
       "type": "Float",
       "label": "Late minutes",
       "readOnlyWhen": "true",
-      "tab": "Pay",
+      "tab": "Attendance",
       "section": "Attendance summary",
       "column": 2
     },
@@ -146,7 +165,7 @@
       "type": "Float",
       "label": "Early out (EO) days",
       "readOnlyWhen": "true",
-      "tab": "Pay",
+      "tab": "Attendance",
       "section": "Attendance summary"
     },
     {
@@ -154,7 +173,7 @@
       "type": "Float",
       "label": "Early-out minutes",
       "readOnlyWhen": "true",
-      "tab": "Pay",
+      "tab": "Attendance",
       "section": "Attendance summary",
       "column": 2
     },
@@ -163,7 +182,7 @@
       "type": "Float",
       "label": "No clock-in (NCIN) days",
       "readOnlyWhen": "true",
-      "tab": "Pay",
+      "tab": "Attendance",
       "section": "Attendance summary"
     },
     {
@@ -171,7 +190,7 @@
       "type": "Float",
       "label": "No clock-out (NCOUT) days",
       "readOnlyWhen": "true",
-      "tab": "Pay",
+      "tab": "Attendance",
       "section": "Attendance summary",
       "column": 2
     },
@@ -180,7 +199,7 @@
       "type": "Float",
       "label": "Absent (ABS) days",
       "readOnlyWhen": "true",
-      "tab": "Pay",
+      "tab": "Attendance",
       "section": "Attendance summary"
     },
     {
@@ -188,7 +207,7 @@
       "type": "Float",
       "label": "Invalid (INV) days",
       "readOnlyWhen": "true",
-      "tab": "Pay",
+      "tab": "Attendance",
       "section": "Attendance summary",
       "column": 2
     },
@@ -197,7 +216,7 @@
       "type": "Float",
       "label": "Time off, no deduction (TO-ND) days",
       "readOnlyWhen": "true",
-      "tab": "Pay",
+      "tab": "Attendance",
       "section": "Attendance summary"
     },
     {
@@ -205,7 +224,7 @@
       "type": "Float",
       "label": "Time off, deducted (TO-D) days",
       "readOnlyWhen": "true",
-      "tab": "Pay",
+      "tab": "Attendance",
       "section": "Attendance summary",
       "column": 2
     },
@@ -214,7 +233,7 @@
       "type": "Float",
       "label": "Day off (DO) days",
       "readOnlyWhen": "true",
-      "tab": "Pay",
+      "tab": "Attendance",
       "section": "Attendance summary"
     },
     {
@@ -222,7 +241,7 @@
       "type": "Float",
       "label": "Days without a final code",
       "readOnlyWhen": "true",
-      "tab": "Pay",
+      "tab": "Attendance",
       "section": "Attendance summary",
       "column": 2
     },
@@ -231,9 +250,19 @@
       "type": "Float",
       "label": "Days present",
       "readOnlyWhen": "true",
-      "tab": "Pay",
+      "tab": "Attendance",
       "section": "Attendance summary",
       "description": "Days with at least one punch: ONT + LI + EO + LI/EO + NCIN + NCOUT (att.present_days in formulas)"
+    },
+    {
+      "name": "attendance_records",
+      "type": "Table",
+      "label": "Daily attendance",
+      "childDocType": "PayslipAttendance",
+      "readOnlyWhen": "true",
+      "tab": "Daily attendance",
+      "section": "Daily attendance",
+      "description": "Daily attendance records within the cut-off period (HR Settings › Attendance cut-off)"
     },
     {
       "name": "earnings",

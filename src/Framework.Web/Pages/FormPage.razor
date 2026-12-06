@@ -1166,8 +1166,11 @@ else if (meta is not null && doc is not null)
         return st;
     }
     private bool Readable(CompiledField f) => Perms.CanReadField(User, meta!, f);
-    private bool FieldReadOnly(CompiledField f, FieldState st) => !Editable || st.ReadOnly || !Perms.CanWriteField(User, meta!, f)
-        || (!IsNew && meta!.Def.Naming.Pattern == $"field:{f.Name}"); // kode = nomor dokumen, tetap setelah disimpan
+    private bool FieldReadOnly(CompiledField f, FieldState st) =>
+        f.Def.InteractiveWhenReadOnly
+            ? st.ReadOnly
+            : !Editable || st.ReadOnly || !Perms.CanWriteField(User, meta!, f)
+              || (!IsNew && meta!.Def.Naming.Pattern == $"field:{f.Name}"); // kode = nomor dokumen, tetap setelah disimpan
     private bool SectionVisible(LayoutSection s) => FieldsVisible(s) && (s.SubTab is null || s.SubTab == ActiveSubTab(s));
     private bool FieldsVisible(LayoutSection s) => s.Columns.SelectMany(c => c.Fields).Any(f => Readable(f) && State(f).Visible);
 
@@ -1429,6 +1432,12 @@ else if (meta is not null && doc is not null)
             model[dep.Name] = fetched;
         }
         if (!loadingForm) await Docs.ApplyFieldChangeAsync(User, DocType, model, f.Name, docName: IsNew ? null : Name);
+        if (f.Def.InteractiveWhenReadOnly)
+        {
+            if (!dirty) original = Snapshot();
+            StateHasChanged();
+            return;
+        }
         await Changed();
         // Client Scripts (Change). Not while the form loads; values set by scripts cascade up to MaxClientScriptDepth.
         if (!loadingForm) await RunClientScripts(Framework.Scripting.Abstractions.FormScriptEvent.Change, f.Name);

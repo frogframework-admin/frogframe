@@ -513,8 +513,63 @@ public sealed class OrganizationUnitTypeHook(IDocumentStore store)
 /// Employee. Position model: unit, job profile, grade, location, and cost center are derived from the position; one active holder per position.
 /// Supervisor is derived from position/unit hierarchy; default leave &amp; expense approvers = supervisor.
 /// </summary>
-public sealed class EmployeeHook(IDocumentStore store) : IBeforeValidate<Employee>, IAfterSave<Employee>
+public sealed class EmployeeHook(IDocumentStore store, TimeProvider? clock = null)
+    : IBeforeValidate<Employee>, IAfterSave<Employee>, IOnLoad<Employee>, IOnFieldChange<Employee>
 {
+    private static readonly string[] MonthNames =
+    [
+        "January", "February", "March", "April", "May", "June",
+        "July", "August", "September", "October", "November", "December",
+    ];
+
+    internal static string MonthOption(int month) =>
+        $"{month:00} - {MonthNames[Math.Clamp(month, 1, 12) - 1]}";
+
+    private async Task<DateOnly> ActiveAnchorAsync(string tenantId, CancellationToken ct)
+    {
+        var today = Hr.Today(clock);
+        var (cutoffStart, cutoffEnd) = await AttendanceDays.RecapCutOffAsync(store, tenantId, ct);
+        return cutoffStart > cutoffEnd && today.Day >= cutoffStart ? today.AddMonths(1) : today;
+    }
+
+    private static DateOnly ResolveAnchor(IDictionary<string, object?> d, DateOnly fallback)
+    {
+        var mStr = d.Str("attendance_month");
+        var yStr = d.Str("attendance_year");
+        var month = mStr is { Length: >= 2 } && int.TryParse(mStr.AsSpan(0, 2), System.Globalization.CultureInfo.InvariantCulture, out var m) && m is >= 1 and <= 12
+            ? m
+            : fallback.Month;
+        var year = int.TryParse(yStr, System.Globalization.CultureInfo.InvariantCulture, out var y) && y is >= 1900 and <= 2100
+            ? y
+            : fallback.Year;
+        return new DateOnly(year, month, 1);
+    }
+
+    public async Task OnLoadAsync(HookContext c, CancellationToken ct)
+    {
+        var anchor = await ActiveAnchorAsync(c.Doc.TenantId, ct);
+        c.Doc.Data["attendance_month"] = MonthOption(anchor.Month);
+        c.Doc.Data["attendance_year"] = anchor.Year.ToString("0000", System.Globalization.CultureInfo.InvariantCulture);
+        var m = new Masters(store, c.Doc.TenantId);
+        await PayslipHook.FillAttendanceTabAsync(m, c.Doc, c.Doc.Data, anchor, ct);
+    }
+
+    public async Task OnFieldChangeAsync(HookContext c, string fieldName, CancellationToken ct)
+    {
+        if (fieldName is not ("attendance_month" or "attendance_year")) return;
+        var d = c.Doc.Data;
+        var m = new Masters(store, c.Doc.TenantId);
+        var empId = !string.IsNullOrEmpty(c.Doc.Name) ? c.Doc.Name : d.Str("employee_number");
+        if (string.IsNullOrWhiteSpace(empId)) return;
+        var emp = !string.IsNullOrEmpty(c.Doc.Name) ? c.Doc : await m.GetAsync("Employee", empId, ct);
+        if (emp is null) return;
+
+        var fallback = await ActiveAnchorAsync(c.Doc.TenantId, ct);
+        var anchor = ResolveAnchor(d, fallback);
+        d["attendance_month"] = MonthOption(anchor.Month);
+        d["attendance_year"] = anchor.Year.ToString("0000", System.Globalization.CultureInfo.InvariantCulture);
+        await PayslipHook.FillAttendanceTabAsync(m, emp, d, anchor, ct);
+    }
     public async Task BeforeValidateAsync(HookContext c, CancellationToken ct)
     {
         var m = new Masters(store, c.Doc.TenantId);

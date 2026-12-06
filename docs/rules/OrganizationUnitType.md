@@ -25,7 +25,7 @@ Aturan yang dijalankan kode saat dokumen Organization Unit Type (OrganizationUni
 
 ## Tombol aksi gagal: Saat tombol aksi diklik
 
-- "{units.Count} unit(s) checked: {created} position(s) created, {closed} vacant position(s) closed." (OrganizationUnitTypeSyncPositionsAction, HrHooks.cs:894)
+- "{units.Count} unit(s) checked: {created} position(s) created, {closed} vacant position(s) closed." (OrganizationUnitTypeSyncPositionsAction, HrHooks.cs:949)
 
 ## Peringatan (dokumen tetap tersimpan): Pemeriksaan TplSig
 

@@ -155,4 +155,91 @@ sealed partial class Tests
             AttendanceDays.RecapRange(2026, 3, 31, 30), "days are clamped to month length");
         return Task.CompletedTask;
     }
+
+    [Test]
+    public async Task Payslip_attendance_tab_uses_hr_cutoff()
+    {
+        await using var provider = BuildErpProvider();
+        var (docs, _, _) = await MatrixSetupAsync(provider);
+        var sys = UserContext.System("acme");
+        var hrPayroll = MatrixUser("HR-PAY", "HR-Payroll", "HR");
+
+        await docs.SetSingleAsync(sys, "HRSettings", new Dictionary<string, object?>
+        {
+            ["attendance_cutoff_start_day"] = 21,
+            ["attendance_cutoff_end_day"] = 20,
+        });
+
+        await docs.InsertAsync(sys, "ShiftType", new Dictionary<string, object?>
+        {
+            ["shift_name"] = "Office 08-17", ["start_time"] = "08:00:00", ["end_time"] = "17:00:00", ["break_minutes"] = 60,
+            ["working_hours_per_day"] = 8, ["working_days_per_week"] = "5", ["late_grace_minutes"] = 10, ["early_out_grace_minutes"] = 5, ["is_night_shift"] = false,
+        });
+        var emp = await docs.GetAsync(sys, "Employee", "STAFF-A");
+        await docs.UpdateAsync(sys, "Employee", "STAFF-A", emp.Version, new Dictionary<string, object?> { ["shift_type"] = "Office 08-17", ["ptkp_status"] = "TK/0" });
+
+        await docs.InsertAsync(sys, "SalaryComponent", new Dictionary<string, object?> { ["component_name"] = "Gaji Pokok", ["component_type"] = "Earning", ["is_active"] = true, ["is_taxable"] = true, ["is_regular"] = true, ["in_bpjs_base"] = true });
+        await docs.InsertAsync(sys, "Account", new Dictionary<string, object?> { ["account_code"] = "5100", ["account_name"] = "Salary Expense", ["root_type"] = "Expense", ["report_type"] = "Profit and Loss", ["normal_balance"] = "Debit", ["is_group"] = false });
+        await docs.InsertAsync(sys, "Account", new Dictionary<string, object?> { ["account_code"] = "2110", ["account_name"] = "Salary Payable", ["root_type"] = "Liability", ["report_type"] = "Balance Sheet", ["normal_balance"] = "Credit", ["is_group"] = false });
+        await docs.SetSingleAsync(sys, "PayrollSettings", new Dictionary<string, object?> { ["base_salary_component"] = "Gaji Pokok", ["salary_expense_account"] = "5100", ["salary_payable_account"] = "2110", ["pph21_payable_account"] = "2110" });
+
+        var sa = await docs.InsertAsync(sys, "SalaryAssignment", new Dictionary<string, object?>
+        {
+            ["employee"] = "STAFF-A", ["company"] = "ACME", ["from_date"] = "2026-01-01", ["is_active"] = true,
+            ["earnings"] = new List<Dictionary<string, object?>> { new() { ["salary_component"] = "Gaji Pokok", ["amount"] = 5_000_000m } },
+        });
+        await docs.RunActionAsync(sys, "SalaryAssignment", sa.Name, DocActions.Submit, sa.Version, null);
+
+        // Insert Attendance inside cut-off (2026-10-21..2026-11-20) and outside cut-off (2026-10-20, 2026-11-23).
+        var zone = FieldTypeSettings.DefaultTimeZone;
+        string Utc(DateOnly d, int h, int min = 0)
+        {
+            var local = d.ToDateTime(new TimeOnly(h, min));
+            return new DateTimeOffset(local, zone.GetUtcOffset(local)).ToUniversalTime().ToString(DatetimeFieldType.Format, System.Globalization.CultureInfo.InvariantCulture);
+        }
+        async Task Punch(DateOnly d)
+        {
+            await docs.InsertAsync(sys, "Attendance", new Dictionary<string, object?>
+            {
+                ["employee"] = "STAFF-A", ["attendance_date"] = D.Iso(d), ["source"] = "Machine",
+                ["check_in"] = Utc(d, 8, 0), ["check_out"] = Utc(d, 17, 0),
+            });
+        }
+        await Punch(new DateOnly(2026, 10, 20)); // before cut-off
+        await Punch(new DateOnly(2026, 10, 21)); // first day of cut-off
+        await Punch(new DateOnly(2026, 11, 20)); // last day of cut-off
+        await Punch(new DateOnly(2026, 11, 23)); // after cut-off
+
+        var run = await docs.InsertAsync(sys, "PayrollRun", new Dictionary<string, object?> { ["company"] = "ACME", ["period"] = "2026-11", ["posting_date"] = "2026-11-30" });
+        var slip = await docs.InsertAsync(hrPayroll, "Payslip", new Dictionary<string, object?> { ["payroll_run"] = run.Name, ["employee"] = "STAFF-A" });
+
+        Assert.Equal("2026-10-21", slip.Data.Str("attendance_from_date"), "cut-off starts on 21st of previous month");
+        Assert.Equal("2026-11-20", slip.Data.Str("attendance_to_date"), "cut-off ends on 20th of current month");
+        Assert.Equal(2m, slip.Data.Dec("att_on_time_days"), "summary counts only records inside cut-off");
+        var rows = slip.Data.Rows("attendance_records");
+        Assert.Equal(2, rows.Count, "daily attendance table contains only records in cut-off range");
+        Assert.Equal("2026-10-21 (Wed)", rows[0].Str("attendance_date"), "first row date with day");
+        Assert.Equal("2026-11-20 (Fri)", rows[1].Str("attendance_date"), "last row date with day");
+
+        // Employee OnLoad populates Attendance & Daily attendance tabs for the current cut-off period.
+        await Punch(MatrixToday);
+        var loadedEmp = await docs.GetAsync(sys, "Employee", "STAFF-A");
+        Assert.True(!string.IsNullOrEmpty(loadedEmp.Data.Str("attendance_from_date")), "Employee OnLoad sets attendance_from_date");
+        Assert.True(!string.IsNullOrEmpty(loadedEmp.Data.Str("attendance_to_date")), "Employee OnLoad sets attendance_to_date");
+        Assert.True(loadedEmp.Data.Rows("attendance_records").Any(r => r.Str("attendance_date") == PayslipHook.FormatAttendanceDateWithDay(MatrixToday)), "Employee OnLoad includes today's attendance with day in cut-off");
+
+        // Selecting Month & Year combo boxes on Employee refreshes Attendance & Daily attendance even for read-only Manager.
+        var manager = MatrixUser("MGR-1", "Manager");
+        var empData = new Dictionary<string, object?>(loadedEmp.Data)
+        {
+            ["attendance_month"] = "11 - November",
+            ["attendance_year"] = "2026",
+        };
+        await docs.ApplyFieldChangeAsync(manager, "Employee", empData, "attendance_month", docName: "STAFF-A");
+        Assert.Equal("2026-10-21", empData.Str("attendance_from_date"), "month/year combo box selects 2026-10-21 start");
+        Assert.Equal("2026-11-20", empData.Str("attendance_to_date"), "month/year combo box selects 2026-11-20 end");
+        Assert.Equal(2m, empData.Dec("att_on_time_days"), "month/year combo box refreshes summary");
+        Assert.Equal(2, empData.Rows("attendance_records").Count, "month/year combo box refreshes daily attendance rows");
+        Assert.Equal("2026-10-21 (Wed)", empData.Rows("attendance_records")[0].Str("attendance_date"), "daily attendance row includes day of week");
+    }
 }

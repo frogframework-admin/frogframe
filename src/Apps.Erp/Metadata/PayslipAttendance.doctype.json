@@ -1,0 +1,80 @@
+{
+  "name": "PayslipAttendance",
+  "version": 1,
+  "title": "Payslip Attendance",
+  "module": "HR",
+  "isChild": true,
+  "fields": [
+    {
+      "name": "attendance_date",
+      "type": "Data",
+      "label": "Date",
+      "readOnlyWhen": "true",
+      "inListView": true
+    },
+    {
+      "name": "attendance",
+      "type": "Link",
+      "label": "Attendance",
+      "linkTo": "Attendance",
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "shift_type",
+      "type": "Link",
+      "label": "Shift",
+      "linkTo": "ShiftType",
+      "readOnlyWhen": "true",
+      "inListView": true
+    },
+    {
+      "name": "status",
+      "type": "Data",
+      "label": "Status",
+      "readOnlyWhen": "true",
+      "inListView": true
+    },
+    {
+      "name": "attendance_code",
+      "type": "Data",
+      "label": "Code",
+      "readOnlyWhen": "true",
+      "inListView": true
+    },
+    {
+      "name": "check_in",
+      "type": "Datetime",
+      "label": "Check-in",
+      "readOnlyWhen": "true",
+      "inListView": true
+    },
+    {
+      "name": "check_out",
+      "type": "Datetime",
+      "label": "Check-out",
+      "readOnlyWhen": "true",
+      "inListView": true
+    },
+    {
+      "name": "working_hours",
+      "type": "Float",
+      "label": "Working hours",
+      "readOnlyWhen": "true",
+      "inListView": true
+    },
+    {
+      "name": "late_minutes",
+      "type": "Int",
+      "label": "Late (min)",
+      "readOnlyWhen": "true",
+      "inListView": true
+    },
+    {
+      "name": "early_out_minutes",
+      "type": "Int",
+      "label": "Early out (min)",
+      "readOnlyWhen": "true",
+      "inListView": true
+    }
+  ]
+}
