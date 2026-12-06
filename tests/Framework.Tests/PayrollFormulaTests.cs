@@ -1,5 +1,12 @@
+using Apps.Erp;
 using Apps.Erp.Hooks;
+using Framework.Actions;
+using Framework.Documents;
 using Framework.Expressions;
+using Framework.Metadata;
+using Framework.Persistence;
+using Framework.Security;
+using Microsoft.Extensions.DependencyInjection;
 
 /// <summary>
 /// Payroll formulas (docs/guides/payroll-formulas.md): components calculated from other components, rate tables (grade, level,
@@ -160,5 +167,125 @@ sealed partial class Tests
         Assert.Equal(Math.Max(0m, Annual(december)), december, "annual gross-up");
         Assert.Equal(0m, PayrollFormulas.SolveGrossUp(_ => -500_000m), "overpaid tax gives no allowance");
         return Task.CompletedTask;
+    }
+
+    [Test]
+    public async Task AdditionalSalary_validates_and_flows_into_payslip()
+    {
+        await using var sp = BuildEssRequestProvider();
+        var (docs, _, _) = await MatrixSetupAsync(sp);
+        var sys = UserContext.System("acme");
+        var hrPayroll = MatrixUser("HR-PAYROLL", ErpRoles.HrPayroll, "Employee");
+
+        // Setup Employee PTKP, SalaryComponents, PayrollSettings, and SalaryAssignment.
+        var staffA = await docs.GetAsync(sys, "Employee", "STAFF-A");
+        await docs.UpdateAsync(sys, "Employee", "STAFF-A", staffA.Version, new Dictionary<string, object?> { ["ptkp_status"] = "TK/0" });
+
+        await docs.InsertAsync(sys, "Account", new Dictionary<string, object?> { ["account_code"] = "5100", ["account_name"] = "Salary Expense", ["root_type"] = "Expense", ["report_type"] = "Profit and Loss", ["normal_balance"] = "Debit", ["is_group"] = false });
+        await docs.InsertAsync(sys, "Account", new Dictionary<string, object?> { ["account_code"] = "2110", ["account_name"] = "Salary Payable", ["root_type"] = "Liability", ["report_type"] = "Balance Sheet", ["normal_balance"] = "Credit", ["is_group"] = false });
+        await docs.InsertAsync(sys, "Account", new Dictionary<string, object?> { ["account_code"] = "2120", ["account_name"] = "Tax Payable", ["root_type"] = "Liability", ["report_type"] = "Balance Sheet", ["normal_balance"] = "Credit", ["is_group"] = false });
+
+        await docs.InsertAsync(sys, "SalaryComponent", new Dictionary<string, object?>
+        {
+            ["component_name"] = "Gaji Pokok", ["component_type"] = "Earning", ["abbreviation"] = "GAPOK",
+            ["is_active"] = true, ["is_taxable"] = true, ["is_regular"] = true, ["in_bpjs_base"] = true
+        });
+        await docs.InsertAsync(sys, "SalaryComponent", new Dictionary<string, object?>
+        {
+            ["component_name"] = "Tunjangan Formula", ["component_type"] = "Earning", ["abbreviation"] = "TUNJ_F",
+            ["calculation_type"] = "Formula", ["formula"] = "GAPOK * 0.1", ["is_active"] = true
+        });
+        await docs.InsertAsync(sys, "SalaryComponent", new Dictionary<string, object?>
+        {
+            ["component_name"] = "Adjustment Positif", ["component_type"] = "Earning",
+            ["is_active"] = true, ["is_taxable"] = true, ["is_regular"] = false, ["in_bpjs_base"] = false
+        });
+        await docs.InsertAsync(sys, "SalaryComponent", new Dictionary<string, object?>
+        {
+            ["component_name"] = "Adjustment Negatif", ["component_type"] = "Deduction",
+            ["is_pay_cut"] = true, ["is_taxable"] = true, ["is_regular"] = false, ["in_bpjs_base"] = false, ["is_active"] = true
+        });
+
+        await docs.SetSingleAsync(sys, "PayrollSettings", new Dictionary<string, object?>
+        {
+            ["base_salary_component"] = "Gaji Pokok",
+            ["salary_expense_account"] = "5100",
+            ["salary_payable_account"] = "2110",
+            ["pph21_payable_account"] = "2120"
+        });
+
+        await docs.InsertAsync(sys, "SalaryAssignment", new Dictionary<string, object?>
+        {
+            ["employee"] = "STAFF-A", ["company"] = "ACME", ["from_date"] = "2026-01-01", ["is_active"] = true,
+            ["bpjs_employment"] = false, ["pension_member"] = false, ["bpjs_health"] = false,
+            ["earnings"] = new List<Dictionary<string, object?>> { new() { ["salary_component"] = "Gaji Pokok", ["amount"] = 5_000_000m } }
+        });
+
+        // Validation checks on AdditionalSalaryHook.
+        await Assert.Throws<ValidationFailedException>(() =>
+            docs.InsertAsync(hrPayroll, "AdditionalSalary", new Dictionary<string, object?>
+            {
+                ["employee"] = "STAFF-A", ["payroll_date"] = "2026-11-15",
+                ["salary_component"] = "Tunjangan Formula", ["amount"] = 100_000m
+            }), "formula component rejected in AdditionalSalary");
+
+        await Assert.Throws<ValidationFailedException>(() =>
+            docs.InsertAsync(hrPayroll, "AdditionalSalary", new Dictionary<string, object?>
+            {
+                ["employee"] = "STAFF-A", ["payroll_date"] = "2026-11-15",
+                ["salary_component"] = "Adjustment Positif", ["amount"] = 0m
+            }), "zero amount rejected in AdditionalSalary");
+
+        // Create & submit positive and negative adjustments for 2026-11, plus a Draft one (must be ignored) and another month (must be ignored).
+        var pos = await docs.InsertAsync(hrPayroll, "AdditionalSalary", new Dictionary<string, object?>
+        {
+            ["employee"] = "STAFF-A", ["payroll_date"] = "2026-11-10",
+            ["salary_component"] = "Adjustment Positif", ["amount"] = 750_000m, ["remarks"] = "Koreksi kurang bayar"
+        });
+        Assert.Equal("2026-11", pos.Data.Str("period"), "period derived from payroll_date");
+        await docs.RunActionAsync(hrPayroll, "AdditionalSalary", pos.Name, DocActions.Submit, pos.Version, null);
+
+        var neg = await docs.InsertAsync(hrPayroll, "AdditionalSalary", new Dictionary<string, object?>
+        {
+            ["employee"] = "STAFF-A", ["payroll_date"] = "2026-11-20",
+            ["salary_component"] = "Adjustment Negatif", ["amount"] = 250_000m, ["remarks"] = "Koreksi lebih bayar"
+        });
+        await docs.RunActionAsync(hrPayroll, "AdditionalSalary", neg.Name, DocActions.Submit, neg.Version, null);
+
+        // Draft adjustment in 2026-11 and submitted adjustment in 2026-10 should NOT be pulled.
+        await docs.InsertAsync(hrPayroll, "AdditionalSalary", new Dictionary<string, object?>
+        {
+            ["employee"] = "STAFF-A", ["payroll_date"] = "2026-11-25",
+            ["salary_component"] = "Adjustment Positif", ["amount"] = 999_000m
+        });
+        var oct = await docs.InsertAsync(hrPayroll, "AdditionalSalary", new Dictionary<string, object?>
+        {
+            ["employee"] = "STAFF-A", ["payroll_date"] = "2026-10-15",
+            ["salary_component"] = "Adjustment Positif", ["amount"] = 888_000m
+        });
+        await docs.RunActionAsync(hrPayroll, "AdditionalSalary", oct.Name, DocActions.Submit, oct.Version, null);
+
+        // Create PayrollRun for 2026-11 and run Create payslips.
+        var run = await docs.InsertAsync(hrPayroll, "PayrollRun", new Dictionary<string, object?>
+        {
+            ["company"] = "ACME", ["period"] = "2026-11", ["posting_date"] = "2026-11-30"
+        });
+        var store = sp.GetRequiredService<IDocumentStore>();
+        var registry = sp.GetRequiredService<MetadataRegistry>();
+        var createPayslips = new PayrollRunCreatePayslipsAction(store);
+        var actionRes = await createPayslips.ExecuteAsync(new FormActionContext
+        {
+            User = hrPayroll, Meta = registry.Current.Get("PayrollRun"), Doc = run, Docs = docs, Services = sp
+        }, default);
+        Assert.True(actionRes.Success, actionRes.Message ?? "create payslips failed");
+
+        var payslips = await new Masters(store, "acme").QueryAsync("Payslip", [new FilterClause("payroll_run", "=", run.Name)], default);
+        var slip = payslips.Single(s => s.Data.Str("employee") == "STAFF-A");
+        var earnings = slip.Data.Rows("earnings");
+        var deductions = slip.Data.Rows("deductions");
+
+        Assert.Equal(750_000m, earnings.Single(r => r.Str("salary_component") == "Adjustment Positif").Dec("amount"), "submitted positive adjustment pulled");
+        Assert.Equal(250_000m, deductions.Single(r => r.Str("salary_component") == "Adjustment Negatif").Dec("amount"), "submitted negative adjustment pulled");
+        Assert.True(!earnings.Any(r => r.Dec("amount") == 999_000m || r.Dec("amount") == 888_000m), "draft and other-period adjustments ignored");
     }
 }

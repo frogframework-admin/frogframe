@@ -12,6 +12,7 @@ namespace Apps.Erp.Hooks;
 public sealed class SalaryComponent { }
 public sealed class SalaryRateTable { }
 public sealed class SalaryAssignment { }
+public sealed class AdditionalSalary { }
 public sealed class PayrollSettings { }
 public sealed class Payslip { }
 public sealed class PayrollRun { }
@@ -169,6 +170,49 @@ public sealed class SalaryAssignmentHook(IDocumentStore store) : IBeforeValidate
         var dup = (await m.QueryAsync("SalaryAssignment", [new FilterClause("employee", "=", d.Str("employee")), new FilterClause("from_date", "=", d.Str("from_date"))], ct, take: 5))
             .FirstOrDefault(x => x.Name != c.Doc.Name);
         if (dup is not null) errors.Add("from_date", $"{dup.Name} already starts on this date for this employee");
+        errors.ThrowIfAny();
+    }
+}
+
+/// <summary>
+/// One-time monthly adjustment (earning or deduction) pulled automatically into new Payslips for the derived period.
+/// Rejects Formula components, tax allowance components, non-positive amounts, and company mismatches.
+/// </summary>
+public sealed class AdditionalSalaryHook(IDocumentStore store) : IBeforeValidate<AdditionalSalary>
+{
+    public async Task BeforeValidateAsync(HookContext c, CancellationToken ct)
+    {
+        var m = new Masters(store, c.Doc.TenantId);
+        var d = c.Doc.Data;
+        var errors = new Errors();
+
+        var emp = await m.RequireAsync("Employee", d.Str("employee"), "employee", "Employee", ct);
+        var payrollDate = d.Date("payroll_date");
+        if (payrollDate is { } pd)
+            d["period"] = $"{pd.Year:D4}-{pd.Month:D2}";
+        else
+            errors.Add("payroll_date", "Payroll date is required");
+
+        var amount = PayrollCalc.Rupiah(d.Dec("amount"));
+        d["amount"] = amount;
+        if (amount <= 0m)
+            errors.Add("amount", "Amount must be greater than zero");
+
+        var settings = await m.SingleAsync("PayrollSettings", ct);
+        var taxAllowance = settings.Str("tax_allowance_component");
+        var comp = await m.RequireAsync("SalaryComponent", d.Str("salary_component"), "salary_component", "Salary component", ct);
+        var compType = comp.Data.Str("component_type") ?? "Earning";
+        d["component_type"] = compType;
+
+        if (comp.Data.Str("calculation_type") == "Formula")
+            errors.Add("salary_component", $"{comp.Name} is calculated by formula on every payslip and cannot be added as Additional Salary");
+        else if (comp.Name == taxAllowance)
+            errors.Add("salary_component", $"{comp.Name} is the tax allowance; it is calculated on the payslip when the PPh 21 method is Gross-up");
+        else if (comp.Data.Str("company") is { } compCo && emp.Data.Str("company") is { } empCo && compCo != empCo)
+            errors.Add("salary_component", $"{comp.Name} belongs to company {compCo}, not {empCo}");
+        else if (compType == "Deduction" && !comp.Data.Bool("is_pay_cut") && comp.Data.Str("account") is null)
+            errors.Add("salary_component", $"Set the GL account of deduction component {comp.Name}");
+
         errors.ThrowIfAny();
     }
 }
@@ -380,6 +424,31 @@ public sealed class PayslipHook(IDocumentStore store) : IBeforeValidate<Payslip>
                 c.Messages.Add($"Overtime: {ot.WeightedHours:0.##} paid hours × {ot.HourlyWage:N0} = {ot.Amount:N0}");
             }
             if (days is { } dd && dd.Payable < dd.Working) await ProrateAsync(m, d, dd.Payable, dd.Working, ct);
+
+            // Pull submitted one-time AdditionalSalary records for this employee and period (after prorating so exact adjustment amounts are preserved).
+            var additional = (await m.QueryAsync("AdditionalSalary", [new FilterClause("employee", "=", emp.Name), new FilterClause("period", "=", period)], ct, take: 200))
+                .Where(x => x.DocStatus == DocStatus.Submitted)
+                .OrderBy(x => x.Data.Date("payroll_date"))
+                .ThenBy(x => x.Name, StringComparer.Ordinal)
+                .ToList();
+            if (additional.Count > 0)
+            {
+                var earnings = d.Rows("earnings");
+                var deductions = d.Rows("deductions");
+                foreach (var add in additional)
+                {
+                    var compName = add.Data.Str("salary_component");
+                    var amt = PayrollCalc.Rupiah(add.Data.Dec("amount"));
+                    if (string.IsNullOrWhiteSpace(compName) || amt <= 0m) continue;
+                    var comp = await m.GetAsync("SalaryComponent", compName, ct);
+                    var compType = comp?.Data.Str("component_type") ?? add.Data.Str("component_type") ?? "Earning";
+                    var row = new Dictionary<string, object?> { ["salary_component"] = compName, ["amount"] = amt };
+                    if (compType == "Deduction") deductions.Add(row);
+                    else earnings.Add(row);
+                }
+                d["earnings"] = earnings;
+                d["deductions"] = deductions;
+            }
         }
 
         // Tunjangan pajak (gross-up) dihitung ulang setiap simpan: barisnya dibuang dulu, lalu ditambahkan lagi setelah PPh 21 dihitung.

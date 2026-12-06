@@ -273,6 +273,7 @@ public static class ErpRegistration
         // PAYROLL
         services.AddDocHook<PayrollSettings, PayrollSettingsHook>();
         services.AddDocHook<SalaryAssignment, SalaryAssignmentHook>();
+        services.AddDocHook<AdditionalSalary, AdditionalSalaryHook>();
         services.AddDocHook<SalaryComponent, SalaryComponentHook>();
         services.AddDocHook<SalaryRateTable, SalaryRateTableHook>();
         services.AddDocHook<Payslip, PayslipHook>();

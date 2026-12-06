@@ -1540,6 +1540,7 @@
    "docTypes": [
     "Account",
     "AccountingPeriod",
+    "AdditionalSalary",
     "Address",
     "Announcement",
     "Appraisal",
@@ -6396,7 +6397,7 @@
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:122",
+   "id": "PayrollHooks.cs:123",
    "kind": "Error",
    "message": "TER category {cat} needs a last row without an upper limit",
    "pattern": "TER\\s+category\\s+.+?\\s+needs\\s+a\\s+last\\s+row\\s+without\\s+an\\s+upper\\s+limit",
@@ -6409,11 +6410,11 @@
    "className": "PayrollSettingsHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 122,
+   "line": 123,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:123",
+   "id": "PayrollHooks.cs:124",
    "kind": "Error",
    "message": "Article 17 rates need a last row without an upper limit",
    "pattern": "Article\\s+17\\s+rates\\s+need\\s+a\\s+last\\s+row\\s+without\\s+an\\s+upper\\s+limit",
@@ -6426,11 +6427,11 @@
    "className": "PayrollSettingsHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 123,
+   "line": 124,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:125",
+   "id": "PayrollHooks.cs:126",
    "kind": "Error",
    "message": "PTKP status {s.Key} appears more than once",
    "pattern": "PTKP\\s+status\\s+.+?\\s+appears\\s+more\\s+than\\s+once",
@@ -6443,11 +6444,11 @@
    "className": "PayrollSettingsHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 125,
+   "line": 126,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:130",
+   "id": "PayrollHooks.cs:131",
    "kind": "Error",
    "message": "{comp.Name} is calculated by formula; choose a component with Fixed calculation",
    "pattern": ".+?\\s+is\\s+calculated\\s+by\\s+formula;\\s+choose\\s+a\\s+component\\s+with\\s+Fixed\\s+calculation",
@@ -6460,11 +6461,11 @@
    "className": "PayrollSettingsHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 130,
+   "line": 131,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:133",
+   "id": "PayrollHooks.cs:134",
    "kind": "Error",
    "message": "{tax.Name} must be taxable and not part of the BPJS wage base",
    "pattern": ".+?\\s+must\\s+be\\s+taxable\\s+and\\s+not\\s+part\\s+of\\s+the\\s+BPJS\\s+wage\\s+base",
@@ -6477,11 +6478,11 @@
    "className": "PayrollSettingsHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 133,
+   "line": 134,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:160",
+   "id": "PayrollHooks.cs:161",
    "kind": "Error",
    "message": "{name} is a {t.ToLowerInvariant()}, not a {type.ToLowerInvariant()}",
    "pattern": ".+?\\s+is\\s+a\\s+.+?,\\s+not\\s+a\\s+.+?",
@@ -6494,11 +6495,11 @@
    "className": "SalaryAssignmentHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 160,
+   "line": 161,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:162",
+   "id": "PayrollHooks.cs:163",
    "kind": "Error",
    "message": "{name} is calculated by formula on every payslip; remove it here",
    "pattern": ".+?\\s+is\\s+calculated\\s+by\\s+formula\\s+on\\s+every\\s+payslip;\\s+remove\\s+it\\s+here",
@@ -6511,11 +6512,11 @@
    "className": "SalaryAssignmentHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 162,
+   "line": 163,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:164",
+   "id": "PayrollHooks.cs:165",
    "kind": "Error",
    "message": "{name} is the tax allowance; it is calculated on the payslip when the PPh 21 method is Gross-up",
    "pattern": ".+?\\s+is\\s+the\\s+tax\\s+allowance;\\s+it\\s+is\\s+calculated\\s+on\\s+the\\s+payslip\\s+when\\s+the\\s+PPh\\s+21\\s+method\\s+is\\s+Gross\\-up",
@@ -6528,11 +6529,11 @@
    "className": "SalaryAssignmentHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 164,
+   "line": 165,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:168",
+   "id": "PayrollHooks.cs:169",
    "kind": "Error",
    "message": "Set the tax allowance component in Payroll Settings first",
    "pattern": "Set\\s+the\\s+tax\\s+allowance\\s+component\\s+in\\s+Payroll\\s+Settings\\s+first",
@@ -6545,11 +6546,11 @@
    "className": "SalaryAssignmentHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 168,
+   "line": 169,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:171",
+   "id": "PayrollHooks.cs:172",
    "kind": "Error",
    "message": "{dup.Name} already starts on this date for this employee",
    "pattern": ".+?\\s+already\\s+starts\\s+on\\s+this\\s+date\\s+for\\s+this\\s+employee",
@@ -6562,11 +6563,113 @@
    "className": "SalaryAssignmentHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 171,
+   "line": 172,
+   "shared": false
+  },
+  {
+   "id": "PayrollHooks.cs:194",
+   "kind": "Error",
+   "message": "Payroll date is required",
+   "pattern": "Payroll\\s+date\\s+is\\s+required",
+   "field": "payroll_date",
+   "condition": null,
+   "docTypes": [
+    "AdditionalSalary"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "AdditionalSalaryHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
+   "line": 194,
    "shared": false
   },
   {
    "id": "PayrollHooks.cs:199",
+   "kind": "Error",
+   "message": "Amount must be greater than zero",
+   "pattern": "Amount\\s+must\\s+be\\s+greater\\s+than\\s+zero",
+   "field": "amount",
+   "condition": "amount <= 0m",
+   "docTypes": [
+    "AdditionalSalary"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "AdditionalSalaryHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
+   "line": 199,
+   "shared": false
+  },
+  {
+   "id": "PayrollHooks.cs:208",
+   "kind": "Error",
+   "message": "{comp.Name} is calculated by formula on every payslip and cannot be added as Additional Salary",
+   "pattern": ".+?\\s+is\\s+calculated\\s+by\\s+formula\\s+on\\s+every\\s+payslip\\s+and\\s+cannot\\s+be\\s+added\\s+as\\s+Additional\\s+Salary",
+   "field": "salary_component",
+   "condition": "comp.Data.Str(\"calculation_type\") == \"Formula\"",
+   "docTypes": [
+    "AdditionalSalary"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "AdditionalSalaryHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
+   "line": 208,
+   "shared": false
+  },
+  {
+   "id": "PayrollHooks.cs:210",
+   "kind": "Error",
+   "message": "{comp.Name} is the tax allowance; it is calculated on the payslip when the PPh 21 method is Gross-up",
+   "pattern": ".+?\\s+is\\s+the\\s+tax\\s+allowance;\\s+it\\s+is\\s+calculated\\s+on\\s+the\\s+payslip\\s+when\\s+the\\s+PPh\\s+21\\s+method\\s+is\\s+Gross\\-up",
+   "field": "salary_component",
+   "condition": "comp.Name == taxAllowance",
+   "docTypes": [
+    "AdditionalSalary"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "AdditionalSalaryHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
+   "line": 210,
+   "shared": false
+  },
+  {
+   "id": "PayrollHooks.cs:212",
+   "kind": "Error",
+   "message": "{comp.Name} belongs to company {compCo}, not {empCo}",
+   "pattern": ".+?\\s+belongs\\s+to\\s+company\\s+.+?,\\s+not\\s+.+?",
+   "field": "salary_component",
+   "condition": "comp.Data.Str(\"company\") is { } compCo && emp.Data.Str(\"company\") is { } empCo && compCo != empCo",
+   "docTypes": [
+    "AdditionalSalary"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "AdditionalSalaryHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
+   "line": 212,
+   "shared": false
+  },
+  {
+   "id": "PayrollHooks.cs:214",
+   "kind": "Error",
+   "message": "Set the GL account of deduction component {comp.Name}",
+   "pattern": "Set\\s+the\\s+GL\\s+account\\s+of\\s+deduction\\s+component\\s+.+?",
+   "field": "salary_component",
+   "condition": "compType == \"Deduction\" && !comp.Data.Bool(\"is_pay_cut\") && comp.Data.Str(\"account\") is null",
+   "docTypes": [
+    "AdditionalSalary"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "AdditionalSalaryHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
+   "line": 214,
+   "shared": false
+  },
+  {
+   "id": "PayrollHooks.cs:243",
    "kind": "Error",
    "message": "'{variable}' cannot be used in formulas: use letters, digits and _, start with a letter (max 30), and avoid reserved words such as emp, att, period, if, min, max",
    "pattern": "'.+?'\\s+cannot\\s+be\\s+used\\s+in\\s+formulas:\\s+use\\s+letters,\\s+digits\\s+and\\s+_,\\s+start\\s+with\\s+a\\s+letter\\s+\\(max\\s+30\\),\\s+and\\s+avoid\\s+reserved\\s+words\\s+such\\s+as\\s+emp,\\s+att,\\s+period,\\s+if,\\s+min,\\s+max",
@@ -6579,11 +6682,11 @@
    "className": "SalaryComponentHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 199,
+   "line": 243,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:199",
+   "id": "PayrollHooks.cs:243",
    "kind": "Warning",
    "message": "'{variable}' cannot be used in formulas: use letters, digits and _, start with a letter (max 30), and avoid reserved words such as emp, att, period, if, min, max",
    "pattern": "'.+?'\\s+cannot\\s+be\\s+used\\s+in\\s+formulas:\\s+use\\s+letters,\\s+digits\\s+and\\s+_,\\s+start\\s+with\\s+a\\s+letter\\s+\\(max\\s+30\\),\\s+and\\s+avoid\\s+reserved\\s+words\\s+such\\s+as\\s+emp,\\s+att,\\s+period,\\s+if,\\s+min,\\s+max",
@@ -6596,11 +6699,11 @@
    "className": "SalaryComponentHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 199,
+   "line": 243,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:204",
+   "id": "PayrollHooks.cs:248",
    "kind": "Error",
    "message": "{sameVariable.Name} already uses the variable name {variable}",
    "pattern": ".+?\\s+already\\s+uses\\s+the\\s+variable\\s+name\\s+.+?",
@@ -6613,11 +6716,11 @@
    "className": "SalaryComponentHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 204,
+   "line": 248,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:204",
+   "id": "PayrollHooks.cs:248",
    "kind": "Warning",
    "message": "{sameVariable.Name} already uses the variable name {variable}; formulas cannot tell them apart",
    "pattern": ".+?\\s+already\\s+uses\\s+the\\s+variable\\s+name\\s+.+?;\\s+formulas\\s+cannot\\s+tell\\s+them\\s+apart",
@@ -6630,11 +6733,11 @@
    "className": "SalaryComponentHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 204,
+   "line": 248,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:211",
+   "id": "PayrollHooks.cs:255",
    "kind": "Error",
    "message": "This is the tax allowance component of Payroll Settings; its amount comes from the gross-up, so keep it Fixed",
    "pattern": "This\\s+is\\s+the\\s+tax\\s+allowance\\s+component\\s+of\\s+Payroll\\s+Settings;\\s+its\\s+amount\\s+comes\\s+from\\s+the\\s+gross\\-up,\\s+so\\s+keep\\s+it\\s+Fixed",
@@ -6647,11 +6750,11 @@
    "className": "SalaryComponentHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 211,
+   "line": 255,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:229",
+   "id": "PayrollHooks.cs:273",
    "kind": "Error",
    "message": "Unknown name(s): {string.Join(\", \", unknown)}. Use another component's variable name, emp.*, att.* or period.* (see the Payroll formulas guide)",
    "pattern": "Unknown\\s+name\\(s\\):\\s+.+?\\.\\s+Use\\s+another\\s+component's\\s+variable\\s+name,\\s+emp\\.\\*,\\s+att\\.\\*\\s+or\\s+period\\.\\*\\s+\\(see\\s+the\\s+Payroll\\s+formulas\\s+guide\\)",
@@ -6664,11 +6767,11 @@
    "className": "SalaryComponentHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 229,
+   "line": 273,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:235",
+   "id": "PayrollHooks.cs:279",
    "kind": "Error",
    "message": "{ex.Message}{(ex.Position >= 0 ? $\" (at character {ex.Position + 1})\" : \"\")}",
    "pattern": ".+?.+?",
@@ -6681,11 +6784,11 @@
    "className": "SalaryComponentHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 235,
+   "line": 279,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:266",
+   "id": "PayrollHooks.cs:310",
    "kind": "Error",
    "message": "'Up to' must be greater than 'From'",
    "pattern": "'Up\\s+to'\\s+must\\s+be\\s+greater\\s+than\\s+'From'",
@@ -6698,11 +6801,11 @@
    "className": "SalaryRateTableHook",
    "method": "K",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 266,
+   "line": 310,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:275",
+   "id": "PayrollHooks.cs:319",
    "kind": "Error",
    "message": "Row {b.Index + 1} overlaps row {a.Index + 1} (same keys and valid-from date)",
    "pattern": "Row\\s+.+?\\s+overlaps\\s+row\\s+.+?\\s+\\(same\\s+keys\\s+and\\s+valid\\-from\\s+date\\)",
@@ -6715,17 +6818,18 @@
    "className": "SalaryRateTableHook",
    "method": "K",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 275,
+   "line": 319,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:299",
+   "id": "PayrollHooks.cs:343",
    "kind": "Error",
    "message": "Open Payroll Settings and save it once to load the PTKP, TER, and Article 17 tables",
    "pattern": "Open\\s+Payroll\\s+Settings\\s+and\\s+save\\s+it\\s+once\\s+to\\s+load\\s+the\\s+PTKP,\\s+TER,\\s+and\\s+Article\\s+17\\s+tables",
    "field": "name",
    "condition": "s.Rows(\"ter_rates\").Count == 0 || s.Rows(\"ptkp_rates\").Count == 0 || s.Rows(\"tax_brackets\").Count == 0",
    "docTypes": [
+    "AdditionalSalary",
     "CommissionStatement",
     "CompensationCycle",
     "CompensationWorksheet",
@@ -6741,11 +6845,11 @@
    "className": "Payroll",
    "method": "SettingsAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 299,
+   "line": 343,
    "shared": true
   },
   {
-   "id": "PayrollHooks.cs:345",
+   "id": "PayrollHooks.cs:389",
    "kind": "Error",
    "message": "{run.Name} is already submitted; create a new payroll run",
    "pattern": ".+?\\s+is\\s+already\\s+submitted;\\s+create\\s+a\\s+new\\s+payroll\\s+run",
@@ -6758,11 +6862,11 @@
    "className": "PayslipHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 345,
+   "line": 389,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:352",
+   "id": "PayrollHooks.cs:396",
    "kind": "Error",
    "message": "{emp.Name} belongs to another company",
    "pattern": ".+?\\s+belongs\\s+to\\s+another\\s+company",
@@ -6775,11 +6879,11 @@
    "className": "PayslipHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 352,
+   "line": 396,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:358",
+   "id": "PayrollHooks.cs:402",
    "kind": "Error",
    "message": "{emp.Name} already has payslip {others[0].Name} for {period}",
    "pattern": ".+?\\s+already\\s+has\\s+payslip\\s+.+?\\s+for\\s+.+?",
@@ -6792,11 +6896,11 @@
    "className": "PayslipHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 358,
+   "line": 402,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:361",
+   "id": "PayrollHooks.cs:405",
    "kind": "Error",
    "message": "{emp.Name} has no active salary assignment valid on {D.Iso(periodEnd)}",
    "pattern": ".+?\\s+has\\s+no\\s+active\\s+salary\\s+assignment\\s+valid\\s+on\\s+.+?",
@@ -6809,11 +6913,11 @@
    "className": "PayslipHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 361,
+   "line": 405,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:380",
+   "id": "PayrollHooks.cs:424",
    "kind": "Warning",
    "message": "Overtime: {ot.WeightedHours} paid hours × {ot.HourlyWage} = {ot.Amount}",
    "pattern": "Overtime:\\s+.+?\\s+paid\\s+hours\\s+×\\s+.+?\\s+=\\s+.+?",
@@ -6826,11 +6930,11 @@
    "className": "PayslipHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 380,
+   "line": 424,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:392",
+   "id": "PayrollHooks.cs:461",
    "kind": "Error",
    "message": "The salary assignment uses Gross-up: set the tax allowance component in Payroll Settings",
    "pattern": "The\\s+salary\\s+assignment\\s+uses\\s+Gross\\-up:\\s+set\\s+the\\s+tax\\s+allowance\\s+component\\s+in\\s+Payroll\\s+Settings",
@@ -6843,11 +6947,11 @@
    "className": "PayslipHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 392,
+   "line": 461,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:394",
+   "id": "PayrollHooks.cs:463",
    "kind": "Error",
    "message": "Tax allowance component {taxComponent.Name} must be a taxable earning that is not part of the BPJS base",
    "pattern": "Tax\\s+allowance\\s+component\\s+.+?\\s+must\\s+be\\s+a\\s+taxable\\s+earning\\s+that\\s+is\\s+not\\s+part\\s+of\\s+the\\s+BPJS\\s+base",
@@ -6860,11 +6964,11 @@
    "className": "PayslipHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 394,
+   "line": 463,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:409",
+   "id": "PayrollHooks.cs:478",
    "kind": "Error",
    "message": "{comp.Name} is not a {type.ToLowerInvariant()}",
    "pattern": ".+?\\s+is\\s+not\\s+a\\s+.+?",
@@ -6877,16 +6981,16 @@
    "className": "PayslipHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 409,
+   "line": 478,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:471",
+   "id": "PayrollHooks.cs:540",
    "kind": "Error",
    "message": "Set the PTKP status of {emp.Name} (Employee, Identity & Tax)",
    "pattern": "Set\\s+the\\s+PTKP\\s+status\\s+of\\s+.+?\\s+\\(Employee,\\s+Identity\\s+\\&\\s+Tax\\)",
    "field": "employee",
-   "condition": "!(comp is null)",
+   "condition": "!(string.IsNullOrWhiteSpace(compName) || amt <= 0m) && !(comp is null)",
    "docTypes": [
     "Payslip"
    ],
@@ -6894,11 +6998,11 @@
    "className": "PayslipHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 471,
+   "line": 540,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:568",
+   "id": "PayrollHooks.cs:637",
    "kind": "Error",
    "message": "Salary component {bad.Name} is calculated by formula but has no valid variable name",
    "pattern": "Salary\\s+component\\s+.+?\\s+is\\s+calculated\\s+by\\s+formula\\s+but\\s+has\\s+no\\s+valid\\s+variable\\s+name",
@@ -6911,11 +7015,11 @@
    "className": "PayslipHook",
    "method": "ApplyFormulasAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 568,
+   "line": 637,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:607",
+   "id": "PayrollHooks.cs:676",
    "kind": "Error",
    "message": "Payroll formula for {emp.Name}: {ex.Message}",
    "pattern": "Payroll\\s+formula\\s+for\\s+.+?:\\s+.+?",
@@ -6928,11 +7032,11 @@
    "className": "PayslipHook",
    "method": "ApplyFormulasAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 607,
+   "line": 676,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:615",
+   "id": "PayrollHooks.cs:684",
    "kind": "Warning",
    "message": "'Prorate for absence' (Payroll Settings) and a pay-cut formula are both on: check that absence is not deducted twice",
    "pattern": "'Prorate\\s+for\\s+absence'\\s+\\(Payroll\\s+Settings\\)\\s+and\\s+a\\s+pay\\-cut\\s+formula\\s+are\\s+both\\s+on:\\s+check\\s+that\\s+absence\\s+is\\s+not\\s+deducted\\s+twice",
@@ -6945,11 +7049,11 @@
    "className": "PayslipHook",
    "method": "ApplyFormulasAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 615,
+   "line": 684,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:728",
+   "id": "PayrollHooks.cs:797",
    "kind": "Error",
    "message": "{run.Name} is submitted; cancel the payroll run first",
    "pattern": ".+?\\s+is\\s+submitted;\\s+cancel\\s+the\\s+payroll\\s+run\\s+first",
@@ -6962,11 +7066,11 @@
    "className": "PayslipHook",
    "method": "OnCancelAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 728,
+   "line": 797,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:747",
+   "id": "PayrollHooks.cs:816",
    "kind": "Error",
    "message": "{dup.Name} already covers this company, period, and unit",
    "pattern": ".+?\\s+already\\s+covers\\s+this\\s+company,\\s+period,\\s+and\\s+unit",
@@ -6979,11 +7083,11 @@
    "className": "PayrollRunHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 747,
+   "line": 816,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:767",
+   "id": "PayrollHooks.cs:836",
    "kind": "Error",
    "message": "{all.Count(s => s.DocStatus == DocStatus.Draft)} payslips are still draft; submit or delete them first",
    "pattern": ".+?\\s+payslips\\s+are\\s+still\\s+draft;\\s+submit\\s+or\\s+delete\\s+them\\s+first",
@@ -6996,11 +7100,11 @@
    "className": "PayrollRunHook",
    "method": "AfterSaveAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 767,
+   "line": 836,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:768",
+   "id": "PayrollHooks.cs:837",
    "kind": "Error",
    "message": "There are no submitted payslips in this payroll run",
    "pattern": "There\\s+are\\s+no\\s+submitted\\s+payslips\\s+in\\s+this\\s+payroll\\s+run",
@@ -7013,11 +7117,11 @@
    "className": "PayrollRunHook",
    "method": "AfterSaveAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 768,
+   "line": 837,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:770",
+   "id": "PayrollHooks.cs:839",
    "kind": "Error",
    "message": "The posting date is required",
    "pattern": "The\\s+posting\\s+date\\s+is\\s+required",
@@ -7030,11 +7134,11 @@
    "className": "PayrollRunHook",
    "method": "AfterSaveAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 770,
+   "line": 839,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:773",
+   "id": "PayrollHooks.cs:842",
    "kind": "Error",
    "message": "Set '{label}' in Payroll Settings",
    "pattern": "Set\\s+'.+?'\\s+in\\s+Payroll\\s+Settings",
@@ -7047,11 +7151,11 @@
    "className": "PayrollRunHook",
    "method": "AfterSaveAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 773,
+   "line": 842,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:794",
+   "id": "PayrollHooks.cs:863",
    "kind": "Error",
    "message": "Payroll entry is out of balance by {posting.Difference}",
    "pattern": "Payroll\\s+entry\\s+is\\s+out\\s+of\\s+balance\\s+by\\s+.+?",
@@ -7064,11 +7168,11 @@
    "className": "PayrollRunHook",
    "method": "AfterSaveAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 794,
+   "line": 863,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:818",
+   "id": "PayrollHooks.cs:887",
    "kind": "ActionFailure",
    "message": "Set the period first",
    "pattern": "Set\\s+the\\s+period\\s+first",
@@ -7081,11 +7185,11 @@
    "className": "PayrollRunCreatePayslipsAction",
    "method": "ExecuteAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 818,
+   "line": 887,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:856",
+   "id": "PayrollHooks.cs:925",
    "kind": "ActionFailure",
    "message": "{msg} Failed: {string.Join(\"; \", failed.Take(10))}",
    "pattern": ".+?\\s+Failed:\\s+.+?",
@@ -7098,11 +7202,11 @@
    "className": "PayrollRunCreatePayslipsAction",
    "method": "ExecuteAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 856,
+   "line": 925,
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:885",
+   "id": "PayrollHooks.cs:954",
    "kind": "ActionFailure",
    "message": "{msg} Failed: {string.Join(\"; \", failed.Take(10))}",
    "pattern": ".+?\\s+Failed:\\s+.+?",
@@ -7115,7 +7219,7 @@
    "className": "PayrollRunSubmitPayslipsAction",
    "method": "ExecuteAsync",
    "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 885,
+   "line": 954,
    "shared": false
   },
   {

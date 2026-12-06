@@ -1,0 +1,211 @@
+{
+  "name": "AdditionalSalary",
+  "version": 1,
+  "title": "Additional Salary",
+  "module": "HR",
+  "description": "One-time earning or deduction (adjustment, bonus, reimbursement, or penalty) applied to an employee's payslip for a payroll period. Supports bulk Excel import.",
+  "naming": {
+    "pattern": "ADDS-{YYYY}-{#####}"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": true,
+    "allowCancel": true,
+    "allowAmend": true,
+    "allowDelete": true
+  },
+  "fields": [
+    {
+      "name": "employee",
+      "type": "Link",
+      "label": "Employee",
+      "linkTo": "Employee",
+      "requiredWhen": "true",
+      "lookupDialog": true,
+      "inListView": true,
+      "section": "Employee"
+    },
+    {
+      "name": "employee_name",
+      "type": "Data",
+      "label": "Employee name",
+      "fetchFrom": "employee.full_name",
+      "inListView": true,
+      "section": "Employee"
+    },
+    {
+      "name": "company",
+      "type": "Data",
+      "label": "Company",
+      "fetchFrom": "employee.company",
+      "section": "Employee",
+      "column": 2
+    },
+    {
+      "name": "payroll_date",
+      "type": "Date",
+      "label": "Payroll date",
+      "requiredWhen": "true",
+      "inListView": true,
+      "section": "Period",
+      "description": "Any date within the target payroll month (YYYY-MM) when this adjustment applies"
+    },
+    {
+      "name": "period",
+      "type": "Data",
+      "label": "Period",
+      "readOnlyWhen": "true",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+      "patternMessage": "YYYY-MM",
+      "inListView": true,
+      "section": "Period",
+      "column": 2,
+      "description": "Derived automatically from Payroll date (YYYY-MM)"
+    },
+    {
+      "name": "salary_component",
+      "type": "Link",
+      "label": "Salary component",
+      "linkTo": "SalaryComponent",
+      "requiredWhen": "true",
+      "lookupDialog": true,
+      "inListView": true,
+      "section": "Adjustment"
+    },
+    {
+      "name": "component_type",
+      "type": "Data",
+      "label": "Type",
+      "fetchFrom": "salary_component.component_type",
+      "readOnlyWhen": "true",
+      "inListView": true,
+      "section": "Adjustment"
+    },
+    {
+      "name": "amount",
+      "type": "Currency",
+      "label": "Amount",
+      "requiredWhen": "true",
+      "inListView": true,
+      "section": "Adjustment",
+      "column": 2
+    },
+    {
+      "name": "remarks",
+      "type": "Text",
+      "label": "Remarks",
+      "section": "Adjustment",
+      "column": 2
+    }
+  ],
+  "permissions": [
+    {
+      "role": "HR-Comben",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "submit",
+        "cancel",
+        "amend",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "HR-Payroll",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "submit",
+        "cancel",
+        "amend",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Admin",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Treasury",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-General-Ledger",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-Audit",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "submit",
+        "cancel",
+        "amend",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "titleField": "employee_name",
+    "searchFields": [
+      "employee",
+      "employee_name",
+      "salary_component",
+      "period"
+    ],
+    "filters": [
+      "period",
+      "employee",
+      "salary_component",
+      "component_type"
+    ],
+    "defaultSort": [
+      {
+        "field": "payroll_date",
+        "direction": "desc"
+      }
+    ]
+  },
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update",
+      "delete"
+    ]
+  }
+}
