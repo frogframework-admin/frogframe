@@ -557,7 +557,7 @@ public sealed class ChromiumPdfRenderer(IConfiguration config, ILogger<ChromiumP
             {
                 "--headless=new", "--disable-gpu", "--disable-dev-shm-usage", "--no-first-run", "--no-default-browser-check", "--disable-extensions",
                 "--disable-background-networking", "--hide-scrollbars", $"--user-data-dir={Path.Combine(work.FullName, "profile")}",
-                "--no-pdf-header-footer", "--run-all-compositor-stages-before-draw", "--virtual-time-budget=5000",
+                "--no-pdf-header-footer", "--run-all-compositor-stages-before-draw",
                 $"--print-to-pdf={pdfPath}", new Uri(htmlPath).AbsoluteUri,
             }) psi.ArgumentList.Add(a);
             if (config.GetValue("Print:NoSandbox", OperatingSystem.IsLinux())) psi.ArgumentList.Insert(0, "--no-sandbox");
@@ -565,9 +565,20 @@ public sealed class ChromiumPdfRenderer(IConfiguration config, ILogger<ChromiumP
             using var proc = Process.Start(psi) ?? throw new PdfUnavailableException("Failed to launch browser for PDF rendering.");
             var stderr = proc.StandardError.ReadToEndAsync(ct);
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            timeout.CancelAfter(TimeSpan.FromSeconds(config.GetValue("Print:TimeoutSeconds", 30)));
+            timeout.CancelAfter(TimeSpan.FromSeconds(config.GetValue("Print:TimeoutSeconds", 60)));
             try { await proc.WaitForExitAsync(timeout.Token); }
-            catch (OperationCanceledException) { try { proc.Kill(true); } catch { } throw new PdfUnavailableException("PDF rendering timed out."); }
+            catch (OperationCanceledException)
+            {
+                try { proc.Kill(true); } catch { }
+                try
+                {
+                    var err = await stderr.WaitAsync(TimeSpan.FromSeconds(1));
+                    if (!string.IsNullOrWhiteSpace(err))
+                        log.LogWarning("Chrome PDF rendering timed out: {Err}", err);
+                }
+                catch { }
+                throw new PdfUnavailableException("PDF rendering timed out.");
+            }
 
             if (!File.Exists(pdfPath))
             {
