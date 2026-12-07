@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Accounting Period",
   "module": "ACCOUNTING",
-  "description": "Monthly period with locks per subledger like NetSuite period close (AR → AP → assets → GL).",
+  "description": "Monthly period with locks per subledger for period close (AR → AP → assets → GL).",
   "naming": {
     "pattern": "field:period_name"
   },

@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Holiday List",
   "module": "CORE",
-  "description": "Used by leave, attendance, and working-day calculations (Workday Holiday Calendar).",
+  "description": "Used by leave, attendance, and working-day calculations.",
   "naming": {
     "pattern": "field:holiday_list_name"
   },

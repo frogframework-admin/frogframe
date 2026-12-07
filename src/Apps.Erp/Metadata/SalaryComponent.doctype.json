@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Salary Component",
   "module": "HR",
-  "description": "Earning or deduction on a payslip (Workday Pay Component / SAP Wage Type).",
+  "description": "Earning or deduction on a payslip.",
   "naming": {
     "pattern": "field:component_name"
   },

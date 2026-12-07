@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Commission Plan",
   "module": "CRM",
-  "description": "Sales commission plan (Salesforce Spiff / NetSuite Commission Schedule): flat rate on invoiced amount, with per-rep overrides.",
+  "description": "Sales commission plan: flat rate on invoiced amount, with per-rep overrides.",
   "naming": {
     "pattern": "field:plan_name"
   },

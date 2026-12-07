@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Employee",
   "module": "HR",
-  "description": "Worker record (Workday Worker). Job changes go through Job Change, exits through Employee Separation.",
+  "description": "Worker record. Job changes go through Job Change, exits through Employee Separation.",
   "naming": {
     "pattern": "field:employee_number"
   },

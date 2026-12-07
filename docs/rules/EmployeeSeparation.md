@@ -6,7 +6,7 @@ Aturan yang dijalankan kode saat dokumen Employee Separation (EmployeeSeparation
 
 ## Ringkasan perilaku
 
-- **EmployeeSeparationHook**: Employee Separation (Workday Terminate): default checklist; applied on the last working day (Employee → Left, user deactivated).
+- **EmployeeSeparationHook**: Employee Separation: default checklist; applied on the last working day (Employee → Left, user deactivated).
 
 ## Validasi (dokumen ditolak): Saat cancel
 

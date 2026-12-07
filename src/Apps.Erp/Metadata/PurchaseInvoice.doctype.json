@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Purchase Invoice",
   "module": "FINANCE",
-  "description": "Supplier bill (NetSuite Vendor Bill / SAP MIRO). Submit: Dr expense/asset & input VAT, Cr payable & withholding tax payable.",
+  "description": "Supplier bill. Submit: Dr expense/asset & input VAT, Cr payable & withholding tax payable.",
   "allowAutoRepeat": true,
   "naming": {
     "pattern": "PINV-{YYYY}-{######}"

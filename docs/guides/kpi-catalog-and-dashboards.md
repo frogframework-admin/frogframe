@@ -57,7 +57,7 @@ Located in the `CORE` module (accessible via **Settings & Regional → KPI Catal
 | `owner_role` | Data | Max 60 | Responsible organizational persona (e.g., `HR Manager`, `CFO`, `Controller`). |
 | `source_doctypes` | Data | Max 140 | Underlying transactional DocTypes (e.g., `Employee`, `SalesInvoice`, `PaymentEntry`). |
 | `key_fields` | Data | Max 140 | Key transactional fields analyzed. |
-| `platform_equivalent` | Data | Max 140 | Industry benchmarks in SAP S/4HANA, Workday, NetSuite, and Microsoft 365. |
+| `platform_equivalent` | Data | Max 140 | Standard enterprise KPI benchmark reference. |
 | `implementation` | Select | `Dashboard widget`, `Built-in report`, `Not available` | Availability mode in FrogFramework. |
 | `widget_id` | Data | Max 40 | Foreign key ID to `frogframe_dashboard_widgets` (e.g., `w_kpi_hr_001`). |
 | `builtin_report` | Data | Max 60 | Name of built-in C# report provider when widget is unavailable. |

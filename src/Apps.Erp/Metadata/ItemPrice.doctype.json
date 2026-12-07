@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Item Price",
   "module": "CORE",
-  "description": "Item price per price list (Salesforce PricebookEntry).",
+  "description": "Item price per price list.",
   "naming": {
     "pattern": "IP-{######}"
   },

@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Depreciation Run",
   "module": "ACCOUNTING",
-  "description": "One document per period that posts depreciation for all assets (SAP AFAB / NetSuite Depreciation).",
+  "description": "One document per period that posts depreciation for all assets.",
   "naming": {
     "pattern": "DEP-{YYYY}-{#####}"
   },

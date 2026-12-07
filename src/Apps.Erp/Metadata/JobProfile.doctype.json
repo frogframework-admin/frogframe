@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Job Profile",
   "module": "HR",
-  "description": "Generic job definition (Workday Job Profile / SAP Job). A position is its instance.",
+  "description": "Generic job definition. A position is its instance.",
   "naming": {
     "pattern": "field:job_code"
   },

@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Item",
   "module": "CORE",
-  "description": "Goods or services sold/bought (Salesforce Product2 / NetSuite Item).",
+  "description": "Goods or services sold/bought.",
   "naming": {
     "pattern": "field:item_code"
   },

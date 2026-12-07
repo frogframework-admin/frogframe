@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Employee Advance",
   "module": "FINANCE",
-  "description": "Employee cash advance (Workday Spend Authorization + Cash Advance). Paid via Payment Entry, settled through Expense Claim.",
+  "description": "Employee cash advance. Paid via Payment Entry, settled through Expense Claim.",
   "naming": {
     "pattern": "ADV-{YYYY}-{#####}"
   },

@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Stock Opname",
   "module": "STOCK",
-  "description": "Physical stock count per warehouse (SAP MI07 / NetSuite Inventory Count). Submit sets stock to the counted quantity and posts the value difference.",
+  "description": "Physical stock count per warehouse. Submit sets stock to the counted quantity and posts the value difference.",
   "naming": {
     "pattern": "SOP-{YYYY}-{#####}"
   },

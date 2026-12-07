@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Stock Entry",
   "module": "STOCK",
-  "description": "Stock receipt, issue, or transfer (SAP MIGO 501/201/311 / NetSuite Inventory Adjustment & Transfer). Submit posts the movement and the inventory journal.",
+  "description": "Stock receipt, issue, or transfer. Submit posts the movement and the inventory journal.",
   "naming": {
     "pattern": "STE-{YYYY}-{######}"
   },

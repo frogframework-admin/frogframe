@@ -1021,7 +1021,7 @@ public sealed class EmployeeAssignmentHook(IDocumentStore store)
     }
 }
 
-/// <summary>Job Change (Workday Change Job): applied to Employee on the effective date (immediately if today or past, otherwise by the daily job).</summary>
+/// <summary>Job Change: applied to Employee on the effective date (immediately if today or past, otherwise by the daily job).</summary>
 public sealed class JobChangeHook(IDocumentStore store, TimeProvider clock)
     : IBeforeValidate<JobChange>, IAfterSave<JobChange>, IOnCancel<JobChange>
 {
@@ -1062,7 +1062,7 @@ public sealed class JobChangeHook(IDocumentStore store, TimeProvider clock)
     }
 }
 
-/// <summary>Employee Separation (Workday Terminate): default checklist; applied on the last working day (Employee → Left, user deactivated).</summary>
+/// <summary>Employee Separation: default checklist; applied on the last working day (Employee → Left, user deactivated).</summary>
 public sealed class EmployeeSeparationHook(IDocumentStore store, TimeProvider clock)
     : IBeforeValidate<EmployeeSeparation>, IAfterSave<EmployeeSeparation>, IOnCancel<EmployeeSeparation>
 {

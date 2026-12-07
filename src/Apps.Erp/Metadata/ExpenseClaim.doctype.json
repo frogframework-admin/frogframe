@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Expense Claim",
   "module": "FINANCE",
-  "description": "Employee expense reimbursement (Workday Expense Report / NetSuite Expense Report). Approved: Dr expense / Cr employee payable; paid via Payment Entry.",
+  "description": "Employee expense reimbursement. Approved: Dr expense / Cr employee payable; paid via Payment Entry.",
   "naming": {
     "pattern": "EXP-{YYYY}-{######}"
   },

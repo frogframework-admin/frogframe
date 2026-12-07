@@ -6,7 +6,7 @@ Aturan yang dijalankan kode saat dokumen Job Change (JobChange) disimpan, di-sub
 
 ## Ringkasan perilaku
 
-- **JobChangeHook**: Job Change (Workday Change Job): applied to Employee on the effective date (immediately if today or past, otherwise by the daily job).
+- **JobChangeHook**: Job Change: applied to Employee on the effective date (immediately if today or past, otherwise by the daily job).
 
 ## Validasi (dokumen ditolak): Saat cancel
 

@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Interview",
   "module": "HR",
-  "description": "One interview round by one or more interviewers, with feedback (Workday Interview). Assigned interviewers can read and fill their own.",
+  "description": "One interview round by one or more interviewers, with feedback. Assigned interviewers can read and fill their own.",
   "naming": {
     "pattern": "INT-{YYYY}-{######}"
   },

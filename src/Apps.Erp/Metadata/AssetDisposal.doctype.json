@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Asset Disposal",
   "module": "ACCOUNTING",
-  "description": "Asset sale/write-off (SAP ABAVN). Submit: closes cost & accumulated depreciation, recognizes gain/loss.",
+  "description": "Asset sale/write-off. Submit: closes cost & accumulated depreciation, recognizes gain/loss.",
   "naming": {
     "pattern": "ADSP-{YYYY}-{#####}"
   },

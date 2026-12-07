@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Sales Credit Note",
   "module": "FINANCE",
-  "description": "Return/discount against a sales invoice (NetSuite Credit Memo). Reduces the original invoice's receivable.",
+  "description": "Return/discount against a sales invoice. Reduces the original invoice's receivable.",
   "naming": {
     "pattern": "SCN-{YYYY}-{#####}"
   },

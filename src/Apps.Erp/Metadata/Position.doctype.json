@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Position",
   "module": "HR",
-  "description": "Budgeted headcount slot filled by one employee (Workday Position / SAP Position). Hierarchy via 'reports to position'.",
+  "description": "Budgeted headcount slot filled by one employee. Hierarchy via 'reports to position'.",
   "naming": {
     "pattern": "POS-{######}"
   },

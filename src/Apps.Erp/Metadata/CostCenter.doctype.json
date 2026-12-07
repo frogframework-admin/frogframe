@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Cost Center",
   "module": "ACCOUNTING",
-  "description": "Cost center (SAP Cost Center / NetSuite Department). Mandatory dimension for expense accounts when set on the account.",
+  "description": "Cost center. Mandatory dimension for expense accounts when set on the account.",
   "naming": {
     "pattern": "field:cost_center_code"
   },

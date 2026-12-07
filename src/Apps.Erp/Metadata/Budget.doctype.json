@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Budget",
   "module": "ACCOUNTING",
-  "description": "Annual expense budget per account, optionally per cost center (SAP Funds Management / NetSuite Budget). Submit to activate; amend to revise.",
+  "description": "Annual expense budget per account, optionally per cost center. Submit to activate; amend to revise.",
   "naming": {
     "pattern": "BUD-{YYYY}-{#####}"
   },

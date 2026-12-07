@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Salary Rate Table",
   "module": "HR",
-  "description": "Lookup table for payroll formulas: basic salary per grade, allowance per level, length-of-service steps (Oracle user table / SAP T510).",
+  "description": "Lookup table for payroll formulas: basic salary per grade, allowance per level, length-of-service steps.",
   "naming": {
     "pattern": "field:table_code"
   },

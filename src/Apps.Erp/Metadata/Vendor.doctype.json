@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Supplier",
   "module": "CORE",
-  "description": "Supplier (NetSuite Vendor / SAP Business Partner supplier).",
+  "description": "Supplier.",
   "naming": {
     "pattern": "SUPP-{######}"
   },

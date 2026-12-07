@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Payment Run",
   "module": "FINANCE",
-  "description": "Batch payment of due supplier invoices, expense claims, advances, and salaries (SAP F110 / NetSuite Pay Bills). Submit creates and submits one Payment Entry per party; the bank transfer list is in the Bank Transfer List report.",
+  "description": "Batch payment of due supplier invoices, expense claims, advances, and salaries. Submit creates and submits one Payment Entry per party; the bank transfer list is in the Bank Transfer List report.",
   "naming": {
     "pattern": "PRUN-{YYYY}-{#####}"
   },

@@ -37,7 +37,7 @@ internal static class PayRun
 }
 
 /// <summary>
-/// Payment Run (SAP F110 / NetSuite Pay Bills). Simpan: tiap baris dicek (dokumen submit/disetujui, milik pihak, tidak ditahan, mata uang
+/// Payment Run (pembayaran batch). Simpan: tiap baris dicek (dokumen submit/disetujui, milik pihak, tidak ditahan, mata uang
 /// rekening, jumlah ≤ sisa utang dari buku besar) dan rekening tujuan diisi dari data pihak. Submit: event membuat satu Payment Entry per
 /// pihak (tipe Pay, referensi = baris run) lalu men-submit-nya; buku besar ditulis oleh Payment Entry, bukan oleh run.
 /// </summary>

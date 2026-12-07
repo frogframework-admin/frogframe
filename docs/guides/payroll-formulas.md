@@ -6,8 +6,7 @@ basic salary from the grade, an absence cut from attendance, and PPh 21 paid by 
 data**, not code: a Salary Component can be calculated by a **formula**, formulas read **Salary Rate Tables**, and a salary
 assignment can use the **Gross-up** PPh 21 method.
 
-This is the same idea as SAP wage types with rules and T510 tables, Oracle Fast Formula with user tables and element
-eligibility, and Workday calculated pay components.
+This follows standard configurable wage type, rate table, eligibility condition, and calculated pay component patterns.
 
 ## 1. Pieces
 

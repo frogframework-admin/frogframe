@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Employment Contract",
   "module": "HR",
-  "description": "Fixed-term (PKWT) / permanent (PKWTT) employment contract (Workday Employee Contract). The hook checks the PKWT duration limit and reminds before it ends.",
+  "description": "Fixed-term (PKWT) / permanent (PKWTT) employment contract. The hook checks the PKWT duration limit and reminds before it ends.",
   "naming": {
     "pattern": "CTR-{YYYY}-{#####}"
   },

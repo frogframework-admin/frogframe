@@ -6,7 +6,7 @@ Aturan yang dijalankan kode saat dokumen Payment Run (PaymentRun) disimpan, di-s
 
 ## Ringkasan perilaku
 
-- **PaymentRunHook**: Payment Run (SAP F110 / NetSuite Pay Bills). Simpan: tiap baris dicek (dokumen submit/disetujui, milik pihak, tidak ditahan, mata uang rekening, jumlah ≤ sisa utang dari buku besar) dan rekening tujuan diisi dari data pihak. Submit: event membuat satu Payment Entry per pihak (tipe Pay, referensi = baris run) lalu men-submit-nya; buku besar ditulis oleh Payment Entry, bukan oleh run.
+- **PaymentRunHook**: Payment Run (pembayaran batch). Simpan: tiap baris dicek (dokumen submit/disetujui, milik pihak, tidak ditahan, mata uang rekening, jumlah ≤ sisa utang dari buku besar) dan rekening tujuan diisi dari data pihak. Submit: event membuat satu Payment Entry per pihak (tipe Pay, referensi = baris run) lalu men-submit-nya; buku besar ditulis oleh Payment Entry, bukan oleh run.
 - **PaymentRunGetItemsAction**: Aksi "Get open items": utang jatuh tempo per pemilihan run (faktur pemasok, klaim & uang muka disetujui, gaji dari Payroll Run).
 
 ## Validasi (dokumen ditolak): Saat cancel

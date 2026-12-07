@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Job Applicant",
   "module": "HR",
-  "description": "Candidate for a requisition (Workday Candidate). Personal data is permission level 1 (HR only), in line with the PDP Law.",
+  "description": "Candidate for a requisition. Personal data is permission level 1 (HR only), in line with the PDP Law.",
   "naming": {
     "pattern": "APP-{YYYY}-{######}"
   },

@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Project",
   "module": "ACCOUNTING",
-  "description": "Project as an accounting dimension (SAP WBS / NetSuite Project). The full project module comes later.",
+  "description": "Project as an accounting dimension. The full project module comes later.",
   "naming": {
     "pattern": "field:project_code"
   },

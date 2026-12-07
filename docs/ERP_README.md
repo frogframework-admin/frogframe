@@ -1,8 +1,8 @@
 # FrogFrame ERP — Metadata + Hooks (CORE, ACCOUNTING, FINANCE, PROCUREMENT, STOCK, HR, CRM)
 
 147 DocTypes, 8 workflows, and the C# project `src/Apps.Erp` containing hooks, form actions, event handlers, and scheduled daily jobs for all modules. General ledger posting (previously framework patches 0001/0002) is now part of `src/Apps.Erp/Accounting`.
-Architectural patterns follow SAP S/4HANA (company code, shared chart of accounts, universal journal, asset class),
-NetSuite (segments, payment terms, subledger period close, vendor bill/credit), Salesforce (Account, Contact, Pricebook, Lead, Opportunity, Quote, Task/Event), and Workday (Supervisory Organization, Job Profile, Position, Worker, business processes for Change Job/Terminate, Time Off, Expense Report).
+Architectural patterns cover multi-entity company codes, shared charts of accounts, universal journals, asset classes,
+segments, payment terms, subledger period close, vendor bills/credits, CRM pipelines (Account, Contact, Pricebook, Lead, Opportunity, Quote, Task/Event), and HCM workflows (Supervisory Organization, Job Profile, Position, Worker, Change Job/Terminate, Time Off, Expense Report).
 
 Metadata resides in `src/Apps.Erp/Metadata` (single flat directory). Its source is an external Python generator; manual edits to JSON should be coordinated with generator updates.
 
@@ -27,17 +27,17 @@ Since the CRM batch, Customer has `industry` and `account_owner` (account sales 
 
 ## Design Decisions
 
-1. **Shared Chart of Accounts and Cost Centers across all companies within a tenant** (SAP model: one chart of accounts shared across company codes). FrogFrame naming patterns only support `{YYYY}`, `{MM}`, `{doctype}`, and `{#}`, so company-prefixed account codes are avoided. Consequently, TaxCode and AssetCategory maintain one account link per code rather than child rows per company.
+1. **Shared Chart of Accounts and Cost Centers across all companies within a tenant** (one chart of accounts shared across company codes). FrogFrame naming patterns only support `{YYYY}`, `{MM}`, `{doctype}`, and `{#}`, so company-prefixed account codes are avoided. Consequently, TaxCode and AssetCategory maintain one account link per code rather than child rows per company.
 2. **Every transaction carries a `company` field.** While the framework ledger (`LedgerLine`) initially lacked a company column: **one company per tenant**. Once the ledger supports company and generic dimensions, multi-company functions seamlessly without DocType modifications.
 3. **Customer, Vendor, Contact, Address, and Item** live in CORE because they are shared across CRM, AR, AP, and HR. Contact and Address use the child `PartyLink` (DynamicLink), enabling a single contact or address to represent multiple parties.
 4. **Derived data is computed on the fly, not stored (except explicit caches).** Balances and net book values are derived from ledger entries (World 2). Invoice `outstanding_amount` and `payment_status` serve as read-only caches for list views and aging, maintained by payment hooks.
 5. **Invoice-level VAT, line-level WHT bases.** Single tax code at the invoice header (standard business practice: one tax invoice per commercial invoice). Lines specify `is_vat_applicable` and `is_wht_applicable`; tax base (DPP) and withholding bases are derived declaratively from these flags. The DPP factor on TaxCode handles statutory rate adjustments (e.g., VAT 12% on other tax bases).
-6. **Credit and Debit Notes are separate DocTypes** (similar to NetSuite Credit Memo / Vendor Credit), referencing the originating invoice and utilizing the same line item schema.
+6. **Credit and Debit Notes are separate DocTypes**, referencing the originating invoice and utilizing the same line item schema.
 7. **Unified PaymentEntry** handles Receive, Pay, and Internal Transfer. Deductions (withholding tax withheld by customer, bank charges) live in child `deductions`; unallocated balances become customer/vendor advances.
-8. **HR follows Workday's supervisory model:** OrganizationUnit = supervisory organization (management hierarchy visualized via `OrgTree`); JobProfile = generic job specification; Position = single-worker slot with reporting hierarchy and dotted-line child rows. Staffing model per unit: **Position** (Position mandatory) or **Job** (JobProfile sufficient).
-9. **Employee modifications via lifecycle events rather than in-place edits.** JobChange (promotions, transfers, lateral moves, reorganizations in a single DocType like Workday Change Job) and EmployeeSeparation record pre-change (`current_*`, fetched) and post-change (`new_*`) values, applied idempotently by hooks on the effective date. Audit trail = event history + Employee track changes.
+8. **HR uses a supervisory organization model:** OrganizationUnit = supervisory organization (management hierarchy visualized via `OrgTree`); JobProfile = generic job specification; Position = single-worker slot with reporting hierarchy and dotted-line child rows. Staffing model per unit: **Position** (Position mandatory) or **Job** (JobProfile sufficient).
+9. **Employee modifications via lifecycle events rather than in-place edits.** JobChange (promotions, transfers, lateral moves, reorganizations in a single DocType) and EmployeeSeparation record pre-change (`current_*`, fetched) and post-change (`new_*`) values, applied idempotently by hooks on the effective date. Audit trail = event history + Employee track changes.
 10. **Sensitive personal data at `permLevel` 1** (date of birth, religion, national ID / NIK, tax ID / NPWP, tax status / PTKP, social security / BPJS, dependents, bank account, contractual salary, severance terms, grade pay range). Accessible only to HR, System Manager, and the employee themselves, compliant with personal data protection laws.
-11. **CRM follows Salesforce:** Leads are separate from Customers and convert via actions; Opportunities utilize SalesStage with probability and forecast categories (Pipeline / Best Case / Commit / Closed / Omitted); weighted amount = amount × probability. Record ownership is governed by `sales_rep` (Employee) with scope `match:sales_rep=employee`; managers view team pipelines via `match:organization_unit=department`. Picklists (lead sources, industries, lost reasons) are lightweight DocTypes for admin configurability.
+11. **CRM pipeline management:** Leads are separate from Customers and convert via actions; Opportunities utilize SalesStage with probability and forecast categories (Pipeline / Best Case / Commit / Closed / Omitted); weighted amount = amount × probability. Record ownership is governed by `sales_rep` (Employee) with scope `match:sales_rep=employee`; managers view team pipelines via `match:organization_unit=department`. Picklists (lead sources, industries, lost reasons) are lightweight DocTypes for admin configurability.
 12. **All DocTypes use English** (titles, field labels, sections/tabs, descriptions, Select options, validation messages, workflow states & actions), as do error messages and notifications in C# hooks. Option literals in C# match metadata exactly, verified by `tools/check_option_literals.py`. Indonesian legal/tax terminology is preserved as proper nouns: PPN, PPh 21/23/4(2), NPWP, NIK, NITKU, PTKP, BPJS, PKWT/PKWTT, e-Faktur, Coretax.
 
 ## Declarative Manager Approvals (Zero-Code)
@@ -49,7 +49,7 @@ FrogFrame attaches `employee` and `department` attributes to the authenticated u
 3. The "Approve" transition specifies: `leave_approver == user.employee && employee != user.employee`.
 4. Role permissions grant `Employee` two scopes: `match:employee=employee` (own requests) and `match:leave_approver=employee` (subordinate requests pending approval).
 
-Approvers do not require a separate `Manager` role; they are designated directly on employee records, mirroring role assignments in Workday.
+Approvers do not require a separate `Manager` role; they are designated directly on employee records.
 
 **User Account Requirements:** `EmployeeId` = employee's `employee_number` (document name in Employee), and `Department` = OrganizationUnit code (utilized by manager scope `match:organization_unit=department`).
 
@@ -114,7 +114,7 @@ Initial database seed: `deploy/sql/seed-phase-1.sql` through `seed-phase-8.sql` 
 
 ## Payroll Architecture
 
-Patterned after Workday Payroll and SAP PY-ID: **SalaryComponent** (earning/deduction; taxable, regular, BPJS base, GL account) → **SalaryAssignment** per employee with effective start date → **PayrollRun** per company and period with *Create payslips* and *Submit payslips* actions → **Payslip** per employee (computed by hook) → run submission posts a balanced payroll journal.
+Standard enterprise payroll pipeline: **SalaryComponent** (earning/deduction; taxable, regular, BPJS base, GL account) → **SalaryAssignment** per employee with effective start date → **PayrollRun** per company and period with *Create payslips* and *Submit payslips* actions → **Payslip** per employee (computed by hook) → run submission posts a balanced payroll journal.
 
 **Payslip Calculations**
 - **BPJS Ketenagakerjaan (Social Security):** Old-Age Pension (JHT) 3.7% employer + 2% employee; Work Accident (JKK) 0.24–1.74% based on industry risk; Death Benefit (JKM) 0.3%; Pension (JP) 2% + 1% capped at the statutory ceiling (Rp11,086,300 as of March 2026). Base = components flagged *BPJS base* (basic salary + fixed allowances).
@@ -128,7 +128,7 @@ Patterned after Workday Payroll and SAP PY-ID: **SalaryComponent** (earning/dedu
 
 ## Inventory Architecture
 
-Patterned after SAP MM-IM and NetSuite Inventory: **perpetual inventory** with **moving average valuation** (PSAK 14 / IAS 2). Module `STOCK`, role `Stock` (or `Purchasing`).
+**Perpetual inventory** with **moving average valuation** (PSAK 14 / IAS 2). Module `STOCK`, role `Stock` (or `Purchasing`).
 
 - **Masters:** Warehouse (hierarchical tree, optional warehouse-specific inventory GL account), Item: *Maintain stock*, default warehouse, reorder point. Stock Settings: default warehouse, Inventory account, COGS account, Stock adjustment account, **Goods Received Not Invoiced (GRNI)** account, negative stock setting (default prohibited).
 - **Inbound Goods:** Goods Receipt from PO (Dr Inventory / Cr GRNI at PO net rate × exchange rate) followed by vendor bill referencing PO (stock lines routed automatically to GRNI); or purchase invoice with *Update stock* enabled (Dr Inventory directly). Both actions on the same PO are rejected. Price differences between PO and bill remain in GRNI and are cleared via journal.

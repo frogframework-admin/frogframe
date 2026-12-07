@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Activity",
   "module": "CRM",
-  "description": "Sales calls, meetings, visits, and tasks (Salesforce Task/Event). Email stays with the framework's communications feature.",
+  "description": "Sales calls, meetings, visits, and tasks. Email stays with the framework's communications feature.",
   "allowAutoRepeat": true,
   "naming": {
     "pattern": "ACT-{YYYY}-{######}"

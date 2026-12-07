@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Employee Separation",
   "module": "HR",
-  "description": "Exit event (Workday Terminate). Submit: Employee â†’ Left, Position â†’ Vacant, user account disabled (hook).",
+  "description": "Exit event. Submit: Employee â†’ Left, Position â†’ Vacant, user account disabled (hook).",
   "naming": {
     "pattern": "SEP-{YYYY}-{#####}"
   },

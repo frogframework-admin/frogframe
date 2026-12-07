@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Expense Claim Type",
   "module": "FINANCE",
-  "description": "Employee expense category (Workday Expense Item).",
+  "description": "Employee expense category.",
   "naming": {
     "pattern": "field:type_name"
   },

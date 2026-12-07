@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Currency Exchange Rate",
   "module": "CORE",
-  "description": "Exchange rate per date and rate type (SAP exchange rate type). The Tax Rate is used for foreign-currency VAT.",
+  "description": "Exchange rate per date and rate type. The Tax Rate is used for foreign-currency VAT.",
   "naming": {
     "pattern": "FX-{YYYY}-{#####}"
   },

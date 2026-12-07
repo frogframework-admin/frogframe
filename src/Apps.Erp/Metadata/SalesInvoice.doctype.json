@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Sales Invoice",
   "module": "FINANCE",
-  "description": "Sales invoice (NetSuite Invoice / SAP FB70). Submit: Dr receivable, Cr income & output VAT.",
+  "description": "Sales invoice. Submit: Dr receivable, Cr income & output VAT.",
   "allowAutoRepeat": true,
   "naming": {
     "pattern": "SINV-{YYYY}-{######}"

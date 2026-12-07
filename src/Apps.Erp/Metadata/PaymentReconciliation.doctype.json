@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Payment Reconciliation",
   "module": "FINANCE",
-  "description": "Allocates party advances (unallocated payments) to open invoices without moving cash (NetSuite Apply Credit / SAP F-32 / F-44). Submit: Dr/Cr the same control account against the payment and the invoice.",
+  "description": "Allocates party advances (unallocated payments) to open invoices without moving cash. Submit: Dr/Cr the same control account against the payment and the invoice.",
   "naming": {
     "pattern": "PREC-{YYYY}-{#####}"
   },

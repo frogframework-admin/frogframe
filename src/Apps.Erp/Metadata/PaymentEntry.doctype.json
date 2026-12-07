@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Payment",
   "module": "FINANCE",
-  "description": "Receipts, payments, and internal transfers (NetSuite Customer/Vendor Payment, SAP F-28/F-53).",
+  "description": "Receipts, payments, and internal transfers.",
   "naming": {
     "pattern": "PAY-{YYYY}-{######}"
   },

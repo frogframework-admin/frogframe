@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Customer",
   "module": "CORE",
-  "description": "Customer, shared by CRM and Receivables (Salesforce Account / NetSuite Customer).",
+  "description": "Customer, shared by CRM and Receivables.",
   "naming": {
     "pattern": "CUST-{######}"
   },
@@ -59,7 +59,7 @@
       "type": "Link",
       "label": "Parent customer",
       "linkTo": "Customer",
-      "description": "Account hierarchy like Salesforce Parent Account",
+      "description": "Parent account hierarchy",
       "section": "General",
       "column": 2
     },
@@ -114,7 +114,7 @@
       "inListView": true,
       "section": "General",
       "column": 2,
-      "description": "Salesforce Account Owner; decides which salesperson may edit"
+      "description": "Account owner; decides which salesperson may edit"
     },
     {
       "name": "email",

@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Warehouse",
   "module": "STOCK",
-  "description": "Warehouse or stock location tree (SAP Storage Location / NetSuite Location with inventory).",
+  "description": "Warehouse or stock location tree.",
   "naming": {
     "pattern": "field:warehouse_name"
   },

@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Payment Terms",
   "module": "CORE",
-  "description": "Installment payment terms (NetSuite Terms / SAP Payment Terms).",
+  "description": "Installment payment terms.",
   "naming": {
     "pattern": "field:term_name"
   },

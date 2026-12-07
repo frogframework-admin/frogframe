@@ -7,7 +7,7 @@ Aturan yang dijalankan kode saat dokumen Job Offer (JobOffer) disimpan, di-submi
 ## Ringkasan perilaku
 
 - **JobOfferHook**: Penawaran: data jabatan dari requisition; satu penawaran aktif per pelamar; karyawan hasilnya dibaca saat dibuka.
-- **JobOfferCreateEmployeeAction**: Aksi "Create employee" (Workday Hire): dari penawaran Accepted dibuat Employee (data pelamar + jabatan penawaran), lalu Salary Assignment gaji pokok bila komponennya diatur di Payroll Settings, dan pelamar ditandai Hired. Employee dibuat sebagai user HR (izin berlaku).
+- **JobOfferCreateEmployeeAction**: Aksi "Create employee": dari penawaran Accepted dibuat Employee (data pelamar + jabatan penawaran), lalu Salary Assignment gaji pokok bila komponennya diatur di Payroll Settings, dan pelamar ditandai Hired. Employee dibuat sebagai user HR (izin berlaku).
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 
@@ -23,7 +23,7 @@ Aturan yang dijalankan kode saat dokumen Job Offer (JobOffer) disimpan, di-submi
 
 ## Tombol aksi: Create employee
 
-Tombol **Create employee** di form Job Offer hanya tampil bila `doc.WorkflowState == "Accepted" && (user.HasRole(ErpRoles.HrRecruitment) || user.HasRole(ErpRoles.HrEmployeeManagement))` (WorkflowState = state workflow, DocStatus = Draft/Submitted, HasRole = peran user). Aksi "Create employee" (Workday Hire): dari penawaran Accepted dibuat Employee (data pelamar + jabatan penawaran), lalu Salary Assignment gaji pokok bila komponennya diatur di Payroll Settings, dan pelamar ditandai Hired. Employee dibuat sebagai user HR (izin berlaku).
+Tombol **Create employee** di form Job Offer hanya tampil bila `doc.WorkflowState == "Accepted" && (user.HasRole(ErpRoles.HrRecruitment) || user.HasRole(ErpRoles.HrEmployeeManagement))` (WorkflowState = state workflow, DocStatus = Draft/Submitted, HasRole = peran user). Aksi "Create employee": dari penawaran Accepted dibuat Employee (data pelamar + jabatan penawaran), lalu Salary Assignment gaji pokok bila komponennya diatur di Payroll Settings, dan pelamar ditandai Hired. Employee dibuat sebagai user HR (izin berlaku).
 
 ## Aturan bersama yang juga berlaku
 

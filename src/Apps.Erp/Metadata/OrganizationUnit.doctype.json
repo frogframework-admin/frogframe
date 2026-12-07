@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Organization Unit",
   "module": "HR",
-  "description": "Organization unit and management hierarchy (Workday Supervisory Organization / SAP OM Org Unit). Supports arbitrary hierarchy depth, effective-dated reorganizations, and materialized paths.",
+  "description": "Organization unit and management hierarchy. Supports arbitrary hierarchy depth, effective-dated reorganizations, and materialized paths.",
   "naming": {
     "pattern": "field:org_unit_code"
   },
@@ -107,7 +107,7 @@
         }
       ],
       "section": "Head",
-      "description": "Workday: manager supervisory organization"
+      "description": "Manager supervisory organization"
     },
     {
       "name": "manager",
@@ -129,7 +129,7 @@
       ],
       "default": "Position",
       "section": "Settings",
-      "description": "Position: each employee fills a Position. Job: a Job Profile is enough (Workday Job Management)"
+      "description": "Position: each employee fills a Position. Job: a Job Profile is enough"
     },
     {
       "name": "cost_center",

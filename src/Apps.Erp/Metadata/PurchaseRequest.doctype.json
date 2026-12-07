@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Purchase Request",
   "module": "PROCUREMENT",
-  "description": "Internal request to buy (SAP Purchase Requisition / NetSuite Purchase Request), approved by the requester's expense approver.",
+  "description": "Internal request to buy, approved by the requester's expense approver.",
   "naming": {
     "pattern": "PRQ-{YYYY}-{#####}"
   },

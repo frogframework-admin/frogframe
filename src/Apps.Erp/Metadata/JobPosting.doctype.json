@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Job Posting",
   "module": "HR",
-  "description": "Public advertisement of an open requisition on the careers portal (Workday Job Posting). Only what is on the posting is shown to applicants; salary, reason and hiring manager stay on the requisition.",
+  "description": "Public advertisement of an open requisition on the careers portal. Only what is on the posting is shown to applicants; salary, reason and hiring manager stay on the requisition.",
   "naming": {
     "pattern": "JP-{YYYY}-{#####}"
   },

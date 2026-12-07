@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Leave Policy",
   "module": "HR",
-  "description": "Leave entitlement package per employee group (Workday Time Off Plan).",
+  "description": "Leave entitlement package per employee group.",
   "naming": {
     "pattern": "field:policy_name"
   },

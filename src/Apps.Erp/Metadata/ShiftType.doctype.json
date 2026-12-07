@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Shift Type",
   "module": "HR",
-  "description": "Standard work schedule (Workday Work Schedule Calendar).",
+  "description": "Standard work schedule.",
   "naming": {
     "pattern": "field:shift_name"
   },

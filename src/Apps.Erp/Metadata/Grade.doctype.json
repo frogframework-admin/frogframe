@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Grade",
   "module": "HR",
-  "description": "Compensation grade + pay range per company (Workday Compensation Grade & Grade Profile).",
+  "description": "Compensation grade + pay range per company.",
   "naming": {
     "pattern": "field:grade_code"
   },

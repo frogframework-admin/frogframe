@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Appraisal Cycle",
   "module": "HR",
-  "description": "Performance review period (Workday Review Template / Cycle).",
+  "description": "Performance review period.",
   "naming": {
     "pattern": "field:cycle_name"
   },

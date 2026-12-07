@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Company",
   "module": "CORE",
-  "description": "Legal entity (SAP Company Code / NetSuite Subsidiary / Workday Company).",
+  "description": "Legal entity.",
   "naming": {
     "pattern": "field:company_code"
   },

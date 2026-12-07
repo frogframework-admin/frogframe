@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Purchase Debit Note",
   "module": "FINANCE",
-  "description": "Return/discount from a supplier (NetSuite Vendor Credit). Reduces the original invoice's payable.",
+  "description": "Return/discount from a supplier. Reduces the original invoice's payable.",
   "naming": {
     "pattern": "PDN-{YYYY}-{#####}"
   },

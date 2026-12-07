@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Leave Type",
   "module": "HR",
-  "description": "Leave type (Workday Time Off Type).",
+  "description": "Leave type.",
   "naming": {
     "pattern": "field:leave_type_name"
   },

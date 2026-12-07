@@ -1,4 +1,4 @@
-﻿# Architecture Guide: Document Hooks, Form Actions & Background Scheduler
+# Architecture Guide: Document Hooks, Form Actions & Background Scheduler
 
 > **Status**: Implemented & Verified (79 tests passing)  
 > **Target Framework**: .NET 10, ASP.NET Core, Blazor Server  
@@ -94,13 +94,13 @@ Scheduled jobs execute periodically across cluster nodes without duplicates:
 ```csharp
 public class DailySyncJob : IScheduledJob
 {
-    public string Name => "daily_sap_sync";
+    public string Name => "daily_erp_sync";
     public string CronExpression => "0 2 * * *"; // Every day at 2:00 AM
 
     public async Task ExecuteAsync(JobExecutionContext ctx, CancellationToken ct)
     {
         // Executes with UserContext.System
-        ctx.Logger.LogInformation("Starting SAP data synchronization...");
+        ctx.Logger.LogInformation("Starting daily data synchronization...");
     }
 }
 ```

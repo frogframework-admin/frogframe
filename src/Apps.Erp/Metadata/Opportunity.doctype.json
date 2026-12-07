@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Opportunity",
   "module": "CRM",
-  "description": "Sales opportunity with stage, probability, and forecast (Salesforce Opportunity). Stage history via track changes.",
+  "description": "Sales opportunity with stage, probability, and forecast. Stage history via track changes.",
   "naming": {
     "pattern": "OPP-{YYYY}-{######}"
   },
@@ -227,7 +227,7 @@
       "lookupDialog": true,
       "inListView": true,
       "section": "Owner",
-      "description": "Salesforce: Owner. Decides who can see and edit"
+      "description": "Owner. Decides who can see and edit"
     },
     {
       "name": "organization_unit",

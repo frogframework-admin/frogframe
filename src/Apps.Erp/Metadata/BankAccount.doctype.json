@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Bank Account",
   "module": "FINANCE",
-  "description": "Company bank/cash account (SAP House Bank). Other parties' accounts are on Supplier/Employee.",
+  "description": "Company bank/cash account. Other parties' accounts are on Supplier/Employee.",
   "naming": {
     "pattern": "field:bank_account_code"
   },

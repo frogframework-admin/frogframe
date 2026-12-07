@@ -70,7 +70,7 @@ public sealed class LeadHook(IDocumentStore store, TimeProvider clock) : IBefore
 }
 
 /// <summary>
-/// Aksi "Convert to customer" (Salesforce Lead Convert): Customer (+ lead), Contact (tertaut ke Customer), Opportunity opsional, lalu Lead → Converted.
+/// Aksi "Convert to customer": Customer (+ lead), Contact (tertaut ke Customer), Opportunity opsional, lalu Lead → Converted.
 /// Berjalan sebagai user yang menekan tombol (izin & scope Sales berlaku). Framework tidak punya transaksi multi-dokumen dari form action,
 /// jadi bila gagal di tengah dipakai kompensasi: dokumen yang sudah dibuat dihapus lagi (urutan terbalik, sebagai user sistem).
 /// Bila penghapusan itu sendiri gagal, pesan menyebutkan dokumen yang tertinggal.

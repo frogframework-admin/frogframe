@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Training Event",
   "module": "HR",
-  "description": "Training session with attendees, attendance, scores, and certificates (Workday Learning). Submit after the event to lock the record.",
+  "description": "Training session with attendees, attendance, scores, and certificates. Submit after the event to lock the record.",
   "naming": {
     "pattern": "TRN-{YYYY}-{#####}"
   },

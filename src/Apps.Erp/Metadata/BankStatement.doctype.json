@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Bank Statement",
   "module": "FINANCE",
-  "description": "Imported bank statement (SAP Electronic Bank Statement). Matched to vouchers during reconciliation.",
+  "description": "Imported bank statement. Matched to vouchers during reconciliation.",
   "naming": {
     "pattern": "BST-{YYYY}-{#####}"
   },

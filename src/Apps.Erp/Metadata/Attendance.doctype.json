@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Attendance",
   "module": "HR",
-  "description": "Daily attendance per employee (Workday Time Tracking). Locked once the payslip for its month is submitted.",
+  "description": "Daily attendance per employee. Locked once the payslip for its month is submitted.",
   "naming": {
     "pattern": "ATT-{YYYY}-{#######}"
   },

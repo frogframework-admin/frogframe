@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Accounting Dimension",
   "module": "ACCOUNTING",
-  "description": "Registry of dimensions carried to the ledger (NetSuite Segment / SAP ACDOCA). Needs a LedgerLine with generic dimensions.",
+  "description": "Registry of dimensions carried to the ledger. Needs a LedgerLine with generic dimensions.",
   "naming": {
     "pattern": "field:dimension_code"
   },

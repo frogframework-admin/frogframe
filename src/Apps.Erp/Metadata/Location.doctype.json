@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Location",
   "module": "CORE",
-  "description": "Physical location: office, branch, warehouse (Workday Location / NetSuite Location). Also an accounting dimension.",
+  "description": "Physical location: office, branch, warehouse. Also an accounting dimension.",
   "naming": {
     "pattern": "field:location_code"
   },

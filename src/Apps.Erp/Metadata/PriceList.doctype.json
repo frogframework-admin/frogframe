@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Price List",
   "module": "CORE",
-  "description": "Salesforce Pricebook2.",
+  "description": "Price list master for items and currencies.",
   "naming": {
     "pattern": "field:price_list_name"
   },

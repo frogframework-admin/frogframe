@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Sales Stage",
   "module": "CRM",
-  "description": "Opportunity stage with probability and forecast category (Salesforce OpportunityStage).",
+  "description": "Opportunity stage with probability and forecast category.",
   "naming": {
     "pattern": "field:stage_name"
   },

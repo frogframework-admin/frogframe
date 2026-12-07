@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Contact",
   "module": "CORE",
-  "description": "Person representing a party (Salesforce Contact). Shared by CRM, AR, AP.",
+  "description": "Person representing a party. Shared by CRM, AR, AP.",
   "naming": {
     "pattern": "CONT-{######}"
   },

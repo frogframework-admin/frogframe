@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Tax Code",
   "module": "FINANCE",
-  "description": "Tax rate and account (SAP Tax Code / NetSuite Tax Code). Shared chart of accounts, so one account per code.",
+  "description": "Tax rate and account. Shared chart of accounts, so one account per code.",
   "naming": {
     "pattern": "field:tax_code"
   },

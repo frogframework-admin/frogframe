@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Job Requisition",
   "module": "HR",
-  "description": "Approved request to hire (Workday Job Requisition). Submit = approved and open for applicants.",
+  "description": "Approved request to hire. Submit = approved and open for applicants.",
   "naming": {
     "pattern": "REQ-{YYYY}-{#####}"
   },

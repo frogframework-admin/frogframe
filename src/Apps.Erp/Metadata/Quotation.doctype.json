@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Quotation",
   "module": "CRM",
-  "description": "Price quotation (Salesforce Quote). Workflow: Draft Ã¢â€ â€™ Sent Ã¢â€ â€™ Accepted/Rejected/Expired Ã¢â€ â€™ Billed. Revisions via amend (versions -1, -2).",
+  "description": "Price quotation. Workflow: Draft Ã¢â€ â€™ Sent Ã¢â€ â€™ Accepted/Rejected/Expired Ã¢â€ â€™ Billed. Revisions via amend (versions -1, -2).",
   "naming": {
     "pattern": "QTN-{YYYY}-{######}"
   },
@@ -218,7 +218,7 @@
       "lookupDialog": true,
       "inListView": true,
       "section": "Owner",
-      "description": "Salesforce: Owner. Decides who can see and edit",
+      "description": "Owner. Decides who can see and edit",
       "tab": "Other"
     },
     {

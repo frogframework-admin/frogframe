@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Appraisal",
   "module": "HR",
-  "description": "Goal-based performance review: employee self-scores, manager scores and completes (Workday Performance Review). Weighted score 1â€“5 sets the rating.",
+  "description": "Goal-based performance review: employee self-scores, manager scores and completes. Weighted score 1â€“5 sets the rating.",
   "naming": {
     "pattern": "APR-{YYYY}-{#####}"
   },

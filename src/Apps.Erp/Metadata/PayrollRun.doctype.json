@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Payroll Run",
   "module": "HR",
-  "description": "Monthly payroll for a company (Workday Pay Run). 'Create payslips' drafts one payslip per employee; submit posts the payroll journal from the submitted payslips.",
+  "description": "Monthly payroll for a company. 'Create payslips' drafts one payslip per employee; submit posts the payroll journal from the submitted payslips.",
   "naming": {
     "pattern": "PR-{YYYY}-{#####}"
   },

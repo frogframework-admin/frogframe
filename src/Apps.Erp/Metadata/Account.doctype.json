@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Account",
   "module": "ACCOUNTING",
-  "description": "Chart of accounts shared by all companies in the tenant (SAP chart of accounts / NetSuite Account).",
+  "description": "Chart of accounts shared by all companies in the tenant.",
   "naming": {
     "pattern": "field:account_code"
   },

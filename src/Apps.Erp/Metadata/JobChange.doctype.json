@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Job Change",
   "module": "HR",
-  "description": "One event for promotion/transfer/rotation/reorganization (Workday Change Job). Submit: the hook updates Employee & Position as of the effective date.",
+  "description": "One event for promotion/transfer/rotation/reorganization. Submit: the hook updates Employee & Position as of the effective date.",
   "naming": {
     "pattern": "JC-{YYYY}-{#####}"
   },

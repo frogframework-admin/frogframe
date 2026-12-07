@@ -2,7 +2,7 @@
 
 **Process Model** documents describe how work gets done end to end: who does what (lanes), in which order
 (sequence flows), where decisions are made (gateways), which IT system is used and which FrogFrame document each
-step creates. It is the first step towards a process management suite in the style of SAP Signavio Process Manager:
+step creates. It is a full BPMN process management suite:
 a process repository with a designer, modeling checks, review and publishing, revisions and BPMN 2.0 export.
 
 A process model is different from a [workflow](visual-workflow-editor.md): a workflow is the state machine of one
@@ -96,7 +96,7 @@ the list and reports can filter on them.
 **BPMN 2.0** (form panel and designer) downloads `<code>_<name>_rev<n>.bpmn`: one pool with the lanes, start and end
 events, `userTask` / `serviceTask` / `manualTask` / `task`, `callActivity` for sub-processes, exclusive and parallel
 gateways, sequence flows with their labels, and diagram interchange (shapes and edges with waypoints). It opens in
-BPMN tools such as SAP Signavio Process Manager, Camunda Modeler and bpmn.io. IT system and linked DocType are written
+BPMN tools such as Camunda Modeler and bpmn.io. IT system and linked DocType are written
 to each step's documentation.
 
 ## Process dictionary

@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Fixed Asset",
   "module": "ACCOUNTING",
-  "description": "Fixed asset register (SAP Asset Master / NetSuite FAM Asset). Submit = asset in use; depreciation via Depreciation Run.",
+  "description": "Fixed asset register. Submit = asset in use; depreciation via Depreciation Run.",
   "naming": {
     "pattern": "AST-{YYYY}-{#####}"
   },

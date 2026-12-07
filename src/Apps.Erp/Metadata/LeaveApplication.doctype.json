@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Leave Application",
   "module": "HR",
-  "description": "Leave request approved by the employee's leave approver (Workday Request Time Off).",
+  "description": "Leave request approved by the employee's leave approver.",
   "naming": {
     "pattern": "LV-{YYYY}-{######}"
   },

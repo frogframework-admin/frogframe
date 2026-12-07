@@ -298,7 +298,7 @@ public sealed class JobOfferHook(IDocumentStore store) : IBeforeValidate<JobOffe
 }
 
 /// <summary>
-/// Aksi "Create employee" (Workday Hire): dari penawaran Accepted dibuat Employee (data pelamar + jabatan penawaran), lalu Salary Assignment
+/// Aksi "Create employee": dari penawaran Accepted dibuat Employee (data pelamar + jabatan penawaran), lalu Salary Assignment
 /// gaji pokok bila komponennya diatur di Payroll Settings, dan pelamar ditandai Hired. Employee dibuat sebagai user HR (izin berlaku).
 /// </summary>
 public sealed class JobOfferCreateEmployeeAction(IDocumentStore store) : IFormAction<JobOffer>

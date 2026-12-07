@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Salary Assignment",
   "module": "HR",
-  "description": "Pay package per employee from a date (Workday Compensation / SAP infotype 0008).",
+  "description": "Pay package per employee from a date.",
   "naming": {
     "pattern": "SA-{#####}"
   },

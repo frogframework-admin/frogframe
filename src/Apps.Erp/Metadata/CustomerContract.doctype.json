@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Customer Contract",
   "module": "CRM",
-  "description": "Signed customer contract with term and renewal reminder (Salesforce Contract). The daily CRM job reminds the owner before the end date.",
+  "description": "Signed customer contract with term and renewal reminder. The daily CRM job reminds the owner before the end date.",
   "naming": {
     "pattern": "CON-{YYYY}-{#####}"
   },
@@ -164,7 +164,7 @@
       "lookupDialog": true,
       "inListView": true,
       "section": "Owner",
-      "description": "Salesforce: Owner. Decides who can see and edit",
+      "description": "Owner. Decides who can see and edit",
       "tab": "Other"
     },
     {

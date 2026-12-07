@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Lead",
   "module": "CRM",
-  "description": "Unqualified prospect (Salesforce Lead). The 'Convert' action creates Customer + Contact + Opportunity.",
+  "description": "Unqualified prospect. The 'Convert' action creates Customer + Contact + Opportunity.",
   "naming": {
     "pattern": "LEAD-{YYYY}-{######}"
   },
@@ -213,7 +213,7 @@
       "lookupDialog": true,
       "inListView": true,
       "section": "Owner",
-      "description": "Salesforce: Owner. Decides who can see and edit"
+      "description": "Owner. Decides who can see and edit"
     },
     {
       "name": "organization_unit",

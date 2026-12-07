@@ -156,7 +156,7 @@
       "label": "Platform equivalent",
       "maxLength": 140,
       "section": "Data source",
-      "description": "Equivalents in NetSuite, SAP, Workday, Microsoft 365"
+      "description": "Standard enterprise KPI benchmark equivalents"
     },
     {
       "name": "implementation",

@@ -223,7 +223,7 @@ public sealed class PaymentEntryHook(ILedgerReader ledger, IDocumentStore store,
 }
 
 /// <summary>
-/// Payment Reconciliation (alokasi uang muka pihak ke faktur, tanpa mutasi kas; NetSuite Apply Credit / SAP F-32, F-44).
+/// Payment Reconciliation (alokasi uang muka pihak ke faktur, tanpa mutasi kas).
 /// Simpan: tiap baris dicek (pembayaran & faktur sudah submit, milik pihak & perusahaan yang sama, akun kontrol sama,
 ///         mata uang fungsional), sisa uang muka & sisa tagihan diisi dari buku besar, total per pembayaran/faktur tidak boleh lebih.
 /// Submit: akun kontrol yang sama di-Dr/Cr dua kali: sisi pembayaran (against = PaymentEntry) menutup uang muka,

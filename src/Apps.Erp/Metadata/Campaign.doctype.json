@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Campaign",
   "module": "CRM",
-  "description": "Marketing campaign with cost and results (Salesforce Campaign). Leads and opportunities link to it for ROI.",
+  "description": "Marketing campaign with cost and results. Leads and opportunities link to it for ROI.",
   "naming": {
     "pattern": "CMP-{YYYY}-{####}"
   },
@@ -134,7 +134,7 @@
       "lookupDialog": true,
       "inListView": true,
       "section": "Owner",
-      "description": "Salesforce: Owner. Decides who can see and edit"
+      "description": "Owner. Decides who can see and edit"
     },
     {
       "name": "organization_unit",
