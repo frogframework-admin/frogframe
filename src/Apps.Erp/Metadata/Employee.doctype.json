@@ -804,7 +804,7 @@
       "readOnlyWhen": "true",
       "tab": "Attendance",
       "section": "Attendance summary",
-      "column": 2
+      "column": 3
     },
     {
       "name": "att_present_days",
@@ -812,7 +812,8 @@
       "label": "Days present",
       "readOnlyWhen": "true",
       "tab": "Attendance",
-      "section": "Attendance summary"
+      "section": "Attendance summary",
+      "column": 3
     },
     {
       "name": "attendance_records",
@@ -820,7 +821,7 @@
       "label": "Daily attendance",
       "childDocType": "PayslipAttendance",
       "readOnlyWhen": "true",
-      "tab": "Daily attendance",
+      "tab": "Attendance",
       "section": "Daily attendance",
       "description": "Daily attendance records within the current cut-off period (HR Settings › Attendance cut-off)"
     }
