@@ -1,4 +1,4 @@
-# FrogFramework — Metadata-Driven .NET Business Application Framework
+# FrogFramework — Metadata-Driven .NET Enterprise Application Framework
 
 <p align="center">
   <img src="docs/images/widget-builder-preview.jpg" alt="FrogFramework UI & Analytics Widget Builder" width="100%" />
@@ -6,17 +6,21 @@
 
 [![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet)](https://dotnet.microsoft.com/)
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL_3.0-blue.svg)](https://github.com/frogframework-admin/frogframe/blob/main/LICENSE)
-[![Build & Test](https://img.shields.io/badge/Tests-399%20Passing-brightgreen.svg)]()
+[![Build & Test](https://img.shields.io/badge/Tests-451%20Passing-brightgreen.svg)]()
+[![DocTypes](https://img.shields.io/badge/DocTypes-266-0ea5e9.svg)](docs/guides/doctype-and-workflow-catalog.md)
+[![Workflows](https://img.shields.io/badge/Workflows-24-8b5cf6.svg)](docs/guides/doctype-and-workflows.md)
 [![Documentation](https://img.shields.io/badge/Docs-DocFX-informational.svg)](docs/index.md)
 [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/frogframework-admin/frogframe)
 
-**FrogFramework** is an extensible, metadata-driven business application framework built on **.NET 10**, **ASP.NET Core**, **Blazor Server (Interactive)**, and **[Blazor Blueprint UI](https://blazorblueprintui.com)** (shadcn/ui-styled components for Blazor).
+**FrogFramework** is an extensible, metadata-driven enterprise business application framework built on **.NET 10**, **ASP.NET Core**, **Blazor Server (Interactive)**, and **[Blazor Blueprint UI](https://blazorblueprintui.com)** (shadcn/ui-styled components for Blazor).
+
+It ships with **`Apps.Erp`**, a full-featured enterprise suite spanning **266 DocTypes** and **24 approval/lifecycle workflows** across **Human Capital Management (HCM & Indonesian Payroll)**, **Finance & Accounting**, **IT Service Management (ITSM)**, **CRM**, **Case Management**, **Procurement**, and **Inventory/Stock**.
 
 Engineered around **The "Two Worlds" Architecture**, FrogFramework establishes a strict separation of concerns between **World 1 (OLTP operational workflows)** and **World 2 (OLAP analytical reporting)**:
 - **World 1 (OLTP)** guarantees single-document transactional agility, optimistic concurrency, dynamic schema validation, and atomic multi-step mutations.
 - **World 2 (OLAP)** offloads heavy historical aggregations, interactive SVG dashboards, and large spreadsheet exports to dedicated read replicas (`frogframe_ro`) with zero contention on primary operational tables.
 
-Storage can be seamlessly toggled via configuration: **in-memory** (for development, demos, and testing) or **PostgreSQL** (production-grade persistence with advisory locks, partial expression indexes, and analytical read replicas). Both backends pass the same test suites.
+Storage can be seamlessly toggled via configuration: **in-memory** (for development, demos, and testing) or **PostgreSQL 17** (production-grade persistence with least-privilege runtime roles, advisory locks, partial expression indexes, and analytical read replicas) paired with **SeaweedFS S3** object storage. Both persistence backends pass the same automated test suite.
 
 ---
 
@@ -44,34 +48,47 @@ flowchart LR
 
 ### Why Segregate?
 1. **World 1 (OLTP Operational Layer)**:
-   - Preserved as the frozen single source of truth in `frogframe_documents`.
+   - Preserved as the single source of truth in `frogframe_documents`.
    - Optimized for single-document reads/writes, atomic validations, optimistic locking (`version = @expected`), and dynamic metadata-driven lifecycle hooks.
    - Analytical reporting queries are never permitted to lock or degrade operational tables.
 2. **World 2 (OLAP Analytical Layer)**:
    - Real-time projections and `reporting.<doctype>` views populated via the transactional outbox (`occurredAt`, document snapshot, and `version`).
-   - Read-replica offloading: queries execute through a dedicated read-only database user (`frogframe_ro`) in `READ ONLY` transactions with strict execution timeouts.
-   - Powers interactive SVG dashboards, cross-DocType aggregation facts, and heavy OpenXML exports without transactional contention.
+   - Read-replica offloading: queries execute through a dedicated read-only database role (`frogframe_ro`) in `READ ONLY` transactions with strict statement timeouts.
+   - Powers interactive SVG dashboards, cross-DocType aggregation facts, Ad-hoc Report Builder views, and heavy OpenXML exports without transactional contention.
 
 For deep-dive architectural specifications, benchmarks, and indexing strategies, see the [Analytical Engine (World 2 OLAP) Guide](docs/guides/analytics-engine.md) and [Project Structure Reference](docs/PROJECT_STRUCTURE.md).
 
 ---
 
-## Current Status (v19)
+## Platform Capabilities & Enterprise Suite
 
-### Completed and Verified
-- **Data Import**: Multi-step Excel/CSV import engine with validation simulations and failure reporting.
-- **Reporting Engine**: OpenXML template generation for Excel and Word documents (`.xlsx`, `.docx`) without external third-party dependencies.
-- **API Extensibility**: Integration API Keys, custom `IApiMethod` endpoints, and Saved Query APIs.
-- **Master Roles & Permissions**: Single-source-of-truth master roles, strict tenant isolation, and field-level permission hierarchies (`permLevel`).
-- **Module Hierarchies**: Mandatory module categorization per DocType with uppercase immutable module codes and navigation menus.
-- **Global Search**: Unified Awesomebar (`Ctrl+K` / `Alt+Q`) indexing DocTypes, pages, actions, and modules.
-- **Security & Reliability**: Startup metadata audits, orphan file cleanup, and PostgreSQL advisory locking for distributed cron jobs.
+### Core Framework Capabilities
+- **Metadata-Driven Forms, Lists, Kanban & Calendars**: Declarative JSON DocTypes (`*.doctype.json`) and Workflows (`*.workflow.json`) with tabs, inner sub-tabs, static & dynamic `linkFilters`, singleton settings (`isSingle`), `TableMultiSelect`, interactive read-only filter fields, Visual DocType Designer, and Visual Workflow Editor.
+- **Granular RBAC, Row Sharing & Confidentiality**: Role groups and fine-grained module permissions, row scopes (`all`, `owner`, `match:field=attribute`), field-level `permLevel` hierarchies, `restrictAdmin` confidentiality (e.g., Payslips), and time-limited **elevated write shares** assignable by employee or position.
+- **Collaboration & Document Lifecycle**: Real-time concurrent editing presence banners, `@mention` comments & audit timeline, document Assign & Share drawer, Tags/Bookmarks/Follow, inline File Preview (S3/SeaweedFS), Soft-Delete Trash, and Generic Document Rename with automatic link cascading and ledger guards.
+- **Sandboxed Roslyn Scripting (`Framework.Scripting`)**: Tenant-customizable C# Server Scripts (document lifecycle events, custom API endpoints, scheduled jobs) and Client Scripts (`FormScriptEvent`) with strict compilation and runtime sandboxing.
+- **Print Designer & Headless Chromium PDF**: Custom HTML/CSS template Print Designer (with Mustache-style tokens, presets, watermarks, and custom letterheads) paired with server-side headless Chrome PDF generation (`/api/print/{doctype}/{name}/pdf`).
+- **Reporting & Data Import**: Multi-step Excel/CSV import engine (insert, update, and upsert modes with validation simulation), OpenXML Excel/Word template reporting (`.xlsx`, `.docx`), visual Ad-hoc Report Builder, SQL Dashboards, and Saved Query REST APIs.
+- **Process Modeling & Process Mining**: Built-in Process Hub, visual Process Designer, Process Glossary, and Process Mining maps reconstructed from real operational audit and import event logs.
+- **AI Assistant & AI Designer**: Context-aware AI Assistant drawer backed by an auto-generated catalog of 500+ domain validation rules (`docs/rules/`), plus AI-assisted DocType and Workflow authoring.
+- **Multi-Language & UX**: Runtime UI localization (`UiText` & Translation Admin), Unified Awesomebar (`Ctrl+K` / `Alt+Q`), user-pinned sidebar shortcuts, and dark/light OKLCH themes.
+- **Production Security & Operations**: Separation of DB schema migration owner (`migrate`) from least-privilege runtime role (`frogframe_app`), TOTP Two-Factor Authentication (2FA) & Google/Microsoft SSO, endpoint rate limiting, OpenTelemetry/Prometheus observability & alerting rules, and automated pre-migration DB backups.
 
-### In Progress & Planned Roadmap
-- Static link filters from metadata (e.g., leaf accounts only in General Ledger).
-- Singleton DocType per tenant for application-wide settings.
-- Separation of database migration owner role from runtime application role.
-- Excel/CSV import upsert modes (Update and Add-or-Update).
+### Built-in Enterprise Modules (`Apps.Erp` — 266 DocTypes, 24 Workflows)
+
+| Module | DocTypes | Highlights |
+|---|---:|---|
+| **HR (HCM & Payroll)** | 116 | Org Chart & Position management, Recruitment & Public Careers Portal API, Onboarding/Offboarding, Roster Calendar & WSM shift optimization, Daily Attendance classifier (`ONT`, `LI`, `EO`, `NCIN`, `NCOUT`, `ABS`, `TO-ND`, `TO-D`, `DO`, `INV`) with configurable monthly cut-off periods, ESS Mobile API (face templates, geo-fenced punches, overtime & attendance correction reviews), Indonesian Payroll (formula engine, gross-up solver, BPJS Kesehatan & Ketenagakerjaan, PPh 21 TER & Article 17 annualization, `AdditionalSalary`, confidential 2-column Payslip), Talent Management, 360° Feedback, Goals & 1:1 Check-ins, Compensation Planning |
+| **ITSM** | 35 | Incident, Problem, Change, and Service Request management, CMDB / Configuration Items, SLA tracking, Knowledge Base |
+| **Finance** | 29 | Accounts Payable & Receivable, Payment Runs, Bank Statements & Reconciliation, Cash/Treasury, Employee Advances & Expense Claims, Multi-currency Exchange Rates |
+| **Core** | 29 | Tenants, Users, Roles, Master data, Files/Attachments, Notifications, Email Accounts, Auto Repeat, Server Scripts, Customizations |
+| **CRM** | 20 | Leads, Opportunities, Campaigns, Contacts & Addresses, Quotations, Sales Orders, Customer Contracts, Commissions |
+| **Accounting** | 16 | Chart of Accounts, Double-Entry General Ledger, Journal Entries, Fiscal Years & Accounting Periods, Fixed Assets & Depreciation Runs, Budgets, Tax Invoices, VAT Register & Withholding Certificates |
+| **Case Management** | 9 | Customer/Internal Cases, Case Teams, Escalations, and SLA lifecycles |
+| **Procurement** | 6 | Suppliers, Purchase Requests, Purchase Orders, Goods Receipts, and multi-tier approval matrices |
+| **Stock / Inventory** | 6 | Warehouses, Products/Items, Stock Entries, Stock Ledger, and Stock Reconciliation |
+
+See the complete [DocType and Workflow Catalog](docs/guides/doctype-and-workflow-catalog.md).
 
 ---
 
@@ -90,14 +107,14 @@ scripts/codespaces-demo.sh
 The script:
 - creates `.env` from `.env.example`, with random secrets and the Codespace URL;
 - publishes the app;
-- starts PostgreSQL, SeaweedFS and the app with Docker Compose in demo mode (sample data, and demo accounts listed on the login page, password `FrogFrame#2026`);
+- starts PostgreSQL 17, SeaweedFS S3, and the app with Docker Compose in demo mode (sample data including 100 seeded employees, and demo accounts listed on the login page, password `FrogFrame#2026`);
 - waits until the app is ready.
 
 The first run takes a few minutes. Then open port `5080` in the **Ports** tab. Other commands: `scripts/codespaces-demo.sh logs`, `down` (stop), `reset` (stop and delete the demo data). The same script works on any machine with Docker and the .NET 10 SDK.
 
 ### Prerequisites (For Local Setup)
 - [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (v10.0.100 or later).
-- [Docker & Docker Compose](https://www.docker.com/) (optional, for PostgreSQL mode).
+- [Docker & Docker Compose](https://www.docker.com/) (optional, for PostgreSQL + SeaweedFS S3 + headless Chrome PDF container mode).
 
 ### Running Locally (In-Memory Mode)
 
@@ -105,11 +122,12 @@ The first run takes a few minutes. Then open port `5080` in the **Ports** tab. O
 # Run the host ERP application (opens on http://localhost:5080)
 dotnet run --project src/Apps.Erp
 
-# Run the automated test suite
+# Run the automated test suite (or filter by test name substring)
 dotnet run --project tests/Framework.Tests
+dotnet run --project tests/Framework.Tests -- Payroll Attendance
 ```
 
-Demo seed data is generated automatically upon startup. Seeding executes through the standard `DocumentService` pipeline, ensuring that validations and workflows are verified during application boot.
+Demo seed data is generated automatically upon startup in Development. Seeding executes through the standard `DocumentService` pipeline, ensuring that validations, hooks, and workflows are verified during application boot.
 
 ### Running with PostgreSQL
 
@@ -137,9 +155,14 @@ docker compose up -d
 docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d
 ```
 
-Going live: set `ASPNETCORE_ENVIRONMENT=Production` in `.env`. Demo mode is always on in Development and off elsewhere, so the demo accounts disappear from the login page and are no longer seeded; if `FROGFRAME_DEMO_SEED_DATA` or `FROGFRAME_DEMO_SHOW_ACCOUNTS` is still `true`, the application refuses to start. It also refuses to start while a secret in `.env` is still a `change-me` placeholder, a repository default or too short; see [Secrets](docs/guides/secrets.md).
+On Windows PowerShell, after making local code changes you can rebuild the AI rules catalog, publish `Apps.Erp`, and update the running `frogframe-app` container in one step:
+```powershell
+./redeploy.ps1
+```
 
-`docker compose up` first takes a snapshot of an existing database (`db-backup`), applies migrations once (`migrate`), and only then starts the app; see [Database migrations](docs/guides/database-migrations.md).
+Going live: set `ASPNETCORE_ENVIRONMENT=Production` in `.env`. Demo mode is always on in Development and off elsewhere, so the demo accounts disappear from the login page and are no longer seeded; if `FROGFRAME_DEMO_SEED_DATA` or `FROGFRAME_DEMO_SHOW_ACCOUNTS` is still `true`, the application refuses to start. It also refuses to start while a secret in `.env` is still a `change-me` placeholder, a repository default, or too short; see [Secrets](docs/guides/secrets.md).
+
+`docker compose up` first takes a snapshot of an existing database (`db-backup`), applies schema migrations once under the migration owner role (`migrate`), and only then starts the runtime application under the least-privilege `frogframe_app` role; see [Database migrations](docs/guides/database-migrations.md) and [Database roles](docs/guides/database-roles.md).
 
 Outside the Development environment the application refuses to start unless `App:PublicBaseUrl` is an absolute URL, `AllowedHosts` lists explicit host names (not `*`), and demo mode is off (or explicitly allowed for a dedicated demo server with its own password). See [Deployment checks](docs/guides/deployment-checks.md).
 
@@ -147,45 +170,48 @@ Outside the Development environment the application refuses to start unless `App
 
 ## Architecture & Subsystems
 
-FrogFramework is divided into four cleanly decoupled projects:
+FrogFramework is organized into cleanly decoupled projects:
 
 ```text
 FrogFramework/
 ├── src/
-│   ├── Framework.Core/               # Pure domain & metadata compiler (no web dependencies)
-│   ├── Framework.Scripting/          # Sandboxed C# Roslyn server & client scripting
-│   ├── Framework.Persistence.PostgreSql/ # Production storage, index sync & analytics
-│   ├── Framework.Web/                # Blazor UI, Identity, REST endpoints & Adapters
-│   └── Apps.Erp/                     # Enterprise ERP host (146 DocTypes & 8 Workflows)
+│   ├── Framework.Core/                   # Pure domain, metadata compiler, approvals & expressions (no web deps)
+│   ├── Framework.Scripting.Abstractions/ # Contracts for sandboxed server & client form scripts
+│   ├── Framework.Scripting/              # Roslyn C# script compiler, sandbox & execution service
+│   ├── Framework.Persistence.PostgreSql/ # PostgreSQL 17 JSONB store, index sync, outbox & OLAP views
+│   ├── Framework.Web/                    # Blazor Server UI, Identity, Print/PDF engine, REST & OpenAPI
+│   └── Apps.Erp/                         # Enterprise ERP host (266 DocTypes, 24 Workflows, ESS & Careers APIs)
 ├── tests/
-│   └── Framework.Tests/              # Unit, integration, and benchmark test suite
-└── docs/                             # Technical documentation & guides (DocFX)
+│   └── Framework.Tests/                  # 451 unit, integration, permission matrix & render tests
+├── tools/                                # Static analyzers & AI business-rule catalog generator
+└── docs/                                 # Technical documentation, runbooks, rules catalog & DocFX site
 ```
 
 ### 1. Pure Domain Engine (`Framework.Core`)
 - **Expressions Engine**: Custom lexer, AST parser, and sandboxed interpreter with resource limits and an allowlist of built-in functions (`empty`, `len`, `sum`, `round`, `abs`, `coalesce`, `today`, `has_role`).
-- **Metadata Compiler**: Strongly-typed definitions for DocTypes, fields, permissions, list views, and workflows. Performs topological sorting on computed fields to detect circular dependencies.
-- **Document Service**: The unified, canonical save pipeline: authorize → load & verify version → normalize → reject mass assignment → run hooks → compute formula fields → validate rules → commit atomically (document + audit + outbox).
-- **Security**: Granular permission resolution (`all`, `owner`, `match:field=attribute`) and multi-tenant scoping.
+- **Metadata Compiler**: Strongly-typed definitions for DocTypes, fields, permissions, dynamic link filters, list views, and workflows. Performs topological sorting on computed fields to detect circular dependencies.
+- **Document & Approval Services**: Unified canonical save pipeline: authorize → load & verify version → normalize → reject mass assignment → run hooks → compute formula fields → validate rules → commit atomically (document + audit + outbox).
+- **Security**: Granular permission resolution (`all`, `owner`, `match:field=attribute`), field-level `permLevel`, `restrictAdmin` guards, time-limited document shares, and multi-tenant scoping.
 
-### 2. UI System (`Framework.Web`)
+### 2. UI, Collaboration & Printing (`Framework.Web`)
 Built using Blazor Blueprint components styled with OKLCH theme variables:
-- Dynamic schema-driven document form rendering (`BbTabs`, `BbCard`, `BbField`, `BbInput`, `BbSelect`, `BbCombobox`).
-- Server-side searchable Link dropdowns.
-- Real-time workflow state badges and status stamp components.
-- Generic organizational tree visualizations (`OrgTree`).
+- Dynamic schema-driven form rendering (`FormPage`, `ListPage`, `KanbanBoard`, `CalendarBoard`, `TreeBoard`, `OrgTree`) with tabs, sub-tabs, and resizable child tables.
+- Server-side searchable Link inputs and multi-column Lookup dialogs.
+- Real-time document presence indicators, workflow progress bars, `@mention` social bar, and Assign & Share drawers.
+- Custom HTML/CSS **Print Designer** and **Letterhead Designer** with server-side headless Chromium PDF export.
+- Context-aware **AI Assistant Drawer** and **Report / Dashboard / Query API Builders**.
 
 ### 3. The "Two Worlds" Persistence & Analytics (`Framework.Persistence.PostgreSql`)
 - **World 1 (OLTP Operational Store)**: Unified `frogframe_documents` JSONB store with optimistic concurrency checks (`version = @expected`) and sub-millisecond atomic transactions.
-- **World 2 (OLAP Analytical Layer)**: Dynamic `reporting.<doctype>` views and projection facts queried via `frogframe_ro` read replica connections.
+- **World 2 (OLAP Analytical Layer)**: Dynamic `reporting.<doctype>` views and projection facts queried via `frogframe_ro` read-only connections.
 - **Transactional Outbox**: Guaranteed at-least-once event delivery bridging World 1 mutations to World 2 analytical projections.
-- **Metadata Index Synchronizer**: Automatically creates and drops B-tree, partial, and GIN trigram indexes based on `listView` configurations concurrently.
+- **Metadata Index Synchronizer**: Automatically creates and drops B-tree, partial, and GIN trigram indexes concurrently from `listView` definitions.
 
 ---
 
 ## Authentication & User Accounts
 
-Authentication is powered by **ASP.NET Core Identity** (cookie-based for browsers, Bearer tokens for REST APIs). Claims map immutably to `UserContext`:
+Authentication is powered by **ASP.NET Core Identity** (cookie-based for browsers, Bearer tokens and `ApiKey` headers for REST APIs). Claims map immutably to `UserContext`:
 
 | Claim Type | Content | `UserContext` Property |
 |---|---|---|
@@ -193,27 +219,26 @@ Authentication is powered by **ASP.NET Core Identity** (cookie-based for browser
 | `frogframe:tenant` | Tenant ID | `TenantId` |
 | `frogframe:full_name` | Full Name | `FullName` |
 | `role` | Assigned Roles | `Roles` |
-| `frogframe:department` | Department Code | `Attributes["department"]` |
+| `frogframe:department` | Department / Org Unit Code | `Attributes["department"]` |
 | `frogframe:employee` | Linked Employee ID | `Attributes["employee"]` |
 
-ERP permissions use granular roles per module (for example `Finance-Payable`, `HR-Time-Attendance`); the former broad roles (`HR`, `Finance`, `Sales`, …) are role groups that grant all of their roles. See [Roles](docs/guides/roles.md).
+ERP permissions use granular roles per module (for example `Finance-Payable`, `HR-Time-Attendance`, `HR-Payroll`, `IT-Service-Desk`); broad roles (`HR`, `Finance`, `Sales`, …) act as role groups that grant their constituent permissions. See [Roles](docs/guides/roles.md).
 
-Claims missing a tenant are rejected immediately (fail-closed). Accounts lock automatically for 15 minutes after 5 consecutive failed attempts.
+Claims missing a tenant are rejected immediately (fail-closed). Accounts lock automatically for 15 minutes after 5 consecutive failed attempts, and default passwords can be forced to rotate on first sign-in.
 
 **Two-factor authentication and single sign-on** (see [docs/guides/two-factor-and-sso.md](docs/guides/two-factor-and-sso.md)):
-
-- Users can turn on authenticator-app codes (QR enrolment, ten one-time recovery codes) from the profile menu → **Two-factor**. `Security:TwoFactor:RequiredForRoles` makes it mandatory for chosen roles; administrators can reset it for a lost phone.
-- `POST /api/auth/login` accepts `twoFactorCode` or `twoFactorRecoveryCode` for accounts with 2FA.
-- "Continue with Google" / "Continue with Microsoft" (Entra ID, one directory) appear on the login page when `Authentication:Google:*` / `Authentication:Microsoft:*` are set. SSO signs in existing accounts matched by verified e-mail; it never creates accounts or changes roles.
+- Users can enable authenticator-app TOTP codes (QR enrolment + ten one-time recovery codes) from the profile menu → **Two-factor**. `Security:TwoFactor:RequiredForRoles` makes 2FA mandatory for selected roles; administrators can reset 2FA for a lost device.
+- `POST /api/auth/login` accepts `twoFactorCode` or `twoFactorRecoveryCode` for accounts with 2FA enabled.
+- "Continue with Google" / "Continue with Microsoft" (Entra ID) appear automatically on the login page when `Authentication:Google:*` / `Authentication:Microsoft:*` are configured. SSO signs in existing accounts matched by verified email; it never auto-provisions accounts or alters roles.
 
 ---
 
-## SQL Dashboards & Saved Query APIs
+## SQL Dashboards, Report Builder & Saved Query APIs
 
-FrogFramework allows administrators to build live dashboards and publish read-only SQL queries as secure REST endpoints:
+Administrators and analysts can build live dashboards, ad-hoc reports, and publish read-only SQL queries as secure REST endpoints:
 
 - **Isolated Read-Only User**: Analytical queries execute under a dedicated `frogframe_ro` role with restricted privileges and per-connection session isolation.
-- **Visual Chart Widgets**: Bar, Line, Pie, Doughnut, Single Value KPI, and Data Grid widgets rendered using lightweight, pure SVG.
+- **Visual Chart Widgets**: Bar, Line, Pie, Doughnut, Single Value KPI, and Data Grid widgets rendered using lightweight SVG.
 - **Saved Query APIs**: Published at `/api/query/{slug}` with strict parameter allowlists, CSV/JSON outputs, and response caching.
 
 ```bash
@@ -224,29 +249,30 @@ curl -H "Authorization: ApiKey dfk_k1a2b3....<secret>" \
 
 ---
 
-## Extensibility: Hooks, Form Actions & Scheduler
+## Extensibility: Hooks, Form Actions, Scripting & Scheduler
 
-Extend business logic cleanly without monkey-patching:
+Extend business logic cleanly in C# or via tenant-scoped scripts:
 
-1. **Document Lifecycle Hooks**: Implement `IDocumentHook` for stages such as `BeforeValidate`, `BeforeSave`, `AfterSave`, `BeforeSubmit`, `BeforeDelete`, etc.
-2. **Custom Form Actions**: Register toolbar actions using `IFormAction<TDoc>`.
-3. **Background Scheduler**: Register periodic jobs using `AddScheduledJob<TJob>()`, guaranteed to run with distributed advisory locks across nodes.
+1. **Strongly-Typed Lifecycle Hooks**: Implement `IBeforeValidate<TDoc>`, `IBeforeInsert<TDoc>`, `IBeforeUpdate<TDoc>`, `IAfterSave<TDoc>`, `IOnLoad<TDoc>`, `IOnNew<TDoc>`, `IOnFieldChange<TDoc>`, `IBeforeTransition<TDoc>`, `IOnCancel<TDoc>`, `IOnAmend<TDoc>`, `IBeforeDelete<TDoc>`, or `IAfterDelete<TDoc>`.
+2. **Custom Form Actions**: Register toolbar actions using `IFormAction` / `IFormAction<TDoc>`.
+3. **Print Enrichers & Presets**: Implement `IPrintEnricher` to supply rich domain tokens and HTML/CSS presets to the Print Designer (e.g., `PayslipPrintEnricher`).
+4. **Background Scheduler**: Register periodic jobs using `AddScheduledJob<TJob>()`, guaranteed to execute with distributed PostgreSQL advisory locks across nodes.
 
 ```csharp
-// Example: Registering a periodic background sync job
-builder.Services.AddScheduledJob<DailySyncJob>();
+// Registering a periodic background sync job
+builder.Services.AddScheduledJob<AttendanceDailyJob>();
 
-// Example: Registering a custom lifecycle hook
-builder.Services.AddDocHook<PurchaseRequest, PurchaseRequestApprovalHook>();
+// Registering a strongly-typed document hook
+builder.Services.AddDocHook<Payslip, PayslipHook>();
 ```
 
 For detailed architecture and code examples, see [Architecture Guide: Hooks, Actions & Scheduler](docs/hooks-formactions-scheduler.md).
 
 ---
 
-## REST API Overview
+## REST API, ESS Mobile API & OpenAPI
 
-FrogFramework provides auto-generated REST endpoints for every API-enabled DocType:
+FrogFramework provides auto-generated REST endpoints for every API-enabled DocType, alongside dedicated domain APIs for **Employee Self-Service (`/api/ess/*`)**, **Public Careers Portal (`/api/careers/*`)**, and **PDF Printing (`/api/print/{doctype}/{name}/pdf`)**:
 
 ```bash
 # 1. Obtain an access token
@@ -266,27 +292,31 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H "If-Match: 1" \
 
 All errors conform to RFC 7807 `application/problem+json`.
 
-The OpenAPI 3.0.3 description is at `/openapi/v1.json` (add `?doctypes=PurchaseRequest` for typed paths and schemas),
-and `/api-docs` is an interactive explorer to try the endpoints (sign in first). See [docs/guides/openapi.md](docs/guides/openapi.md).
+The OpenAPI 3.0.3 specification is served at `/openapi/v1.json` (append `?doctypes=PurchaseRequest` for typed per-DocType paths and schemas), and `/api-docs` provides an interactive explorer (sign in first). See [OpenAPI Guide](docs/guides/openapi.md), [ESS Mobile API Guide](docs/guides/ess-mobile-api.md), and [Careers Portal API Guide](docs/guides/careers-portal-api.md).
 
 ---
 
-## Documentation & Website
+## Documentation & Guides
 
-The complete technical documentation, architecture specifications, and .NET API references are built with **DocFX**:
+Complete technical documentation, architecture blueprints, domain guides, and .NET API references are built with **DocFX**:
 
 - **Local Preview**:
   ```powershell
   dotnet docfx --serve
   ```
-  Visit `http://localhost:8080` to browse guides, architecture blueprints, and API documentation.
+  Visit `http://localhost:8080` to browse guides, architecture specs, and API documentation.
 - **Guides Index**: [docs/index.md](docs/index.md)
-- **Frequently Asked Questions (FAQ)**: [docs/faq.md](docs/faq.md)
+- **DocType & Workflow Catalog**: [docs/guides/doctype-and-workflow-catalog.md](docs/guides/doctype-and-workflow-catalog.md)
+- **Payroll Formulas & Attendance Codes**: [docs/guides/payroll-formulas.md](docs/guides/payroll-formulas.md) · [docs/guides/attendance-codes.md](docs/guides/attendance-codes.md)
+- **Print Designer & PDF Printing**: [docs/guides/print-designer.md](docs/guides/print-designer.md) · [docs/guides/pdf-printing.md](docs/guides/pdf-printing.md)
+- **Process Modeling & Mining**: [docs/guides/process-modeling.md](docs/guides/process-modeling.md)
+- **AI Assistant & AI Designer**: [docs/guides/ai-assistant.md](docs/guides/ai-assistant.md) · [docs/guides/ai-designer.md](docs/guides/ai-designer.md)
+- **Row Sharing & Permissions**: [docs/guides/row-sharing.md](docs/guides/row-sharing.md) · [docs/guides/roles.md](docs/guides/roles.md)
 - **Project Structure Blueprint**: [docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md)
 - **Security Baseline (OWASP Top 10)**: [docs/security-baseline.md](docs/security-baseline.md)
-- **Observability Guide**: [docs/observability.md](docs/observability.md)
-- **Alerting & Reference Dashboard**: [docs/guides/observability-alerting.md](docs/guides/observability-alerting.md)
+- **Observability & Alerting**: [docs/observability.md](docs/observability.md) · [docs/guides/observability-alerting.md](docs/guides/observability-alerting.md)
 - **Backup & Disaster Recovery Runbook**: [docs/backup-disaster-recovery.md](docs/backup-disaster-recovery.md)
+- **Frequently Asked Questions (FAQ)**: [docs/faq.md](docs/faq.md)
 
 ---
 
