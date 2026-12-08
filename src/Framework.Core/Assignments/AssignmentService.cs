@@ -618,7 +618,8 @@ public sealed class AssignmentNotifier(
             if (!await permissions.CanAccessAsync(shares, target, meta, DocActions.Read, doc, ct, clock)) return;
 
             var id = new Guid(MD5.HashData(Encoding.UTF8.GetBytes($"{message.TenantId}|assignment|{assignmentId}|{keySuffix}|{target.Id}")));
-            var notification = new Notification(id, message.TenantId, target.Id, subject, body, docType, name, clock.GetUtcNow());
+            var notification = new Notification(id, message.TenantId, target.Id, subject, body, docType, name, clock.GetUtcNow(),
+                Category: NotificationCategories.Assignment);
             inbox.Add(notification);
             if (liveFeed is not null)
                 await liveFeed.PublishAsync(notification, ct);
@@ -777,7 +778,8 @@ public sealed class AssignmentReminderJob : IScheduledJob
                 : $"Priority: {a.Priority} · Assigned by {a.AssignedBy}";
 
             var id = new Guid(MD5.HashData(Encoding.UTF8.GetBytes($"{context.TenantId}|assignment-reminder|{a.Id}|{today:yyyy-MM-dd}|{target.Id}")));
-            var notification = new Notification(id, context.TenantId, target.Id, subject, body, a.DocType, a.DocName, context.ScheduledTime);
+            var notification = new Notification(id, context.TenantId, target.Id, subject, body, a.DocType, a.DocName, context.ScheduledTime,
+                Category: NotificationCategories.Assignment);
             inbox.Add(notification);
             if (liveFeed is not null)
                 await liveFeed.PublishAsync(notification, ct);

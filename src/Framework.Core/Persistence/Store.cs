@@ -165,6 +165,22 @@ public interface INotificationStore
     void Add(Notification n);
     IReadOnlyList<Notification> ForUser(string tenantId, string userId);
     void MarkRead(string tenantId, string userId, Guid id);
+
+    /// <summary>
+    /// True when the store keeps the unread and archive changes below. A store written before they existed keeps the
+    /// defaults: the Inbox then hides "mark as unread" and the archive.
+    /// </summary>
+    bool SupportsArchive => false;
+
+    /// <summary>Marks a notification as unread again (Inbox "mark as unread").</summary>
+    void MarkUnread(string tenantId, string userId, Guid id) =>
+        throw new NotSupportedException("This notification store cannot mark notifications as unread.");
+
+    /// <summary>
+    /// Archives a notification (it leaves the Inbox and is marked read), or brings it back when <paramref name="at"/> is null.
+    /// </summary>
+    void SetArchived(string tenantId, string userId, Guid id, DateTimeOffset? at) =>
+        throw new NotSupportedException("This notification store cannot archive notifications.");
 }
 
 /// <summary>
@@ -613,5 +629,19 @@ public sealed class InMemoryNotificationStore : INotificationStore
     {
         if (_items.TryGetValue(id, out var n) && n.TenantId == tenantId && n.UserId == userId)
             _items[id] = n with { Read = true };
+    }
+
+    public bool SupportsArchive => true;
+
+    public void MarkUnread(string tenantId, string userId, Guid id)
+    {
+        if (_items.TryGetValue(id, out var n) && n.TenantId == tenantId && n.UserId == userId)
+            _items[id] = n with { Read = false };
+    }
+
+    public void SetArchived(string tenantId, string userId, Guid id, DateTimeOffset? at)
+    {
+        if (_items.TryGetValue(id, out var n) && n.TenantId == tenantId && n.UserId == userId)
+            _items[id] = at is null ? n with { ArchivedAt = null } : n with { ArchivedAt = at, Read = true };
     }
 }

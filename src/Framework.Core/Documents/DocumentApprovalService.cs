@@ -12,7 +12,8 @@ public sealed class DocumentApprovalService(
     IMetadataProvider metadata,
     IDocumentStore store,
     Framework.Validation.DocumentEvaluator evaluator,
-    IUserAccountRepository? users = null)
+    IUserAccountRepository? users = null,
+    IPersonDirectory? persons = null)
 {
     private static readonly Regex EmployeeFieldConditionRegex = new(
         @"\b([a-zA-Z_][a-zA-Z0-9_]*)\s*==\s*user\.employee\b",
@@ -88,7 +89,7 @@ public sealed class DocumentApprovalService(
                     if (!evaluator.Bool(transition.Condition, true, scope, probe)) continue;
 
                     if (!seenKeys.Add($"person:{employeeId}")) continue;
-                    var (display, detail) = await ResolveEmployeeLabelAsync(doc.TenantId, employeeId, ct);
+                    var (display, detail) = await ResolvePersonLabelAsync(doc.TenantId, employeeId, ct);
                     targets.Add(new PendingApproverTarget(display, detail, "person"));
                 }
                 continue;
@@ -101,7 +102,8 @@ public sealed class DocumentApprovalService(
 
             foreach (var role in transition.Def.AllowedRoles)
             {
-                if (role is UserContext.SystemManager or UserContext.Administrator or "Employee") continue;
+                if (role is UserContext.SystemManager or UserContext.Administrator
+                    || string.Equals(role, RoleDefaults.DefaultMemberRole, StringComparison.OrdinalIgnoreCase)) continue;
                 if (!seenKeys.Add($"role:{role}")) continue;
 
                 cachedTenantUsers ??= users is not null ? await users.ListAsync(doc.TenantId, ct) : [];
@@ -125,31 +127,13 @@ public sealed class DocumentApprovalService(
         return targets;
     }
 
-    private async Task<(string DisplayName, string? Detail)> ResolveEmployeeLabelAsync(string tenantId, string employeeId, CancellationToken ct)
+    // A person named by a field (condition "field == user.employee"): the application's person directory gives the
+    // name and a detail line (the ERP: full name and position or unit); without one the id is shown.
+    private async Task<(string DisplayName, string? Detail)> ResolvePersonLabelAsync(string tenantId, string personId, CancellationToken ct)
     {
-        var employee = await store.GetAsync(tenantId, "Employee", employeeId, ct);
-        if (employee is null) return (employeeId, null);
-
-        var fullName = employee.Data.GetValueOrDefault("full_name")?.ToString()?.Trim();
-        var position = employee.Data.GetValueOrDefault("position")?.ToString()?.Trim();
-        var unit = employee.Data.GetValueOrDefault("organization_unit")?.ToString()?.Trim();
-        var display = string.IsNullOrEmpty(fullName) ? employeeId : fullName;
-
-        string? detail = null;
-        if (!string.IsNullOrEmpty(position))
-        {
-            var positionDoc = await store.GetAsync(tenantId, "Position", position, ct);
-            var positionTitle = positionDoc?.Data.GetValueOrDefault("position_title")?.ToString()?.Trim();
-            detail = !string.IsNullOrEmpty(positionTitle) ? positionTitle : position;
-        }
-        else if (!string.IsNullOrEmpty(unit))
-        {
-            var unitDoc = await store.GetAsync(tenantId, "OrganizationUnit", unit, ct);
-            var unitName = unitDoc?.Data.GetValueOrDefault("org_unit_name")?.ToString()?.Trim();
-            detail = !string.IsNullOrEmpty(unitName) ? unitName : unit;
-        }
-
-        return (display, detail);
+        if (persons is null) return (personId, null);
+        var person = await persons.FindAsync(tenantId, personId, ct);
+        return person is null ? (personId, null) : (person.DisplayName, person.Detail);
     }
 
     private static List<string> ExtractPersonConditionFields(string? condition)

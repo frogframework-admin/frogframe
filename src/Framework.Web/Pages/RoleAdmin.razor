@@ -14,6 +14,7 @@
 @inject NavigationManager Nav
 @inject Framework.Preferences.IUserPreferenceStore UserPrefs
 @inject Framework.Web.Tenancy.MetadataEditPolicy EditPolicy
+@inject Framework.Administration.AdminAuditLog Audit
 @implements IDisposable
 
 <PageTitle>@(permRole is not null ? $"Role: {permRole.Name} · FrogFrame" : "Master Roles · FrogFrame")</PageTitle>
@@ -768,6 +769,8 @@ else
                 updatedCount++;
             }
 
+            await Audit.RecordAsync(Current.Required, Framework.Administration.AdminArea.Roles, "Permissions of role {0} changed", permRole.Name,
+                "DocTypes: " + string.Join(", ", dirtyDocTypes.Order(StringComparer.Ordinal)), "/admin/roles");
             Toasts.Success($"Updated permissions on {updatedCount} DocType(s) for role \"{permRole.Name}\".", "Permissions Saved");
             LoadPermissions(permRole);
             await Reload();
@@ -834,6 +837,7 @@ else
                 {
                     r.Description = value.Trim();
                     await RoleStore.SaveAsync(r);
+                    await Audit.RecordAsync(Current.Required, Framework.Administration.AdminArea.Roles, "Role {0} changed", r.Name, "description", "/admin/roles");
                     gridMgr.SelectedIds.Remove(r.Id);
                 }
             }
@@ -872,6 +876,7 @@ else
                     continue;
                 }
                 await RoleStore.DeleteAsync(item.Id, item.TenantId);
+                await Audit.RecordAsync(Current.Required, Framework.Administration.AdminArea.Roles, "Role {0} deleted", item.Name, null, "/admin/roles");
                 deleted++;
                 gridMgr.SelectedIds.Remove(item.Id);
             }
@@ -962,6 +967,16 @@ else
             }
 
             await RoleStore.SaveAsync(edit);
+            if (original is null)
+                await Audit.RecordAsync(Current.Required, Framework.Administration.AdminArea.Roles, "Role {0} created", edit.Name, edit.Description, "/admin/roles");
+            else
+            {
+                var roleChanges = new List<string>();
+                Framework.Administration.AdminAuditDiff.Field(roleChanges, "name", original.Name, edit.Name);
+                Framework.Administration.AdminAuditDiff.Field(roleChanges, "description", original.Description, edit.Description);
+                if (roleChanges.Count > 0)
+                    await Audit.RecordAsync(Current.Required, Framework.Administration.AdminArea.Roles, "Role {0} changed", edit.Name, string.Join("; ", roleChanges), "/admin/roles");
+            }
             Toasts.Success($"Role \"{edit.Name}\" successfully saved.", "Successfully Saved");
             isDrawerOpen = false;
             await Reload();
@@ -1002,6 +1017,7 @@ else
         try
         {
             await RoleStore.DeleteAsync(item.Id, item.TenantId);
+            await Audit.RecordAsync(Current.Required, Framework.Administration.AdminArea.Roles, "Role {0} deleted", item.Name, null, "/admin/roles");
             if (edit?.Id == item.Id) isDrawerOpen = false;
             Toasts.Success($"Role \"{item.Name}\" successfully deleted.", "Role Deleted");
             await Reload();
@@ -1029,6 +1045,7 @@ else
         try
         {
             await RoleStore.EnsureDefaultRolesAsync(Current.Required.TenantId);
+            await Audit.RecordAsync(Current.Required, Framework.Administration.AdminArea.Roles, "Default roles restored", "", null, "/admin/roles");
             Toasts.Success("Default roles successfully verified and seeded.", "Seed Successful");
             await Reload();
         }

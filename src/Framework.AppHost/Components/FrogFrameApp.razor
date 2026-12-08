@@ -1,3 +1,5 @@
+@* Root component of every FrogFrame host (moved from Apps.Erp/Components/App.razor). Pages come from Framework.Web and
+   from the assemblies listed in FrogFrameHostOptions.PageAssemblies. *@
 <!DOCTYPE html>
 <html lang="@System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName">
 <head>
@@ -43,7 +45,7 @@
     </script>
 </head>
 <body>
-    <Routes @rendermode="PageRenderMode" />
+    <FrogFrameRoutes @rendermode="PageRenderMode" />
 
     <div id="components-reconnect-modal">
         <div class="bb-reconnect-dialog" role="alertdialog" aria-modal="true" aria-live="assertive" aria-labelledby="bb-reconnect-heading">
@@ -104,8 +106,8 @@
 @code {
     [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
 
-    // Halaman login/logout dirender statis (perlu HttpContext untuk menulis cookie); halaman lain interaktif.
-    // Prerender dimatikan agar inisialisasi halaman (query database) tidak berjalan dua kali.
+    // Sign-in/sign-out pages render statically (they need HttpContext to write the cookie); other pages are interactive.
+    // Prerendering is off so page initialization (database queries) does not run twice.
     private static readonly IComponentRenderMode InteractiveNoPrerender = new InteractiveServerRenderMode(prerender: false);
     private IComponentRenderMode? PageRenderMode => HttpContext.AcceptsInteractiveRouting() ? InteractiveNoPrerender : null;
 }

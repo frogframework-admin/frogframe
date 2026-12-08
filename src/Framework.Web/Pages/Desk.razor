@@ -24,6 +24,13 @@
 
 <PageTitle>@T["Home"] · FrogFrame</PageTitle>
 
+@if (adminView == true)
+{
+    @* Administrators see the administration home (AdminHome); those who also hold business roles can switch. *@
+    <AdminHome OnSwitchToWork="SwitchToWorkCallback" />
+}
+else if (adminView == false)
+{
 <div class="launcher-page home-page">
     <header class="desk-hero home-hero">
         <div class="desk-hero-content">
@@ -44,6 +51,14 @@
                     {
                         <a class="home-chip warning" href="/tasks"><LucideIcon Name="calendar-clock" Size="14" /> @T.Format("{0} tasks due today", taskCounts.DueToday)</a>
                     }
+                </div>
+            }
+            @if (Current.User is { IsAdmin: true })
+            {
+                <div class="home-quick">
+                    <button type="button" class="home-quick-btn admin-view-switch" @onclick="() => SwitchViewAsync(admin: true)" title="@T["Show system status and configuration checks"]">
+                        <LucideIcon Name="shield-check" Size="14" /> @T["Administration view"]
+                    </button>
                 </div>
             }
             @if (quickActions.Count > 0 || shortcuts.Count > 0)
@@ -301,6 +316,7 @@
         </aside>
     </div>
 </div>
+}
 
 @code {
     private IReadOnlyList<HomeApprovalItem>? queue;
@@ -325,10 +341,46 @@
     /// <summary>Users with approvals waiting see the queue first; everyone else sees their own day first.</summary>
     private bool IsApprover => queue is { Count: > 0 };
 
+    /// <summary>
+    /// Null while deciding; true for the administration home (<see cref="AdminHomeMode"/>), false for the work home.
+    /// The work home's data is only loaded when it is shown.
+    /// </summary>
+    private bool? adminView;
+    private bool workLoaded;
+
+    /// <summary>Administrators with business roles may switch; administrators without them only see the administration home.</summary>
+    private bool CanSwitchView => Current.User is { } u && u.IsAdmin && !AdminHomeMode.IsAdministratorOnly(u);
+
+    private EventCallback SwitchToWorkCallback =>
+        CanSwitchView ? EventCallback.Factory.Create(this, () => SwitchViewAsync(admin: false)) : default;
+
     protected override async Task OnInitializedAsync()
     {
         MenuStore.Changed += OnMenusChanged;
         Current.ShortcutsChanged += OnShortcutsChanged;
+        if (Current.User is { } admin && await AdminHomeMode.UseAdminHomeAsync(Prefs, admin))
+        {
+            adminView = true;
+            await EnsureActiveModuleAsync(admin);
+            return;
+        }
+        adminView = false;
+        await StartWorkHomeAsync();
+    }
+
+    private async Task SwitchViewAsync(bool admin)
+    {
+        if (Current.User is not { IsAdmin: true } u) return;
+        await AdminHomeMode.SaveAsync(Prefs, u, admin);
+        adminView = admin;
+        StateHasChanged();
+        if (!admin) await StartWorkHomeAsync();
+    }
+
+    private async Task StartWorkHomeAsync()
+    {
+        if (workLoaded) return;
+        workLoaded = true;
         if (Current.User is { } u)
         {
             liveSub = LiveNotifications.Subscribe(u.TenantId, u.Id, _ => InvokeAsync(async () =>
@@ -413,7 +465,12 @@
         await HomePreferences.DismissAsync(Prefs, u, "two-factor");
     }
 
-    private void OnMenusChanged() => _ = InvokeAsync(async () => { await LoadDataAsync(); StateHasChanged(); });
+    private void OnMenusChanged() => _ = InvokeAsync(async () =>
+    {
+        if (!workLoaded) return; // the administration home has its own data
+        await LoadDataAsync();
+        StateHasChanged();
+    });
 
     private void OnShortcutsChanged() => _ = InvokeAsync(async () =>
     {
@@ -442,14 +499,17 @@
 
     private string? employeeFullName;
 
+    // Greeting name from the person record linked to the account (the application's IPersonDirectory, e.g. the ERP's
+    // Employee); without one, or when the record has no name, the account's full name is used.
     private async Task<string?> LoadEmployeeNameAsync(UserContext u)
     {
         if (u.Attr("employee") is not { Length: > 0 } empId) return null;
+        if (Services.GetService(typeof(IPersonDirectory)) is not IPersonDirectory persons) return null;
         try
         {
-            var doc = await Docs.GetAsync(u, "Employee", empId);
-            var name = doc.Data.GetValueOrDefault("full_name") as string;
-            return string.IsNullOrWhiteSpace(name) ? null : name.Trim();
+            var person = await persons.FindAsync(u.TenantId, empId);
+            var name = person?.DisplayName;
+            return string.IsNullOrWhiteSpace(name) || string.Equals(name, empId, StringComparison.Ordinal) ? null : name.Trim();
         }
         catch
         {

@@ -17,6 +17,8 @@
 @inject TimeProvider Clock
 @inject ILogger<UserAdmin> Log
 @inject Framework.Preferences.IUserPreferenceStore UserPrefs
+@inject IServiceProvider ServiceProvider
+@inject Framework.Administration.AdminAuditLog Audit
 @implements IDisposable
 
 <PageTitle>Users · FrogFrame</PageTitle>
@@ -172,12 +174,13 @@ else
                     <BbAlert Variant="AlertVariant.Danger"><BbAlertDescription>@error</BbAlertDescription></BbAlert>
                 }
 
-                @if (Metadata.Current.TryGet("Employee", out _))
+                @if (Persons is { } persons && Metadata.Current.TryGet(persons.DocType, out var personMeta))
                 {
+                    @* Person link (the ERP: Employee). Only when the application registers an IPersonDirectory. *@
                     <BbField>
-                        <BbFieldLabel>Employee</BbFieldLabel>
-                        <div class="fill-trigger"><LinkInput Target="Employee" Label="Employee" Value="@edit.EmployeeId" ValueChanged="OnEmployeeChanged" ShowLookup="true" /></div>
-                        <BbFieldDescription>Selecting an employee auto-fills and locks Full Name, Username (NIK), Email, and Department.</BbFieldDescription>
+                        <BbFieldLabel>@personMeta.Title</BbFieldLabel>
+                        <div class="fill-trigger"><LinkInput Target="@persons.DocType" Label="@personMeta.Title" Value="@edit.EmployeeId" ValueChanged="OnEmployeeChanged" ShowLookup="true" /></div>
+                        <BbFieldDescription>Selecting a record auto-fills and locks Full Name, Username, Email, and Department.</BbFieldDescription>
                     </BbField>
                 }
 
@@ -289,6 +292,8 @@ else
     private IReadOnlyList<RoleDef> storedRoles = [];
     private UserAccount? edit;
     private string? originalEmployeeId;
+    /// <summary>The account as loaded before editing, for the administrative change log.</summary>
+    private UserAccount? original;
     private bool isDrawerOpen;
     private bool bulkEditOpen;
     private bool isNew, busy;
@@ -370,11 +375,13 @@ else
                 }
                 var fresh = await Users.FindByIdAsync(item.Id);
                 if (fresh is null || fresh.TenantId != Current.Required.TenantId) { skipped++; continue; }
+                var before = fresh.Clone();
                 fresh.IsActive = active;
                 var res = await Users.UpdateAsync(fresh);
                 if (res.Succeeded)
                 {
                     await Users.UpdateSecurityStampAsync(fresh);
+                    await Audit.UserChangedAsync(Current.Required, before, fresh);
                     updated++;
                     gridMgr.SelectedIds.Remove(item.Id);
                 }
@@ -402,6 +409,7 @@ else
             {
                 var fresh = await Users.FindByIdAsync(item.Id);
                 if (fresh is null || fresh.TenantId != Current.Required.TenantId) { skipped++; continue; }
+                var before = fresh.Clone();
 
                 switch (field)
                 {
@@ -436,6 +444,7 @@ else
                 if (res.Succeeded)
                 {
                     await Users.UpdateSecurityStampAsync(fresh);
+                    await Audit.UserChangedAsync(Current.Required, before, fresh);
                     updated++;
                     gridMgr.SelectedIds.Remove(item.Id);
                 }
@@ -459,7 +468,7 @@ else
 
     private void StartCreate()
     {
-        edit = new UserAccount { TenantId = Current.Required.TenantId, Roles = ["Employee"] };
+        edit = new UserAccount { TenantId = Current.Required.TenantId, Roles = [RoleDefaults.DefaultMemberRole] };
         originalEmployeeId = null;
         isNew = true; error = null; tempPassword = null;
         isDrawerOpen = true;
@@ -470,7 +479,7 @@ else
         // Selalu muat ulang dari penyimpanan, dan pastikan akun milik tenant yang sama.
         var fresh = await Accounts.FindByIdAsync(a.Id);
         if (fresh is null || fresh.TenantId != Current.Required.TenantId) return;
-        edit = fresh; originalEmployeeId = fresh.EmployeeId; isNew = false; error = null; tempPassword = null;
+        edit = fresh; original = fresh.Clone(); originalEmployeeId = fresh.EmployeeId; isNew = false; error = null; tempPassword = null;
         isDrawerOpen = true;
     }
 
@@ -478,17 +487,20 @@ else
     {
         if (edit is null) return;
         edit.EmployeeId = string.IsNullOrWhiteSpace(employeeId) ? null : employeeId;
-        if (edit.EmployeeId is null) return;
-        var emp = await DocStore.GetAsync(Current.Required.TenantId, "Employee", edit.EmployeeId);
-        if (emp is null) return;
-        edit.FullName = Str(emp.Data, "full_name") ?? emp.Name;
-        if (isNew)
+        if (edit.EmployeeId is null || Persons is not { } persons) return;
+        var defaults = await persons.AccountDefaultsAsync(Current.Required.TenantId, edit.EmployeeId);
+        if (defaults is null) return;
+        edit.FullName = defaults.FullName;
+        if (isNew && !string.IsNullOrWhiteSpace(defaults.UserName))
         {
-            edit.UserName = (Str(emp.Data, "employee_number") ?? emp.Name).Trim().ToLowerInvariant();
+            edit.UserName = defaults.UserName;
         }
-        edit.Email = Str(emp.Data, "work_email") ?? Str(emp.Data, "personal_email");
-        edit.Department = Str(emp.Data, "organization_unit");
+        edit.Email = defaults.Email;
+        edit.Department = defaults.Department;
     }
+
+    /// <summary>The application's person directory (the ERP: Employee), or null when the application has none.</summary>
+    private IPersonDirectory? Persons => ServiceProvider.GetService(typeof(IPersonDirectory)) as IPersonDirectory;
 
     private void CloseDrawer()
     {
@@ -580,6 +592,7 @@ else
                     return;
                 }
                 (tempPassword, tempFor) = (password, edit.UserName);
+                await Audit.UserCreatedAsync(Current.Required, edit);
                 Toasts.Success($"Account {edit.UserName} created. The user must change the password on first login.", "New User");
             }
             else
@@ -593,6 +606,7 @@ else
                 }
                 // Rotate security stamp so active sessions reload updated role/department/status claims on next validation.
                 await Users.UpdateSecurityStampAsync(edit);
+                await Audit.UserChangedAsync(Current.Required, original, edit);
                 Toasts.Success("Changes will take effect once user sessions refresh (within a few minutes).", "Saved");
             }
             await SyncEmployeeUserLinkAsync(edit);
@@ -631,6 +645,7 @@ else
             }
             user.MustChangePassword = true;
             await Users.UpdateAsync(user);
+            await Audit.UserActionAsync(Current.Required, user, "Password of {0} reset");
             (tempPassword, tempFor) = (password, user.UserName);
             Toasts.Success($"Password for {user.UserName} reset to default. The user must change it on next login.", "Reset Password");
             if (isDrawerOpen && edit?.Id == target.Id)
@@ -647,6 +662,7 @@ else
         var user = (await Users.FindByIdAsync(edit!.Id))!;
         await Users.SetLockoutEndDateAsync(user, null);
         await Users.ResetAccessFailedCountAsync(user);
+        await Audit.UserActionAsync(Current.Required, user, "User {0} unlocked");
         Toasts.Success($"{user.UserName} can now log in again.", "Account Unlocked");
         CloseDrawer();
         await Reload();
@@ -662,6 +678,7 @@ else
         var user = (await Users.FindByIdAsync(edit.Id))!;
         await Framework.Web.Identity.TwoFactorSetup.DisableAsync(Users, user);
         Log.LogWarning("Two-factor authentication of user {User} reset by administrator {Admin}", user.Id, Current.Required.Id);
+        await Audit.UserActionAsync(Current.Required, user, "Two-factor authentication of {0} reset");
         Toasts.Success($"Two-factor authentication for {user.UserName} has been turned off. They can set it up again after signing in.", "Two-factor reset");
         CloseDrawer();
         await Reload();
@@ -673,23 +690,26 @@ else
     private string ResolveDefaultOrTempPassword() =>
         Config["Security:DefaultUserPassword"] is { Length: > 0 } p && !string.IsNullOrWhiteSpace(p) ? p : NewTemporaryPassword();
 
+    // Keeps the person record's user field (the ERP: Employee.user_id) in sync with the account's link.
     private async Task SyncEmployeeUserLinkAsync(UserAccount saved)
     {
+        if (Persons is not { UserIdField: { Length: > 0 } userField } persons) return;
+        var personType = persons.DocType;
         var sys = UserContext.System(Current.Required.TenantId);
         if (!string.IsNullOrEmpty(originalEmployeeId) && originalEmployeeId != saved.EmployeeId)
         {
-            if (await DocStore.GetAsync(Current.Required.TenantId, "Employee", originalEmployeeId) is { } oldEmp
-                && Str(oldEmp.Data, "user_id") == saved.Id)
+            if (await DocStore.GetAsync(Current.Required.TenantId, personType, originalEmployeeId) is { } oldEmp
+                && Str(oldEmp.Data, userField) == saved.Id)
             {
-                await Docs.UpdateAsync(sys, "Employee", oldEmp.Name, oldEmp.Version, new Dictionary<string, object?> { ["user_id"] = null });
+                await Docs.UpdateAsync(sys, personType, oldEmp.Name, oldEmp.Version, new Dictionary<string, object?> { [userField] = null });
             }
         }
         if (!string.IsNullOrEmpty(saved.EmployeeId))
         {
-            if (await DocStore.GetAsync(Current.Required.TenantId, "Employee", saved.EmployeeId) is { } newEmp
-                && Str(newEmp.Data, "user_id") != saved.Id)
+            if (await DocStore.GetAsync(Current.Required.TenantId, personType, saved.EmployeeId) is { } newEmp
+                && Str(newEmp.Data, userField) != saved.Id)
             {
-                await Docs.UpdateAsync(sys, "Employee", newEmp.Name, newEmp.Version, new Dictionary<string, object?> { ["user_id"] = saved.Id });
+                await Docs.UpdateAsync(sys, personType, newEmp.Name, newEmp.Version, new Dictionary<string, object?> { [userField] = saved.Id });
             }
         }
     }

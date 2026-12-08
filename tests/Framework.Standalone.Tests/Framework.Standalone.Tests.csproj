@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Framework-only test suite: proves that FrogFrame builds and runs without any application (no Apps.* reference here,
+    nor in any project referenced here). Same harness style as Framework.Tests (no NuGet test packages):
+      dotnet run (project tests/Framework.Standalone.Tests) [filter]
+    tests/Framework.Tests is the integration suite of the framework together with the ERP application.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="..\..\src\Framework.Core\Framework.Core.csproj" />
+    <ProjectReference Include="..\..\src\Framework.Scripting.Abstractions\Framework.Scripting.Abstractions.csproj" />
+    <ProjectReference Include="..\..\src\Framework.Scripting\Framework.Scripting.csproj" />
+    <ProjectReference Include="..\..\src\Framework.Web\Framework.Web.csproj" />
+    <ProjectReference Include="..\..\src\Framework.Persistence.PostgreSql\Framework.Persistence.PostgreSql.csproj" />
+    <ProjectReference Include="..\..\src\Framework.AppHost\Framework.AppHost.csproj" />
+  </ItemGroup>
+
+</Project>

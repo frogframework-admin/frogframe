@@ -416,14 +416,8 @@ public sealed class GlobalSearchService(
 
         // Batasi pencarian live record maksimal 8 DocType paling relevan per ketikan agar perencanaan query PostgreSQL tetap ringan.
         const int MaxSearchDocTypes = 8;
-        static int DocPriority(CompiledDocType d) => d.Name switch
-        {
-            "Customer" or "Vendor" or "Item" or "Product" or "Employee" => 100,
-            "SalesInvoice" or "PurchaseInvoice" or "SalesOrder" or "PurchaseOrder" or "PurchaseRequest" => 90,
-            "Quotation" or "Lead" or "Opportunity" or "PaymentEntry" or "JournalEntry" => 80,
-            "Contact" or "Address" or "Project" or "Warehouse" or "Account" => 70,
-            _ => 10
-        };
+        // Rank registered by the application (DocTypePresentation; the ERP ranks master data, then transactions).
+        static int DocPriority(CompiledDocType d) => DocTypePresentation.SearchPriorityOf(d.Name);
 
         var searchTargets = readableDocTypes
             .OrderByDescending(d => d.Title.StartsWith(q, StringComparison.OrdinalIgnoreCase) || d.Name.StartsWith(q, StringComparison.OrdinalIgnoreCase))
@@ -489,15 +483,7 @@ public sealed class GlobalSearchService(
         return results;
     }
 
-    public static string IconFor(string docTypeName) => docTypeName switch
-    {
-        "Employee" => "users",
-        "Department" => "building",
-        "Vendor" => "building-2",
-        "Product" => "package",
-        "PurchaseRequest" => "shopping-cart",
-        _ => "file-text"
-    };
+    public static string IconFor(string docTypeName) => DocTypePresentation.IconFor(docTypeName);
 
     /// <summary>Nama modul untuk tampilan (bukan kodenya). Nilai yang tidak bisa di-resolve tampil apa adanya.</summary>
     private static string ModuleLabel(CompiledDocType d, IReadOnlyList<NavigationModule> modules) =>

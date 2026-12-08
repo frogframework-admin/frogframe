@@ -125,6 +125,10 @@ dotnet run --project src/Apps.Erp
 # Run the automated test suite (or filter by test name substring)
 dotnet run --project tests/Framework.Tests
 dotnet run --project tests/Framework.Tests -- Payroll Attendance
+
+# The framework alone, without the ERP (opens on http://localhost:5090), and its own test suite
+dotnet run --project src/Framework.Server
+dotnet run --project tests/Framework.Standalone.Tests
 ```
 
 Demo seed data is generated automatically upon startup in Development. Seeding executes through the standard `DocumentService` pipeline, ensuring that validations, hooks, and workflows are verified during application boot.
@@ -180,9 +184,12 @@ FrogFramework/
 │   ├── Framework.Scripting/              # Roslyn C# script compiler, sandbox & execution service
 │   ├── Framework.Persistence.PostgreSql/ # PostgreSQL 17 JSONB store, index sync, outbox & OLAP views
 │   ├── Framework.Web/                    # Blazor Server UI, Identity, Print/PDF engine, REST & OpenAPI
-│   └── Apps.Erp/                         # Enterprise ERP host (266 DocTypes, 24 Workflows, ESS & Careers APIs)
+│   ├── Framework.AppHost/                # Generic web host: pipeline, migration step, seeding, Blazor root component
+│   ├── Framework.Server/                 # FrogFrame on its own (no application), runnable
+│   └── Apps.Erp/                         # Enterprise ERP application (266 DocTypes, 24 Workflows, ESS & Careers APIs)
 ├── tests/
-│   └── Framework.Tests/                  # 451 unit, integration, permission matrix & render tests
+│   ├── Framework.Standalone.Tests/       # Framework-only tests: no application assembly loaded
+│   └── Framework.Tests/                  # 451 unit, integration, permission matrix & render tests (framework + ERP)
 ├── tools/                                # Static analyzers & AI business-rule catalog generator
 └── docs/                                 # Technical documentation, runbooks, rules catalog & DocFX site
 ```
@@ -306,6 +313,7 @@ Complete technical documentation, architecture blueprints, domain guides, and .N
   ```
   Visit `http://localhost:8080` to browse guides, architecture specs, and API documentation.
 - **Guides Index**: [docs/index.md](docs/index.md)
+- **Framework without the ERP & building your own application**: [docs/guides/framework-standalone.md](docs/guides/framework-standalone.md)
 - **DocType & Workflow Catalog**: [docs/guides/doctype-and-workflow-catalog.md](docs/guides/doctype-and-workflow-catalog.md)
 - **Payroll Formulas & Attendance Codes**: [docs/guides/payroll-formulas.md](docs/guides/payroll-formulas.md) · [docs/guides/attendance-codes.md](docs/guides/attendance-codes.md)
 - **Print Designer & PDF Printing**: [docs/guides/print-designer.md](docs/guides/print-designer.md) · [docs/guides/pdf-printing.md](docs/guides/pdf-printing.md)

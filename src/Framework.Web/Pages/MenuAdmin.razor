@@ -10,6 +10,7 @@
 @inject ToastService Toasts
 @inject DialogService Dialogs
 @inject Framework.Preferences.IUserPreferenceStore UserPrefs
+@inject Framework.Administration.AdminAuditLog Audit
 @implements IDisposable
 
 <PageTitle>Navigation Menus · FrogFrame</PageTitle>
@@ -362,6 +363,7 @@ else
             {
                 item.IsActive = active;
                 await MenuStore.SaveAsync(item);
+                await Audit.RecordAsync(Current.Required, Framework.Administration.AdminArea.Menus, "Menu item {0} changed", item.Title, active ? "activated" : "deactivated", "/admin/menus");
                 gridMgr.SelectedIds.Remove(item.Id);
             }
             await Reload();
@@ -397,6 +399,7 @@ else
                     item.IsActive = string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
                 }
                 await MenuStore.SaveAsync(item);
+                await Audit.RecordAsync(Current.Required, Framework.Administration.AdminArea.Menus, "Menu item {0} changed", item.Title, $"{field}: {value}", "/admin/menus");
                 gridMgr.SelectedIds.Remove(item.Id);
             }
             bulkEditOpen = false;
@@ -428,6 +431,7 @@ else
             {
                 if (item.IsSystem) { skipped++; continue; }
                 await MenuStore.DeleteAsync(item.Id, item.TenantId);
+                await Audit.RecordAsync(Current.Required, Framework.Administration.AdminArea.Menus, "Menu item {0} deleted", item.Title, null, "/admin/menus");
                 deleted++;
                 gridMgr.SelectedIds.Remove(item.Id);
             }
@@ -545,7 +549,9 @@ else
 
         try
         {
+            var wasNew = isNew;
             await MenuStore.SaveAsync(edit);
+            await Audit.RecordAsync(Current.Required, Framework.Administration.AdminArea.Menus, wasNew ? "Menu item {0} created" : "Menu item {0} changed", edit.Title, null, "/admin/menus");
             Toasts.Success($"Menu \"{edit.Title}\" successfully saved.", "Successfully Saved");
             isDrawerOpen = false;
             await Reload();
@@ -580,6 +586,7 @@ else
         try
         {
             await MenuStore.DeleteAsync(item.Id, item.TenantId);
+            await Audit.RecordAsync(Current.Required, Framework.Administration.AdminArea.Menus, "Menu item {0} deleted", item.Title, null, "/admin/menus");
             if (edit?.Id == item.Id) isDrawerOpen = false;
             Toasts.Success($"Menu \"{item.Title}\" successfully deleted.", "Menu Deleted");
             await Reload();
@@ -607,6 +614,7 @@ else
         try
         {
             await MenuStore.EnsureDefaultMenusAsync(Current.Required.TenantId);
+            await Audit.RecordAsync(Current.Required, Framework.Administration.AdminArea.Menus, "Default menus restored", "", null, "/admin/menus");
             Toasts.Success("Default menus successfully verified and seeded.", "Seed Successful");
             await Reload();
         }

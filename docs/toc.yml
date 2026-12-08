@@ -16,6 +16,8 @@
       href: production-readiness.md
 - name: Core Guides & Features
   items:
+    - name: Framework Without the ERP
+      href: guides/framework-standalone.md
     - name: DocTypes & Visual Workflows
       href: guides/doctype-and-workflows.md
     - name: Deployment Checks
@@ -48,6 +50,8 @@
       href: guides/tags-bookmarks-follow.md
     - name: Home Page
       href: guides/home-page.md
+    - name: Inbox
+      href: guides/inbox.md
     - name: Form Panels & Approval Review
       href: guides/form-panels.md
     - name: Tenants (Group Companies)

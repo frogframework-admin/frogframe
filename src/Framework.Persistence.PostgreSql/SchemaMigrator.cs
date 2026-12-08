@@ -89,7 +89,7 @@ public sealed class SchemaMigrator(SchemaDataSource schema, ILogger<SchemaMigrat
             if (DateTimeOffset.UtcNow >= deadline)
                 throw new InvalidOperationException(
                     $"{what}. This instance does not migrate on startup (Database:MigrateOnStartup=false): run the migrate step " +
-                    "(\"dotnet Apps.Erp.dll --migrate-only\", or the 'migrate' service in docker compose) and start it again.");
+                    "(the host started with \"--migrate-only\", e.g. \"dotnet <YourHost>.dll --migrate-only\", or the 'migrate' service in docker compose) and start it again.");
             startup?.ReportDatabaseWaiting($"{what}; waiting for the migrate step");
             log.LogWarning("{What}; waiting for the migrate step (Database:MigrateOnStartup=false).", what);
             await Task.Delay(TimeSpan.FromSeconds(5), ct);

@@ -15,7 +15,7 @@ public static class StandardFields
     public static readonly ImmutableHashSet<string> All =
         [Name, Owner, Created, Modified, ModifiedBy, DocStatus, WorkflowState, Version, AmendedFrom, "idx", "tenant_id"];
 
-    /// <summary>Field standar yang boleh dipakai di list view, sort, dan filter.</summary>
+    /// <summary>Standard fields that can be used in list views, sorting, and filtering.</summary>
     public static readonly ImmutableHashSet<string> Queryable = [Name, Owner, Created, Modified, DocStatus, WorkflowState];
 }
 
@@ -33,8 +33,8 @@ public static class DocActions
 }
 
 /// <summary>
-/// Daftar yang diizinkan untuk diacu metadata saat publish: nama role master dan kode modul master tenant.
-/// null = tidak diperiksa (startup).
+/// Values that metadata may reference during publishing: master role names and tenant master module codes.
+/// A null value means no validation is performed (at startup).
 /// </summary>
 public sealed record MetadataScope(IReadOnlySet<string> Roles, IReadOnlySet<string> Modules);
 
@@ -49,7 +49,7 @@ public sealed class MetadataCompilationException(IReadOnlyList<MetadataError> er
     public IReadOnlyList<MetadataError> Errors { get; } = errors;
 }
 
-// ---------- Model terkompilasi (immutable, di-cache per DocType + Version) ----------
+// ---------- Compiled models (immutable, cached per DocType + version) ----------
 
 public sealed class CompiledField
 {
@@ -115,7 +115,7 @@ public sealed class CompiledDocType
     public bool AllowAutoRepeat => Def.AllowAutoRepeat;
     public required IReadOnlyList<CompiledField> Fields { get; init; }
     public required IReadOnlyDictionary<string, CompiledField> ByName { get; init; }
-    /// <summary>Field compute dalam urutan topologis (dependensi lebih dulu).</summary>
+    /// <summary>Computed fields in topological order, with dependencies first.</summary>
     public required IReadOnlyList<CompiledField> ComputeOrder { get; init; }
     public required IReadOnlyList<CompiledRule> Rules { get; init; }
     public required IReadOnlyList<CompiledDocHook> Hooks { get; init; }
@@ -128,7 +128,7 @@ public sealed class CompiledDocType
         (ByName.TryGetValue(field, out var f) && f.Def.Type != "Table");
 }
 
-/// <summary>Snapshot metadata aktif. Immutable; diganti secara atomik saat publish.</summary>
+/// <summary>Active metadata snapshot. Immutable and replaced atomically when published.</summary>
 public sealed class MetadataSnapshot
 {
     public required ImmutableDictionary<string, CompiledDocType> DocTypes { get; init; }
@@ -153,8 +153,8 @@ public sealed partial class MetadataCompiler(IFieldTypeRegistry fieldTypes, Func
     private MetadataScope? _scope;
 
     /// <summary>
-    /// Kompilasi metadata. <paramref name="scope"/> = daftar role master tenant; null = tidak diperiksa
-    /// (dipakai saat startup). Jika diisi, setiap role di permission DocType dan transisi workflow harus ada di daftar.
+    /// Compiles metadata. <paramref name="scope"/> contains the tenant's master roles; null means no validation
+    /// (used at startup). When provided, every role in DocType permissions and workflow transitions must be in the list.
     /// </summary>
     public MetadataSnapshot Compile(IReadOnlyCollection<DocTypeDef> docTypes, IReadOnlyCollection<WorkflowDef> workflows, MetadataScope? scope = null)
     {
@@ -166,7 +166,7 @@ public sealed partial class MetadataCompiler(IFieldTypeRegistry fieldTypes, Func
         }
     }
 
-    /// <summary>Role yang dipakai metadata harus terdaftar di master role (bila daftar diberikan).</summary>
+    /// <summary>Roles used by metadata must be registered in the master role list, if one is provided.</summary>
     private void CheckRole(string src, string path, string? role, List<MetadataError> errors)
     {
         if (_scope is null || string.IsNullOrWhiteSpace(role)) return;
@@ -270,7 +270,7 @@ public sealed partial class MetadataCompiler(IFieldTypeRegistry fieldTypes, Func
             if (!fieldNames.Add(f.Name)) errors.Add(new(src, $"fields.{f.Name}", "Field duplikat"));
         }
 
-        // Nama yang boleh dipakai dalam ekspresi: field sendiri, field standar, user, dan parent (untuk child).
+        // Names allowed in expressions: the DocType's fields, standard fields, user, and parent for child DocTypes.
         var roots = new HashSet<string>(fieldNames) { "user" };
         roots.UnionWith(StandardFields.All);
         if (d.IsChild) roots.Add("parent");
@@ -529,7 +529,7 @@ public sealed partial class MetadataCompiler(IFieldTypeRegistry fieldTypes, Func
         if (d.AllowAutoRepeat && d.IsChild) errors.Add(new(src, "allowAutoRepeat", "Child DocType cannot have AllowAutoRepeat enabled"));
         if (d.AllowAutoRepeat && d.IsSingle) errors.Add(new(src, "allowAutoRepeat", "Single DocType cannot have AllowAutoRepeat enabled"));
 
-        // Setiap DocType (bukan child table) wajib punya modul dari master modul tenant.
+        // Every non-child DocType must have a module from the tenant's master module list.
         if (_scope is not null && !d.IsChild)
         {
             if (string.IsNullOrWhiteSpace(d.Module))
@@ -640,7 +640,7 @@ public sealed partial class MetadataCompiler(IFieldTypeRegistry fieldTypes, Func
 
         if (!d.IsChild && d.Naming.Pattern.StartsWith("field:"))
         {
-            // Nama dokumen = nilai field (mis. kode departemen). Field harus Data dan wajib.
+            // The document name is the field value (for example, a department code). The field must be required and of type Data.
             var nf = d.Fields.FirstOrDefault(x => x.Name == d.Naming.Pattern["field:".Length..]);
             if (nf is not { Type: "Data" } || nf.RequiredWhen != "true")
                 errors.Add(new(src, "naming.pattern", "Penamaan field:<nama> butuh field Data yang selalu wajib"));
@@ -682,8 +682,8 @@ public sealed partial class MetadataCompiler(IFieldTypeRegistry fieldTypes, Func
 
     private static List<LayoutTab> BuildLayout(List<CompiledField> fields)
     {
-        // Urutan kemunculan field menentukan urutan tab/section; kolom 1..3 per section.
-        // Section dengan subTab: field tanpa subTab tampil di atas, lalu satu bagian per tab di dalam section.
+        // Field order determines tab and section order; columns are numbered 1–3 within each section.
+        // For sections with subtabs, fields without a subtab appear first, followed by one section per inner tab.
         static List<LayoutColumn> Columns(IEnumerable<CompiledField> fs) =>
             fs.GroupBy(f => Math.Clamp(f.Def.Column, 1, 3)).OrderBy(g => g.Key).Select(cg => new LayoutColumn(cg.ToList())).ToList();
         static string? SubTabOf(CompiledField f) => string.IsNullOrWhiteSpace(f.Def.SubTab) ? null : f.Def.SubTab.Trim();
@@ -762,7 +762,7 @@ public sealed partial class MetadataCompiler(IFieldTypeRegistry fieldTypes, Func
     }
 }
 
-// ---------- Diff & klasifikasi perubahan (RFC §15) ----------
+// ---------- Diff and change classification (RFC §15) ----------
 
 public enum ChangeRisk { Safe = 0, NeedsTransform = 1, Risky = 2 }
 
@@ -823,7 +823,7 @@ public static class MetadataDiff
     }
 }
 
-// ---------- Registry berversi ----------
+// ---------- Versioned registry ----------
 
 public enum MetadataStatus { Published, Deprecated }
 
@@ -880,7 +880,7 @@ public sealed record MetadataVersion(string DocType, int Version, DocTypeDef Def
 
 public sealed record PublishPreview(bool Valid, IReadOnlyList<MetadataError> Errors, IReadOnlyList<MetadataChange> Changes, ChangeRisk Risk);
 
-/// <summary>Penyimpanan versi metadata permanen. Save menandai versi published sebelumnya sebagai Deprecated.</summary>
+/// <summary>Permanent metadata version storage. Saving marks the previously published version as deprecated.</summary>
 public interface IMetadataVersionStore
 {
     IReadOnlyList<MetadataVersion> LoadAll();
@@ -924,8 +924,8 @@ public sealed class MetadataRegistry : IMetadataProvider
     private readonly Dictionary<string, DocTypeCustomization> _custom = new();
     private readonly Dictionary<string, IReadOnlyList<string>> _customWarnings = new();
 
-    /// <param name="docTypes">Metadata dari file (sumber awal / hasil deploy).</param>
-    /// <param name="store">Opsional: penyimpanan versi permanen (mis. PostgreSQL). Tanpa store, versi hasil publish hilang saat restart.</param>
+    /// <param name="docTypes">Metadata from files (the initial source or deployed definitions).</param>
+    /// <param name="store">Optional permanent version storage, such as PostgreSQL. Without a store, published versions are lost on restart.</param>
     public MetadataRegistry(MetadataCompiler compiler, IEnumerable<DocTypeDef> docTypes, IEnumerable<WorkflowDef> workflows, TimeProvider clock,
         IMetadataVersionStore? store = null)
     {
@@ -936,7 +936,7 @@ public sealed class MetadataRegistry : IMetadataProvider
         _appDocTypes = fromFiles.Keys.ToHashSet(StringComparer.Ordinal);
         _fileVersions = fromFiles.ToDictionary(kv => kv.Key, kv => kv.Value.Version);
 
-        // Workflow: aturan sama dengan DocType — versi tersimpan menang, kecuali file membawa versi lebih baru (deploy).
+        // Workflows follow the same rule as DocTypes: the stored version wins unless a file has a newer version (deployment).
         foreach (var g in (store?.LoadAllWorkflows() ?? []).GroupBy(v => v.Name))
             _wfHistory[g.Key] = g.OrderBy(v => v.Version).ToList();
         var wfFiles = workflows.ToDictionary(w => w.Name);
@@ -960,11 +960,11 @@ public sealed class MetadataRegistry : IMetadataProvider
         }
         _workflows = activeWf.Values.ToList();
 
-        // Riwayat tersimpan (bila ada store)
+        // Load stored history, if a store is available.
         foreach (var g in (store?.LoadAll() ?? []).GroupBy(v => v.DocType))
             _history[g.Key] = g.OrderBy(v => v.Version).ToList();
 
-        // Versi aktif: published di store, kecuali file membawa versi yang lebih baru atau isi file berubah pada versi yang sama (deploy) → dipublikasikan otomatis.
+        // Use the published store version unless the file has a newer version or changed content at the same version (deployment); publish it automatically in either case.
         var active = new Dictionary<string, DocTypeDef>();
         var autoPublish = new List<MetadataVersion>();
         foreach (var name in fromFiles.Keys.Union(_history.Keys))
@@ -1128,13 +1128,13 @@ public sealed class MetadataRegistry : IMetadataProvider
         if (c.IsEmpty) _custom.Remove(c.DocType); else _custom[c.DocType] = c;
     }
 
-    /// <summary>Dipicu setelah DocType atau workflow dipublikasikan (mis. untuk menyinkronkan view pelaporan).</summary>
+    /// <summary>Raised after a DocType or workflow is published, for example to synchronize reporting views.</summary>
     public event Action<MetadataSnapshot>? Published;
     public MetadataSnapshot Current => Volatile.Read(ref _current);
 
     /// <summary>
-    /// Memeriksa metadata yang sedang aktif terhadap master role &amp; modul tenant TANPA mempublikasikan apa pun.
-    /// Dipakai saat startup untuk melaporkan metadata lama yang tidak lagi cocok dengan master.
+    /// Validates active metadata against the tenant's master roles and modules without publishing anything.
+    /// Used at startup to report metadata that no longer matches the master data.
     /// </summary>
     public IReadOnlyList<MetadataError> AuditAgainst(MetadataScope scope)
     {
@@ -1166,8 +1166,8 @@ public sealed class MetadataRegistry : IMetadataProvider
     }
 
     /// <summary>
-    /// Set metadata bila draft workflow diterapkan. Dengan <paramref name="attach"/>, DocType pemilik workflow
-    /// ikut diperbarui (versi +1, properti Workflow diisi) agar keduanya aktif bersama secara atomik.
+    /// Builds metadata for applying a workflow draft. When <paramref name="attach"/> is true, the owning DocType
+    /// is also updated (version incremented and Workflow property set) so both become active atomically.
     /// </summary>
     private (List<DocTypeDef> Docs, List<WorkflowDef> Wfs, DocTypeDef? Attached) WithWorkflow(WorkflowDef draft, bool attach)
     {
@@ -1292,8 +1292,8 @@ public sealed class MetadataRegistry : IMetadataProvider
     }
 
     /// <summary>
-    /// Mengompilasi draft bersama metadata aktif lainnya tanpa mempublikasikannya (untuk validasi langsung dan
-    /// pratinjau di editor). Berbeda dengan Preview, versi draft tidak diwajibkan lebih tinggi.
+    /// Compiles a draft with the other active metadata without publishing it, for immediate validation and editor
+    /// preview. Unlike Preview, the draft version is not required to be higher.
     /// </summary>
     public (MetadataSnapshot? Snapshot, IReadOnlyList<MetadataError> Errors) CompileDraft(DocTypeDef draft, MetadataScope? scope = null)
     {
@@ -1391,7 +1391,7 @@ public sealed class MetadataRegistry : IMetadataProvider
             {
                 migrationPublisher!.MigrateAndPublish(version, source!, target, migratedDocuments, 10_000);
             }
-            else _store?.Save(version); // simpan dulu; bila gagal, versi aktif tidak berubah
+            else _store?.Save(version); // Save first; if it fails, the active version remains unchanged.
 
             if (_history.TryGetValue(draft.Name, out var hist))
                 for (var i = 0; i < hist.Count; i++)

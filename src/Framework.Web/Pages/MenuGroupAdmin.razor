@@ -6,6 +6,7 @@
 @inject ToastService Toasts
 @inject DialogService Dialogs
 @inject Framework.Preferences.IUserPreferenceStore UserPrefs
+@inject Framework.Administration.AdminAuditLog Audit
 @implements IDisposable
 
 <PageTitle>Navigation Menu Groups · FrogFrame</PageTitle>
@@ -300,6 +301,7 @@ else
             {
                 item.IsActive = active;
                 await MenuStore.SaveGroupAsync(item);
+                await Audit.RecordAsync(Current.Required, Framework.Administration.AdminArea.Menus, "Menu group {0} changed", item.Name, active ? "activated" : "deactivated", "/admin/menu-groups");
                 gridMgr.SelectedIds.Remove(item.Id);
             }
             await Reload();
@@ -326,6 +328,7 @@ else
                 else if (field == "status")
                     item.IsActive = string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
                 await MenuStore.SaveGroupAsync(item);
+                await Audit.RecordAsync(Current.Required, Framework.Administration.AdminArea.Menus, "Menu group {0} changed", item.Name, $"{field}: {value}", "/admin/menu-groups");
                 gridMgr.SelectedIds.Remove(item.Id);
             }
             bulkEditOpen = false;
@@ -359,6 +362,7 @@ else
                 try
                 {
                     await MenuStore.DeleteGroupAsync(item.Id, item.TenantId);
+                    await Audit.RecordAsync(Current.Required, Framework.Administration.AdminArea.Menus, "Menu group {0} deleted", item.Name, null, "/admin/menu-groups");
                     deleted++;
                     gridMgr.SelectedIds.Remove(item.Id);
                 }
@@ -452,7 +456,9 @@ else
 
         try
         {
+            var wasNew = isNew;
             await MenuStore.SaveGroupAsync(edit);
+            await Audit.RecordAsync(Current.Required, Framework.Administration.AdminArea.Menus, wasNew ? "Menu group {0} created" : "Menu group {0} changed", edit.Name, null, "/admin/menu-groups");
             Toasts.Success($"Menu group \"{edit.Name}\" successfully saved.", "Successfully Saved");
             isDrawerOpen = false;
             await Reload();
@@ -487,6 +493,7 @@ else
         try
         {
             await MenuStore.DeleteGroupAsync(item.Id, item.TenantId);
+            await Audit.RecordAsync(Current.Required, Framework.Administration.AdminArea.Menus, "Menu group {0} deleted", item.Name, null, "/admin/menu-groups");
             if (edit?.Id == item.Id) isDrawerOpen = false;
             Toasts.Success($"Menu group \"{item.Name}\" successfully deleted.", "Group Deleted");
             await Reload();
@@ -514,6 +521,7 @@ else
         try
         {
             await MenuStore.EnsureDefaultMenusAsync(Current.Required.TenantId);
+            await Audit.RecordAsync(Current.Required, Framework.Administration.AdminArea.Menus, "Default menus restored", "", null, "/admin/menu-groups");
             Toasts.Success("Default menu groups successfully verified and seeded.", "Seed Successful");
             await Reload();
         }

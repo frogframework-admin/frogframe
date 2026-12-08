@@ -89,9 +89,12 @@ public sealed class DocumentService(
     Framework.Social.IDocSocialStore? social = null,
     IEnumerable<IDocumentRenameGuard>? renameGuards = null,
     IUserAccountRepository? users = null,
-    DocumentApprovalService? approvalService = null)
+    DocumentApprovalService? approvalService = null,
+    IEnumerable<ILinkSubtitleProvider>? linkSubtitles = null,
+    IPersonDirectory? persons = null)
 {
-    private readonly DocumentApprovalService _approvalService = approvalService ?? new(metadata, store, evaluator, users);
+    private readonly DocumentApprovalService _approvalService = approvalService ?? new(metadata, store, evaluator, users, persons);
+    private readonly ILinkSubtitleProvider[] _linkSubtitles = linkSubtitles?.ToArray() ?? [];
 
     private sealed class TenantLookup(IDocumentStore store, string tenantId) : IDocumentLookup
     {
@@ -720,47 +723,14 @@ public sealed class DocumentService(
         var all = (LinkFiltersFor(target, sourceDocType, sourceField) ?? []).Concat(filters ?? []).ToList();
         var res = await ListAsync(user, target, new ListRequest(Filters: all.Count > 0 ? all : null, Search: q, PageSize: 10, SortField: null), ct, allowAllReadableFields: true);
         IReadOnlyDictionary<string, string?>? subtitles = null;
-        if (string.Equals(target, "Employee", StringComparison.Ordinal) && res.Items.Count > 0)
-            subtitles = await EmployeePositionSubtitlesAsync(user.TenantId, res.Items, ct);
+        // Application-provided second line (e.g. the ERP shows an employee's position title).
+        if (res.Items.Count > 0 && _linkSubtitles.FirstOrDefault(p => p.AppliesTo(target)) is { } subtitleProvider)
+            subtitles = await subtitleProvider.GetSubtitlesAsync(user.TenantId, res.Items, ct);
         return res.Items.Select(i =>
         {
             var name = (string)i[StandardFields.Name]!;
             return new LinkOption(name, i.GetValueOrDefault("_title")?.ToString(), subtitles?.GetValueOrDefault(name));
         }).ToList();
-    }
-
-    private async Task<Dictionary<string, string?>> EmployeePositionSubtitlesAsync(
-        string tenantId, IReadOnlyList<Dictionary<string, object?>> items, CancellationToken ct)
-    {
-        var posIds = items.Select(i => i.GetValueOrDefault("position") as string).Where(s => s is { Length: > 0 }).Distinct(StringComparer.Ordinal).Cast<string>().ToList();
-        var jobIds = items.Where(i => string.IsNullOrEmpty(i.GetValueOrDefault("position") as string))
-            .Select(i => i.GetValueOrDefault("job_profile") as string).Where(s => s is { Length: > 0 }).Distinct(StringComparer.Ordinal).Cast<string>().ToList();
-
-        var posTitles = new Dictionary<string, string?>(StringComparer.Ordinal);
-        if (posIds.Count > 0)
-        {
-            var q = new StoreQuery(tenantId, "Position", RowScope.All, [new FilterClause(StandardFields.Name, "in", posIds)], null, [], [], 0, posIds.Count);
-            foreach (var d in (await store.QueryAsync(q, ct)).Items)
-                posTitles[d.Name] = d.Data.GetValueOrDefault("position_title")?.ToString();
-        }
-        var jobTitles = new Dictionary<string, string?>(StringComparer.Ordinal);
-        if (jobIds.Count > 0)
-        {
-            var q = new StoreQuery(tenantId, "JobProfile", RowScope.All, [new FilterClause(StandardFields.Name, "in", jobIds)], null, [], [], 0, jobIds.Count);
-            foreach (var d in (await store.QueryAsync(q, ct)).Items)
-                jobTitles[d.Name] = d.Data.GetValueOrDefault("job_title")?.ToString();
-        }
-
-        var result = new Dictionary<string, string?>(StringComparer.Ordinal);
-        foreach (var i in items)
-        {
-            var name = (string)i[StandardFields.Name]!;
-            var posId = i.GetValueOrDefault("position") as string;
-            var jobId = i.GetValueOrDefault("job_profile") as string;
-            result[name] = (posId is not null ? posTitles.GetValueOrDefault(posId) : null)
-                ?? (jobId is not null ? jobTitles.GetValueOrDefault(jobId) : null);
-        }
-        return result;
     }
 
     /// <summary>Static Link filters from the source field, if provided and if it targets this DocType.</summary>

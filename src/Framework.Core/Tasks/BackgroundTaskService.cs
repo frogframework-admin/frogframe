@@ -219,7 +219,8 @@ public sealed class BackgroundTaskRunner(
             _ => "failed",
         };
         var id = new Guid(MD5.HashData(Encoding.UTF8.GetBytes($"{task.TenantId}|task|{task.Id}|{status}")));
-        var n = new Notification(id, task.TenantId, task.UserId, $"{task.Title} {verb}", message, null, null, clock.GetUtcNow());
+        var n = new Notification(id, task.TenantId, task.UserId, $"{task.Title} {verb}", message, null, null, clock.GetUtcNow(),
+            Category: NotificationCategories.System);
         inbox.Add(n);
         if (liveFeed is not null)
         {

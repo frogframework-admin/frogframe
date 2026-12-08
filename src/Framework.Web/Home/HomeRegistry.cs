@@ -19,6 +19,12 @@ public enum HomeSlot
 
     /// <summary>Right-hand column (company information, shortcuts).</summary>
     Side,
+
+    /// <summary>
+    /// The administrator's home page (shown instead of the work home to administrators, see AdminHomeMode), below the
+    /// system status: setup checklists and application-specific administration panels.
+    /// </summary>
+    Admin,
 }
 
 /// <summary>

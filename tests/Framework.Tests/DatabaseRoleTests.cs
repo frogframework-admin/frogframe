@@ -72,7 +72,7 @@ sealed partial class Tests
                 await attrs.DisposeAsync();
                 var missing = (long)(await su.CreateCommand($"""
                     SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-                    WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND c.relname <> 'frogframe_gl_entries'
+                    WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND c.relname NOT IN ('frogframe_gl_entries', 'frogframe_admin_audit')
                       AND NOT has_table_privilege('{role}', c.oid, 'SELECT,INSERT,UPDATE,DELETE')
                     """).ExecuteScalarAsync())!;
                 Assert.Equal(0L, missing, "data access on every table, including one created after the grants");

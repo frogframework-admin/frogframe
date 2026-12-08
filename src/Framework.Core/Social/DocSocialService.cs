@@ -230,7 +230,8 @@ public sealed class DocFollowNotifier(
                 if (doc is not null && !await permissions.InScopeAsync(shares, target, meta, DocActions.Read, doc, ct)) continue;
 
                 var id = new Guid(MD5.HashData(Encoding.UTF8.GetBytes($"{message.TenantId}|follow|{message.Id}|{target.Id.ToLowerInvariant()}")));
-                var n = new Notification(id, message.TenantId, target.Id, subject, body, docType, gone ? null : name, clock.GetUtcNow());
+                var n = new Notification(id, message.TenantId, target.Id, subject, body, docType, gone ? null : name, clock.GetUtcNow(),
+                    Category: NotificationCategories.Following);
                 inbox.Add(n);
                 if (liveFeed is not null) await liveFeed.PublishAsync(n, ct);
             }

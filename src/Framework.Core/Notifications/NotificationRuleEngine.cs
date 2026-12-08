@@ -107,7 +107,8 @@ public sealed class NotificationRuleEngine(
                         body,
                         current.DocType,
                         current.Name,
-                        clock.GetUtcNow()
+                        clock.GetUtcNow(),
+                        Category: NotificationCategories.Alert
                     );
                     inbox.Add(notif);
                     if (liveFeed is not null)

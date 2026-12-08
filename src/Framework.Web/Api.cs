@@ -760,7 +760,7 @@ public static class DocApi
     }
 
     /// <summary>
-    /// For application endpoints (e.g., ESS mobile API in Apps.Erp): enforces bearer/cookie authentication, rejects API keys,
+    /// For application endpoints (e.g., an application's mobile API): enforces bearer/cookie authentication, rejects API keys,
     /// and applies standard problem+json exception mapping (422 validation, 403 forbidden, 404 not found, 409 conflict, 500 sanitized).
     /// </summary>
     public static Task<IResult> RunAuthenticated(HttpContext http, Func<UserContext, IServiceProvider, Task<IResult>> action) => Run(http, null, action);

@@ -1,0 +1,93 @@
+{
+  "name": "Note",
+  "version": 1,
+  "title": "Note",
+  "module": "WORKSPACE",
+  "description": "Sample DocType of the framework-only server. Replace it with your own DocTypes, or design them at Administration › DocType Metadata.",
+  "naming": {
+    "pattern": "NOTE-{#####}"
+  },
+  "fields": [
+    {
+      "name": "title",
+      "type": "Data",
+      "label": "Title",
+      "requiredWhen": "true",
+      "inListView": true
+    },
+    {
+      "name": "category",
+      "type": "Select",
+      "label": "Category",
+      "options": [
+        "General",
+        "Meeting",
+        "Idea"
+      ],
+      "default": "General",
+      "inListView": true,
+      "column": 2
+    },
+    {
+      "name": "content",
+      "type": "Text",
+      "label": "Content"
+    }
+  ],
+  "listView": {
+    "titleField": "title",
+    "searchFields": [
+      "name",
+      "title"
+    ],
+    "filters": [
+      "category"
+    ],
+    "defaultSort": [
+      {
+        "field": "modified",
+        "direction": "desc"
+      }
+    ]
+  },
+  "permissions": [
+    {
+      "role": "User",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete"
+      ],
+      "scope": "owner"
+    },
+    {
+      "role": "Manager",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report"
+      ],
+      "scope": "all"
+    }
+  ],
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update"
+    ]
+  }
+}

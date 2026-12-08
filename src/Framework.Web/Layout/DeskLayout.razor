@@ -10,12 +10,15 @@
 @inject IMetadataProvider Metadata
 @inject IPermissionService Perms
 @inject INotificationStore Notifications
+@inject Framework.Web.Inbox.InboxService InboxBadges
 @inject INotificationLiveFeed LiveNotifications
 @inject AssignmentService AssignmentsSvc
 @inject IDocSocialStore SocialStore
 @inject ReportService Reports
 @inject NavigationManager Nav
 @inject IEnumerable<DeskMenuItem> MenuItems
+@inject IEnumerable<DeskPageAccess> PageAccess
+@inject IEnumerable<DeskSection> Sections
 @inject INavigationMenuStore MenuStore
 @inject IUserPreferenceStore Prefs
 @inject ToastService Toasts
@@ -258,7 +261,7 @@
                         }
                     </div>
                     <div class="who"><span style="font-weight:600;font-size:.85rem">@me.FullName</span>
-                        <span class="muted small">@string.Join(", ", me.Roles.Where(r => r != "Employee").DefaultIfEmpty("Employee"))</span></div>
+                        <span class="muted small">@string.Join(", ", me.Roles.Where(r => r != RoleDefaults.DefaultMemberRole).DefaultIfEmpty(RoleDefaults.DefaultMemberRole))</span></div>
                     <LucideIcon Name="chevron-right" Size="16" Class="sidebar-user-chevron" />
                 </button>
             </BbSidebarFooter>
@@ -1012,9 +1015,8 @@
         {
             if (Current.User is { } u)
             {
-                var list = Notifications.ForUser(u.TenantId, u.Id);
-                unread = list.Count(n => !n.Read && !Framework.Documents.DocumentComments.IsMentionNotification(n));
-                unreadMentions = list.Count(n => !n.Read && Framework.Documents.DocumentComments.IsMentionNotification(n));
+                // Archived and muted notifications are not counted (Inbox settings).
+                (unread, unreadMentions) = InboxBadges.UnreadBadges(u);
             }
             else
             {
@@ -1093,22 +1095,10 @@
                 return Perms.Can(u, dtMeta, DocActions.Read);
             }
         }
-        else if (href.Equals("hr/roster-calendar", StringComparison.OrdinalIgnoreCase))
+        else if (PageAccess.FirstOrDefault(p => p.Matches(href)) is { } page)
         {
-            return Metadata.Current.TryGet("EmployeeDailySchedule", out var eds) && Perms.Can(u, eds, DocActions.Read)
-                && Metadata.Current.TryGet("OrganizationUnit", out var ou) && Perms.Can(u, ou, DocActions.Read);
-        }
-        else if (href.Equals("hr/organizational-chart", StringComparison.OrdinalIgnoreCase))
-        {
-            return (Metadata.Current.TryGet("OrganizationUnit", out var ou) && Perms.Can(u, ou, DocActions.Read))
-                || (Metadata.Current.TryGet("Employee", out var emp) && Perms.Can(u, emp, DocActions.Read));
-        }
-        else if (href.Equals("hr/attendance-recap", StringComparison.OrdinalIgnoreCase)
-                 || href.Equals("hr/rekap-absensi", StringComparison.OrdinalIgnoreCase))
-        {
-            return Metadata.Current.TryGet("Attendance", out var att)
-                && Perms.Can(u, att, DocActions.Read)
-                && Perms.ScopeFor(u, att, DocActions.Read) is RowScope.AllRows;
+            // Application page (e.g. the ERP's /hr/roster-calendar): the application decides who may open it.
+            return page.CanAccess(u, Metadata.Current, Perms);
         }
 
         return true;
@@ -1145,11 +1135,7 @@
     private IEnumerable<CompiledDocType> ReadableDocTypes(UserContext u) =>
         Metadata.Current.DocTypes.Values.Where(d => !d.Def.IsChild && Perms.Can(u, d, DocActions.Read)).OrderBy(d => d.Def.Module).ThenBy(d => d.Title);
 
-    private static string IconFor(CompiledDocType d) => d.Name switch
-    {
-        "Employee" => "users", "Department" => "building", "Vendor" => "building-2", "Product" => "package",
-        "PurchaseRequest" => "shopping-cart", _ => "file-text"
-    };
+    private static string IconFor(CompiledDocType d) => DocTypePresentation.IconFor(d.Name);
 
     /// <summary>Additional application menu items registered via AddDeskMenuItem, shown when the user has read access to RequiresReadOf.</summary>
     private IEnumerable<DeskMenuItem> VisibleMenuItems(UserContext u) => MenuItems
@@ -1251,38 +1237,31 @@
             return crumbs;
         }
 
-        if (first == "hr")
+        if (Sections.FirstOrDefault(sec => string.Equals(sec.Prefix, first, StringComparison.OrdinalIgnoreCase)) is { } section)
         {
-            var hrMod = navModules.FirstOrDefault(m =>
-                string.Equals(m.Code, "HR", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(m.Name, "HR", StringComparison.OrdinalIgnoreCase)
-                || m.Name.Contains("Human Resources", StringComparison.OrdinalIgnoreCase));
-            var hrName = hrMod?.Name ?? "Human Resources";
+            // Application section of custom pages (e.g. the ERP's /hr/...): breadcrumb module and page titles come from the application.
+            var sectionMod = navModules.FirstOrDefault(m =>
+                string.Equals(m.Code, section.ModuleCode, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(m.Name, section.ModuleCode, StringComparison.OrdinalIgnoreCase)
+                || m.Name.Contains(section.DefaultModuleName, StringComparison.OrdinalIgnoreCase));
+            var sectionName = sectionMod?.Name ?? section.DefaultModuleName;
 
             if (parts.Length == 1)
             {
-                crumbs.Add(new Crumb(hrName, IsActive: true));
+                crumbs.Add(new Crumb(sectionName, IsActive: true));
                 return crumbs;
             }
 
-            crumbs.Add(new Crumb(hrName, Href: "/app/Employee", OnClick: () =>
+            crumbs.Add(new Crumb(sectionName, Href: section.LandingHref, OnClick: () =>
             {
-                if (hrMod is not null)
+                if (sectionMod is not null)
                 {
-                    Current.SetActiveModule(hrMod.Id);
+                    Current.SetActiveModule(sectionMod.Id);
                 }
-                Nav.NavigateTo("/app/Employee");
+                Nav.NavigateTo(section.LandingHref);
             }));
 
-            var subPage = parts[1].ToLowerInvariant();
-            var pageTitle = subPage switch
-            {
-                "organizational-chart" or "struktur-organisasi" or "org-chart" or "organizational-structure" => "Organizational Chart",
-                "roster-calendar" => "Roster Calendar",
-                "attendance-recap" or "rekap-absensi" => "Attendance Recap",
-                "schedule-optimization" => "Schedule Optimization",
-                _ => ToTitleCase(parts[1])
-            };
+            var pageTitle = section.TitleOf(parts[1]) ?? ToTitleCase(parts[1]);
 
             if (parts.Length == 2)
             {
@@ -1290,7 +1269,7 @@
             }
             else
             {
-                var subHref = $"/hr/{parts[1]}";
+                var subHref = $"/{section.Prefix}/{parts[1]}";
                 crumbs.Add(new Crumb(pageTitle, Href: subHref));
                 for (var i = 2; i < parts.Length; i++)
                 {

@@ -28,8 +28,7 @@ public static partial class DocumentComments
     public const string EveryoneToken = "everyone";
 
     public static bool IsMentionNotification(Notification n) =>
-        n.Subject.Contains(" mentioned you in ", StringComparison.Ordinal) ||
-        n.Subject.Contains(" mentioned @everyone in ", StringComparison.Ordinal);
+        NotificationCategories.Of(n) == NotificationCategories.Mention;
 
     // "@andi", "@dewi.anggraini", "@andi@acme.co.id". The look-behind keeps plain e-mail addresses ("x@y.com") from being read as mentions.
     [GeneratedRegex(@"(?<![\p{L}\p{N}_@.])@([A-Za-z0-9][A-Za-z0-9._\-]*(?:@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+)?)", RegexOptions.CultureInvariant)]
@@ -120,7 +119,7 @@ public sealed class CommentMentionNotifier(
 
             var id = new Guid(MD5.HashData(Encoding.UTF8.GetBytes($"{message.TenantId}|comment-mention|{commentId}|{target.Id}")));
             var notification = new Notification(id, message.TenantId, target.Id,
-                $"{actorName} mentioned you in {title} {name}", body, docType, name, clock.GetUtcNow());
+                $"{actorName} mentioned you in {title} {name}", body, docType, name, clock.GetUtcNow(), Category: NotificationCategories.Mention);
             inbox.Add(notification);
             if (liveFeed is not null)
                 await liveFeed.PublishAsync(notification, ct);
@@ -137,7 +136,7 @@ public sealed class CommentMentionNotifier(
 
                 var id = new Guid(MD5.HashData(Encoding.UTF8.GetBytes($"{message.TenantId}|comment-mention|{commentId}|{target.Id}")));
                 var notification = new Notification(id, message.TenantId, target.Id,
-                    $"{actorName} mentioned @everyone in {title} {name}", body, docType, name, clock.GetUtcNow());
+                    $"{actorName} mentioned @everyone in {title} {name}", body, docType, name, clock.GetUtcNow(), Category: NotificationCategories.Mention);
                 inbox.Add(notification);
                 if (liveFeed is not null)
                     await liveFeed.PublishAsync(notification, ct);

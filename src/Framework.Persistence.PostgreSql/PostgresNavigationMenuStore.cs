@@ -717,14 +717,15 @@ public sealed class PostgresNavigationMenuStore(NpgsqlDataSource db, TimeProvide
             if (await fixGroupIconsCmd.ExecuteNonQueryAsync(ct) > 0) added = true;
         }
 
-        // 12. Remove legacy Finance Fixed Assets group once all system items have moved to Accounting Fixed Assets
+        // 12. Remove the legacy Finance Fixed Assets group (an ERP group from before its items moved to Accounting Fixed
+        //     Assets) once no menu item uses it. No-op on databases that never had it.
         await using (var delOldFinAssetsGrp = db.CreateCommand(
             "DELETE FROM frogframe_navigation_menu_groups g " +
             "WHERE g.tenant_id = $1 AND g.id = $2 AND g.is_system = true " +
             "AND NOT EXISTS (SELECT 1 FROM frogframe_navigation_menus m WHERE m.tenant_id = $1 AND m.group_id = g.id)"))
         {
             delOldFinAssetsGrp.Parameters.AddWithValue(tenantId);
-            delOldFinAssetsGrp.Parameters.AddWithValue(NavigationMenuDefaults.GroupFinAssetsId(tenantId));
+            delOldFinAssetsGrp.Parameters.AddWithValue($"grp_{tenantId}_fin_assets");
             if (await delOldFinAssetsGrp.ExecuteNonQueryAsync(ct) > 0) added = true;
         }
 

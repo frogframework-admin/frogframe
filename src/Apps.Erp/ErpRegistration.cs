@@ -65,6 +65,8 @@ public static class ErpRegistration
         services.TryAddSingleton<Home.ErpHomeService>();
         static bool IsEmployee(Framework.Security.UserContext u) => Home.ErpHomeService.EmployeeOf(u) is not null;
         services.AddHomePanel<Components.Home.SetupChecklistPanel>("erp-setup", Framework.Web.Home.HomeSlot.Top, 10, u => u.IsAdmin);
+        // The same checklist on the administrator's home page (administrators without business roles see only that page).
+        services.AddHomePanel<Components.Home.SetupChecklistPanel>("erp-setup-admin", Framework.Web.Home.HomeSlot.Admin, 10, u => u.IsAdmin);
         services.AddHomePanel<Components.Home.AnnouncementPanel>("erp-announcements", Framework.Web.Home.HomeSlot.Top, 5);
         services.AddHomePanel<Components.Home.EmployeeTodayPanel>("erp-today", Framework.Web.Home.HomeSlot.Personal, 10, IsEmployee);
         services.AddHomePanel<Components.Home.MyRequestsPanel>("erp-my-requests", Framework.Web.Home.HomeSlot.Personal, 20, IsEmployee);
@@ -107,13 +109,71 @@ public static class ErpRegistration
     }
 
     /// <summary>
+    /// What the ERP adds to the framework's platform defaults, without any document hooks: its roles and role groups
+    /// (docs/guides/roles.md), its navigation (applications, modules, menus), its demo personas, the Employee as the person
+    /// behind user accounts, and the breadcrumb/access rules of its <c>/hr/...</c> pages. Idempotent.
+    /// The framework runs without it; see docs/guides/framework-standalone.md.
+    /// </summary>
+    public static IServiceCollection AddErpFoundation(this IServiceCollection services)
+    {
+        ErpRoles.Register();
+        ErpNavigation.Register();
+        ErpDemoUsers.Register();
+        // Sidebar/search icons and global search rank of the ERP's main DocTypes (formerly hard-coded in the framework).
+        DocTypePresentation.RegisterIcons([
+            ("Employee", "users"), ("Department", "building"), ("Vendor", "building-2"), ("Product", "package"), ("PurchaseRequest", "shopping-cart"),
+        ]);
+        DocTypePresentation.RegisterSearchPriorities([
+            ("Customer", 100), ("Vendor", 100), ("Item", 100), ("Product", 100), ("Employee", 100),
+            ("SalesInvoice", 90), ("PurchaseInvoice", 90), ("SalesOrder", 90), ("PurchaseOrder", 90), ("PurchaseRequest", 90),
+            ("Quotation", 80), ("Lead", 80), ("Opportunity", 80), ("PaymentEntry", 80), ("JournalEntry", 80),
+            ("Contact", 70), ("Address", 70), ("Project", 70), ("Warehouse", 70), ("Account", 70),
+        ]);
+
+        services.TryAddSingleton<Framework.Documents.IPersonDirectory, EmployeePersonDirectory>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<Framework.Documents.ILinkSubtitleProvider, EmployeeLinkSubtitles>());
+
+        if (!services.Any(d => d.ServiceType == typeof(DeskSection) && d.ImplementationInstance is DeskSection { Prefix: "hr" }))
+        {
+            services.AddDeskSection(new DeskSection("hr", "HR", "Human Resources", "/app/Employee")
+            {
+                PageTitles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["organizational-chart"] = "Organizational Chart",
+                    ["struktur-organisasi"] = "Organizational Chart",
+                    ["org-chart"] = "Organizational Chart",
+                    ["organizational-structure"] = "Organizational Chart",
+                    ["roster-calendar"] = "Roster Calendar",
+                    ["attendance-recap"] = "Attendance Recap",
+                    ["rekap-absensi"] = "Attendance Recap",
+                    ["schedule-optimization"] = "Schedule Optimization",
+                },
+            });
+            services.AddDeskPageAccess(new DeskPageAccess("hr/roster-calendar", (u, meta, perms) =>
+                meta.TryGet("EmployeeDailySchedule", out var eds) && perms.Can(u, eds, Framework.Metadata.DocActions.Read)
+                && meta.TryGet("OrganizationUnit", out var ou) && perms.Can(u, ou, Framework.Metadata.DocActions.Read)));
+            services.AddDeskPageAccess(new DeskPageAccess("hr/organizational-chart", (u, meta, perms) =>
+                (meta.TryGet("OrganizationUnit", out var ou) && perms.Can(u, ou, Framework.Metadata.DocActions.Read))
+                || (meta.TryGet("Employee", out var emp) && perms.Can(u, emp, Framework.Metadata.DocActions.Read))));
+            services.AddDeskPageAccess(new DeskPageAccess("hr/attendance-recap", (u, meta, perms) =>
+                meta.TryGet("Attendance", out var att)
+                && perms.Can(u, att, Framework.Metadata.DocActions.Read)
+                && perms.ScopeFor(u, att, Framework.Metadata.DocActions.Read) is Framework.Security.RowScope.AllRows)
+            {
+                Aliases = ["hr/rekap-absensi"],
+            });
+        }
+        return services;
+    }
+
+    /// <summary>
     /// Daftarkan semua hook, form action, handler event, job, dan laporan ERP.
     /// Panggil di Program.cs host: builder.Services.AddErpHooks();
     /// </summary>
     public static IServiceCollection AddErpHooks(this IServiceCollection services)
     {
-        // Granular ERP roles and the former broad roles as groups (docs/guides/roles.md).
-        ErpRoles.Register();
+        // Roles and role groups (docs/guides/roles.md), navigation, demo personas, person directory, /hr pages.
+        services.AddErpFoundation();
         services.AddErpAccounting();
         // CORE
         services.AddDocHook<CurrencyExchangeRate, CurrencyExchangeRateRulesHook>();

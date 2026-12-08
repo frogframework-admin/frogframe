@@ -415,7 +415,7 @@ else
             ],
             Transitions =
             [
-                new() { From = "Draft", To = "Submitted", Action = "Submit", AllowedRoles = ["Employee"], Condition = "owner == user.id" },
+                new() { From = "Draft", To = "Submitted", Action = "Submit", AllowedRoles = [RoleDefaults.DefaultMemberRole], Condition = "owner == user.id" },
                 new() { From = "Submitted", To = "Approved", Action = "Approve", AllowedRoles = ["Manager"], Condition = "owner != user.id" },
                 new() { From = "Submitted", To = "Rejected", Action = "Reject", AllowedRoles = ["Manager"], Condition = "owner != user.id", RequireComment = true },
             ],

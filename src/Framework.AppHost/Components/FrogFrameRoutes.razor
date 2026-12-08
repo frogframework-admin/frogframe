@@ -1,13 +1,15 @@
+@* Router of every FrogFrame host (moved from Apps.Erp/Components/Routes.razor). *@
 @using Microsoft.AspNetCore.Components.Authorization
 @using Framework.Web.Identity
 @using Framework.Web.Components
 @inject CurrentUser Current
 @inject AuthenticationStateProvider Auth
+@inject FrogFramePageAssemblies PageAssemblies
 @implements IDisposable
 
 @if (ready)
 {
-    <Router AppAssembly="typeof(Program).Assembly" AdditionalAssemblies="new[] { typeof(DeskLayout).Assembly }">
+    <Router AppAssembly="typeof(DeskLayout).Assembly" AdditionalAssemblies="PageAssemblies.Additional">
         <Found Context="routeData">
             <RouteView RouteData="routeData" DefaultLayout="typeof(DeskLayout)" />
             <FocusOnNavigate RouteData="routeData" Selector="h1" />
@@ -26,7 +28,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        // UserContext diambil dari klaim login yang sudah divalidasi (cookie Identity), bukan dari input client.
+        // The UserContext comes from the validated sign-in claims (Identity cookie), never from client input.
         Apply(await Auth.GetAuthenticationStateAsync());
         Auth.AuthenticationStateChanged += OnAuthChanged;
         ready = true;
@@ -34,7 +36,7 @@
 
     private void Apply(AuthenticationState state) => Current.Set(ClaimsUserMapper.ToUserContext(state.User));
 
-    // Dipicu oleh validasi ulang berkala: akun dinonaktifkan / password atau role berubah → sesi berakhir.
+    // Raised by the periodic revalidation: account disabled / password or roles changed → the session ends.
     private async void OnAuthChanged(Task<AuthenticationState> task)
     {
         var state = await task;

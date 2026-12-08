@@ -320,6 +320,10 @@ public static class ServiceCollectionExtensions
         Framework.Web.Tenancy.TenancyServiceCollectionExtensions.AddFrogFrameworkTenancy(services);
         services.AddSingleton<Framework.Web.Home.HomeRegistry>();
         services.AddSingleton<Framework.Web.Home.HomeFeed>();
+        services.AddSingleton<Framework.Web.Inbox.InboxPreferences>();
+        services.AddSingleton<Framework.Web.Inbox.InboxService>();
+        // Administrator's home page: system signals, configuration checks (IAdminCheck), configuration counts.
+        Framework.Web.Home.AdminHomeServiceCollectionExtensions.AddFrogFrameAdminHome(services);
         services.AddSingleton<OutboxProcessor>();
         services.AddSingleton<ReportService>();
         services.AddHostedService<OutboxWorker>();

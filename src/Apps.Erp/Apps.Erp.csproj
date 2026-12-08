@@ -12,6 +12,8 @@
     <ProjectReference Include="..\Framework.Core\Framework.Core.csproj" />
     <ProjectReference Include="..\Framework.Web\Framework.Web.csproj" />
     <ProjectReference Include="..\Framework.Persistence.PostgreSql\Framework.Persistence.PostgreSql.csproj" />
+    <!-- Generic web host (pipeline, migrations, seeding, Blazor root component); Program.cs only adds the ERP parts. -->
+    <ProjectReference Include="..\Framework.AppHost\Framework.AppHost.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Google.OrTools" Version="9.15.6755" />

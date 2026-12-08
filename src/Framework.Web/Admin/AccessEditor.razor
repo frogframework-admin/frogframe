@@ -145,7 +145,7 @@
     {
         var role = RoleOptions.Select(r => r.Value).FirstOrDefault(r => Def.Permissions.All(p => p.Role != r))
             ?? RoleOptions.Select(r => r.Value).FirstOrDefault()
-            ?? "Employee";
+            ?? RoleDefaults.DefaultMemberRole;
         Def.Permissions.Add(new PermissionDef { Role = role, Actions = ["read"], Scope = "all" });
     });
 

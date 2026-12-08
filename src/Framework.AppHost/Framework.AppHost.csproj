@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <!--
+    Generic FrogFrame web host: service registration, HTTP pipeline, database migration step, startup seeding and the
+    Blazor root component (App/Routes). Applications (Apps.Erp) and the framework-only server (Framework.Server) are
+    thin Program.cs files on top of it. Contains no application (ERP) code.
+  -->
+  <PropertyGroup>
+    <RootNamespace>Framework.AppHost</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="..\Framework.Core\Framework.Core.csproj" />
+    <ProjectReference Include="..\Framework.Scripting\Framework.Scripting.csproj" />
+    <ProjectReference Include="..\Framework.Web\Framework.Web.csproj" />
+    <ProjectReference Include="..\Framework.Persistence.PostgreSql\Framework.Persistence.PostgreSql.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -6,6 +6,7 @@
 @inject ToastService Toasts
 @inject DialogService Dialogs
 @inject Framework.Preferences.IUserPreferenceStore UserPrefs
+@inject Framework.Administration.AdminAuditLog Audit
 @implements IDisposable
 
 <PageTitle>Applications · FrogFrame</PageTitle>
@@ -262,6 +263,7 @@ else
             {
                 item.IsActive = active;
                 await MenuStore.SaveApplicationAsync(item);
+                await Audit.RecordAsync(Current.Required, Framework.Administration.AdminArea.Menus, "Application {0} changed", item.Name, active ? "activated" : "deactivated", "/admin/applications");
                 gridMgr.SelectedIds.Remove(item.Id);
             }
             await Reload();
@@ -285,6 +287,7 @@ else
                 else if (field == "icon" && !string.IsNullOrWhiteSpace(value))
                     item.Icon = value.Trim();
                 await MenuStore.SaveApplicationAsync(item);
+                await Audit.RecordAsync(Current.Required, Framework.Administration.AdminArea.Menus, "Application {0} changed", item.Name, $"{field}: {value}", "/admin/applications");
                 gridMgr.SelectedIds.Remove(item.Id);
             }
             bulkEditOpen = false;
@@ -315,6 +318,7 @@ else
                 try
                 {
                     await MenuStore.DeleteApplicationAsync(item.Id, item.TenantId);
+                    await Audit.RecordAsync(Current.Required, Framework.Administration.AdminArea.Menus, "Application {0} deleted", item.Name, null, "/admin/applications");
                     deleted++;
                     gridMgr.SelectedIds.Remove(item.Id);
                 }
@@ -401,7 +405,9 @@ else
 
         try
         {
+            var wasNew = isNew;
             await MenuStore.SaveApplicationAsync(edit);
+            await Audit.RecordAsync(Current.Required, Framework.Administration.AdminArea.Menus, wasNew ? "Application {0} created" : "Application {0} changed", edit.Name, null, "/admin/applications");
             Toasts.Success($"Application \"{edit.Name}\" successfully saved.", "Successfully Saved");
             isDrawerOpen = false;
             await Reload();
@@ -433,6 +439,7 @@ else
         try
         {
             await MenuStore.DeleteApplicationAsync(item.Id, item.TenantId);
+            await Audit.RecordAsync(Current.Required, Framework.Administration.AdminArea.Menus, "Application {0} deleted", item.Name, null, "/admin/applications");
             if (edit?.Id == item.Id) isDrawerOpen = false;
             Toasts.Success($"Application \"{item.Name}\" successfully deleted.", "Application Deleted");
             await Reload();
@@ -454,6 +461,7 @@ else
         try
         {
             await MenuStore.EnsureDefaultMenusAsync(Current.Required.TenantId);
+            await Audit.RecordAsync(Current.Required, Framework.Administration.AdminArea.Menus, "Default menus restored", "", null, "/admin/applications");
             Toasts.Success("Default applications successfully verified and seeded.", "Seed Successful");
             await Reload();
         }

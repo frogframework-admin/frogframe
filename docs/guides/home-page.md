@@ -66,6 +66,95 @@ Quick actions registered by the ERP: leave, overtime, expense claim, shift swap,
 payment entry, journal entry, lead and quotation. Each appears only to users who may create that DocType; at most six
 are shown.
 
+## Administrator's home page
+
+Administrators (System Manager or Administrator) see a different home page that is about the platform, not about
+documents: no approval queue, recent documents or business KPIs.
+
+**Who sees it.** An administrator who holds only administration roles (plus the member role every user holds, see
+`RoleDefaults.DefaultMemberRole`) always gets it. An administrator who also holds business roles (for example an IT
+manager who approves requests) keeps the work home, with an **Administration view** button; the administration home
+then has a **My work** button. The choice is saved per user (`home.view`, see `AdminHomeMode`).
+
+**What it shows** (`AdminOverviewService`, cached per tenant for 5 minutes, **Check again** refreshes):
+
+| Part | Content | Source |
+|---|---|---|
+| System status | Database and file storage, scheduled jobs failing (latest run failed) or failed runs in 24 hours, outbox messages that gave up or wait over 15 minutes, webhook deliveries that gave up or retry (24 hours), error log entries not reviewed, inbound e-mail accounts with errors (only when there are accounts) | `SystemConnectivityService`, `IScheduledJobLogStore`, `IOutboxStore`, `IWebhookStore`, `IErrorLogStore`, `IEmailAccountStore` |
+| Needs attention | Configuration problems grouped by area, critical first, each linking to the page that fixes it | every registered `IAdminCheck` |
+| Configuration | DocTypes, workflows, active users, roles, active menu items, active API keys | metadata and stores |
+| Recent changes | DocTypes and workflows published (with version and who; application updates shown as such), DocType customizations, API keys created or revoked, users created. At most 10 entries and 4 of one kind | `MetadataRegistry` history, `IApiKeyStore`, `IUserAccountRepository` |
+| Shortcuts | New DocType, new workflow, users, roles, menus, API keys | – |
+
+Framework checks:
+
+| Check | Finding | Severity |
+|---|---|---|
+| `users` | Administrators without two-factor authentication | Critical |
+| | Users holding conflicting roles (`RoleGroups` conflicts) | Critical |
+| | Locked accounts | Warning |
+| | Active users without a role | Warning |
+| | Initial password not changed | Info |
+| | Active accounts without sign-in for 90 days | Info |
+| `roles` | Roles assigned to users but missing from the role list | Warning |
+| | Roles no active user holds (directly or through a group) | Info |
+| `api-keys` | Active keys of disabled or deleted users | Critical |
+| | Keys expiring within 14 days | Warning |
+| | Keys unused for 90 days; keys without an expiry date | Info |
+| `metadata` | Metadata naming a role or module missing from the role or module list (would be refused at the next publish; `MetadataRegistry.AuditAgainst`) | Warning |
+| | Customized DocTypes that an application update partly switched off | Warning |
+| | DocTypes without permission rules (only administrators can use them) | Info |
+| `workflows` | Transitions no active non-administrator user can perform (none of the allowed roles is held, directly or through a group): documents get stuck in that state | Warning |
+| `menus` | Active menu items that open a DocType which does not exist | Warning |
+| | Menu items in a missing or inactive group | Warning |
+| | Menu items allowed to roles missing from the role list | Warning |
+| | Active modules without menu items or DocTypes | Info |
+
+**Administration activity** (`/admin/admin-log`, menu *Administration › System & Users*). Changes made in the
+administration pages are recorded with who, when and what changed (`AdminAuditLog`, `IAdminAuditStore`):
+
+| Area | Recorded |
+|---|---|
+| Users | created (with roles), changed (roles `+Added, −Removed`, activated/deactivated, name, user name, e-mail, department, person link; also bulk edits), password reset, unlocked, two-factor reset, integration account created |
+| Roles | created, changed (name, description), deleted, permissions changed (with the DocTypes), default roles restored |
+| Menus | applications, modules, menu groups and menu items created, changed (also bulk), deleted; default menus restored |
+| API | API key created (scopes, expiry), revoked |
+| Tenants | created, changed, suspended (with the reason), reactivated (platform administrators) |
+
+In PostgreSQL the log is `frogframe_admin_audit` (migration 050). It is append-only: the restricted runtime role may
+insert and read but not change or delete rows (`AppRoleProvisioner.AppendOnlyTables`, docs/guides/database-roles.md).
+*Recent changes* on the home page includes these entries with their detail; for a user or API key that was recorded,
+the entry derived from its creation date is replaced. Changes made outside the administration pages (sign-in, a user
+changing their own password, demo seeding) are not recorded.
+
+**Tenants** (platform administrators only, `Platform:Administrators`): active and suspended tenants, tenants with data
+that are not registered, tenants at 90% or more of their user limit, suspended tenants, and active tenants without
+activity for 30 days. Links to `/platform/tenants`.
+
+**Daily summary** (`AdminDigestJob`, job `Framework.AdminDigest`, daily): when the administration home has critical or
+warning items, every active administrator of the tenant gets an inbox notification listing them, in the tenant's
+default language.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `Admin:DailyDigest:Enabled` | `true` | Send the summary at all |
+| `Admin:DailyDigest:OnlyWhenChanged` | `true` | Send only when the items (or their counts) changed since the last summary; `false` sends every day while there are items |
+| `Admin:DailyDigest:SendEmail` | `false` | Also e-mail it to administrators with an e-mail address |
+
+A check that fails or takes longer than 10 seconds shows as one warning; a signal that cannot be read shows as
+*Not available*. The page never fails because of one source.
+
+**Adding to it from an application:**
+
+```csharp
+services.AddAdminCheck<MyCheck>();                       // class MyCheck : IAdminCheck → AdminFinding list
+services.AddHomePanel<MyAdminPanel>("my-admin", HomeSlot.Admin, 10, u => u.IsAdmin);
+```
+
+An `AdminFinding` has an English title with `{0}` for the count (add the translation to the application's
+translations), a severity, an area, the page that fixes it, and up to three example names. The ERP shows its setup
+checklist on the administrator's home page this way.
+
 ## Adding a panel or shortcut from an application
 
 ```csharp

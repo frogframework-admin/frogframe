@@ -223,7 +223,7 @@ public sealed class DocShareService(
         {
             var body = trimmedNote is not null ? $"Access: {rightsText}. {trimmedNote}" : $"Access: {rightsText}.";
             var notification = new Notification(Guid.NewGuid(), actor.TenantId, u.Id, $"{actor.FullName} shared {meta.Title} {name} with you",
-                body, docType, name, now);
+                body, docType, name, now, Category: NotificationCategories.Share);
             notifications.Add(notification);
             if (liveFeed is not null)
                 await liveFeed.PublishAsync(notification, ct);

@@ -22,7 +22,7 @@ public sealed record RuntimeRoleInfo(string Role, bool IsSuperuser, bool OwnsSch
 public static partial class AppRoleProvisioner
 {
     /// <summary>Tables the runtime role may read and append to, but never change or delete (append-only).</summary>
-    public static readonly string[] AppendOnlyTables = ["frogframe_gl_entries"];
+    public static readonly string[] AppendOnlyTables = ["frogframe_gl_entries", "frogframe_admin_audit"];
 
     [GeneratedRegex("^[a-z_][a-z0-9_]{0,62}$")]
     private static partial Regex RoleName();

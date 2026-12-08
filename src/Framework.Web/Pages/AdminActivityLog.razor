@@ -1,0 +1,150 @@
+@page "/admin/admin-log"
+@using System.Globalization
+@using Framework.Administration
+@inject IAdminAuditStore AuditStore
+@inject CurrentUser Current
+@inject TimeProvider Clock
+@inject UiText T
+
+<PageTitle>@T["Administration activity"] · FrogFrame</PageTitle>
+
+@if (!Current.Required.IsAdmin)
+{
+    <ErrorState StatusCode="403" Description="This administration page is restricted to System Managers / Administrators." />
+}
+else
+{
+    <header class="page-head">
+        <div>
+            <h1>@T["Administration activity"]</h1>
+            <p>@T["Who changed users, roles, menus, API keys and tenants, and when. Entries cannot be changed or deleted."]</p>
+        </div>
+        <div class="row" style="gap:.5rem;flex-wrap:wrap;align-items:center">
+            <select class="auth-input" style="width:auto" value="@area" @onchange="OnAreaChanged" aria-label="@T["Area"]">
+                <option value="">@T["All areas"]</option>
+                @foreach (var a in Areas)
+                {
+                    <option value="@a">@T[AreaLabel(a)]</option>
+                }
+            </select>
+            <input class="auth-input" style="width:14rem" placeholder="@T["Search"]" @bind="search" @bind:event="oninput" aria-label="@T["Search"]" />
+            <BbButton Variant="ButtonVariant.Outline" OnClick="ReloadAsync" Disabled="@busy">
+                <LucideIcon Name="refresh-cw" Size="16" /> @T["Refresh"]
+            </BbButton>
+        </div>
+    </header>
+
+    @if (entries is null)
+    {
+        <div class="stack"><BbSkeleton Height="2.5rem" /><BbSkeleton Height="2.5rem" /><BbSkeleton Height="2.5rem" /></div>
+    }
+    else if (Visible.Count == 0)
+    {
+        <p class="muted">@T["No administrative changes recorded yet."]</p>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="data">
+                <thead>
+                    <tr><th>@T["Time"]</th><th>@T["By"]</th><th>@T["Area"]</th><th>@T["Change"]</th><th>@T["Details"]</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var e in Visible)
+                    {
+                        <tr>
+                            <td style="white-space:nowrap">@Local(e.At)</td>
+                            <td>@(string.IsNullOrWhiteSpace(e.ActorName) ? e.ActorId : e.ActorName)</td>
+                            <td>@T[AreaLabel(e.Area)]</td>
+                            <td>
+                                @if (e.Href is { Length: > 0 } href)
+                                {
+                                    <a href="@href">@T.Format(e.Action, e.Target)</a>
+                                }
+                                else
+                                {
+                                    @T.Format(e.Action, e.Target)
+                                }
+                            </td>
+                            <td class="muted small" style="overflow-wrap:anywhere">@e.Detail</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (hasMore)
+        {
+            <div class="row" style="justify-content:center;margin-top:1rem">
+                <BbButton Variant="ButtonVariant.Outline" OnClick="LoadMoreAsync" Disabled="@busy">@T["Load more"]</BbButton>
+            </div>
+        }
+    }
+}
+
+@code {
+    private const int PageSize = 200;
+    private static readonly string[] Areas = Enum.GetNames<AdminArea>();
+
+    private List<AdminAuditEntry>? entries;
+    private bool hasMore;
+    private bool busy;
+    private string area = "";
+    private string search = "";
+
+    private List<AdminAuditEntry> Visible => (entries ?? [])
+        .Where(e => area == "" || e.Area.ToString() == area)
+        .Where(e => string.IsNullOrWhiteSpace(search)
+                    || Contains(e.Target) || Contains(e.ActorName) || Contains(e.ActorId) || Contains(e.Detail) || Contains(T.Format(e.Action, e.Target)))
+        .ToList();
+
+    private bool Contains(string? text) => text?.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase) == true;
+
+    protected override Task OnInitializedAsync() => ReloadAsync();
+
+    private void OnAreaChanged(ChangeEventArgs e) => area = e.Value as string ?? "";
+
+    private async Task ReloadAsync()
+    {
+        if (Current.User is not { IsAdmin: true } u) return;
+        busy = true;
+        try
+        {
+            var page = await AuditStore.ListAsync(u.TenantId, PageSize);
+            entries = page.ToList();
+            hasMore = page.Count == PageSize;
+        }
+        finally { busy = false; }
+    }
+
+    private async Task LoadMoreAsync()
+    {
+        if (Current.User is not { IsAdmin: true } u || entries is not { Count: > 0 }) return;
+        busy = true;
+        try
+        {
+            var page = await AuditStore.ListAsync(u.TenantId, PageSize, before: entries[^1].At);
+            entries.AddRange(page);
+            hasMore = page.Count == PageSize;
+        }
+        finally { busy = false; }
+    }
+
+    private static string AreaLabel(string area) => Enum.TryParse<AdminArea>(area, out var a) ? AreaLabel(a) : area;
+
+    private static string AreaLabel(AdminArea area) => area switch
+    {
+        AdminArea.Users => "Users",
+        AdminArea.Roles => "Roles",
+        AdminArea.Menus => "Menus",
+        AdminArea.Api => "API and integrations",
+        AdminArea.Metadata => "DocTypes and workflows",
+        AdminArea.Tenants => "Tenants",
+        _ => "Other",
+    };
+
+    private string Local(DateTimeOffset at)
+    {
+        var culture = T.Language == "id" ? CultureInfo.GetCultureInfo("id-ID") : CultureInfo.GetCultureInfo("en-GB");
+        return TimeZoneInfo.ConvertTime(at, Framework.Metadata.FieldTypeSettings.DefaultTimeZone).ToString("d MMM yyyy HH:mm", culture);
+    }
+}

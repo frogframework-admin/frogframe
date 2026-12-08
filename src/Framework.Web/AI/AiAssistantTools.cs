@@ -280,11 +280,7 @@ public sealed class AiAssistantTools(
         items.Add(new("Page", "Dashboards", "Analytical SQL dashboards & KPI widgets", "/dashboards"));
         items.Add(new("Page", "Reports", "Tabular operational & financial reports (CSV export)", "/reports"));
 
-        if (registry.Current.TryGet("OrganizationUnit", out var orgMeta) && permissions.Can(user, orgMeta, DocActions.Read))
-        {
-            items.Add(new("Page", "Organization Structure (Org Tree)",
-                "Interactive hierarchical supervisory organization & position chart", "/org-tree"));
-        }
+        // Application pages (e.g. the ERP's organizational chart) come from the navigation menus (2) and DeskMenuItems (3).
 
         if (user.IsAdmin)
         {

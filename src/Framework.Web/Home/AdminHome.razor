@@ -1,0 +1,319 @@
+@* Administrator's home page: system status, configuration problems to fix, configuration counts and administration
+   shortcuts. No documents, approvals or business KPIs: those stay on the work home (Desk.razor). *@
+@using System.Globalization
+@using Framework.Administration
+@inject AdminOverviewService Overview
+@inject HomeRegistry Registry
+@inject CurrentUser Current
+@inject TimeProvider Clock
+@inject UiText T
+
+<div class="launcher-page home-page admin-home">
+    <header class="desk-hero home-hero">
+        <div class="desk-hero-content">
+            <div class="home-date">@HomeDate()</div>
+            <h1>@T[HomeClock.GreetingKey(HomeClock.LocalNow(Clock).Hour)], @FirstName(Current.User?.FullName)</h1>
+            <div class="home-chips" aria-label="@T["Summary"]">
+                @if (overview is null)
+                {
+                    <span class="home-chip muted"><LucideIcon Name="loader" Size="14" /> @T["Checking the system..."]</span>
+                }
+                else if (overview.CriticalCount == 0 && overview.WarningCount == 0)
+                {
+                    <span class="home-chip muted"><LucideIcon Name="circle-check" Size="14" /> @T["All checks passed"]</span>
+                }
+                else
+                {
+                    @if (overview.CriticalCount > 0)
+                    {
+                        <a class="home-chip danger" href="#admin-findings"><LucideIcon Name="octagon-alert" Size="14" /> @T.Format("{0} critical", overview.CriticalCount)</a>
+                    }
+                    @if (overview.WarningCount > 0)
+                    {
+                        <a class="home-chip warning" href="#admin-findings"><LucideIcon Name="triangle-alert" Size="14" /> @T.Format("{0} warnings", overview.WarningCount)</a>
+                    }
+                }
+            </div>
+            <div class="home-quick" aria-label="@T["Administration"]">
+                @foreach (var a in QuickActions)
+                {
+                    <a class="home-quick-btn" href="@a.Href"><LucideIcon Name="@a.Icon" Size="14" /> @T[a.Label]</a>
+                }
+                @if (OnSwitchToWork.HasDelegate)
+                {
+                    <button type="button" class="home-quick-btn admin-view-switch" @onclick="OnSwitchToWork" title="@T["Show your documents, approvals and tasks"]">
+                        <LucideIcon Name="briefcase" Size="14" /> @T["My work"]
+                    </button>
+                }
+            </div>
+        </div>
+    </header>
+
+    <section class="admin-health" aria-label="@T["System status"]">
+        @if (overview is null)
+        {
+            @for (var i = 0; i < 5; i++)
+            {
+                <BbSkeleton Height="3.6rem" />
+            }
+        }
+        else
+        {
+            @foreach (var s in overview.Health)
+            {
+                var tone = s.State.ToString().ToLowerInvariant();
+                var body = SignalBody(s, tone);
+                if (s.Href is { } href)
+                {
+                    <a class="admin-signal @tone" href="@href">@body</a>
+                }
+                else
+                {
+                    <div class="admin-signal @tone">@body</div>
+                }
+            }
+        }
+    </section>
+
+    @if (Current.User is { } top)
+    {
+        @foreach (var p in Registry.PanelsFor(top, HomeSlot.Admin))
+        {
+            <DynamicComponent Type="p.Component" @key="p.Id" />
+        }
+    }
+
+    <div class="home-grid">
+        <div class="home-main">
+            <section id="admin-findings" class="home-card admin-findings" aria-label="@T["Needs attention"]">
+                <div class="section-head-row">
+                    <h2>@T["Needs attention"]</h2>
+                    <span class="row" style="gap:.5rem;align-items:center">
+                        @if (overview is not null)
+                        {
+                            <span class="muted small">@T.Format("Checked at {0}", CheckedAt(overview.CheckedAt))</span>
+                        }
+                        <button type="button" class="desk-act-btn" disabled="@refreshing" @onclick="RefreshAsync" title="@T["Check again"]" aria-label="@T["Check again"]">
+                            <LucideIcon Name="refresh-cw" Size="14" />
+                        </button>
+                    </span>
+                </div>
+                @if (overview is null)
+                {
+                    <div class="stack"><BbSkeleton Height="2.6rem" /><BbSkeleton Height="2.6rem" /><BbSkeleton Height="2.6rem" /></div>
+                }
+                else if (overview.Findings.Count == 0)
+                {
+                    <div class="admin-all-good">
+                        <LucideIcon Name="shield-check" Size="22" />
+                        <div>
+                            <strong>@T["The configuration looks good."]</strong>
+                            <span class="muted small">@T["Users, roles, API keys, metadata, workflows and menus passed every check."]</span>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    @foreach (var area in overview.Findings.GroupBy(f => f.Area).OrderBy(g => AreaOrder(g.Key)))
+                    {
+                        <h3 class="admin-area">@T[AreaLabel(area.Key)]</h3>
+                        <ul class="admin-finding-list">
+                            @foreach (var f in area.OrderByDescending(f => f.Severity))
+                            {
+                                <li>
+                                    <a class="admin-finding" href="@f.Href">
+                                        <span class="admin-sev @f.Severity.ToString().ToLowerInvariant()" title="@T[SeverityLabel(f.Severity)]" aria-label="@T[SeverityLabel(f.Severity)]"></span>
+                                        <span class="admin-finding-text">
+                                            <span>@T.Format(f.Title, f.Count)</span>
+                                            @if (f.Examples is { Count: > 0 } ex)
+                                            {
+                                                <span class="muted small">@string.Join(", ", ex)@(f.Count > ex.Count ? $", +{f.Count - ex.Count}" : "")</span>
+                                            }
+                                        </span>
+                                        <LucideIcon Name="chevron-right" Size="16" />
+                                    </a>
+                                </li>
+                            }
+                        </ul>
+                    }
+                }
+            </section>
+        </div>
+
+        <aside class="home-side">
+            @if (overview?.Platform is { } platform)
+            {
+                <section class="home-card" aria-label="@T["Tenants"]">
+                    <div class="section-head-row">
+                        <h2>@T["Tenants"]</h2>
+                        <a class="section-link" href="/platform/tenants">@T["Manage"]</a>
+                    </div>
+                    <div class="home-kpis admin-inventory">
+                        <a class="home-kpi" href="/platform/tenants"><span>@T["Active"]</span><strong>@platform.Active</strong></a>
+                        <a class="home-kpi" href="/platform/tenants"><span>@T["Suspended"]</span><strong>@platform.Suspended</strong></a>
+                    </div>
+                    @if (platform.Findings.Count > 0)
+                    {
+                        <ul class="admin-finding-list" style="margin-top:.6rem">
+                            @foreach (var f in platform.Findings)
+                            {
+                                <li>
+                                    <a class="admin-finding" href="@f.Href">
+                                        <span class="admin-sev @f.Severity.ToString().ToLowerInvariant()" aria-label="@T[SeverityLabel(f.Severity)]"></span>
+                                        <span class="admin-finding-text">
+                                            <span>@T.Format(f.Title, f.Count)</span>
+                                            @if (f.Examples is { Count: > 0 } ex)
+                                            {
+                                                <span class="muted small">@string.Join(", ", ex)</span>
+                                            }
+                                        </span>
+                                        <LucideIcon Name="chevron-right" Size="16" />
+                                    </a>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </section>
+            }
+
+            <section class="home-card" aria-label="@T["Configuration"]">
+                <div class="section-head-row">
+                    <h2>@T["Configuration"]</h2>
+                </div>
+                @if (overview is null)
+                {
+                    <div class="stack"><BbSkeleton Height="3rem" /><BbSkeleton Height="3rem" /></div>
+                }
+                else
+                {
+                    <div class="home-kpis admin-inventory">
+                        @foreach (var i in overview.Inventory)
+                        {
+                            <a class="home-kpi" href="@i.Href"><span>@T[i.Label]</span><strong>@i.Value</strong></a>
+                        }
+                    </div>
+                }
+            </section>
+
+            @if (overview is { Changes.Count: > 0 })
+            {
+                <section class="home-card" aria-label="@T["Recent changes"]">
+                    <div class="section-head-row">
+                        <h2>@T["Recent changes"]</h2>
+                        <a class="section-link" href="/admin/admin-log">@T["All activity"]</a>
+                    </div>
+                    <ul class="admin-changes">
+                        @foreach (var c in overview.Changes)
+                        {
+                            <li>
+                                <a href="@c.Href">
+                                    <LucideIcon Name="@c.Icon" Size="14" />
+                                    <span class="admin-change-text">
+                                        <span>@T.Format(c.Text, c.Args.Cast<object?>().ToArray())</span>
+                                        @if (!string.IsNullOrWhiteSpace(c.Detail))
+                                        {
+                                            <span class="muted small admin-change-detail">@c.Detail</span>
+                                        }
+                                        <span class="muted small">@(c.By is { } by ? $"{T[by]} · " : "")@When(c.At)</span>
+                                    </span>
+                                </a>
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+        </aside>
+    </div>
+</div>
+
+@code {
+    /// <summary>Switches to the work home (documents, approvals). Not set for administrators without business roles.</summary>
+    [Parameter] public EventCallback OnSwitchToWork { get; set; }
+
+    private AdminOverview? overview;
+    private bool refreshing;
+
+    private sealed record AdminQuickAction(string Label, string Href, string Icon);
+
+    private static readonly AdminQuickAction[] QuickActions =
+    [
+        new("New DocType", "/admin/metadata/new", "file-plus"),
+        new("New workflow", "/admin/workflows/new", "git-branch-plus"),
+        new("Users", "/admin/users", "users"),
+        new("Roles", "/admin/roles", "shield"),
+        new("Menus", "/admin/menus", "layout-grid"),
+        new("API keys", "/admin/api-keys", "key-round"),
+    ];
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Current.User is { IsAdmin: true } u) overview = await Overview.GetAsync(u);
+    }
+
+    private async Task RefreshAsync()
+    {
+        if (Current.User is not { IsAdmin: true } u || refreshing) return;
+        refreshing = true;
+        try { overview = await Overview.GetAsync(u, refresh: true); }
+        finally { refreshing = false; }
+    }
+
+    private RenderFragment SignalBody(AdminHealthSignal s, string tone) => __builder =>
+    {
+        <LucideIcon Name="@s.Icon" Size="16" />
+        <span class="admin-signal-text">
+            <span class="admin-signal-label">@T[s.Label]</span>
+            <strong>@T.Format(s.Summary, s.Count)</strong>
+        </span>
+    };
+
+    private static int AreaOrder(AdminArea area) => area switch
+    {
+        AdminArea.Users => 0,
+        AdminArea.Roles => 1,
+        AdminArea.Api => 2,
+        AdminArea.Metadata => 3,
+        AdminArea.Menus => 4,
+        AdminArea.Tenants => 5,
+        _ => 6,
+    };
+
+    private static string AreaLabel(AdminArea area) => area switch
+    {
+        AdminArea.Users => "Users",
+        AdminArea.Roles => "Roles",
+        AdminArea.Api => "API and integrations",
+        AdminArea.Metadata => "DocTypes and workflows",
+        AdminArea.Menus => "Menus",
+        AdminArea.Tenants => "Tenants",
+        _ => "Other",
+    };
+
+    private static string SeverityLabel(AdminSeverity s) => s switch
+    {
+        AdminSeverity.Critical => "Critical",
+        AdminSeverity.Warning => "Warning",
+        _ => "Info",
+    };
+
+    /// <summary>Time today ("14.05"), otherwise the date ("3 Des").</summary>
+    private string When(DateTimeOffset at)
+    {
+        var local = TimeZoneInfo.ConvertTime(at, Framework.Metadata.FieldTypeSettings.DefaultTimeZone);
+        var culture = T.Language == "id" ? CultureInfo.GetCultureInfo("id-ID") : CultureInfo.GetCultureInfo("en-GB");
+        return local.Date == HomeClock.LocalNow(Clock).Date ? local.ToString("HH:mm", culture)
+            : local.Year == HomeClock.LocalNow(Clock).Year ? local.ToString("d MMM", culture) : local.ToString("d MMM yyyy", culture);
+    }
+
+    private string CheckedAt(DateTimeOffset at) =>
+        TimeZoneInfo.ConvertTime(at, Framework.Metadata.FieldTypeSettings.DefaultTimeZone).ToString("HH:mm");
+
+    private string HomeDate()
+    {
+        var culture = T.Language == "id" ? CultureInfo.GetCultureInfo("id-ID") : CultureInfo.GetCultureInfo("en-GB");
+        return HomeClock.LocalNow(Clock).ToString("dddd, d MMMM yyyy", culture);
+    }
+
+    private string FirstName(string? fullName) =>
+        string.IsNullOrWhiteSpace(fullName) ? T["User"] : fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries)[0];
+}

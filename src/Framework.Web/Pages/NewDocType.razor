@@ -254,7 +254,7 @@ else
             def.Fields.Add(new FieldDef { Name = "description", Type = "Text", Label = "Description" });
             def.Permissions =
             [
-                new PermissionDef { Role = "Employee", Actions = ["read", "create", "write", "delete"], Scope = "owner" },
+                new PermissionDef { Role = RoleDefaults.DefaultMemberRole, Actions = ["read", "create", "write", "delete"], Scope = "owner" },
             ];
         }
         def.ListView = new ListViewDef { TitleField = "title", SearchFields = ["name", "title"] };
@@ -403,7 +403,7 @@ else
         ],
         Transitions =
         [
-            new() { From = "Draft", To = "Submitted", Action = "Submit", AllowedRoles = ["Employee"], Condition = "owner == user.id" },
+            new() { From = "Draft", To = "Submitted", Action = "Submit", AllowedRoles = [RoleDefaults.DefaultMemberRole], Condition = "owner == user.id" },
             new() { From = "Submitted", To = "Approved", Action = "Approve", AllowedRoles = ["Manager"], Condition = "owner != user.id" },
             new() { From = "Submitted", To = "Rejected", Action = "Reject", AllowedRoles = ["Manager"], Condition = "owner != user.id", RequireComment = true },
         ],

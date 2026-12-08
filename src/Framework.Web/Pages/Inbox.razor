@@ -1,76 +1,1303 @@
 @page "/inbox"
-@using Framework.Documents
 @using Framework.Notifications
-@inject INotificationStore Notifications
+@using Framework.Web.Home
+@using Framework.Web.Inbox
+@inject InboxService InboxSvc
 @inject INotificationLiveFeed LiveNotifications
 @inject CurrentUser Current
 @inject NavigationManager Nav
-@implements IDisposable
+@inject ToastService Toasts
+@inject TimeProvider Clock
+@inject IJSRuntime JS
+@inject UiText T
+@implements IAsyncDisposable
 
-<PageTitle>Inbox · FrogFrame</PageTitle>
+<PageTitle>@T["Inbox"] · FrogFrame</PageTitle>
 
-<header class="page-head">
-    <div><h1>Inbox</h1><p>Notifications are sent by the outbox worker after document transactions are committed.</p></div>
-</header>
+<div class="inbox-shell @(selectedKey is null ? "" : "has-selection")">
+    @* Left pane: Inbox folders, then the pages that stay separate (tasks, mentions). *@
+    <nav class="inbox-folders" aria-label="@T["Inbox folders"]">
+        <div class="inbox-folders-title">@T["Inbox"]</div>
+        <button type="button" class="inbox-folder @(folder == FolderApprovals ? "active" : "")" @onclick="() => SelectFolder(FolderApprovals)">
+            <LucideIcon Name="stamp" Size="16" />
+            <span class="inbox-folder-label">@T["Action required"]</span>
+            @if (counts.Approvals > 0) { <span class="inbox-count strong">@counts.Approvals</span> }
+        </button>
+        <button type="button" class="inbox-folder @(folder == FolderNotifications ? "active" : "")" @onclick="() => SelectFolder(FolderNotifications)">
+            <LucideIcon Name="bell" Size="16" />
+            <span class="inbox-folder-label">@T["Notifications"]</span>
+            @if (counts.UnreadNotifications > 0) { <span class="inbox-count">@counts.UnreadNotifications</span> }
+        </button>
+        @if (InboxSvc.SupportsArchive)
+        {
+            <button type="button" class="inbox-folder @(folder == FolderArchive ? "active" : "")" @onclick="() => SelectFolder(FolderArchive)">
+                <LucideIcon Name="archive" Size="16" />
+                <span class="inbox-folder-label">@T["Archive"]</span>
+            </button>
+        }
 
-<div class="stack">
-    @if (items.Count == 0)
-    {
-        <BbEmpty Title="No notifications yet" Description="Notifications will appear when documents involving you change status.">
-            <Icon><LucideIcon Name="inbox" Size="28" /></Icon>
-        </BbEmpty>
-    }
-    else
-    {
-        <BbCard>
-            <BbCardContent Style="padding:0">
-                @foreach (var n in items)
+        @if (delegated.Count > 0)
+        {
+            <button type="button" class="inbox-folder @(folder == FolderDelegated ? "active" : "")" @onclick="() => SelectFolder(FolderDelegated)">
+                <LucideIcon Name="users" Size="16" />
+                <span class="inbox-folder-label">@T["Delegated to me"]</span>
+                @if (counts.Delegated > 0) { <span class="inbox-count">@counts.Delegated</span> }
+            </button>
+        }
+
+        @if (settings.Views.Count > 0)
+        {
+            <div class="inbox-folders-title">@T["Saved views"]</div>
+            @foreach (var v in settings.Views)
+            {
+                var view = v;
+                <div class="inbox-view @(activeViewId == v.Id ? "active" : "")">
+                    <button type="button" class="inbox-folder" @onclick="() => ApplyView(view)" title="@ViewSummary(view)">
+                        <LucideIcon Name="bookmark" Size="16" />
+                        <span class="inbox-folder-label">@v.Name</span>
+                    </button>
+                    <button type="button" class="inbox-view-remove" @onclick="() => DeleteViewAsync(view)" aria-label="@T.Format("Delete view {0}", v.Name)" title="@T["Delete view"]">
+                        <LucideIcon Name="x" Size="13" />
+                    </button>
+                </div>
+            }
+        }
+
+        <div class="inbox-folders-title">@T["Also for you"]</div>
+        <a class="inbox-folder" href="/tasks">
+            <LucideIcon Name="list-checks" Size="16" />
+            <span class="inbox-folder-label">@T["Tasks"]</span>
+            @if (counts.OpenTasks > 0) { <span class="inbox-count">@counts.OpenTasks</span> }
+            <LucideIcon Name="arrow-up-right" Size="13" />
+        </a>
+        <a class="inbox-folder" href="/mentions">
+            <LucideIcon Name="at-sign" Size="16" />
+            <span class="inbox-folder-label">@T["Mentions"]</span>
+            @if (counts.UnreadMentions > 0) { <span class="inbox-count">@counts.UnreadMentions</span> }
+            <LucideIcon Name="arrow-up-right" Size="13" />
+        </a>
+
+        <button type="button" class="inbox-folder inbox-settings-toggle @(showSettings ? "active" : "")" @onclick="ToggleSettingsAsync" aria-expanded="@showSettings">
+            <LucideIcon Name="settings-2" Size="16" />
+            <span class="inbox-folder-label">@T["Inbox settings"]</span>
+            @if (OwnOutOfOfficeActive) { <span class="inbox-dot" title="@T["Out of office"]"></span> }
+        </button>
+        <button type="button" class="inbox-folder inbox-help-toggle" @onclick="() => { showHelp = !showHelp; showSettings = false; }" aria-expanded="@showHelp">
+            <LucideIcon Name="keyboard" Size="16" />
+            <span class="inbox-folder-label">@T["Keyboard shortcuts"]</span>
+            <kbd>?</kbd>
+        </button>
+    </nav>
+
+    @* Middle pane: the items of the folder. *@
+    <section class="inbox-list" aria-label="@FolderTitle">
+        <div class="inbox-list-head">
+            @if (settings.OutOfOffice is { } myOoo && OwnOutOfOfficeActive)
+            {
+                <div class="inbox-ooo-banner" role="status">
+                    <LucideIcon Name="plane" Size="15" />
+                    <span>
+                        @T.Format("You are out of office until {0}.", FormatDay(myOoo.Until))
+                        @if (delegateName is { } dn) { <text> @T.Format("{0} looks after your approvals.", dn)</text> }
+                    </span>
+                    <button type="button" class="inbox-chip ghost" @onclick="OpenSettingsAsync">@T["Change"]</button>
+                    <button type="button" class="inbox-chip" @onclick="TurnOffOutOfOfficeAsync">@T["Turn off"]</button>
+                </div>
+            }
+            <div class="inbox-list-title">
+                <div class="inbox-list-title-row">
+                    <h1>@FolderTitle</h1>
+                    @if (folder != FolderDelegated)
+                    {
+                        <button type="button" class="inbox-icon-btn small" title="@T["Save this view"]" aria-label="@T["Save this view"]" @onclick="StartSaveView">
+                            <LucideIcon Name="bookmark-plus" Size="15" />
+                        </button>
+                    }
+                </div>
+                <span class="muted small">@ListSubtitle</span>
+            </div>
+            @if (savingView)
+            {
+                <form class="inbox-saveview" @onsubmit="SaveViewAsync" @onsubmit:preventDefault>
+                    <input class="inbox-search" maxlength="@InboxPreferences.MaxViewNameLength" placeholder="@T["Name of the view"]" aria-label="@T["Name of the view"]"
+                           @bind="viewName" @bind:event="oninput" />
+                    <button type="submit" class="inbox-chip active" disabled="@string.IsNullOrWhiteSpace(viewName)">@T["Save"]</button>
+                    <button type="button" class="inbox-chip ghost" @onclick="() => savingView = false">@T["Cancel"]</button>
+                </form>
+            }
+
+            @if (IsNotificationFolder && checkedIds.Count > 0)
+            {
+                var chosen = CheckedItems();
+                <div class="inbox-bulkbar" role="toolbar" aria-label="@T["Selected notifications"]">
+                    <input type="checkbox" class="inbox-check" checked="@AllVisibleChecked" @onchange="ToggleAllVisible" aria-label="@T["Select all"]" />
+                    <strong>@T.Format("{0} selected", chosen.Count)</strong>
+                    @if (chosen.Any(n => !n.Read))
+                    {
+                        <button type="button" class="inbox-chip" @onclick="() => SetReadAsync(chosen, true)"><LucideIcon Name="mail-open" Size="14" /> @T["Mark as read"]</button>
+                    }
+                    @if (InboxSvc.SupportsArchive && chosen.Any(n => n.Read))
+                    {
+                        <button type="button" class="inbox-chip" @onclick="() => SetReadAsync(chosen, false)"><LucideIcon Name="mail" Size="14" /> @T["Mark as unread"]</button>
+                    }
+                    @if (InboxSvc.SupportsArchive)
+                    {
+                        @if (folder == FolderArchive)
+                        {
+                            <button type="button" class="inbox-chip" @onclick="() => SetArchivedAsync(chosen, false)"><LucideIcon Name="archive-restore" Size="14" /> @T["Move to Inbox"]</button>
+                        }
+                        else
+                        {
+                            <button type="button" class="inbox-chip" @onclick="() => SetArchivedAsync(chosen, true)"><LucideIcon Name="archive" Size="14" /> @T["Archive"]</button>
+                        }
+                    }
+                    <button type="button" class="inbox-chip ghost" @onclick="ClearChecked">@T["Cancel"]</button>
+                </div>
+            }
+            else
+            {
+                <div class="inbox-toolbar">
+                    @if (IsNotificationFolder && FilteredNotifications().Count > 0)
+                    {
+                        <input type="checkbox" class="inbox-check" checked="false" @onchange="ToggleAllVisible" aria-label="@T["Select all"]" title="@T["Select all"]" />
+                    }
+                    <input class="inbox-search" type="search" placeholder="@T["Search…"]" aria-label="@T["Search the inbox"]"
+                           @bind="search" @bind:event="oninput" />
+                    @if (folder == FolderNotifications)
+                    {
+                        <button type="button" class="inbox-chip @(onlyUnread ? "active" : "")" aria-pressed="@onlyUnread" @onclick="() => onlyUnread = !onlyUnread">@T["Unread"]</button>
+                        <button type="button" class="inbox-chip" disabled="@(counts.UnreadNotifications == 0)" @onclick="MarkAllRead" title="@T["Mark all as read"]">
+                            <LucideIcon Name="check-check" Size="14" /> @T["Mark all as read"]
+                        </button>
+                    }
+                </div>
+            }
+
+            @if (IsNotificationFolder)
+            {
+                var cats = CategoryCounts();
+                @if (cats.Count > 1)
                 {
-                    <div class="inbox-item @(n.Read ? "" : "unread")">
-                        <BbAvatar><BbAvatarFallback><LucideIcon Name="stamp" Size="16" /></BbAvatarFallback></BbAvatar>
-                        <div class="body">
-                            <a href="/app/@n.DocType/@n.DocName" @onclick="() => Notifications.MarkRead(n.TenantId, n.UserId, n.Id)">@n.Subject</a>
-                            <p>@n.Body</p>
-                        </div>
-                        <span class="muted small nowrap">@Fmt.When(n.At)</span>
+                    <div class="inbox-categories" role="group" aria-label="@T["Categories"]">
+                        <button type="button" class="inbox-cat @(category is null ? "active" : "")" aria-pressed="@(category is null)" @onclick="() => SelectCategory(null)">@T["All"]</button>
+                        @foreach (var (info, count) in cats)
+                        {
+                            var key = info.Key;
+                            <button type="button" class="inbox-cat @(category == key ? "active" : "")" aria-pressed="@(category == key)" @onclick="() => SelectCategory(key)">
+                                <LucideIcon Name="@(settings.IsMuted(info.Key) ? "bell-off" : info.Icon)" Size="13" /> @T[info.Label] <span>@count</span>
+                            </button>
+                        }
                     </div>
                 }
-            </BbCardContent>
-        </BbCard>
-    }
+            }
+        </div>
+
+        <div class="inbox-items" role="listbox" aria-label="@FolderTitle" aria-multiselectable="@IsNotificationFolder">
+            @if (loading)
+            {
+                <div class="inbox-empty muted">@T["Loading…"]</div>
+            }
+            else if (folder == FolderApprovals)
+            {
+                var rows = FilteredApprovals();
+                var now = Clock.GetUtcNow();
+                @if (rows.Count == 0)
+                {
+                    <div class="inbox-empty">
+                        <LucideIcon Name="circle-check" Size="28" />
+                        <strong>@(string.IsNullOrWhiteSpace(search) ? T["You're all caught up"] : T["No matching items"])</strong>
+                        <span class="muted small">@(string.IsNullOrWhiteSpace(search) ? T["Nothing is waiting for your decision."] : T["Try another search."])</span>
+                    </div>
+                }
+                @foreach (var group in rows.GroupBy(r => r.Group))
+                {
+                    <div class="inbox-group">@T[GroupLabel(group.Key)] <span>@group.Count()</span></div>
+                    @foreach (var item in group)
+                    {
+                        var key = ApprovalKey(item);
+                        var it = item;
+                        <div class="inbox-row unread @(selectedKey == key ? "selected" : "")" @key="key">
+                            <button type="button" role="option" aria-selected="@(selectedKey == key)" class="inbox-row-main" @onclick="() => OpenApprovalAsync(it)">
+                                <span class="inbox-row-icon"><LucideIcon Name="stamp" Size="15" /></span>
+                                <span class="inbox-row-body">
+                                    <span class="inbox-row-top">
+                                        <span class="inbox-row-from">@(item.Requester ?? T.Title(item.Meta))</span>
+                                        <span class="inbox-row-time home-age @HomeClock.AgeTone(item.WaitingSince, now)" title="@T["Waiting since the last change"]">@Age(item.WaitingSince, now)</span>
+                                    </span>
+                                    <span class="inbox-row-subject">@T.Title(item.Meta) · @item.Doc.Name</span>
+                                    <span class="inbox-row-preview">
+                                        @string.Join(" · ", new[] { T.State(item.Doc.WorkflowState, item.Doc.DocStatus), item.Summary, item.Amount }.Where(s => !string.IsNullOrWhiteSpace(s)))
+                                    </span>
+                                </span>
+                            </button>
+                        </div>
+                    }
+                }
+            }
+            else if (folder == FolderDelegated)
+            {
+                var now = Clock.GetUtcNow();
+                @if (delegated.Sum(d => d.Items.Count) == 0)
+                {
+                    <div class="inbox-empty">
+                        <LucideIcon Name="circle-check" Size="28" />
+                        <strong>@T["Nothing waiting for your colleagues"]</strong>
+                        <span class="muted small">@T["Approvals of colleagues who delegated to you while out of office appear here."]</span>
+                    </div>
+                }
+                @foreach (var queue in delegated)
+                {
+                    var rows = FilteredDelegated(queue);
+                    <div class="inbox-group">
+                        @T.Format("For {0}", queue.Delegator.User.FullName) · @T.Format("out of office until {0}", FormatDay(queue.Delegator.OutOfOffice.Until))
+                        <span>@rows.Count</span>
+                    </div>
+                    @foreach (var item in rows)
+                    {
+                        var key = DelegatedKey(queue, item);
+                        var it = item;
+                        var dq = queue;
+                        <div class="inbox-row unread @(selectedKey == key ? "selected" : "")" @key="key">
+                            <button type="button" role="option" aria-selected="@(selectedKey == key)" class="inbox-row-main" @onclick="() => OpenDelegatedAsync(dq, it)">
+                                <span class="inbox-row-icon"><LucideIcon Name="users" Size="15" /></span>
+                                <span class="inbox-row-body">
+                                    <span class="inbox-row-top">
+                                        <span class="inbox-row-from">@(item.Requester ?? T.Title(item.Meta))</span>
+                                        <span class="inbox-row-time home-age @HomeClock.AgeTone(item.WaitingSince, now)">@Age(item.WaitingSince, now)</span>
+                                    </span>
+                                    <span class="inbox-row-subject">@T.Title(item.Meta) · @item.Doc.Name</span>
+                                    <span class="inbox-row-preview">
+                                        @string.Join(" · ", new[] { T.State(item.Doc.WorkflowState, item.Doc.DocStatus), item.Summary, item.Amount }.Where(s => !string.IsNullOrWhiteSpace(s)))
+                                    </span>
+                                </span>
+                            </button>
+                        </div>
+                    }
+                }
+            }
+            else
+            {
+                var rows = FilteredNotifications();
+                @if (rows.Count == 0)
+                {
+                    <div class="inbox-empty">
+                        <LucideIcon Name="@(folder == FolderArchive ? "archive" : "bell-off")" Size="28" />
+                        <strong>@EmptyTitle</strong>
+                        <span class="muted small">@(folder == FolderArchive ? T["Archived notifications leave the Inbox and stay here."] : T["Notifications appear when documents involving you change."])</span>
+                    </div>
+                }
+                @foreach (var group in rows.GroupBy(n => DayGroup(n.At)))
+                {
+                    <div class="inbox-group">@T[group.Key]</div>
+                    @foreach (var n in group)
+                    {
+                        var key = NotificationKey(n);
+                        var it = n;
+                        var cat = InboxCategories.Describe(NotificationCategories.Of(n));
+                        var isChecked = checkedIds.Contains(n.Id);
+                        <div class="inbox-row @(n.Read ? "" : "unread") @(selectedKey == key ? "selected" : "") @(isChecked ? "checked" : "")" @key="key">
+                            <input type="checkbox" class="inbox-check" checked="@isChecked" @onchange="() => ToggleChecked(it)"
+                                   aria-label="@T.Format("Select {0}", n.Subject)" />
+                            <button type="button" role="option" aria-selected="@(selectedKey == key)" class="inbox-row-main" @onclick="() => OpenNotificationAsync(it)">
+                                <span class="inbox-row-icon" title="@T[cat.Label]"><LucideIcon Name="@cat.Icon" Size="15" /></span>
+                                <span class="inbox-row-body">
+                                    <span class="inbox-row-top">
+                                        <span class="inbox-row-from">@n.Subject</span>
+                                        <span class="inbox-row-time">@When(n.At)</span>
+                                    </span>
+                                    @if (n.DocName is { Length: > 0 })
+                                    {
+                                        <span class="inbox-row-subject">@DocLabel(n.DocType) · @n.DocName</span>
+                                    }
+                                    <span class="inbox-row-preview">@n.Body</span>
+                                </span>
+                            </button>
+                        </div>
+                    }
+                }
+            }
+        </div>
+    </section>
+
+    @* Right pane: reading pane of the selected item, or the keyboard shortcuts. *@
+    <section class="inbox-reader" aria-live="polite" aria-label="@T["Reading pane"]">
+        @if (showSettings)
+        {
+            <div class="inbox-settings">
+                <div class="inbox-help-head">
+                    <h2>@T["Inbox settings"]</h2>
+                    <button type="button" class="inbox-chip ghost" @onclick="() => showSettings = false">@T["Close"]</button>
+                </div>
+
+                <section class="inbox-settings-section">
+                    <h3><LucideIcon Name="plane" Size="15" /> @T["Out of office"]</h3>
+                    <p class="muted small">@T["While you are away, the colleague you choose sees your approval queue under Delegated to me. They can take only the actions their own role allows."]</p>
+                    <label class="inbox-switch">
+                        <input type="checkbox" checked="@oooEnabled" @onchange="e => oooEnabled = e.Value is true" />
+                        <span>@T["I am out of office"]</span>
+                    </label>
+                    @if (oooEnabled)
+                    {
+                        <div class="inbox-form-grid">
+                            <label>@T["From"]<input type="date" @bind="oooFrom" /></label>
+                            <label>@T["Until"]<input type="date" @bind="oooUntil" /></label>
+                            <label class="wide">@T["Delegate approvals to"]
+                                <select @bind="oooDelegate">
+                                    <option value="">@T["Nobody"]</option>
+                                    @foreach (var p in candidates)
+                                    {
+                                        <option value="@p.Id">@p.Name</option>
+                                    }
+                                </select>
+                            </label>
+                            <label class="wide">@T["Message (optional)"]
+                                <textarea rows="2" maxlength="@InboxPreferences.MaxMessageLength" @bind="oooMessage"></textarea>
+                            </label>
+                        </div>
+                    }
+                    <div class="inbox-actions-row">
+                        <button type="button" class="desk-act-btn primary" disabled="@busy" @onclick="SaveOutOfOfficeAsync">@T["Save"]</button>
+                    </div>
+                </section>
+
+                <section class="inbox-settings-section">
+                    <h3><LucideIcon Name="bell" Size="15" /> @T["Notification categories"]</h3>
+                    <p class="muted small">@T["Hidden categories are left out of All and of the unread count. Their notifications are still kept and can be opened from the category chip."]</p>
+                    <ul class="inbox-cat-prefs">
+                        @foreach (var c in InboxCategories.All)
+                        {
+                            var key = c.Key;
+                            <li>
+                                <label class="inbox-switch">
+                                    <input type="checkbox" checked="@(!settings.IsMuted(key))" @onchange="e => SetMutedAsync(key, e.Value is not true)" />
+                                    <LucideIcon Name="@c.Icon" Size="14" />
+                                    <span>@T[c.Label]</span>
+                                </label>
+                            </li>
+                        }
+                    </ul>
+                </section>
+
+                @if (settings.Views.Count > 0)
+                {
+                    <section class="inbox-settings-section">
+                        <h3><LucideIcon Name="bookmark" Size="15" /> @T["Saved views"]</h3>
+                        <ul class="inbox-cat-prefs">
+                            @foreach (var v in settings.Views)
+                            {
+                                var view = v;
+                                <li class="inbox-view-pref">
+                                    <span><strong>@v.Name</strong> <span class="muted small">@ViewSummary(v)</span></span>
+                                    <button type="button" class="inbox-chip ghost" @onclick="() => DeleteViewAsync(view)">@T["Delete"]</button>
+                                </li>
+                            }
+                        </ul>
+                    </section>
+                }
+            </div>
+        }
+        else if (showHelp)
+        {
+            <div class="inbox-help">
+                <div class="inbox-help-head">
+                    <h2>@T["Keyboard shortcuts"]</h2>
+                    <button type="button" class="inbox-chip ghost" @onclick="() => showHelp = false">@T["Close"]</button>
+                </div>
+                <dl>
+                    @foreach (var (keys, text) in Shortcuts)
+                    {
+                        <div><dt>@foreach (var k in keys) { <kbd>@k</kbd> }</dt><dd>@T[text]</dd></div>
+                    }
+                </dl>
+            </div>
+        }
+        else if (selectedKey is null)
+        {
+            <div class="inbox-reader-empty">
+                <LucideIcon Name="mail-open" Size="34" />
+                <strong>@T["Select an item to read"]</strong>
+                <span class="muted small">@T["The document summary, its approval status and the available actions appear here."]</span>
+                <span class="muted small">@T["Press ? for keyboard shortcuts."]</span>
+            </div>
+        }
+        else
+        {
+            <div class="inbox-reader-head">
+                <button type="button" class="inbox-back" @onclick="CloseReader" aria-label="@T["Back to the list"]">
+                    <LucideIcon Name="arrow-left" Size="16" /> @T["Back"]
+                </button>
+                @if (selectedNotification is { } sn)
+                {
+                    var cat = InboxCategories.Describe(NotificationCategories.Of(sn));
+                    <div class="inbox-reader-bar">
+                        <div class="inbox-reader-kicker">
+                            <LucideIcon Name="@cat.Icon" Size="14" /> @T[cat.Label] · @When(sn.At)
+                            @if (sn.IsArchived) { <span class="inbox-tag">@T["Archived"]</span> }
+                        </div>
+                        <div class="inbox-reader-tools">
+                            @if (InboxSvc.SupportsArchive)
+                            {
+                                <button type="button" class="inbox-icon-btn" title="@T["Mark as unread"] (u)" aria-label="@T["Mark as unread"]" @onclick="() => SetReadAsync([sn], false)">
+                                    <LucideIcon Name="mail" Size="16" />
+                                </button>
+                                @if (sn.IsArchived)
+                                {
+                                    <button type="button" class="inbox-icon-btn" title="@T["Move to Inbox"] (e)" aria-label="@T["Move to Inbox"]" @onclick="() => SetArchivedAsync([sn], false)">
+                                        <LucideIcon Name="archive-restore" Size="16" />
+                                    </button>
+                                }
+                                else
+                                {
+                                    <button type="button" class="inbox-icon-btn" title="@T["Archive"] (e)" aria-label="@T["Archive"]" @onclick="() => SetArchivedAsync([sn], true)">
+                                        <LucideIcon Name="archive" Size="16" />
+                                    </button>
+                                }
+                            }
+                        </div>
+                    </div>
+                    <h2>@sn.Subject</h2>
+                    @if (!string.IsNullOrWhiteSpace(sn.Body))
+                    {
+                        <p class="inbox-reader-body">@sn.Body</p>
+                    }
+                }
+            </div>
+
+            @if (selectedDelegator is { } sd)
+            {
+                <div class="inbox-reader-note info">
+                    <LucideIcon Name="users" Size="16" />
+                    <span>
+                        @T.Format("Waiting for {0}, who is out of office until {1}.", sd.User.FullName, FormatDay(sd.OutOfOffice.Until))
+                        @T["You can take only the actions your own role allows."]
+                        @if (!string.IsNullOrWhiteSpace(sd.OutOfOffice.Message)) { <em> “@sd.OutOfOffice.Message”</em> }
+                    </span>
+                </div>
+            }
+            @if (loadingDetail)
+            {
+                <div class="inbox-empty muted">@T["Loading…"]</div>
+            }
+            else if (detailError is { } err)
+            {
+                <div class="inbox-reader-note">
+                    <LucideIcon Name="lock" Size="16" /> @err
+                </div>
+            }
+            else if (detail is { } d)
+            {
+                var href = DocHref(d.Meta.Name, d.Doc.Name);
+                <article class="inbox-doc">
+                    <header class="inbox-doc-head">
+                        <div>
+                            <div class="inbox-doc-type">@T.Title(d.Meta)</div>
+                            <div class="inbox-doc-name">@d.Doc.Name</div>
+                            @if (d.Party is { } party)
+                            {
+                                <div class="muted small">@party</div>
+                            }
+                        </div>
+                        <div class="inbox-doc-side">
+                            <BbBadge Variant="@Fmt.BadgeFor(Fmt.Tone(d.Meta, d.Doc))">@T.State(d.Doc.WorkflowState, d.Doc.DocStatus)</BbBadge>
+                            @if (d.Amount is { } amount)
+                            {
+                                <div class="inbox-doc-amount">@amount</div>
+                            }
+                        </div>
+                    </header>
+
+                    @if (d.Summary is { } summary)
+                    {
+                        <p class="inbox-doc-summary">@summary</p>
+                    }
+
+                    @if (d.Fields.Count > 0)
+                    {
+                        <dl class="inbox-doc-fields">
+                            @foreach (var f in d.Fields)
+                            {
+                                <div><dt>@T[f.Label]</dt><dd>@f.Value</dd></div>
+                            }
+                        </dl>
+                    }
+
+                    @if (d.Approval is { HasWorkflow: true } wf)
+                    {
+                        <div class="doc-workflow-panel inbox-wf" aria-label="@T["Approval status"]">
+                            @if (wf.Steps.Count > 1)
+                            {
+                                <ol class="wf-stepper">
+                                    @foreach (var step in wf.Steps)
+                                    {
+                                        var finalDone = step.IsCurrent && step.DocStatus == DocStatus.Submitted && !step.IsNegative;
+                                        var cls = step.IsNegative ? "is-negative" : step.IsCompleted || finalDone ? "is-done" : step.IsCurrent ? "is-active" : "is-upcoming";
+                                        <li class="wf-step @cls">
+                                            <span class="wf-step-dot" aria-hidden="true">
+                                                @if (step.IsCompleted || finalDone) { <LucideIcon Name="check" Size="12" /> }
+                                                else if (step.IsNegative) { <LucideIcon Name="x" Size="12" /> }
+                                            </span>
+                                            <span class="wf-step-label">@T.State(step.State, step.DocStatus)</span>
+                                        </li>
+                                    }
+                                </ol>
+                            }
+                            @if (wf.WaitingOn.Count > 0)
+                            {
+                                <div class="wf-waiting-row">
+                                    <span class="wf-waiting-label"><LucideIcon Name="clock" Size="14" /> <span>@T["Waiting for approval from"]:</span></span>
+                                    <div class="wf-waiting-chips">
+                                        @foreach (var target in wf.WaitingOn)
+                                        {
+                                            <span class="wf-approver-chip kind-@target.Kind">
+                                                <LucideIcon Name="@(target.Kind == "person" ? "user-check" : "users")" Size="13" />
+                                                <strong>@target.DisplayName</strong>
+                                                @if (!string.IsNullOrWhiteSpace(target.Detail)) { <span class="wf-approver-detail">(@target.Detail)</span> }
+                                            </span>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+
+                    @if (d.Comments.Count > 0)
+                    {
+                        <div class="inbox-comments">
+                            <div class="inbox-section-title">@T["Latest comments"]</div>
+                            @foreach (var c in d.Comments)
+                            {
+                                <div class="inbox-comment">
+                                    <div class="inbox-comment-head"><strong>@c.Author</strong> <span class="muted small">@When(c.At)</span></div>
+                                    <div class="inbox-comment-text">@c.Text</div>
+                                </div>
+                            }
+                        </div>
+                    }
+
+                    <footer class="inbox-actions">
+                        @if (pendingAction is { } pa)
+                        {
+                            <textarea class="inbox-reason" rows="2" placeholder="@T["Reason (required)"]" aria-label="@T["Reason"]"
+                                      @bind="comment" @bind:event="oninput"></textarea>
+                            <div class="inbox-actions-row">
+                                <button type="button" class="desk-act-btn @ToneClass(pa.Tone)" disabled="@(busy || string.IsNullOrWhiteSpace(comment))" @onclick="() => RunAsync(pa, comment)">@T[pa.Action]</button>
+                                <button type="button" class="desk-act-btn outline" disabled="@busy" @onclick="CancelComment">@T["Cancel"]</button>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="inbox-actions-row">
+                                @foreach (var a in d.Actions.OrderBy(a => a.Tone == "positive" ? 0 : a.Tone == "negative" ? 2 : 1))
+                                {
+                                    var action = a;
+                                    <button type="button" class="desk-act-btn @ToneClass(a.Tone)" disabled="@busy" title="@(T.Format("Move to {0}", T.State(a.ToState, 0)))"
+                                            @onclick="() => ActAsync(action)">@T[a.Action]</button>
+                                }
+                                <a class="desk-act-btn outline inbox-open" href="@href" title="@T["Open document"] (o)">
+                                    <LucideIcon Name="external-link" Size="14" /> @T["Open document"]
+                                </a>
+                            </div>
+                        }
+                    </footer>
+                </article>
+            }
+            else if (selectedNotification is { DocType: { Length: > 0 } })
+            {
+                <div class="inbox-reader-note">
+                    <LucideIcon Name="file-x" Size="16" /> @T["The document no longer exists."]
+                </div>
+            }
+        }
+    </section>
 </div>
 
 @code {
-    private IReadOnlyList<Notification> items = [];
-    private PeriodicTimer? timer;
-    private IDisposable? liveSub;
+    private const string FolderApprovals = "approvals";
+    private const string FolderNotifications = "notifications";
+    private const string FolderArchive = "archive";
+    private const string FolderDelegated = "delegated";
 
-    protected override void OnInitialized()
+    private static readonly (string[] Keys, string Text)[] Shortcuts =
+    [
+        (["j", "↓"], "Next item"),
+        (["k", "↑"], "Previous item"),
+        (["o"], "Open the document"),
+        (["e"], "Archive, or move back to the Inbox"),
+        (["u"], "Mark as read or unread"),
+        (["x"], "Select the item"),
+        (["/"], "Search"),
+        (["Esc"], "Close the reading pane or clear the selection"),
+        (["?"], "Show or hide the shortcuts"),
+    ];
+
+    [SupplyParameterFromQuery(Name = "folder")]
+    public string? FolderQuery { get; set; }
+
+    private string folder = FolderApprovals;
+    private IReadOnlyList<HomeApprovalItem> approvals = [];
+    private IReadOnlyList<Notification> notifications = [];
+    private IReadOnlyList<Notification> archived = [];
+    private InboxCounts counts = new(0, 0, 0, 0);
+    private bool loading = true;
+    private string search = "";
+    private bool onlyUnread;
+    private string? category;
+    private readonly HashSet<Guid> checkedIds = [];
+    private bool showHelp;
+
+    private string? selectedKey;
+    private Notification? selectedNotification;
+    private InboxDocumentDetail? detail;
+    private string? detailError;
+    private bool loadingDetail;
+    private int detailRequest;
+
+    private ActionView? pendingAction;
+    private string comment = "";
+    private bool busy;
+    private IDisposable? liveSub;
+    private DotNetObjectReference<Inbox>? selfRef;
+
+    // Tahap 3: settings, saved views, out-of-office and delegation.
+    private InboxSettings settings = new();
+    private IReadOnlyList<InboxDelegatedQueue> delegated = [];
+    private InboxDelegator? selectedDelegator;
+    private string? delegateName;
+    private bool showSettings;
+    private IReadOnlyList<InboxPerson> candidates = [];
+    private bool oooEnabled;
+    private DateOnly oooFrom;
+    private DateOnly oooUntil;
+    private string oooDelegate = "";
+    private string? oooMessage;
+    private bool savingView;
+    private string viewName = "";
+    private string? activeViewId;
+
+    private bool OwnOutOfOfficeActive => settings.OutOfOffice is { } o && o.IsActiveOn(InboxSvc.Preferences.Today);
+
+    private bool IsNotificationFolder => folder is FolderNotifications or FolderArchive;
+
+    private string FolderTitle => folder switch
     {
-        Refresh();
+        FolderNotifications => T["Notifications"],
+        FolderArchive => T["Archive"],
+        FolderDelegated => T["Delegated to me"],
+        _ => T["Action required"],
+    };
+
+    private string ListSubtitle => folder switch
+    {
+        FolderNotifications => T["Changes to documents that involve you"],
+        FolderArchive => T["Notifications you put away"],
+        FolderDelegated => T["Approvals of colleagues who are out of office"],
+        _ => T["Documents waiting for your decision"],
+    };
+
+    private string EmptyTitle =>
+        !string.IsNullOrWhiteSpace(search) || category is not null ? T["No matching items"]
+        : folder == FolderArchive ? T["The archive is empty"]
+        : onlyUnread ? T["No unread notifications"]
+        : T["No notifications yet"];
+
+    protected override async Task OnInitializedAsync()
+    {
         var u = Current.Required;
-        liveSub = LiveNotifications.Subscribe(u.TenantId, u.Id, _ => InvokeAsync(() =>
+        liveSub = LiveNotifications.Subscribe(u.TenantId, u.Id, _ => InvokeAsync(async () =>
         {
-            Refresh();
+            await ReloadAsync();
             StateHasChanged();
         }));
-        timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
-        _ = Loop();
+        await ReloadAsync();
+        folder = FolderQuery switch
+        {
+            FolderNotifications => FolderNotifications,
+            FolderApprovals => FolderApprovals,
+            FolderArchive when InboxSvc.SupportsArchive => FolderArchive,
+            FolderDelegated when delegated.Count > 0 => FolderDelegated,
+            _ => approvals.Count == 0 && counts.UnreadNotifications > 0 ? FolderNotifications : FolderApprovals,
+        };
+        loading = false;
     }
 
-    private async Task Loop()
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        try { while (await timer!.WaitForNextTickAsync()) { Refresh(); await InvokeAsync(StateHasChanged); } }
-        catch (ObjectDisposedException) { }
+        if (!firstRender) return;
+        selfRef = DotNetObjectReference.Create(this);
+        try { await JS.InvokeVoidAsync("frogframe.inbox.attach", selfRef); }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException or TaskCanceledException) { }
     }
 
-    private void Refresh() => items = Notifications.ForUser(Current.Required.TenantId, Current.Required.Id)
-        .Where(n => !DocumentComments.IsMentionNotification(n))
-        .ToList();
+    private async Task ReloadAsync()
+    {
+        var u = Current.Required;
+        try { approvals = await InboxSvc.ApprovalsAsync(u); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { approvals = []; }
+        notifications = InboxSvc.Notifications(u);
+        archived = InboxSvc.SupportsArchive ? InboxSvc.Archived(u) : [];
+        try { delegated = await InboxSvc.DelegatedAsync(u, approvals); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { delegated = []; }
+        counts = await InboxSvc.CountsAsync(u, approvals.Count, delegated: delegated.Sum(d => d.Items.Count));
+        settings = await InboxSvc.Preferences.GetAsync(u);
+        delegateName = settings.OutOfOffice?.DelegateId is { } did ? await InboxSvc.Preferences.NameOfAsync(u.TenantId, did) : null;
+        if (folder == FolderDelegated && delegated.Count == 0) folder = FolderApprovals;
+        var known = notifications.Concat(archived).ToDictionary(n => n.Id);
+        checkedIds.RemoveWhere(id => !known.ContainsKey(id));
+        if (selectedNotification is { } sn && known.TryGetValue(sn.Id, out var fresh))
+            selectedNotification = fresh;
+    }
 
-    public void Dispose()
+    private void SelectFolder(string f)
+    {
+        activeViewId = null;
+        if (folder == f) return;
+        folder = f;
+        search = "";
+        category = null;
+        checkedIds.Clear();
+        CloseReader();
+        Nav.NavigateTo($"/inbox?folder={f}", replace: true);
+    }
+
+    private void SelectCategory(string? key)
+    {
+        activeViewId = null;
+        category = key;
+        checkedIds.Clear();
+    }
+
+    private List<HomeApprovalItem> FilteredApprovals()
+    {
+        var q = search.Trim();
+        return approvals.Where(i => q.Length == 0
+                || Contains(i.Doc.Name, q) || Contains(T.Title(i.Meta), q) || Contains(i.Requester, q)
+                || Contains(i.Summary, q) || Contains(i.Amount, q))
+            .GroupBy(i => i.Group).OrderBy(g => g.Key, StringComparer.Ordinal).SelectMany(g => g)
+            .ToList();
+    }
+
+    /// <summary>Notifications of the folder after the search and unread filters, before the category filter.</summary>
+    private IEnumerable<Notification> SearchedNotifications()
+    {
+        var q = search.Trim();
+        var source = folder == FolderArchive ? archived : notifications;
+        return source.Where(n => (folder == FolderArchive || !onlyUnread || !n.Read)
+            && (q.Length == 0 || Contains(n.Subject, q) || Contains(n.Body, q) || Contains(n.DocName, q) || Contains(n.DocType, q)));
+    }
+
+    /// <summary>With no category chosen, muted categories are left out (Inbox settings).</summary>
+    private List<Notification> FilteredNotifications() =>
+        SearchedNotifications().Where(n => category is null
+            ? !settings.IsMuted(NotificationCategories.Of(n))
+            : NotificationCategories.Of(n) == category).ToList();
+
+    private List<HomeApprovalItem> FilteredDelegated(InboxDelegatedQueue queue)
+    {
+        var q = search.Trim();
+        return queue.Items.Where(i => q.Length == 0
+                || Contains(i.Doc.Name, q) || Contains(T.Title(i.Meta), q) || Contains(i.Requester, q)
+                || Contains(i.Summary, q) || Contains(i.Amount, q) || Contains(queue.Delegator.User.FullName, q))
+            .ToList();
+    }
+
+    private static string DelegatedKey(InboxDelegatedQueue q, HomeApprovalItem i) => $"d:{q.Delegator.User.Id}:{i.Meta.Name}/{i.Doc.Name}";
+
+    private List<(InboxCategoryInfo Info, int Count)> CategoryCounts()
+    {
+        var counted = SearchedNotifications().GroupBy(NotificationCategories.Of).ToDictionary(g => g.Key, g => g.Count());
+        if (category is not null && !counted.ContainsKey(category)) counted[category] = 0;
+        var order = InboxCategories.All.Select((c, i) => (c.Key, i)).ToDictionary(x => x.Key, x => x.i);
+        return counted
+            .OrderBy(kv => order.GetValueOrDefault(kv.Key, int.MaxValue)).ThenBy(kv => kv.Key, StringComparer.Ordinal)
+            .Select(kv => (InboxCategories.Describe(kv.Key), kv.Value))
+            .ToList();
+    }
+
+    private List<Notification> CheckedItems() =>
+        notifications.Concat(archived).Where(n => checkedIds.Contains(n.Id)).ToList();
+
+    private bool AllVisibleChecked
+    {
+        get
+        {
+            var visible = FilteredNotifications();
+            return visible.Count > 0 && visible.All(n => checkedIds.Contains(n.Id));
+        }
+    }
+
+    private void ToggleChecked(Notification n)
+    {
+        if (!checkedIds.Remove(n.Id)) checkedIds.Add(n.Id);
+    }
+
+    private void ToggleAllVisible()
+    {
+        var visible = FilteredNotifications();
+        if (visible.Count > 0 && visible.All(n => checkedIds.Contains(n.Id)))
+            checkedIds.Clear();
+        else
+            foreach (var n in visible) checkedIds.Add(n.Id);
+    }
+
+    private void ClearChecked() => checkedIds.Clear();
+
+    private static bool Contains(string? text, string q) =>
+        text is not null && text.Contains(q, StringComparison.OrdinalIgnoreCase);
+
+    private static string GroupLabel(string module) => module.Length <= 4 ? module.ToUpperInvariant() : char.ToUpperInvariant(module[0]) + module[1..].ToLowerInvariant();
+
+    private static string ApprovalKey(HomeApprovalItem i) => $"a:{i.Meta.Name}/{i.Doc.Name}";
+
+    private static string NotificationKey(Notification n) => $"n:{n.Id:N}";
+
+    private static string DocHref(string docType, string name) => $"/app/{Uri.EscapeDataString(docType)}/{Uri.EscapeDataString(name)}";
+
+    private string DocLabel(string? docType) => string.IsNullOrEmpty(docType) ? "" : T[docType];
+
+    /// <summary>Keys of the visible items, in list order (for moving with the keyboard and after archiving).</summary>
+    private List<string> VisibleKeys() => folder switch
+    {
+        FolderApprovals => FilteredApprovals().Select(ApprovalKey).ToList(),
+        FolderDelegated => delegated.SelectMany(q => FilteredDelegated(q).Select(i => DelegatedKey(q, i))).ToList(),
+        _ => FilteredNotifications().Select(NotificationKey).ToList(),
+    };
+
+    private async Task OpenKeyAsync(string key)
+    {
+        if (key.StartsWith("a:", StringComparison.Ordinal))
+        {
+            if (FilteredApprovals().FirstOrDefault(i => ApprovalKey(i) == key) is { } item) await OpenApprovalAsync(item);
+        }
+        else if (key.StartsWith("d:", StringComparison.Ordinal))
+        {
+            foreach (var q in delegated)
+                if (q.Items.FirstOrDefault(i => DelegatedKey(q, i) == key) is { } item) { await OpenDelegatedAsync(q, item); return; }
+        }
+        else if (notifications.Concat(archived).FirstOrDefault(n => NotificationKey(n) == key) is { } n)
+        {
+            await OpenNotificationAsync(n);
+        }
+    }
+
+    private async Task OpenApprovalAsync(HomeApprovalItem item)
+    {
+        showHelp = false;
+        showSettings = false;
+        selectedKey = ApprovalKey(item);
+        selectedNotification = null;
+        selectedDelegator = null;
+        await LoadDetailAsync(item.Meta.Name, item.Doc.Name);
+    }
+
+    private async Task OpenDelegatedAsync(InboxDelegatedQueue queue, HomeApprovalItem item)
+    {
+        showHelp = false;
+        showSettings = false;
+        selectedKey = DelegatedKey(queue, item);
+        selectedNotification = null;
+        selectedDelegator = queue.Delegator;
+        await LoadDetailAsync(item.Meta.Name, item.Doc.Name);
+    }
+
+    private async Task OpenNotificationAsync(Notification n)
+    {
+        showHelp = false;
+        showSettings = false;
+        selectedDelegator = null;
+        selectedKey = NotificationKey(n);
+        CancelComment();
+        var u = Current.Required;
+        if (!n.Read)
+        {
+            InboxSvc.MarkRead(u, n);
+            n = n with { Read = true };
+            notifications = notifications.Select(x => x.Id == n.Id ? n : x).ToList();
+            counts = counts with { UnreadNotifications = Math.Max(0, counts.UnreadNotifications - 1) };
+        }
+        selectedNotification = n;
+        if (n.DocType is { Length: > 0 } dt && n.DocName is { Length: > 0 } dn)
+            await LoadDetailAsync(dt, dn);
+        else
+        {
+            detailRequest++;
+            detail = null;
+            detailError = null;
+            loadingDetail = false;
+        }
+    }
+
+    private async Task LoadDetailAsync(string docType, string docName)
+    {
+        CancelComment();
+        var request = ++detailRequest;
+        loadingDetail = true;
+        detail = null;
+        detailError = null;
+        try
+        {
+            var result = await InboxSvc.DetailAsync(Current.Required, docType, docName);
+            if (request != detailRequest) return;
+            detail = result;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            if (request != detailRequest) return;
+            detailError = T.Message(ex.Message);
+        }
+        finally
+        {
+            if (request == detailRequest) loadingDetail = false;
+        }
+    }
+
+    private void CloseReader()
+    {
+        selectedKey = null;
+        selectedNotification = null;
+        selectedDelegator = null;
+        detail = null;
+        detailError = null;
+        loadingDetail = false;
+        detailRequest++;
+        CancelComment();
+    }
+
+    private async Task MarkAllRead()
+    {
+        var u = Current.Required;
+        var n = InboxSvc.MarkAllRead(u);
+        await ReloadAsync();
+        if (n > 0) Toasts.Success(T.Format("{0} notifications marked as read", n), T["Inbox"]);
+    }
+
+    private async Task SetReadAsync(IReadOnlyList<Notification> items, bool read)
+    {
+        if (!read && !InboxSvc.SupportsArchive) return;
+        var u = Current.Required;
+        try
+        {
+            InboxSvc.SetRead(u, items, read);
+        }
+        catch (Exception ex)
+        {
+            Toasts.Error(T.Message(ex.Message), T["Error"]);
+        }
+        checkedIds.Clear();
+        await ReloadAsync();
+    }
+
+    private async Task SetArchivedAsync(IReadOnlyList<Notification> items, bool archive)
+    {
+        if (!InboxSvc.SupportsArchive || items.Count == 0) return;
+        var u = Current.Required;
+        // When the open notification leaves this folder, the next one in the list opens, as in a mail client.
+        var keys = VisibleKeys();
+        var index = selectedKey is null ? -1 : keys.IndexOf(selectedKey);
+        var selectedLeaves = selectedNotification is { } sn && items.Any(i => i.Id == sn.Id);
+        int changed;
+        try
+        {
+            changed = InboxSvc.SetArchived(u, items, archive);
+        }
+        catch (Exception ex)
+        {
+            Toasts.Error(T.Message(ex.Message), T["Error"]);
+            return;
+        }
+        checkedIds.Clear();
+        await ReloadAsync();
+        if (changed > 0)
+            Toasts.Success(archive ? T.Format("{0} archived", changed) : T.Format("{0} moved to the Inbox", changed), T["Inbox"]);
+        if (selectedLeaves)
+        {
+            var rest = VisibleKeys();
+            if (rest.Count == 0 || index < 0) CloseReader();
+            else await OpenKeyAsync(rest[Math.Clamp(index, 0, rest.Count - 1)]);
+        }
+    }
+
+    /// <summary>Keyboard shortcuts, sent by frogframe.inbox in desk.js (keys typed in a field are left alone there).</summary>
+    [JSInvokable]
+    public Task OnShortcut(string command) => InvokeAsync(async () =>
+    {
+        switch (command)
+        {
+            case "next":
+            case "prev":
+                await MoveAsync(command == "next" ? 1 : -1);
+                break;
+            case "open":
+                if (detail is { } d) Nav.NavigateTo(DocHref(d.Meta.Name, d.Doc.Name));
+                break;
+            case "archive":
+                if (IsNotificationFolder && ShortcutTargets() is { Count: > 0 } toArchive)
+                    await SetArchivedAsync(toArchive, folder != FolderArchive);
+                break;
+            case "unread":
+                if (IsNotificationFolder && ShortcutTargets() is { Count: > 0 } toToggle)
+                    await SetReadAsync(toToggle, toToggle.Any(n => !n.Read));
+                break;
+            case "select":
+                if (selectedNotification is { } current && IsNotificationFolder) ToggleChecked(current);
+                break;
+            case "search":
+                await JS.InvokeVoidAsync("frogframe.focusInput", ".inbox-search");
+                break;
+            case "close":
+                if (showSettings) showSettings = false;
+                else if (savingView) savingView = false;
+                else if (showHelp) showHelp = false;
+                else if (checkedIds.Count > 0) checkedIds.Clear();
+                else CloseReader();
+                break;
+            case "help":
+                showHelp = !showHelp;
+                if (showHelp) showSettings = false;
+                break;
+        }
+        StateHasChanged();
+    });
+
+    /// <summary>What a shortcut acts on: the checked notifications, otherwise the open one.</summary>
+    private List<Notification> ShortcutTargets() =>
+        checkedIds.Count > 0 ? CheckedItems()
+        : selectedNotification is { } sn ? [sn]
+        : [];
+
+    private async Task MoveAsync(int step)
+    {
+        var keys = VisibleKeys();
+        if (keys.Count == 0) return;
+        var index = selectedKey is null ? -1 : keys.IndexOf(selectedKey);
+        var next = index < 0 ? (step > 0 ? 0 : keys.Count - 1) : Math.Clamp(index + step, 0, keys.Count - 1);
+        if (index == next) return;
+        await OpenKeyAsync(keys[next]);
+        StateHasChanged();
+        try { await JS.InvokeVoidAsync("frogframe.inbox.reveal"); }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException) { }
+    }
+
+    private static string ToneClass(string? tone) => tone switch
+    {
+        "positive" => "primary",
+        "negative" => "outline danger",
+        _ => "outline",
+    };
+
+    private async Task ActAsync(ActionView action)
+    {
+        if (action.RequireComment)
+        {
+            pendingAction = action;
+            comment = "";
+            return;
+        }
+        await RunAsync(action, null);
+    }
+
+    private void CancelComment()
+    {
+        pendingAction = null;
+        comment = "";
+    }
+
+    private async Task RunAsync(ActionView action, string? text)
+    {
+        if (busy || detail is not { } d) return;
+        if (action.RequireComment && string.IsNullOrWhiteSpace(text)) return;
+        busy = true;
+        var u = Current.Required;
+        var wasApproval = selectedKey is { } sk && (sk.StartsWith("a:", StringComparison.Ordinal) || sk.StartsWith("d:", StringComparison.Ordinal));
+        var index = wasApproval ? VisibleKeys().IndexOf(selectedKey!) : -1;
+        try
+        {
+            var doc = await InboxSvc.RunAsync(u, d.Doc, d.Meta.Name, action.Action, text);
+            Toasts.Success(T.Format("{0}: {1}", doc.Name, T.State(doc.WorkflowState, doc.DocStatus)), T[action.Action]);
+            CancelComment();
+            await ReloadAsync();
+            if (wasApproval)
+            {
+                // Like a mail client: after deciding, move on to the next item waiting in the list.
+                var rest = VisibleKeys();
+                if (rest.Count == 0 || index < 0) CloseReader();
+                else await OpenKeyAsync(rest[Math.Clamp(index, 0, rest.Count - 1)]);
+            }
+            else
+            {
+                await LoadDetailAsync(d.Meta.Name, doc.Name);
+            }
+        }
+        catch (Exception ex)
+        {
+            // A version conflict or a failed condition: show the reason and reload what the store holds now.
+            Toasts.Error(T.Message(ex.Message), T["Error"]);
+            await ReloadAsync();
+            await LoadDetailAsync(d.Meta.Name, d.Doc.Name);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private string FormatDay(DateOnly day) =>
+        day.ToString(day.Year == InboxSvc.Preferences.Today.Year ? "d MMM" : "d MMM yyyy", CultureInfo.InvariantCulture);
+
+    private async Task ToggleSettingsAsync()
+    {
+        if (showSettings) showSettings = false;
+        else await OpenSettingsAsync();
+    }
+
+    private async Task OpenSettingsAsync()
+    {
+        var u = Current.Required;
+        showHelp = false;
+        showSettings = true;
+        settings = await InboxSvc.Preferences.GetAsync(u);
+        try { candidates = await InboxSvc.Preferences.DelegateCandidatesAsync(u); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { candidates = []; }
+        var today = InboxSvc.Preferences.Today;
+        var o = settings.OutOfOffice;
+        oooEnabled = o is not null && o.Until >= today;
+        oooFrom = o?.From ?? today;
+        oooUntil = o?.Until ?? today.AddDays(7);
+        oooDelegate = o?.DelegateId ?? "";
+        oooMessage = o?.Message;
+    }
+
+    private async Task SaveOutOfOfficeAsync()
+    {
+        if (busy) return;
+        busy = true;
+        var u = Current.Required;
+        try
+        {
+            InboxOutOfOffice? value = oooEnabled
+                ? new InboxOutOfOffice { From = oooFrom, Until = oooUntil, Message = oooMessage, DelegateId = string.IsNullOrEmpty(oooDelegate) ? null : oooDelegate }
+                : null;
+            settings = await InboxSvc.Preferences.SetOutOfOfficeAsync(u, value);
+            Toasts.Success(value is null ? T["Out of office turned off"] : T.Format("Out of office from {0} to {1}", FormatDay(value.From), FormatDay(value.Until)), T["Inbox settings"]);
+            await ReloadAsync();
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            Toasts.Error(T.Message(ex.Message), T["Error"]);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task TurnOffOutOfOfficeAsync()
+    {
+        oooEnabled = false;
+        await SaveOutOfOfficeAsync();
+    }
+
+    private async Task SetMutedAsync(string key, bool muted)
+    {
+        settings = await InboxSvc.Preferences.SetMutedAsync(Current.Required, key, muted);
+        if (muted && category is null) checkedIds.Clear();
+        await ReloadAsync();
+    }
+
+    private void StartSaveView()
+    {
+        savingView = true;
+        viewName = "";
+    }
+
+    private async Task SaveViewAsync()
+    {
+        var view = new InboxSavedView
+        {
+            Name = viewName,
+            Folder = folder,
+            Category = IsNotificationFolder ? category : null,
+            OnlyUnread = folder == FolderNotifications && onlyUnread,
+            Search = search,
+        };
+        try
+        {
+            settings = await InboxSvc.Preferences.SaveViewAsync(Current.Required, view);
+            savingView = false;
+            activeViewId = view.Id;
+            Toasts.Success(T.Format("View {0} saved", view.Name), T["Saved views"]);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            Toasts.Error(T.Message(ex.Message), T["Error"]);
+        }
+    }
+
+    private void ApplyView(InboxSavedView view)
+    {
+        if (view.Folder == FolderArchive && !InboxSvc.SupportsArchive) return;
+        if (folder != view.Folder) SelectFolder(view.Folder);
+        category = view.Category;
+        onlyUnread = view.OnlyUnread;
+        search = view.Search ?? "";
+        checkedIds.Clear();
+        activeViewId = view.Id;
+    }
+
+    private async Task DeleteViewAsync(InboxSavedView view)
+    {
+        settings = await InboxSvc.Preferences.DeleteViewAsync(Current.Required, view.Id);
+        if (activeViewId == view.Id) activeViewId = null;
+    }
+
+    private string ViewSummary(InboxSavedView v)
+    {
+        var parts = new List<string>
+        {
+            v.Folder switch { FolderArchive => T["Archive"], FolderNotifications => T["Notifications"], _ => T["Action required"] },
+        };
+        if (v.Category is { } c) parts.Add(T[InboxCategories.Describe(c).Label]);
+        if (v.OnlyUnread) parts.Add(T["Unread"]);
+        if (!string.IsNullOrWhiteSpace(v.Search)) parts.Add($"“{v.Search}”");
+        return string.Join(" · ", parts);
+    }
+
+    private string DayGroup(DateTimeOffset at)
+    {
+        var today = HomeClock.Today(Clock);
+        var day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(at, FieldTypeSettings.DefaultTimeZone).DateTime);
+        var diff = today.DayNumber - day.DayNumber;
+        return diff switch
+        {
+            <= 0 => "Today",
+            1 => "Yesterday",
+            < 7 => "This week",
+            _ => "Older",
+        };
+    }
+
+    private string When(DateTimeOffset at)
+    {
+        var local = TimeZoneInfo.ConvertTime(at, FieldTypeSettings.DefaultTimeZone);
+        var today = HomeClock.Today(Clock);
+        var day = DateOnly.FromDateTime(local.DateTime);
+        if (day == today) return local.ToString("HH:mm", CultureInfo.InvariantCulture);
+        if (today.DayNumber - day.DayNumber == 1) return $"{T["Yesterday"]} {local:HH:mm}";
+        return local.ToString(day.Year == today.Year ? "d MMM" : "d MMM yyyy", CultureInfo.InvariantCulture);
+    }
+
+    private string Age(DateTimeOffset since, DateTimeOffset now)
+    {
+        var span = now - since;
+        if (span.TotalMinutes < 60) return T.Format("{0} min", Math.Max(1, (int)span.TotalMinutes));
+        if (span.TotalHours < 24) return T.Format("{0} h", (int)span.TotalHours);
+        return T.Format("{0} d", (int)span.TotalDays);
+    }
+
+    public async ValueTask DisposeAsync()
     {
         liveSub?.Dispose();
-        timer?.Dispose();
+        try { await JS.InvokeVoidAsync("frogframe.inbox.detach"); }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException or TaskCanceledException) { }
+        selfRef?.Dispose();
     }
 }

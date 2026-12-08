@@ -734,24 +734,26 @@ public sealed class PostgresNotificationStore(NpgsqlDataSource db) : INotificati
     public void Add(Notification n)
     {
         using var cmd = db.CreateCommand(
-            "INSERT INTO frogframe_notifications (id, tenant_id, user_id, subject, body, doctype, doc_name, at, read) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (id) DO NOTHING");
+            "INSERT INTO frogframe_notifications (id, tenant_id, user_id, subject, body, doctype, doc_name, at, read, archived_at, category) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT (id) DO NOTHING");
         cmd.Parameters.AddWithValue(n.Id); cmd.Parameters.AddWithValue(n.TenantId); cmd.Parameters.AddWithValue(n.UserId);
         cmd.Parameters.AddWithValue(n.Subject); cmd.Parameters.AddWithValue(n.Body);
         cmd.Parameters.AddWithValue((object?)n.DocType ?? DBNull.Value); cmd.Parameters.AddWithValue((object?)n.DocName ?? DBNull.Value);
         cmd.Parameters.AddWithValue(n.At); cmd.Parameters.AddWithValue(n.Read);
+        cmd.Parameters.AddWithValue((object?)n.ArchivedAt ?? DBNull.Value); cmd.Parameters.AddWithValue((object?)n.Category ?? DBNull.Value);
         cmd.ExecuteNonQuery();
     }
 
     public IReadOnlyList<Notification> ForUser(string tenantId, string userId)
     {
         using var cmd = db.CreateCommand(
-            "SELECT id, tenant_id, user_id, subject, body, doctype, doc_name, at, read FROM frogframe_notifications WHERE tenant_id=$1 AND user_id=$2 ORDER BY at DESC LIMIT 200");
+            "SELECT id, tenant_id, user_id, subject, body, doctype, doc_name, at, read, archived_at, category FROM frogframe_notifications WHERE tenant_id=$1 AND user_id=$2 ORDER BY at DESC LIMIT 200");
         cmd.Parameters.AddWithValue(tenantId); cmd.Parameters.AddWithValue(userId);
         using var r = cmd.ExecuteReader();
         var list = new List<Notification>();
         while (r.Read())
             list.Add(new Notification(r.GetGuid(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetString(4),
-                r.IsDBNull(5) ? null : r.GetString(5), r.IsDBNull(6) ? null : r.GetString(6), r.GetFieldValue<DateTimeOffset>(7), r.GetBoolean(8)));
+                r.IsDBNull(5) ? null : r.GetString(5), r.IsDBNull(6) ? null : r.GetString(6), r.GetFieldValue<DateTimeOffset>(7), r.GetBoolean(8),
+                r.IsDBNull(9) ? null : r.GetFieldValue<DateTimeOffset>(9), r.IsDBNull(10) ? null : r.GetString(10)));
         return list;
     }
 
@@ -759,6 +761,26 @@ public sealed class PostgresNotificationStore(NpgsqlDataSource db) : INotificati
     {
         using var cmd = db.CreateCommand("UPDATE frogframe_notifications SET read = true WHERE id=$1 AND tenant_id=$2 AND user_id=$3");
         cmd.Parameters.AddWithValue(id); cmd.Parameters.AddWithValue(tenantId); cmd.Parameters.AddWithValue(userId);
+        cmd.ExecuteNonQuery();
+    }
+
+    public bool SupportsArchive => true;
+
+    public void MarkUnread(string tenantId, string userId, Guid id)
+    {
+        using var cmd = db.CreateCommand("UPDATE frogframe_notifications SET read = false WHERE id=$1 AND tenant_id=$2 AND user_id=$3");
+        cmd.Parameters.AddWithValue(id); cmd.Parameters.AddWithValue(tenantId); cmd.Parameters.AddWithValue(userId);
+        cmd.ExecuteNonQuery();
+    }
+
+    public void SetArchived(string tenantId, string userId, Guid id, DateTimeOffset? at)
+    {
+        // Archiving also marks the notification read, so the unread badge never counts what the user put away.
+        using var cmd = db.CreateCommand(at is null
+            ? "UPDATE frogframe_notifications SET archived_at = NULL WHERE id=$1 AND tenant_id=$2 AND user_id=$3"
+            : "UPDATE frogframe_notifications SET archived_at = $4, read = true WHERE id=$1 AND tenant_id=$2 AND user_id=$3");
+        cmd.Parameters.AddWithValue(id); cmd.Parameters.AddWithValue(tenantId); cmd.Parameters.AddWithValue(userId);
+        if (at is { } when) cmd.Parameters.AddWithValue(when);
         cmd.ExecuteNonQuery();
     }
 }
@@ -1238,6 +1260,7 @@ public static class PostgreSqlServiceCollectionExtensions
         services.Replace(ServiceDescriptor.Singleton<Framework.Tenancy.ITenantStore, PostgresTenantStore>());
         services.Replace(ServiceDescriptor.Singleton<Framework.Jobs.IScheduledJobLogStore, PostgresScheduledJobLogStore>());
         services.Replace(ServiceDescriptor.Singleton<Framework.Observability.IErrorLogStore, PostgresErrorLogStore>());
+        services.Replace(ServiceDescriptor.Singleton<Framework.Administration.IAdminAuditStore, PostgresAdminAuditStore>());
         services.Replace(ServiceDescriptor.Singleton<Framework.Localization.ITranslationStore, PostgresTranslationStore>());
         services.AddDataProtection()
             .SetApplicationName("FrogFrame");

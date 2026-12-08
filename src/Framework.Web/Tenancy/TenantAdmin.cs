@@ -53,7 +53,8 @@ public sealed class TenantAdminService(
     IServiceScopeFactory scopes,
     IMemoryCache cache,
     TimeProvider clock,
-    ILogger<TenantAdminService> log)
+    ILogger<TenantAdminService> log,
+    Framework.Administration.AdminAuditLog? audit = null)
 {
     public static readonly TimeSpan UsageCacheDuration = TimeSpan.FromMinutes(10);
     private const string UsageKey = "tenants:usage";
@@ -139,6 +140,8 @@ public sealed class TenantAdminService(
         }
         cache.Remove(UsageKey);
         log.LogInformation("Tenant {Tenant} created by {User} with administrator {Admin}", id, user.Id, account.UserName);
+        if (audit is not null)
+            await audit.RecordAsync(user, Framework.Administration.AdminArea.Tenants, "Tenant {0} created", id, $"administrator: {account.UserName}", "/platform/tenants", ct);
         return tenant;
     }
 
@@ -154,6 +157,8 @@ public sealed class TenantAdminService(
         tenant.UpdatedBy = user.Id;
         await directory.SaveAsync(tenant, ct);
         log.LogInformation("Tenant {Tenant} settings changed by {User}", id, user.Id);
+        if (audit is not null)
+            await audit.RecordAsync(user, Framework.Administration.AdminArea.Tenants, "Tenant {0} changed", id, null, "/platform/tenants", ct);
         return tenant;
     }
 
@@ -175,6 +180,9 @@ public sealed class TenantAdminService(
         tenant.UpdatedBy = user.Id;
         await directory.SaveAsync(tenant, ct);
         log.LogWarning("Tenant {Tenant} {Action} by {User}: {Reason}", id, active ? "reactivated" : "suspended", user.Id, reason);
+        if (audit is not null)
+            await audit.RecordAsync(user, Framework.Administration.AdminArea.Tenants, active ? "Tenant {0} reactivated" : "Tenant {0} suspended", id,
+                active ? null : reason, "/platform/tenants", ct);
         return tenant;
     }
 

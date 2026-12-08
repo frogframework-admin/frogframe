@@ -14,6 +14,7 @@
 @inject NavigationManager Nav
 @inject TimeProvider Clock
 @inject Framework.Preferences.IUserPreferenceStore UserPrefs
+@inject Framework.Administration.AdminAuditLog Audit
 @implements IDisposable
 
 <PageTitle>API Keys · FrogFrame</PageTitle>
@@ -260,7 +261,7 @@ else
     private bool creating, limited, busy;
     private string name = "", accountId = NewAccount, newName = "", newUser = "";
     private string? newDept, expires, ips, error, token;
-    private readonly HashSet<string> newRoles = ["Employee"];
+    private readonly HashSet<string> newRoles = [RoleDefaults.DefaultMemberRole];
     private readonly HashSet<string> scopes = new();
 
     private string BaseUrl => Nav.BaseUri;
@@ -318,6 +319,7 @@ else
                 if (k.RevokedAt is null)
                 {
                     await Keys.RevokeAsync(Current.Required, k.Id);
+                    await Audit.RecordAsync(Current.Required, Framework.Administration.AdminArea.Api, "API key {0} revoked", k.Name, null, "/admin/api-keys");
                     revoked++;
                 }
                 gridMgr.SelectedIds.Remove(k.Id);
@@ -357,6 +359,8 @@ else
                     Department = string.IsNullOrWhiteSpace(newDept) ? null : newDept.Trim(), Roles = newRoles.ToList() };
                 var result = await Users.CreateAsync(acc);
                 if (!result.Succeeded) { error = string.Join(" ", result.Errors.Select(e => e.Description)); return; }
+                await Audit.RecordAsync(Current.Required, Framework.Administration.AdminArea.Users, "Integration account {0} created", acc.UserName,
+                    $"roles: {string.Join(", ", acc.Roles)}", "/admin/users");
                 owner = acc.Id;
             }
             if (limited && scopes.Count == 0) { error = "Select at least one scope, or select \"All actions permitted by account roles\"."; return; }
@@ -364,6 +368,12 @@ else
             var (key, t) = await Keys.CreateAsync(Current.Required, new CreateApiKeyRequest(name, owner,
                 limited ? scopes.ToList() : [], (ips ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), exp));
             token = t; creating = false;
+            await Audit.RecordAsync(Current.Required, Framework.Administration.AdminArea.Api, "API key {0} created", key.Name,
+                string.Join("; ", new[]
+                {
+                    key.Scopes.Count > 0 ? "scopes: " + string.Join(", ", key.Scopes) : "all actions of the account",
+                    key.ExpiresAt is { } keyExp ? $"expires {keyExp:yyyy-MM-dd}" : "no expiry",
+                }), "/admin/api-keys");
             Toasts.Success("Copy the key now; once this page is closed it cannot be displayed again.", $"Key \"{key.Name}\" created");
             await Reload();
         }
@@ -377,6 +387,7 @@ else
             new ConfirmDialogOptions { Destructive = true, ConfirmText = "Revoke key", CancelText = "Cancel" });
         if (!ok.Confirmed) return;
         await Keys.RevokeAsync(Current.Required, k.Id);
+        await Audit.RecordAsync(Current.Required, Framework.Administration.AdminArea.Api, "API key {0} revoked", k.Name, null, "/admin/api-keys");
         Toasts.Success("Requests with this key are now rejected.", "Key revoked");
         await Reload();
     }

@@ -206,6 +206,9 @@ sealed partial class Tests
         services.AddApiMethod<AjukanMassalMethod>();
         services.AddFrogFrameworkIdentity();
         if (PgConnection is not null) services.AddFrogFrameworkPostgreSql(PgConnection);
+        // This suite is the integration suite of the framework with the ERP: register the ERP's roles, navigation, person
+        // directory (Employee) and /hr pages, then its ledger. Framework-only behaviour: tests/Framework.Standalone.Tests.
+        Apps.Erp.ErpRegistration.AddErpFoundation(services);
         Apps.Erp.ErpRegistration.AddErpAccounting(services);
         if (PgReadOnly is not null) services.AddFrogFrameworkReporting(PgReadOnly, o => o.StatementTimeoutSeconds = 2);
         extra?.Invoke(services);

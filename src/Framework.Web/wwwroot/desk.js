@@ -596,3 +596,48 @@ window.frogframe = window.frogframe || {};
         });
     };
 })();
+
+// Inbox (/inbox): mail-client keyboard shortcuts. Keys typed in a text field, or pressed with Ctrl, Alt or Cmd, are left
+// alone; Esc in the search box only leaves the box.
+window.frogframe.inbox = {
+    _handler: null,
+    _commands: { j: 'next', ArrowDown: 'next', k: 'prev', ArrowUp: 'prev', o: 'open', e: 'archive', u: 'unread', x: 'select', '/': 'search', Escape: 'close', '?': 'help' },
+    attach: function (dotNetHelper) {
+        window.frogframe.inbox.detach();
+        var commands = window.frogframe.inbox._commands;
+        var handler = function (e) {
+            if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.defaultPrevented) return;
+            var t = e.target;
+            var tag = t && t.tagName ? t.tagName.toLowerCase() : '';
+            var type = tag === 'input' ? (t.getAttribute('type') || 'text').toLowerCase() : '';
+            var typing = tag === 'textarea' || tag === 'select' || (t && t.isContentEditable)
+                || (tag === 'input' && ['checkbox', 'radio', 'button', 'submit', 'reset'].indexOf(type) < 0);
+            if (typing) {
+                if (e.key === 'Escape' && tag === 'input') t.blur();
+                return;
+            }
+            // Leave the keys to an open dialog (search bar, modal).
+            if (document.querySelector('.awesomebar-backdrop, [role="dialog"][data-state="open"]')) return;
+            if (!document.querySelector('.inbox-shell')) return;
+            var command = commands[e.key];
+            if (!command) return;
+            e.preventDefault();
+            dotNetHelper.invokeMethodAsync('OnShortcut', command).catch(function () { });
+        };
+        window.frogframe.inbox._handler = handler;
+        document.addEventListener('keydown', handler);
+    },
+    detach: function () {
+        if (window.frogframe.inbox._handler) {
+            document.removeEventListener('keydown', window.frogframe.inbox._handler);
+            window.frogframe.inbox._handler = null;
+        }
+    },
+    // Keeps the selected row visible after moving with the keyboard.
+    reveal: function () {
+        setTimeout(function () {
+            var row = document.querySelector('.inbox-row.selected');
+            if (row) row.scrollIntoView({ block: 'nearest' });
+        }, 0);
+    }
+};

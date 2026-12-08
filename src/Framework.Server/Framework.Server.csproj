@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!--
+    FrogFrame on its own: the framework (desk, DocType/workflow designers, reports, dashboards, API, administration)
+    without any application. Start here to build a new application from scratch in the designers, or as the template
+    for a new application host (see docs/guides/framework-standalone.md). References no Apps.* project.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\Framework.AppHost\Framework.AppHost.csproj" />
+  </ItemGroup>
+
+</Project>

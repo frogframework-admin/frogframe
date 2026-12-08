@@ -161,12 +161,30 @@ public static class ErpRoles
         (StockKeeper, StockOpname, "moves stock and counts it"),
     ];
 
+    /// <summary>
+    /// Business roles that the framework used to seed itself (before the framework/ERP split). Same names and descriptions,
+    /// and the same role ids (<see cref="RoleDefaults.RoleId"/>), so existing role rows are matched, not duplicated.
+    /// </summary>
+    public static readonly IReadOnlyList<(string Name, string Description)> Base =
+    [
+        (Employee, "Internal company employee."),
+        (HrGroup, "Human Resources division (Employees, Departments, Organizational Structure)."),
+        (PayrollGroup, "Payroll administration, salary calculation, and compensation management."),
+        (PurchasingGroup, "Procurement of Goods & Services division (Purchase Requests, Vendors, Products)."),
+        (FinanceGroup, "Finance division and budget verification."),
+        ("Procurement", "Procurement and order fulfillment officer."),
+        (SalesGroup, "Sales division and CRM operations."),
+        (StockGroup, "Warehouse and inventory operations."),
+    ];
+
     /// <summary>Registers the roles (added to every tenant's role list) and the groups. Idempotent.</summary>
     public static void Register()
     {
+        RoleDefaults.RegisterAppRoles(Base);
         RoleDefaults.RegisterAppRoles(All);
-        // The other group names (HR, Finance, Stock, …) are built-in roles of the framework; IT is new, so the ERP adds it
-        // to the role list here, so it can be assigned like the other groups.
+        // Every ERP user is an employee: new users, API keys and permission rules start with this role.
+        RoleDefaults.DefaultMemberRole = Employee;
+        // IT and Customer Service are groups too; add them to the role list so they can be assigned like the other groups.
         RoleDefaults.RegisterAppRoles([(ItGroup, "IT department: every IT-* role (service desk, problems, changes, assets, CMDB, knowledge, IT setup).")]);
         RoleDefaults.RegisterAppRoles([(CustomerServiceGroup, "Customer service department: every Case-* role (agents, supervisors, case setup).")]);
         foreach (var (group, members) in Groups) RoleGroups.Register(group, members);

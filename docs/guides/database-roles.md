@@ -16,6 +16,7 @@ The runtime role **cannot**:
 - `COPY … TO/FROM PROGRAM` or read server files (it is not a superuser);
 - create roles or databases;
 - change or delete general-ledger rows (`frogframe_gl_entries`). It can only append them. This is a second safeguard next to the append-only trigger.
+- change or delete the log of administrative changes (`frogframe_admin_audit`: users, roles, menus, API keys, tenants). It can only append to it.
 
 So a mistake or an injection in a query, a server script or a report runs with data rights only. It cannot change the schema, wipe a table with `TRUNCATE`, alter the ledger or run programs on the database server.
 
