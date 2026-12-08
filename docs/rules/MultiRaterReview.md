@@ -14,32 +14,32 @@ Aturan yang dijalankan kode saat dokumen 360 Feedback (MultiRaterReview) disimpa
 
 ## Validasi (dokumen ditolak): Pemeriksaan Sig
 
-- `reviewers`: "{removed.Str("rater_name") ?? removed.Str("rater")} has already been asked for feedback and cannot be removed" (MultiRaterReviewHook, FeedbackHooks.cs:316)
-- `{path}`: "{rater} is listed more than once" — terjadi bila `!seen.Add(rater)` (MultiRaterReviewHook, FeedbackHooks.cs:333)
-- `{path}`: "The Self row must be the employee" — terjadi bila `!(rater is null) && rel == MultiRater.Self && rater != employee` (MultiRaterReviewHook, FeedbackHooks.cs:334)
-- `{path}`: "The employee can only rate as Self" — terjadi bila `!(rater is null) && rel != MultiRater.Self && rater == employee` (MultiRaterReviewHook, FeedbackHooks.cs:335)
-- `{path}`: "Employee {rater} not found" — terjadi bila `emp is null` (MultiRaterReviewHook, FeedbackHooks.cs:339)
-- `reviewers`: "At most {max} raters (self and manager included)" — terjadi bila `!(prev.Str(f) == d.Str(f)) && !(!hr) && !(f != "due_date" && status != MultiRater.Nominating) && !(rater is null) && max > 0 && rows.Count > max` (MultiRaterReviewHook, FeedbackHooks.cs:343)
+- `reviewers`: "{removed.Str("rater_name") ?? removed.Str("rater")} has already been asked for feedback and cannot be removed" (MultiRaterReviewHook, FeedbackHooks.cs:323)
+- `{path}`: "{rater} is listed more than once" — terjadi bila `!seen.Add(rater)` (MultiRaterReviewHook, FeedbackHooks.cs:340)
+- `{path}`: "The Self row must be the employee" — terjadi bila `!(rater is null) && rel == MultiRater.Self && rater != employee` (MultiRaterReviewHook, FeedbackHooks.cs:341)
+- `{path}`: "The employee can only rate as Self" — terjadi bila `!(rater is null) && rel != MultiRater.Self && rater == employee` (MultiRaterReviewHook, FeedbackHooks.cs:342)
+- `{path}`: "Employee {rater} not found" — terjadi bila `emp is null` (MultiRaterReviewHook, FeedbackHooks.cs:346)
+- `reviewers`: "At most {max} raters (self and manager included)" — terjadi bila `!(prev.Str(f) == d.Str(f)) && !(!hr && !isManager) && !(f != "due_date" && status != MultiRater.Nominating) && !(rater is null) && max > 0 && rows.Count > max` (MultiRaterReviewHook, FeedbackHooks.cs:350)
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 
 - `status`: "This 360 feedback is {status.ToLowerInvariant()} and can no longer be changed" — terjadi bila `prev is not null && !system && status is MultiRater.Closed or MultiRater.Cancelled` (MultiRaterReviewHook, FeedbackHooks.cs:264)
-- `{f}`: "Only HR can change this" — terjadi bila `!(prev.Str(f) == d.Str(f)) && !hr` (MultiRaterReviewHook, FeedbackHooks.cs:273)
-- `{f}`: "Employee, cycle and template can only be changed while the raters are being nominated" — terjadi bila `!(prev.Str(f) == d.Str(f)) && !(!hr) && f != "due_date" && status != MultiRater.Nominating` (MultiRaterReviewHook, FeedbackHooks.cs:275)
-- `appraisal_cycle`: "{employee} already has 360 feedback {dup.Name} in this cycle" — terjadi bila `!(prev.Str(f) == d.Str(f)) && !(!hr) && !(f != "due_date" && status != MultiRater.Nominating) && dup is not null` (MultiRaterReviewHook, FeedbackHooks.cs:281)
-- `template`: "Feedback template {template.Name} is not active" — terjadi bila `!(prev.Str(f) == d.Str(f)) && !(!hr) && !(f != "due_date" && status != MultiRater.Nominating) && (prev is null || prev.Str("template") != d.Str("template")) && template.Data.TryGetValue("is_active", out var act) && act is false` (MultiRaterReviewHook, FeedbackHooks.cs:285)
+- `{f}`: "Only HR or the manager can change this" — terjadi bila `!(prev.Str(f) == d.Str(f)) && !hr && !isManager` (MultiRaterReviewHook, FeedbackHooks.cs:278)
+- `{f}`: "Employee, cycle and template can only be changed while the raters are being nominated" — terjadi bila `!(prev.Str(f) == d.Str(f)) && !(!hr && !isManager) && f != "due_date" && status != MultiRater.Nominating` (MultiRaterReviewHook, FeedbackHooks.cs:280)
+- `appraisal_cycle`: "{employee} already has 360 feedback {dup.Name} in this cycle" — terjadi bila `!(prev.Str(f) == d.Str(f)) && !(!hr && !isManager) && !(f != "due_date" && status != MultiRater.Nominating) && dup is not null` (MultiRaterReviewHook, FeedbackHooks.cs:286)
+- `template`: "Feedback template {template.Name} is not active" — terjadi bila `!(prev.Str(f) == d.Str(f)) && !(!hr && !isManager) && !(f != "due_date" && status != MultiRater.Nominating) && (prev is null || prev.Str("template") != d.Str("template")) && template.Data.TryGetValue("is_active", out var act) && act is false` (MultiRaterReviewHook, FeedbackHooks.cs:290)
 
 ## Tombol aksi gagal: Saat tombol aksi diklik
 
-- "Not available." — terjadi bila `!IsVisible(ctx.User, ctx.Doc)` (MultiRaterSubmitNominationsAction, FeedbackHooks.cs:362)
-- "The feedback template no longer exists." — terjadi bila `!(!IsVisible(ctx.User, ctx.Doc)) && template is null` (MultiRaterSubmitNominationsAction, FeedbackHooks.cs:366)
-- "Nominate at least {minPeers} peers (now {peers})." — terjadi bila `!(!IsVisible(ctx.User, ctx.Doc)) && !(template is null) && peers < minPeers` (MultiRaterSubmitNominationsAction, FeedbackHooks.cs:370)
-- "Nominate at least {minReports} direct reports (now {reports})." — terjadi bila `available >= minReports && reports < minReports` (MultiRaterSubmitNominationsAction, FeedbackHooks.cs:378)
-- "Not available." — terjadi bila `!IsVisible(ctx.User, ctx.Doc)` (MultiRaterSendRequestsAction, FeedbackHooks.cs:421)
-- "Set a feedback due date that is today or later first." — terjadi bila `!(!IsVisible(ctx.User, ctx.Doc)) && d.Date("due_date") is not { } due || due < today` (MultiRaterSendRequestsAction, FeedbackHooks.cs:425)
-- "There are no new raters to send requests to." — terjadi bila `!(!IsVisible(ctx.User, ctx.Doc)) && !(d.Date("due_date") is not { } due || due < today) && created.Count == 0` (MultiRaterSendRequestsAction, FeedbackHooks.cs:441)
-- "Not available." — terjadi bila `!IsVisible(ctx.User, ctx.Doc)` (MultiRaterCloseAction, FeedbackHooks.cs:477)
-- "Not available." — terjadi bila `!IsVisible(ctx.User, ctx.Doc)` (MultiRaterCancelAction, FeedbackHooks.cs:566)
+- "Not available." — terjadi bila `!IsVisible(ctx.User, ctx.Doc)` (MultiRaterSubmitNominationsAction, FeedbackHooks.cs:369)
+- "The feedback template no longer exists." — terjadi bila `!(!IsVisible(ctx.User, ctx.Doc)) && template is null` (MultiRaterSubmitNominationsAction, FeedbackHooks.cs:373)
+- "Nominate at least {minPeers} peers (now {peers})." — terjadi bila `!(!IsVisible(ctx.User, ctx.Doc)) && !(template is null) && peers < minPeers` (MultiRaterSubmitNominationsAction, FeedbackHooks.cs:377)
+- "Nominate at least {minReports} direct reports (now {reports})." — terjadi bila `available >= minReports && reports < minReports` (MultiRaterSubmitNominationsAction, FeedbackHooks.cs:385)
+- "Not available." — terjadi bila `!IsVisible(ctx.User, ctx.Doc)` (MultiRaterSendRequestsAction, FeedbackHooks.cs:428)
+- "Set a feedback due date that is today or later first." — terjadi bila `!(!IsVisible(ctx.User, ctx.Doc)) && d.Date("due_date") is not { } due || due < today` (MultiRaterSendRequestsAction, FeedbackHooks.cs:432)
+- "There are no new raters to send requests to." — terjadi bila `!(!IsVisible(ctx.User, ctx.Doc)) && !(d.Date("due_date") is not { } due || due < today) && created.Count == 0` (MultiRaterSendRequestsAction, FeedbackHooks.cs:448)
+- "Not available." — terjadi bila `!IsVisible(ctx.User, ctx.Doc)` (MultiRaterCloseAction, FeedbackHooks.cs:484)
+- "Not available." — terjadi bila `!IsVisible(ctx.User, ctx.Doc)` (MultiRaterCancelAction, FeedbackHooks.cs:573)
 
 ## Tombol aksi: Send raters for approval
 

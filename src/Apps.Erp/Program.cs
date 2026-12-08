@@ -26,6 +26,7 @@ builder.AddFrogFrameHost(o =>
     // Demo mode: workforce scheduling / organization sample data and sample business process models per tenant.
     o.DemoSeeders.Add(Apps.Erp.Hooks.WsmDemoSeeder.EnsureSampleDataAsync);
     o.DemoSeeders.Add(Apps.Erp.Hooks.ProcessDemoSeeder.EnsureSampleDataAsync);
+    o.DemoSeeders.Add(Apps.Erp.Hooks.FeedbackDemoSeeder.EnsureSampleDataAsync);
 });
 
 // Extension points (RFC §2.5): hooks, validators, event handlers, reports, jobs, roles, navigation of the ERP modules

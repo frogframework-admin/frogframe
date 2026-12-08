@@ -10,8 +10,8 @@ Aturan yang dijalankan kode saat dokumen Appraisal Cycle (AppraisalCycle) disimp
 
 ## Tombol aksi gagal: Saat tombol aksi diklik
 
-- "Set the 360 feedback template first." — terjadi bila `!IsVisible(ctx.User, ctx.Doc)` (AppraisalCycleLaunch360Action, FeedbackHooks.cs:704)
-- "Set the 360 feedback due date first." — terjadi bila `!(!IsVisible(ctx.User, ctx.Doc)) && ctx.Doc.Data.Str("feedback_due_date") is not { } due` (AppraisalCycleLaunch360Action, FeedbackHooks.cs:705)
+- "Set the 360 feedback template first." — terjadi bila `!IsVisible(ctx.User, ctx.Doc)` (AppraisalCycleLaunch360Action, FeedbackHooks.cs:711)
+- "Set the 360 feedback due date first." — terjadi bila `!(!IsVisible(ctx.User, ctx.Doc)) && ctx.Doc.Data.Str("feedback_due_date") is not { } due` (AppraisalCycleLaunch360Action, FeedbackHooks.cs:712)
 
 ## Tombol aksi: Launch 360 feedback
 

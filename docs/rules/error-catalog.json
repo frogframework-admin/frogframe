@@ -3505,12 +3505,12 @@
    "shared": false
   },
   {
-   "id": "FeedbackHooks.cs:273",
+   "id": "FeedbackHooks.cs:278",
    "kind": "Error",
-   "message": "Only HR can change this",
-   "pattern": "Only\\s+HR\\s+can\\s+change\\s+this",
+   "message": "Only HR or the manager can change this",
+   "pattern": "Only\\s+HR\\s+or\\s+the\\s+manager\\s+can\\s+change\\s+this",
    "field": "{f}",
-   "condition": "!(prev.Str(f) == d.Str(f)) && !hr",
+   "condition": "!(prev.Str(f) == d.Str(f)) && !hr && !isManager",
    "docTypes": [
     "MultiRaterReview"
    ],
@@ -3518,16 +3518,16 @@
    "className": "MultiRaterReviewHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
-   "line": 273,
+   "line": 278,
    "shared": false
   },
   {
-   "id": "FeedbackHooks.cs:275",
+   "id": "FeedbackHooks.cs:280",
    "kind": "Error",
    "message": "Employee, cycle and template can only be changed while the raters are being nominated",
    "pattern": "Employee,\\s+cycle\\s+and\\s+template\\s+can\\s+only\\s+be\\s+changed\\s+while\\s+the\\s+raters\\s+are\\s+being\\s+nominated",
    "field": "{f}",
-   "condition": "!(prev.Str(f) == d.Str(f)) && !(!hr) && f != \"due_date\" && status != MultiRater.Nominating",
+   "condition": "!(prev.Str(f) == d.Str(f)) && !(!hr && !isManager) && f != \"due_date\" && status != MultiRater.Nominating",
    "docTypes": [
     "MultiRaterReview"
    ],
@@ -3535,16 +3535,16 @@
    "className": "MultiRaterReviewHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
-   "line": 275,
+   "line": 280,
    "shared": false
   },
   {
-   "id": "FeedbackHooks.cs:281",
+   "id": "FeedbackHooks.cs:286",
    "kind": "Error",
    "message": "{employee} already has 360 feedback {dup.Name} in this cycle",
    "pattern": ".+?\\s+already\\s+has\\s+360\\s+feedback\\s+.+?\\s+in\\s+this\\s+cycle",
    "field": "appraisal_cycle",
-   "condition": "!(prev.Str(f) == d.Str(f)) && !(!hr) && !(f != \"due_date\" && status != MultiRater.Nominating) && dup is not null",
+   "condition": "!(prev.Str(f) == d.Str(f)) && !(!hr && !isManager) && !(f != \"due_date\" && status != MultiRater.Nominating) && dup is not null",
    "docTypes": [
     "MultiRaterReview"
    ],
@@ -3552,16 +3552,16 @@
    "className": "MultiRaterReviewHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
-   "line": 281,
+   "line": 286,
    "shared": false
   },
   {
-   "id": "FeedbackHooks.cs:285",
+   "id": "FeedbackHooks.cs:290",
    "kind": "Error",
    "message": "Feedback template {template.Name} is not active",
    "pattern": "Feedback\\s+template\\s+.+?\\s+is\\s+not\\s+active",
    "field": "template",
-   "condition": "!(prev.Str(f) == d.Str(f)) && !(!hr) && !(f != \"due_date\" && status != MultiRater.Nominating) && (prev is null || prev.Str(\"template\") != d.Str(\"template\")) && template.Data.TryGetValue(\"is_active\", out var act) && act is false",
+   "condition": "!(prev.Str(f) == d.Str(f)) && !(!hr && !isManager) && !(f != \"due_date\" && status != MultiRater.Nominating) && (prev is null || prev.Str(\"template\") != d.Str(\"template\")) && template.Data.TryGetValue(\"is_active\", out var act) && act is false",
    "docTypes": [
     "MultiRaterReview"
    ],
@@ -3569,11 +3569,11 @@
    "className": "MultiRaterReviewHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
-   "line": 285,
+   "line": 290,
    "shared": false
   },
   {
-   "id": "FeedbackHooks.cs:316",
+   "id": "FeedbackHooks.cs:323",
    "kind": "Error",
    "message": "{removed.Str(\"rater_name\") ?? removed.Str(\"rater\")} has already been asked for feedback and cannot be removed",
    "pattern": ".+?\\s+has\\s+already\\s+been\\s+asked\\s+for\\s+feedback\\s+and\\s+cannot\\s+be\\s+removed",
@@ -3586,11 +3586,11 @@
    "className": "MultiRaterReviewHook",
    "method": "Sig",
    "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
-   "line": 316,
+   "line": 323,
    "shared": false
   },
   {
-   "id": "FeedbackHooks.cs:333",
+   "id": "FeedbackHooks.cs:340",
    "kind": "Error",
    "message": "{rater} is listed more than once",
    "pattern": ".+?\\s+is\\s+listed\\s+more\\s+than\\s+once",
@@ -3603,11 +3603,11 @@
    "className": "MultiRaterReviewHook",
    "method": "Sig",
    "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
-   "line": 333,
+   "line": 340,
    "shared": false
   },
   {
-   "id": "FeedbackHooks.cs:334",
+   "id": "FeedbackHooks.cs:341",
    "kind": "Error",
    "message": "The Self row must be the employee",
    "pattern": "The\\s+Self\\s+row\\s+must\\s+be\\s+the\\s+employee",
@@ -3620,11 +3620,11 @@
    "className": "MultiRaterReviewHook",
    "method": "Sig",
    "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
-   "line": 334,
+   "line": 341,
    "shared": false
   },
   {
-   "id": "FeedbackHooks.cs:335",
+   "id": "FeedbackHooks.cs:342",
    "kind": "Error",
    "message": "The employee can only rate as Self",
    "pattern": "The\\s+employee\\s+can\\s+only\\s+rate\\s+as\\s+Self",
@@ -3637,11 +3637,11 @@
    "className": "MultiRaterReviewHook",
    "method": "Sig",
    "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
-   "line": 335,
+   "line": 342,
    "shared": false
   },
   {
-   "id": "FeedbackHooks.cs:339",
+   "id": "FeedbackHooks.cs:346",
    "kind": "Error",
    "message": "Employee {rater} not found",
    "pattern": "Employee\\s+.+?\\s+not\\s+found",
@@ -3654,16 +3654,16 @@
    "className": "MultiRaterReviewHook",
    "method": "Sig",
    "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
-   "line": 339,
+   "line": 346,
    "shared": false
   },
   {
-   "id": "FeedbackHooks.cs:343",
+   "id": "FeedbackHooks.cs:350",
    "kind": "Error",
    "message": "At most {max} raters (self and manager included)",
    "pattern": "At\\s+most\\s+.+?\\s+raters\\s+\\(self\\s+and\\s+manager\\s+included\\)",
    "field": "reviewers",
-   "condition": "!(prev.Str(f) == d.Str(f)) && !(!hr) && !(f != \"due_date\" && status != MultiRater.Nominating) && !(rater is null) && max > 0 && rows.Count > max",
+   "condition": "!(prev.Str(f) == d.Str(f)) && !(!hr && !isManager) && !(f != \"due_date\" && status != MultiRater.Nominating) && !(rater is null) && max > 0 && rows.Count > max",
    "docTypes": [
     "MultiRaterReview"
    ],
@@ -3671,11 +3671,11 @@
    "className": "MultiRaterReviewHook",
    "method": "Sig",
    "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
-   "line": 343,
+   "line": 350,
    "shared": false
   },
   {
-   "id": "FeedbackHooks.cs:362",
+   "id": "FeedbackHooks.cs:369",
    "kind": "ActionFailure",
    "message": "Not available.",
    "pattern": "Not\\s+available\\.",
@@ -3688,11 +3688,11 @@
    "className": "MultiRaterSubmitNominationsAction",
    "method": "ExecuteAsync",
    "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
-   "line": 362,
+   "line": 369,
    "shared": false
   },
   {
-   "id": "FeedbackHooks.cs:366",
+   "id": "FeedbackHooks.cs:373",
    "kind": "ActionFailure",
    "message": "The feedback template no longer exists.",
    "pattern": "The\\s+feedback\\s+template\\s+no\\s+longer\\s+exists\\.",
@@ -3705,11 +3705,11 @@
    "className": "MultiRaterSubmitNominationsAction",
    "method": "ExecuteAsync",
    "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
-   "line": 366,
+   "line": 373,
    "shared": false
   },
   {
-   "id": "FeedbackHooks.cs:370",
+   "id": "FeedbackHooks.cs:377",
    "kind": "ActionFailure",
    "message": "Nominate at least {minPeers} peers (now {peers}).",
    "pattern": "Nominate\\s+at\\s+least\\s+.+?\\s+peers\\s+\\(now\\s+.+?\\)\\.",
@@ -3722,11 +3722,11 @@
    "className": "MultiRaterSubmitNominationsAction",
    "method": "ExecuteAsync",
    "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
-   "line": 370,
+   "line": 377,
    "shared": false
   },
   {
-   "id": "FeedbackHooks.cs:378",
+   "id": "FeedbackHooks.cs:385",
    "kind": "ActionFailure",
    "message": "Nominate at least {minReports} direct reports (now {reports}).",
    "pattern": "Nominate\\s+at\\s+least\\s+.+?\\s+direct\\s+reports\\s+\\(now\\s+.+?\\)\\.",
@@ -3739,11 +3739,11 @@
    "className": "MultiRaterSubmitNominationsAction",
    "method": "ExecuteAsync",
    "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
-   "line": 378,
+   "line": 385,
    "shared": false
   },
   {
-   "id": "FeedbackHooks.cs:421",
+   "id": "FeedbackHooks.cs:428",
    "kind": "ActionFailure",
    "message": "Not available.",
    "pattern": "Not\\s+available\\.",
@@ -3756,11 +3756,11 @@
    "className": "MultiRaterSendRequestsAction",
    "method": "ExecuteAsync",
    "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
-   "line": 421,
+   "line": 428,
    "shared": false
   },
   {
-   "id": "FeedbackHooks.cs:425",
+   "id": "FeedbackHooks.cs:432",
    "kind": "ActionFailure",
    "message": "Set a feedback due date that is today or later first.",
    "pattern": "Set\\s+a\\s+feedback\\s+due\\s+date\\s+that\\s+is\\s+today\\s+or\\s+later\\s+first\\.",
@@ -3773,11 +3773,11 @@
    "className": "MultiRaterSendRequestsAction",
    "method": "ExecuteAsync",
    "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
-   "line": 425,
+   "line": 432,
    "shared": false
   },
   {
-   "id": "FeedbackHooks.cs:441",
+   "id": "FeedbackHooks.cs:448",
    "kind": "ActionFailure",
    "message": "There are no new raters to send requests to.",
    "pattern": "There\\s+are\\s+no\\s+new\\s+raters\\s+to\\s+send\\s+requests\\s+to\\.",
@@ -3790,11 +3790,11 @@
    "className": "MultiRaterSendRequestsAction",
    "method": "ExecuteAsync",
    "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
-   "line": 441,
+   "line": 448,
    "shared": false
   },
   {
-   "id": "FeedbackHooks.cs:477",
+   "id": "FeedbackHooks.cs:484",
    "kind": "ActionFailure",
    "message": "Not available.",
    "pattern": "Not\\s+available\\.",
@@ -3807,11 +3807,11 @@
    "className": "MultiRaterCloseAction",
    "method": "ExecuteAsync",
    "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
-   "line": 477,
+   "line": 484,
    "shared": false
   },
   {
-   "id": "FeedbackHooks.cs:566",
+   "id": "FeedbackHooks.cs:573",
    "kind": "ActionFailure",
    "message": "Not available.",
    "pattern": "Not\\s+available\\.",
@@ -3824,11 +3824,11 @@
    "className": "MultiRaterCancelAction",
    "method": "ExecuteAsync",
    "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
-   "line": 566,
+   "line": 573,
    "shared": false
   },
   {
-   "id": "FeedbackHooks.cs:639",
+   "id": "FeedbackHooks.cs:646",
    "kind": "Error",
    "message": "This 360 feedback is {status?.ToLowerInvariant() ?? \"no longer open\"}; answers can no longer be changed",
    "pattern": "This\\s+360\\s+feedback\\s+is\\s+.+?;\\s+answers\\s+can\\s+no\\s+longer\\s+be\\s+changed",
@@ -3841,11 +3841,11 @@
    "className": "FeedbackResponseHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
-   "line": 639,
+   "line": 646,
    "shared": false
   },
   {
-   "id": "FeedbackHooks.cs:651",
+   "id": "FeedbackHooks.cs:658",
    "kind": "Error",
    "message": "Question {a.Dec(\"question_no\")} needs an answer",
    "pattern": "Question\\s+.+?\\s+needs\\s+an\\s+answer",
@@ -3858,11 +3858,11 @@
    "className": "FeedbackResponseHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
-   "line": 651,
+   "line": 658,
    "shared": false
   },
   {
-   "id": "FeedbackHooks.cs:704",
+   "id": "FeedbackHooks.cs:711",
    "kind": "ActionFailure",
    "message": "Set the 360 feedback template first.",
    "pattern": "Set\\s+the\\s+360\\s+feedback\\s+template\\s+first\\.",
@@ -3875,11 +3875,11 @@
    "className": "AppraisalCycleLaunch360Action",
    "method": "ExecuteAsync",
    "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
-   "line": 704,
+   "line": 711,
    "shared": false
   },
   {
-   "id": "FeedbackHooks.cs:705",
+   "id": "FeedbackHooks.cs:712",
    "kind": "ActionFailure",
    "message": "Set the 360 feedback due date first.",
    "pattern": "Set\\s+the\\s+360\\s+feedback\\s+due\\s+date\\s+first\\.",
@@ -3892,7 +3892,7 @@
    "className": "AppraisalCycleLaunch360Action",
    "method": "ExecuteAsync",
    "file": "src/Apps.Erp/Hooks/FeedbackHooks.cs",
-   "line": 705,
+   "line": 712,
    "shared": false
   },
   {

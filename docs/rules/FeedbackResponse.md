@@ -10,8 +10,8 @@ Aturan yang dijalankan kode saat dokumen 360 Feedback Response (FeedbackResponse
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 
-- `answers`: "This 360 feedback is {status?.ToLowerInvariant() ?? "no longer open"}; answers can no longer be changed" — terjadi bila `status != MultiRater.InProgress` (FeedbackResponseHook, FeedbackHooks.cs:639)
-- `answers[{i}].`: "Question {a.Dec("question_no")} needs an answer" — terjadi bila `!(!a.Bool("is_required")) && a.Str("answer_type") == "Comment" ? string.IsNullOrWhiteSpace(a.Str("comment")) : a.Dec("score") is < 1 or > 5` (FeedbackResponseHook, FeedbackHooks.cs:651)
+- `answers`: "This 360 feedback is {status?.ToLowerInvariant() ?? "no longer open"}; answers can no longer be changed" — terjadi bila `status != MultiRater.InProgress` (FeedbackResponseHook, FeedbackHooks.cs:646)
+- `answers[{i}].`: "Question {a.Dec("question_no")} needs an answer" — terjadi bila `!(!a.Bool("is_required")) && a.Str("answer_type") == "Comment" ? string.IsNullOrWhiteSpace(a.Str("comment")) : a.Dec("score") is < 1 or > 5` (FeedbackResponseHook, FeedbackHooks.cs:658)
 
 ## Aturan bersama yang juga berlaku
 

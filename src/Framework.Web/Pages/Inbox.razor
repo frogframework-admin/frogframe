@@ -63,20 +63,6 @@
             }
         }
 
-        <div class="inbox-folders-title">@T["Also for you"]</div>
-        <a class="inbox-folder" href="/tasks">
-            <LucideIcon Name="list-checks" Size="16" />
-            <span class="inbox-folder-label">@T["Tasks"]</span>
-            @if (counts.OpenTasks > 0) { <span class="inbox-count">@counts.OpenTasks</span> }
-            <LucideIcon Name="arrow-up-right" Size="13" />
-        </a>
-        <a class="inbox-folder" href="/mentions">
-            <LucideIcon Name="at-sign" Size="16" />
-            <span class="inbox-folder-label">@T["Mentions"]</span>
-            @if (counts.UnreadMentions > 0) { <span class="inbox-count">@counts.UnreadMentions</span> }
-            <LucideIcon Name="arrow-up-right" Size="13" />
-        </a>
-
         <button type="button" class="inbox-folder inbox-settings-toggle @(showSettings ? "active" : "")" @onclick="ToggleSettingsAsync" aria-expanded="@showSettings">
             <LucideIcon Name="settings-2" Size="16" />
             <span class="inbox-folder-label">@T["Inbox settings"]</span>

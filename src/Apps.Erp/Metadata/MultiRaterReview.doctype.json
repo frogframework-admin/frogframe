@@ -99,7 +99,7 @@
       "label": "Raters",
       "childDocType": "MultiRaterReviewer",
       "section": "Raters",
-      "description": "Self and the manager are added automatically. The employee nominates while Nominating, the manager may change the list while Awaiting approval, HR at any time before the review is closed"
+      "description": "Self and the manager are added automatically. The employee or manager nominates while Nominating, the manager may change the list while Awaiting approval, HR at any time before the review is closed"
     },
     {
       "name": "responses_requested",
@@ -184,6 +184,7 @@
       "role": "Employee",
       "actions": [
         "read",
+        "create",
         "write",
         "report"
       ],

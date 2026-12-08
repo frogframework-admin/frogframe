@@ -75,6 +75,67 @@
         }
     </section>
 
+    <div class="admin-overview-row @(overview?.Platform is not null ? "has-tenants" : "")">
+        @if (overview?.Platform is { } platform)
+        {
+            <section class="home-card" aria-label="@T["Tenants"]">
+                <div class="section-head-row">
+                    <h2>@T["Tenants"]</h2>
+                    <a class="section-link" href="/platform/tenants">@T["Manage"]</a>
+                </div>
+                <div class="home-kpis admin-tenants-kpis">
+                    <a class="home-kpi" href="/platform/tenants"><span>@T["Active"]</span><strong>@platform.Active</strong></a>
+                    <a class="home-kpi" href="/platform/tenants"><span>@T["Suspended"]</span><strong>@platform.Suspended</strong></a>
+                </div>
+                @if (platform.Findings.Count > 0)
+                {
+                    <ul class="admin-finding-list" style="margin-top:.6rem">
+                        @foreach (var f in platform.Findings)
+                        {
+                            <li>
+                                <a class="admin-finding" href="@f.Href">
+                                    <span class="admin-sev @f.Severity.ToString().ToLowerInvariant()" aria-label="@T[SeverityLabel(f.Severity)]"></span>
+                                    <span class="admin-finding-text">
+                                        <span>@T.Format(f.Title, f.Count)</span>
+                                        @if (f.Examples is { Count: > 0 } ex)
+                                        {
+                                            <span class="muted small">@string.Join(", ", ex)</span>
+                                        }
+                                    </span>
+                                    <LucideIcon Name="chevron-right" Size="16" />
+                                </a>
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+        }
+
+        <section class="home-card" aria-label="@T["Configuration"]">
+            <div class="section-head-row">
+                <h2>@T["Configuration"]</h2>
+            </div>
+            @if (overview is null)
+            {
+                <div class="home-kpis admin-inventory">
+                    @for (var i = 0; i < 6; i++)
+                    {
+                        <BbSkeleton Height="3.6rem" />
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="home-kpis admin-inventory">
+                    @foreach (var i in overview.Inventory)
+                    {
+                        <a class="home-kpi" href="@i.Href"><span>@T[i.Label]</span><strong>@i.Value</strong></a>
+                    }
+                </div>
+            }
+        </section>
+    </div>
+
     @if (Current.User is { } top)
     {
         @foreach (var p in Registry.PanelsFor(top, HomeSlot.Admin))
@@ -83,146 +144,88 @@
         }
     }
 
-    <div class="home-grid">
-        <div class="home-main">
-            <section id="admin-findings" class="home-card admin-findings" aria-label="@T["Needs attention"]">
-                <div class="section-head-row">
-                    <h2>@T["Needs attention"]</h2>
-                    <span class="row" style="gap:.5rem;align-items:center">
-                        @if (overview is not null)
-                        {
-                            <span class="muted small">@T.Format("Checked at {0}", CheckedAt(overview.CheckedAt))</span>
-                        }
-                        <button type="button" class="desk-act-btn" disabled="@refreshing" @onclick="RefreshAsync" title="@T["Check again"]" aria-label="@T["Check again"]">
-                            <LucideIcon Name="refresh-cw" Size="14" />
-                        </button>
-                    </span>
-                </div>
-                @if (overview is null)
-                {
-                    <div class="stack"><BbSkeleton Height="2.6rem" /><BbSkeleton Height="2.6rem" /><BbSkeleton Height="2.6rem" /></div>
-                }
-                else if (overview.Findings.Count == 0)
-                {
-                    <div class="admin-all-good">
-                        <LucideIcon Name="shield-check" Size="22" />
-                        <div>
-                            <strong>@T["The configuration looks good."]</strong>
-                            <span class="muted small">@T["Users, roles, API keys, metadata, workflows and menus passed every check."]</span>
-                        </div>
-                    </div>
-                }
-                else
-                {
-                    @foreach (var area in overview.Findings.GroupBy(f => f.Area).OrderBy(g => AreaOrder(g.Key)))
+    <div class="admin-bottom-grid @(overview is { Changes.Count: > 0 } ? "has-changes" : "")">
+        <section id="admin-findings" class="home-card admin-findings" aria-label="@T["Needs attention"]">
+            <div class="section-head-row">
+                <h2>@T["Needs attention"]</h2>
+                <span class="row" style="gap:.5rem;align-items:center">
+                    @if (overview is not null)
                     {
-                        <h3 class="admin-area">@T[AreaLabel(area.Key)]</h3>
-                        <ul class="admin-finding-list">
-                            @foreach (var f in area.OrderByDescending(f => f.Severity))
-                            {
-                                <li>
-                                    <a class="admin-finding" href="@f.Href">
-                                        <span class="admin-sev @f.Severity.ToString().ToLowerInvariant()" title="@T[SeverityLabel(f.Severity)]" aria-label="@T[SeverityLabel(f.Severity)]"></span>
-                                        <span class="admin-finding-text">
-                                            <span>@T.Format(f.Title, f.Count)</span>
-                                            @if (f.Examples is { Count: > 0 } ex)
-                                            {
-                                                <span class="muted small">@string.Join(", ", ex)@(f.Count > ex.Count ? $", +{f.Count - ex.Count}" : "")</span>
-                                            }
-                                        </span>
-                                        <LucideIcon Name="chevron-right" Size="16" />
-                                    </a>
-                                </li>
-                            }
-                        </ul>
+                        <span class="muted small">@T.Format("Checked at {0}", CheckedAt(overview.CheckedAt))</span>
                     }
-                }
-            </section>
-        </div>
-
-        <aside class="home-side">
-            @if (overview?.Platform is { } platform)
+                    <button type="button" class="desk-act-btn" disabled="@refreshing" @onclick="RefreshAsync" title="@T["Check again"]" aria-label="@T["Check again"]">
+                        <LucideIcon Name="refresh-cw" Size="14" />
+                    </button>
+                </span>
+            </div>
+            @if (overview is null)
             {
-                <section class="home-card" aria-label="@T["Tenants"]">
-                    <div class="section-head-row">
-                        <h2>@T["Tenants"]</h2>
-                        <a class="section-link" href="/platform/tenants">@T["Manage"]</a>
-                    </div>
-                    <div class="home-kpis admin-inventory">
-                        <a class="home-kpi" href="/platform/tenants"><span>@T["Active"]</span><strong>@platform.Active</strong></a>
-                        <a class="home-kpi" href="/platform/tenants"><span>@T["Suspended"]</span><strong>@platform.Suspended</strong></a>
-                    </div>
-                    @if (platform.Findings.Count > 0)
-                    {
-                        <ul class="admin-finding-list" style="margin-top:.6rem">
-                            @foreach (var f in platform.Findings)
-                            {
-                                <li>
-                                    <a class="admin-finding" href="@f.Href">
-                                        <span class="admin-sev @f.Severity.ToString().ToLowerInvariant()" aria-label="@T[SeverityLabel(f.Severity)]"></span>
-                                        <span class="admin-finding-text">
-                                            <span>@T.Format(f.Title, f.Count)</span>
-                                            @if (f.Examples is { Count: > 0 } ex)
-                                            {
-                                                <span class="muted small">@string.Join(", ", ex)</span>
-                                            }
-                                        </span>
-                                        <LucideIcon Name="chevron-right" Size="16" />
-                                    </a>
-                                </li>
-                            }
-                        </ul>
-                    }
-                </section>
+                <div class="stack"><BbSkeleton Height="2.6rem" /><BbSkeleton Height="2.6rem" /><BbSkeleton Height="2.6rem" /></div>
             }
-
-            <section class="home-card" aria-label="@T["Configuration"]">
-                <div class="section-head-row">
-                    <h2>@T["Configuration"]</h2>
-                </div>
-                @if (overview is null)
-                {
-                    <div class="stack"><BbSkeleton Height="3rem" /><BbSkeleton Height="3rem" /></div>
-                }
-                else
-                {
-                    <div class="home-kpis admin-inventory">
-                        @foreach (var i in overview.Inventory)
-                        {
-                            <a class="home-kpi" href="@i.Href"><span>@T[i.Label]</span><strong>@i.Value</strong></a>
-                        }
-                    </div>
-                }
-            </section>
-
-            @if (overview is { Changes.Count: > 0 })
+            else if (overview.Findings.Count == 0)
             {
-                <section class="home-card" aria-label="@T["Recent changes"]">
-                    <div class="section-head-row">
-                        <h2>@T["Recent changes"]</h2>
-                        <a class="section-link" href="/admin/admin-log">@T["All activity"]</a>
+                <div class="admin-all-good">
+                    <LucideIcon Name="shield-check" Size="22" />
+                    <div>
+                        <strong>@T["The configuration looks good."]</strong>
+                        <span class="muted small">@T["Users, roles, API keys, metadata, workflows and menus passed every check."]</span>
                     </div>
-                    <ul class="admin-changes">
-                        @foreach (var c in overview.Changes)
+                </div>
+            }
+            else
+            {
+                @foreach (var area in overview.Findings.GroupBy(f => f.Area).OrderBy(g => AreaOrder(g.Key)))
+                {
+                    <h3 class="admin-area">@T[AreaLabel(area.Key)]</h3>
+                    <ul class="admin-finding-list">
+                        @foreach (var f in area.OrderByDescending(f => f.Severity))
                         {
                             <li>
-                                <a href="@c.Href">
-                                    <LucideIcon Name="@c.Icon" Size="14" />
-                                    <span class="admin-change-text">
-                                        <span>@T.Format(c.Text, c.Args.Cast<object?>().ToArray())</span>
-                                        @if (!string.IsNullOrWhiteSpace(c.Detail))
+                                <a class="admin-finding" href="@f.Href">
+                                    <span class="admin-sev @f.Severity.ToString().ToLowerInvariant()" title="@T[SeverityLabel(f.Severity)]" aria-label="@T[SeverityLabel(f.Severity)]"></span>
+                                    <span class="admin-finding-text">
+                                        <span>@T.Format(f.Title, f.Count)</span>
+                                        @if (f.Examples is { Count: > 0 } ex)
                                         {
-                                            <span class="muted small admin-change-detail">@c.Detail</span>
+                                            <span class="muted small">@string.Join(", ", ex)@(f.Count > ex.Count ? $", +{f.Count - ex.Count}" : "")</span>
                                         }
-                                        <span class="muted small">@(c.By is { } by ? $"{T[by]} · " : "")@When(c.At)</span>
                                     </span>
+                                    <LucideIcon Name="chevron-right" Size="16" />
                                 </a>
                             </li>
                         }
                     </ul>
-                </section>
+                }
             }
-        </aside>
+        </section>
+
+        @if (overview is { Changes.Count: > 0 })
+        {
+            <section class="home-card" aria-label="@T["Recent changes"]">
+                <div class="section-head-row">
+                    <h2>@T["Recent changes"]</h2>
+                    <a class="section-link" href="/admin/admin-log">@T["All activity"]</a>
+                </div>
+                <ul class="admin-changes">
+                    @foreach (var c in overview.Changes)
+                    {
+                        <li>
+                            <a href="@c.Href">
+                                <LucideIcon Name="@c.Icon" Size="14" />
+                                <span class="admin-change-text">
+                                    <span>@T.Format(c.Text, c.Args.Cast<object?>().ToArray())</span>
+                                    @if (!string.IsNullOrWhiteSpace(c.Detail))
+                                    {
+                                        <span class="muted small admin-change-detail">@c.Detail</span>
+                                    }
+                                    <span class="muted small">@(c.By is { } by ? $"{T[by]} · " : "")@When(c.At)</span>
+                                </span>
+                            </a>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
     </div>
 </div>
 

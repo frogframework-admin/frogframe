@@ -264,13 +264,18 @@ public sealed class MultiRaterReviewHook(IDocumentStore store) : IBeforeValidate
             throw Errors.One("status", $"This 360 feedback is {status.ToLowerInvariant()} and can no longer be changed");
 
         var employee = d.Str("employee");
+        // Manager = fetchFrom employee.reports_to (applied after this hook): read it here for the setup and rater rules.
+        var manager = string.IsNullOrEmpty(employee) ? null : await m.StrAsync("Employee", employee, "reports_to", ct);
+        var me = c.User.Attr("employee");
+        var isManager = me is not null && me == manager && (prev is null || prev.Str("manager") is null || prev.Str("manager") == me);
+
         if (prev is not null && !system)
         {
-            // Employee and manager only work on the rater list; HR sets up the review.
+            // Employee only works on the rater list; HR or the direct manager sets up the review.
             foreach (var f in new[] { "employee", "appraisal_cycle", "template", "due_date" })
             {
                 if (prev.Str(f) == d.Str(f)) continue;
-                if (!hr) throw Errors.One(f, "Only HR can change this");
+                if (!hr && !isManager) throw Errors.One(f, "Only HR or the manager can change this");
                 if (f != "due_date" && status != MultiRater.Nominating)
                     throw Errors.One(f, "Employee, cycle and template can only be changed while the raters are being nominated");
             }
@@ -284,21 +289,23 @@ public sealed class MultiRaterReviewHook(IDocumentStore store) : IBeforeValidate
         if ((prev is null || prev.Str("template") != d.Str("template")) && template.Data.TryGetValue("is_active", out var act) && act is false)
             throw Errors.One("template", $"Feedback template {template.Name} is not active");
 
-        // Manager = fetchFrom employee.reports_to (applied after this hook): read it here for the rater rules.
-        var manager = string.IsNullOrEmpty(employee) ? null : await m.StrAsync("Employee", employee, "reports_to", ct);
-        var me = c.User.Attr("employee");
         var rows = d.Rows("reviewers").Select(r => new Dictionary<string, object?>(r)).ToList();
+        if (prev is not null && prev.Str("employee") != employee && !string.IsNullOrEmpty(employee))
+        {
+            foreach (var r in rows.Where(r => r.Str("relationship") == MultiRater.Self))
+                r["rater"] = employee;
+        }
         var prevRows = prev is null ? [] : prev.Rows("reviewers");
 
         static string Sig(IEnumerable<IDictionary<string, object?>> rs) =>
             string.Join("|", rs.Select(r => $"{r.Str("rater")}:{r.Str("relationship")}").Order(StringComparer.Ordinal));
         var mayEditList = system || hr
-            || (status == MultiRater.Nominating && me is not null && me == employee)
+            || (status == MultiRater.Nominating && me is not null && (me == employee || me == manager))
             || (status == MultiRater.AwaitingApproval && me is not null && me == manager);
         if (prev is not null && !mayEditList && Sig(rows) != Sig(prevRows))
             throw Errors.One("reviewers", status switch
             {
-                MultiRater.Nominating => "Only the employee or HR can nominate raters now",
+                MultiRater.Nominating => "Only the employee, their manager or HR can nominate raters now",
                 MultiRater.AwaitingApproval => "Only the manager or HR can change the raters now",
                 _ => "Only HR can change the raters now",
             });
@@ -412,7 +419,7 @@ public sealed class MultiRaterSendRequestsAction(IDocumentStore store, TimeProvi
         var status = doc.Data.Str("status");
         var hr = MultiRater.IsHr(user);
         if (status == MultiRater.AwaitingApproval) return hr || (user.Attr("employee") is { } me && me == doc.Data.Str("manager"));
-        if (status == MultiRater.Nominating) return hr; // HR may skip the nomination step
+        if (status == MultiRater.Nominating) return hr || (user.Attr("employee") is { } mgr && mgr == doc.Data.Str("manager")); // HR or direct manager may skip the nomination step
         return status == MultiRater.InProgress && hr && doc.Data.Rows("reviewers").Any(r => r.Str("status") == MultiRater.RowNominated);
     }
 
