@@ -6788,23 +6788,6 @@
    "shared": false
   },
   {
-   "id": "PayrollHooks.cs:282",
-   "kind": "Error",
-   "message": "{ex.Message}{(ex.Position >= 0 ? $\" (at character {ex.Position + 1})\" : \"\")}",
-   "pattern": ".+?.+?",
-   "field": "{field}",
-   "condition": null,
-   "docTypes": [
-    "SalaryComponent"
-   ],
-   "event": "Saat simpan/submit (validasi)",
-   "className": "SalaryComponentHook",
-   "method": "BeforeValidateAsync",
-   "file": "src/Apps.Erp/Hooks/PayrollHooks.cs",
-   "line": 282,
-   "shared": false
-  },
-  {
    "id": "PayrollHooks.cs:313",
    "kind": "Error",
    "message": "'Up to' must be greater than 'From'",

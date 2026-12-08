@@ -183,6 +183,11 @@ public sealed class DocumentService(
         var meta = TopLevel(docType);
         await DemandReadOrElevatedAsync(user, meta, name, ct);
         var doc = await LoadInScopeAsync(user, meta, name, ct);
+        return await ComputeOnLoadViewAsync(user, meta, doc, ct);
+    }
+
+    private async Task<Document> ComputeOnLoadViewAsync(UserContext user, CompiledDocType meta, Document doc, CancellationToken ct)
+    {
         var view = RedactForRead(user, meta, doc);
         var hookContext = CreateHookContext(meta, user, view, null, []);
         RunVisualHooks(meta, "OnLoad", hookContext, null);
@@ -885,7 +890,7 @@ public sealed class DocumentService(
             ModifiedBy = user.Id, Version = 1, SchemaVersion = meta.Version, DocStatus = DocStatus.Draft,
             WorkflowState = meta.Workflow?.Def.InitialState, WorkflowVersion = meta.Workflow?.Def.Version, Data = data
         };
-        ApplyPayload(user, meta, draft, payload, isNew: true);
+        await ApplyPayloadAsync(user, meta, draft, payload, isNew: true, current: null, ct);
 
         var ctx = new DocumentContext { Meta = meta, Doc = draft, User = user, Operation = DocumentOperation.Insert, Lookup = lookup };
         RunVisualHooks(meta, "BeforeValidate", CreateHookContext(ctx), null);
@@ -983,7 +988,7 @@ public sealed class DocumentService(
             throw new InvalidStateException($"{meta.Title} {name} is in status {current.WorkflowState ?? DocStatus.Label(current.DocStatus)} and cannot be modified.");
 
         var doc = current.Clone();
-        ApplyPayload(user, meta, doc, patch, isNew: false);
+        await ApplyPayloadAsync(user, meta, doc, patch, isNew: false, current, ct);
         doc.Modified = clock.GetUtcNow(); doc.ModifiedBy = user.Id; doc.Version = current.Version + 1;
         doc.SchemaVersion = meta.Version;
 
@@ -1628,12 +1633,13 @@ public sealed class DocumentService(
 
     // ---------------- Pipeline ----------------
 
-    private void ApplyPayload(UserContext user, CompiledDocType meta, Document doc, IDictionary<string, object?> payload, bool isNew)
+    private async Task ApplyPayloadAsync(UserContext user, CompiledDocType meta, Document doc, IDictionary<string, object?> payload, bool isNew, Document? current, CancellationToken ct)
     {
         var unknown = new List<string>();
         var forbidden = new List<string>();
         var errors = new List<FieldError>();
         var scope = ScopeData(doc);
+        Document? onLoadView = null;
 
         foreach (var (key, raw) in payload)
         {
@@ -1641,6 +1647,7 @@ public sealed class DocumentService(
             if (!meta.ByName.TryGetValue(key, out var f)) { unknown.Add(key); continue; }
             if (f.IsDerived) continue; // Recomputed by the server; client values are not trusted
             if (f.IsLayout) continue;  // HTML, Button, and Heading fields do not store values
+            if (f.Def.InteractiveWhenReadOnly) continue; // Transient UI filter selector, never stored
             // Password: an empty value or mask preserves the stored value (the UI never receives the original).
             if (f.Def.Type == "Password" && KeepsSecret(raw)) continue;
 
@@ -1651,8 +1658,20 @@ public sealed class DocumentService(
             if (!changed) continue;
             if (!isNew && NamingField(meta)?.Name == key)
             { errors.Add(new(key, $"{f.Label} dipakai sebagai nomor dokumen dan tidak bisa diubah setelah disimpan")); continue; }
-            if (!permissions.CanWriteField(user, meta, f) || (!isNew && evaluator.StateOf(f, scope, user).ReadOnly))
+            if (!permissions.CanWriteField(user, meta, f))
             { forbidden.Add(key); continue; }
+            if (!isNew && evaluator.StateOf(f, scope, user).ReadOnly)
+            {
+                if (current is not null)
+                {
+                    onLoadView ??= await ComputeOnLoadViewAsync(user, meta, current, ct);
+                    var loadedRaw = onLoadView.Data.GetValueOrDefault(key);
+                    var loadedNorm = f.Def.Type == "Table" ? NormalizeTable(user, f, loadedRaw, []) : f.Type.Normalize(loadedRaw);
+                    if (loadedNorm.Ok && SameValue(loadedNorm.Value, n.Value)) continue;
+                }
+                forbidden.Add(key);
+                continue;
+            }
             if (f.Def.Type == "Link" && n.Value is not null && !permissions.Can(user, Resolve(f.Def.LinkTo!), DocActions.Read))
             { forbidden.Add(key); continue; }
             if (f.Def.Type == "TableMultiSelect" && n.Value is List<string> { Count: > 0 } && !permissions.Can(user, Resolve(f.Def.LinkTo!), DocActions.Read))

@@ -1628,7 +1628,7 @@ else if (meta is not null && doc is not null)
     {
         var before = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(original)!;
         var payload = new Dictionary<string, object?>();
-        foreach (var f in meta!.Fields.Where(f => !f.IsDerived && Readable(f) && Perms.CanWriteField(User, meta, f)))
+        foreach (var f in meta!.Fields.Where(f => !f.IsDerived && !f.Def.InteractiveWhenReadOnly && Readable(f) && Perms.CanWriteField(User, meta, f)))
         {
             var now = model.GetValueOrDefault(f.Name);
             var was = before.TryGetValue(f.Name, out var w) ? w.GetRawText() : "null";

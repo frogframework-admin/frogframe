@@ -6,7 +6,7 @@
 
 [![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet)](https://dotnet.microsoft.com/)
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL_3.0-blue.svg)](https://github.com/frogframework-admin/frogframe/blob/main/LICENSE)
-[![Build & Test](https://img.shields.io/badge/Tests-451%20Passing-brightgreen.svg)]()
+[![Build & Test](https://img.shields.io/badge/Tests-498%20Passing-brightgreen.svg)]()
 [![DocTypes](https://img.shields.io/badge/DocTypes-266-0ea5e9.svg)](docs/guides/doctype-and-workflow-catalog.md)
 [![Workflows](https://img.shields.io/badge/Workflows-24-8b5cf6.svg)](docs/guides/doctype-and-workflows.md)
 [![Documentation](https://img.shields.io/badge/Docs-DocFX-informational.svg)](docs/index.md)
@@ -188,8 +188,8 @@ FrogFramework/
 │   ├── Framework.Server/                 # FrogFrame on its own (no application), runnable
 │   └── Apps.Erp/                         # Enterprise ERP application (266 DocTypes, 24 Workflows, ESS & Careers APIs)
 ├── tests/
-│   ├── Framework.Standalone.Tests/       # Framework-only tests: no application assembly loaded
-│   └── Framework.Tests/                  # 451 unit, integration, permission matrix & render tests (framework + ERP)
+│   ├── Framework.Standalone.Tests/       # 12 framework-only tests: no application assembly loaded
+│   └── Framework.Tests/                  # 486 unit, integration, permission matrix, render & PostgreSQL tests (451 in-memory + 35 PostgreSQL)
 ├── tools/                                # Static analyzers & AI business-rule catalog generator
 └── docs/                                 # Technical documentation, runbooks, rules catalog & DocFX site
 ```
@@ -321,6 +321,7 @@ Complete technical documentation, architecture blueprints, domain guides, and .N
 - **AI Assistant & AI Designer**: [docs/guides/ai-assistant.md](docs/guides/ai-assistant.md) · [docs/guides/ai-designer.md](docs/guides/ai-designer.md)
 - **Row Sharing & Permissions**: [docs/guides/row-sharing.md](docs/guides/row-sharing.md) · [docs/guides/roles.md](docs/guides/roles.md)
 - **Project Structure Blueprint**: [docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md)
+- **Production Readiness Checklist**: [docs/production-readiness.md](docs/production-readiness.md)
 - **Security Baseline (OWASP Top 10)**: [docs/security-baseline.md](docs/security-baseline.md)
 - **Observability & Alerting**: [docs/observability.md](docs/observability.md) · [docs/guides/observability-alerting.md](docs/guides/observability-alerting.md)
 - **Backup & Disaster Recovery Runbook**: [docs/backup-disaster-recovery.md](docs/backup-disaster-recovery.md)

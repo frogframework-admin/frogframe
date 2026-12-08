@@ -14,7 +14,6 @@ Aturan yang dijalankan kode saat dokumen Salary Component (SalaryComponent) disi
 - `abbreviation`: "{sameVariable.Name} already uses the variable name {variable}" — terjadi bila `isFormula || sameVariable.Data.Str("calculation_type") == "Formula"` (SalaryComponentHook, PayrollHooks.cs:251)
 - `calculation_type`: "This is the tax allowance component of Payroll Settings; its amount comes from the gross-up, so keep it Fixed" — terjadi bila `settings.Str("tax_allowance_component") == name` (SalaryComponentHook, PayrollHooks.cs:258)
 - `{field}`: "Unknown name(s): {string.Join(", ", unknown)}. Use another component's variable name, emp.*, att.* or period.* (see the Payroll formulas guide)" (SalaryComponentHook, PayrollHooks.cs:276)
-- `{field}`: "{ex.Message}{(ex.Position >= 0 ? $" (at character {ex.Position + 1})" : "")}" (SalaryComponentHook, PayrollHooks.cs:282)
 
 ## Peringatan (dokumen tetap tersimpan): Saat simpan/submit (validasi)
 

@@ -9,9 +9,9 @@
 | Phase | Category | Focus | Target Readiness |
 |---|---|---|---|
 | **Baseline** | Completed Foundation | Architecture, Testing, CI, OWASP Baseline | **100% In Place** |
-| **P0** | Pre-Production Hardening | Secret Management, Config Decoupling, Network Isolation, Migration Safety | **Action Required** |
+| **P0** | Pre-Production Hardening | Secret Management, Config Decoupling, Network Isolation, Migration Safety | **Done** |
 | **P1** | Scaling & Automation | Release CD Pipeline, Observability End-to-End, Production Smoke Tests, OpenAPI | **Done** |
-| **P2** | Operations & Governance | Repository Hygiene, Admin Runbooks, SLOs, Maintenance Discipline | **Operational Backlog** |
+| **P2** | Operations & Governance | Repository Hygiene, Admin Runbooks, SLOs, Maintenance Discipline | **Done** |
 
 ---
 
@@ -22,12 +22,12 @@ The following baseline pillars are already implemented, tested, and passing:
 - [x] **CI Pipeline (`.github/workflows/ci.yml`)**:
   - Automated build and test on .NET 10 SDK with Release configuration.
   - Integration testing with PostgreSQL 17 alpine service container and reporting read-only role setup.
-  - Automated dependency vulnerability checks (`dotnet list package --vulnerable --include-transitive`).
-  - Unit and integration test suite passing (365 In-Memory tests passed; 34 PostgreSQL integration tests passed in CI: 399 total).
+  - Automated dependency vulnerability checks (`dotnet list package --vulnerable --include-transitive`), AI rule catalog verification (`tools/generate_ai_rules.py --check`), and framework independence guard (`tools/check_framework_independence.py`).
+  - Unit and integration test suite passing (12 Standalone framework tests + 451 In-Memory tests + 35 PostgreSQL & Reporting integration tests in CI: 498 total).
 - [x] **Documentation & Site Deployment (`.github/workflows/deploy-docs.yml`)**:
   - Automated DocFX build and deployment to GitHub Pages.
 - [x] **Modular Enterprise Architecture**:
-  - Clean separation across `Framework.Core`, `Framework.Scripting`, `Framework.Persistence.PostgreSql`, `Framework.Web`, and `Apps.Erp`.
+  - Clean separation across `Framework.Core`, `Framework.Scripting.Abstractions`, `Framework.Scripting`, `Framework.Persistence.PostgreSql`, `Framework.Web`, `Framework.AppHost`, `Framework.Server`, and `Apps.Erp`.
   - Zero external third-party dependencies for OpenXML reporting and SVG chart rendering.
 - [x] **Security Baseline & OWASP Controls**:
   - XML data protection keys persisted in PostgreSQL (`019_data_protection_keys.sql`).
@@ -110,7 +110,7 @@ The following baseline pillars are already implemented, tested, and passing:
 - [x] **Documented Service Level Objectives (SLOs)**:
   - Formally documented availability target (99.9%), latency SLOs, RPO (≤ 24 hours) / RTO (< 30 minutes), backup retention schedules, error budget escalation policies, and quarterly disaster recovery drill cadences (`docs/guides/service-level-objectives.md`).
 - [x] **Documentation & Badge Synchronization**:
-  - Keep test badges and roadmap counts synchronized with actual test execution (365 In-Memory + 34 PostgreSQL = 399 total tests).
+  - Keep test badges and roadmap counts synchronized with actual test execution (12 Standalone + 451 In-Memory + 35 PostgreSQL = 498 total tests).
 
 ---
 
@@ -118,21 +118,21 @@ The following baseline pillars are already implemented, tested, and passing:
 
 ```text
 Phase 1: Security & Config Decoupling (P0)
-├── 1. Separate demo compose from production compose
-├── 2. Externalize secrets to .env / secret managers
-├── 3. Close external PostgreSQL port 5432 in production
-└── 4. Implement fail-fast startup configuration validation
+├── 1. Separate demo compose from production compose            ✔ (docker-compose.yml / docker-compose.demo.yml)
+├── 2. Externalize secrets to .env / secret managers            ✔ (.env + /run/secrets)
+├── 3. Close external PostgreSQL port 5432 in production        ✔ (internal compose network only)
+└── 4. Implement fail-fast startup configuration validation     ✔ (DeploymentChecks)
 
 Phase 2: Database & Deployment Protection (P0 & P1)
-├── 5. Isolate database migration runner & pre-deploy backup hook
-├── 6. Build and verify automated backup-restore drill script
-├── 7. Optimize write latency under high VU concurrency
-└── 8. Add GitHub Actions CD pipeline (image publish + staging deploy)
+├── 5. Isolate database migration runner & pre-deploy backup    ✔ (db-backup → migrate → app)
+├── 6. Build and verify automated backup-restore drill script   ✔ (deploy/scripts/restore-drill.sh)
+├── 7. Optimize write latency under high VU concurrency         ✔ (p95 292 ms, 409 saves/s at 100 VU)
+└── 8. Add GitHub Actions CD pipeline (image publish + deploy)  ✔ (release.yml & deploy.yml)
 
 Phase 3: Operations & Repository Hygiene (P1 & P2)
 ├── 9. Configure OTLP exporters, Grafana dashboard & alerting   ✔ (deploy/observability)
-├── 10. Implement post-deploy automated smoke tests            ✔ (business flows in smoke-test.sh)
-├── 11. Add Dependabot & repository templates (CODEOWNERS, PR/Issue)
-└── 12. Publish Admin Onboarding & Troubleshooting Guides
+├── 10. Implement post-deploy automated smoke tests             ✔ (business flows in smoke-test.sh)
+├── 11. Add Dependabot & repository templates (CODEOWNERS, PR)  ✔ (.github/ & SECURITY.md)
+└── 12. Publish Admin Onboarding, Runbook & SLO Guides          ✔ (docs/guides/ & operational-troubleshooting.md)
 ```
 

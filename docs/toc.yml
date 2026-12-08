@@ -14,6 +14,8 @@
       href: phase-3-automation-plan.md
     - name: Production Readiness
       href: production-readiness.md
+    - name: AI Assistant, MCP & Hybrid RAG Plan
+      href: ai-assistant-mcp-rag-plan.md
 - name: Core Guides & Features
   items:
     - name: Framework Without the ERP
@@ -86,6 +88,8 @@
       href: guides/kpi-catalog-and-dashboards.md
     - name: Saved Query REST APIs
       href: guides/saved-query-apis.md
+    - name: AI Assistant
+      href: guides/ai-assistant.md
     - name: AI Designer
       href: guides/ai-designer.md
     - name: API Keys & Custom Methods

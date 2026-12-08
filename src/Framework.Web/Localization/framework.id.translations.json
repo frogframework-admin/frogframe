@@ -935,7 +935,7 @@
     "{0} API keys expire within 14 days": "{0} API key kedaluwarsa dalam 14 hari",
     "{0} active API keys not used for 90 days": "{0} API key aktif tidak dipakai selama 90 hari",
     "{0} API keys never expire": "{0} API key tanpa tanggal kedaluwarsa",
-    "A configuration check could not run ({0} check)": "Pemeriksaan konfigurasi gagal dijalankan",
+    "A configuration check could not run ({0} check)": "Pemeriksaan konfigurasi gagal dijalankan ({0})",
     "{0} metadata problems with the role or module list": "{0} masalah metadata terhadap daftar role atau modul",
     "{0} customized DocTypes need attention after an update": "{0} DocType yang dikustomisasi perlu ditinjau setelah update",
     "{0} DocTypes have no permission rules (administrators only)": "{0} DocType tanpa aturan izin (hanya administrator)",

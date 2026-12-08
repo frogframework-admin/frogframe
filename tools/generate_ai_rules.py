@@ -297,8 +297,7 @@ for path in sorted({c["file"] for c in classes}):
         msg = expression_message(s, msg_arg[0], msg_arg[1], local_strings(s, method_start, m.start()))
         if msg is None: continue
         text, rx = msg
-        literal = re.sub(r"\{[^}]*\}", "", text)
-        if len(literal.strip()) < 6: continue
+        if len(re.sub(r"\\s\+|\.\+\?|\\", "", rx)) < 6: continue
         method = enclosing_method(s, cls, m.start())
         entries.append(dict(kind=kind, message=text, pattern=rx, field=field, condition=condition_before(s, m.start(), method_start),
                             className=cls["name"], method=method, event=EVENT.get(method, f"Pemeriksaan {method}" if method else None), docTypes=list(cls["docTypes"]),
