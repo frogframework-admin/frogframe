@@ -77,6 +77,8 @@ public static class DocApi
             return Results.Ok(report);
         }));
 
+        Framework.Web.AI.AiChatApi.Map(app);
+
         var api = app.MapGroup("/api").RequireRateLimiting(ServiceCollectionExtensions.ApiRateLimit);
 
         // ---------- API dari query tersimpan: GET /api/query/{slug}?Param=nilai ----------

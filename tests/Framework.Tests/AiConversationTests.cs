@@ -1,7 +1,12 @@
+using System.Net.Http.Json;
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 using Framework.Assistant;
 using Framework.Security;
 using Framework.Web.AI;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -173,5 +178,104 @@ sealed partial class Tests
         Assert.True(ReferenceEquals(provider.GetChatClient(AiModelSlot.Fast), client), "Fast is the default client");
         Assert.Equal(null, AiOptions.From(new ConfigurationBuilder().Build()).HeavyDeployment, "no heavy deployment by default");
         await Task.CompletedTask;
+    }
+
+    [Test]
+    public async Task AiChatApi_serves_chat_conversations_files_and_proposals_over_http()
+    {
+        var store = new InMemoryAiConversationStore();
+        var client = new StreamingChatClient("Jawaban API siap.");
+        var assistant = StreamingAssistant(client, store);
+        var staging = new ChatFileStagingStore(TimeProvider.System);
+
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Services.AddLogging();
+        builder.Services.AddRateLimiter(o => o.AddPolicy("frogframe-api",
+            _ => System.Threading.RateLimiting.RateLimitPartition.GetNoLimiter("test")));
+        builder.Services.AddSingleton(TimeProvider.System);
+        builder.Services.AddSingleton<IAiConversationStore>(store);
+        builder.Services.AddSingleton<IChatFileStagingStore>(staging);
+        builder.Services.AddSingleton(assistant);
+
+        await using var app = builder.Build();
+        app.UseRateLimiter();
+        app.Use(async (HttpContext ctx, Func<Task> next) =>
+        {
+            if (ctx.Request.Headers.TryGetValue("X-Test-User", out var uid) && !string.IsNullOrWhiteSpace(uid))
+            {
+                var identity = new System.Security.Claims.ClaimsIdentity(
+                [
+                    new(System.Security.Claims.ClaimTypes.NameIdentifier, uid.ToString()),
+                    new(System.Security.Claims.ClaimTypes.Name, uid.ToString()),
+                    new(Framework.Web.Identity.FrogFrameClaims.Tenant, "acme"),
+                    new(System.Security.Claims.ClaimTypes.Role, "Employee"),
+                ], "TestBearer");
+                ctx.User = new System.Security.Claims.ClaimsPrincipal(identity);
+            }
+            await next();
+        });
+        AiChatApi.Map(app);
+        await app.StartAsync();
+
+        var baseAddress = new Uri(app.Urls.First());
+        using var http = new System.Net.Http.HttpClient { BaseAddress = baseAddress };
+
+        // 1. Unauthenticated request is rejected (401).
+        var unauth = await http.PostAsJsonAsync("/api/ai/chat", new { prompt = "Halo" });
+        Assert.Equal(System.Net.HttpStatusCode.Unauthorized, unauth.StatusCode, "unauthenticated /api/ai/chat returns 401");
+
+        // Helper to send authenticated Bearer requests as a specific user.
+        System.Net.Http.HttpRequestMessage AuthReq(System.Net.Http.HttpMethod method, string url, string userId, System.Net.Http.HttpContent? body = null)
+        {
+            var req = new System.Net.Http.HttpRequestMessage(method, url) { Content = body };
+            req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", "test-token");
+            req.Headers.Add("X-Test-User", userId);
+            return req;
+        }
+
+        // 2. Upload a CV (.txt) via POST /api/ai/files.
+        using var form = new System.Net.Http.MultipartFormDataContent();
+        form.Add(new System.Net.Http.ByteArrayContent(System.Text.Encoding.UTF8.GetBytes("CV Budi\nEmail: budi@example.com")), "file", "cv.txt");
+        var uploadRes = await http.SendAsync(AuthReq(System.Net.Http.HttpMethod.Post, "/api/ai/files", "dewi", form));
+        Assert.Equal(System.Net.HttpStatusCode.OK, uploadRes.StatusCode, "POST /api/ai/files uploads staged file");
+        using var uploadJson = JsonDocument.Parse(await uploadRes.Content.ReadAsStringAsync());
+        var fileId = uploadJson.RootElement.GetProperty("fileId").GetString()!;
+        Assert.True(fileId.StartsWith("file_"), "returns fileId");
+
+        // 3. POST /api/ai/chat creates a conversation and returns the assistant answer.
+        var chatBody = new System.Net.Http.StringContent(
+            JsonSerializer.Serialize(new { prompt = "Ringkas CV ini", attachedFileIds = new[] { fileId } }),
+            System.Text.Encoding.UTF8, "application/json");
+        var chatRes = await http.SendAsync(AuthReq(System.Net.Http.HttpMethod.Post, "/api/ai/chat", "dewi", chatBody));
+        Assert.Equal(System.Net.HttpStatusCode.OK, chatRes.StatusCode, "POST /api/ai/chat succeeds");
+        using var chatJson = JsonDocument.Parse(await chatRes.Content.ReadAsStringAsync());
+        var convId = chatJson.RootElement.GetProperty("conversationId").GetString()!;
+        var msgId = chatJson.RootElement.GetProperty("messageId").GetInt64();
+        Assert.Equal("Jawaban API siap.", chatJson.RootElement.GetProperty("answer").GetString(), "returns assistant text");
+
+        // 4. GET /api/ai/conversations & owner isolation.
+        var listRes = await http.SendAsync(AuthReq(System.Net.Http.HttpMethod.Get, "/api/ai/conversations", "dewi"));
+        Assert.Equal(System.Net.HttpStatusCode.OK, listRes.StatusCode, "GET /api/ai/conversations returns 200");
+        var foreignRes = await http.SendAsync(AuthReq(System.Net.Http.HttpMethod.Get, $"/api/ai/conversations/{convId}", "andi"));
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, foreignRes.StatusCode, "another user cannot read conversation");
+
+        // 5. POST feedback & SSE streaming.
+        var fbBody = new System.Net.Http.StringContent("{\"feedback\":1}", System.Text.Encoding.UTF8, "application/json");
+        var fbRes = await http.SendAsync(AuthReq(System.Net.Http.HttpMethod.Post, $"/api/ai/conversations/{convId}/messages/{msgId}/feedback", "dewi", fbBody));
+        Assert.Equal(System.Net.HttpStatusCode.NoContent, fbRes.StatusCode, "feedback endpoint returns 204");
+
+        var streamBody = new System.Net.Http.StringContent(
+            JsonSerializer.Serialize(new { prompt = "Lanjut", conversationId = convId }),
+            System.Text.Encoding.UTF8, "application/json");
+        var streamRes = await http.SendAsync(AuthReq(System.Net.Http.HttpMethod.Post, "/api/ai/chat/stream", "dewi", streamBody));
+        Assert.Equal(System.Net.HttpStatusCode.OK, streamRes.StatusCode, "POST /api/ai/chat/stream succeeds");
+        var sse = await streamRes.Content.ReadAsStringAsync();
+        Assert.True(sse.Contains("event: text_delta") && sse.Contains("event: completed"), $"SSE events emitted: {sse}");
+
+        // 6. DELETE /api/ai/conversations/{id}.
+        var delRes = await http.SendAsync(AuthReq(System.Net.Http.HttpMethod.Delete, $"/api/ai/conversations/{convId}", "dewi"));
+        Assert.Equal(System.Net.HttpStatusCode.NoContent, delRes.StatusCode, "DELETE /api/ai/conversations/{id} returns 204");
+        await app.StopAsync();
     }
 }
