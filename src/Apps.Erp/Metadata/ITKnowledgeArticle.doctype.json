@@ -15,6 +15,11 @@
     "allowDelete": true
   },
   "workflow": "ITKnowledgeArticleReview",
+  "ai": {
+    "index": true,
+    "titleField": "title",
+    "fields": ["keywords", "summary", "content"]
+  },
   "fields": [
     {
       "name": "title",

@@ -147,6 +147,8 @@ public static class FrogFrameHost
         builder.Services.AddScheduledJob<Framework.Communication.EmailAccountPollJob>();
         builder.Services.AddScheduledJob<Framework.Assignments.AssignmentReminderJob>();
         builder.Services.AddScheduledJob<Framework.Documents.TrashPurgeJob>();
+        builder.Services.AddScheduledJob<Framework.Assistant.AiConversationRetentionJob>(); // assistant chats older than AI:RetentionDays
+        builder.Services.AddScheduledJob<Framework.Web.AI.AiIndexBackfillJob>(); // re-queues documents opted in for assistant search
         builder.Services.AddScheduledJob<Framework.Web.Home.AdminDigestJob>(); // daily summary for administrators
 
         // Production HTTP hardening: forwarded headers & HSTS.

@@ -327,6 +327,15 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<OutboxProcessor>();
         services.AddSingleton<ReportService>();
         services.AddHostedService<OutboxWorker>();
+        // Company document search (plan Rev. 3, M5): opted-in DocTypes (metadata ai.index) -> queue -> full-text index.
+        // In memory unless a database store replaces it. The handler only writes queue rows; the worker reads and indexes.
+        services.TryAddSingleton<Framework.Assistant.IAiKnowledgeStore>(sp => new Framework.Assistant.InMemoryAiKnowledgeStore(sp.GetRequiredService<TimeProvider>()));
+        services.AddSingleton<IEventHandler, Framework.Web.AI.AiIndexEventHandler>();
+        services.AddSingleton<Framework.Web.AI.AiIndexer>();
+        services.AddHostedService<Framework.Web.AI.AiIndexWorker>();
+        // Semantic search (plan M7): idle unless AI:RagEnabled, AI:EmbeddingDeployment and pgvector are all in place.
+        services.AddSingleton<Framework.Web.AI.AiEmbeddingIndexer>();
+        services.AddHostedService<Framework.Web.AI.AiEmbeddingWorker>();
         services.AddHostedService<FileOrphanWorker>(); // pembersihan file yang tidak pernah ditautkan
 
         // Outbound Webhooks (Phase 3 Workstream A)
@@ -357,17 +366,41 @@ public static class ServiceCollectionExtensions
         // AI designer & assistant knowledge base on Microsoft Agent Framework + Azure OpenAI. Off unless AI:Enabled.
         services.TryAddSingleton(_ => new Framework.Web.AI.AiKnowledgeIndex());
         services.TryAddSingleton(_ => new Framework.Web.AI.AiErrorCatalog());
+        // Role-scoped knowledge (plan Rev. 3, M1): live DocType catalog + build-time business logic vault (rules/logic-vault.json).
+        services.TryAddSingleton(_ => new Framework.Web.AI.AiLogicVault());
+        services.TryAddSingleton(sp => new Framework.Web.AI.AiDocTypeCatalog(
+            sp.GetRequiredService<MetadataRegistry>(),
+            sp.GetRequiredService<IPermissionService>(),
+            sp.GetService<Framework.Web.AI.AiKnowledgeIndex>()));
         services.TryAddSingleton<Framework.Web.AI.IAiSwitch>(sp => new Framework.Web.AI.ConfigurationAiSwitch(sp.GetService<IConfiguration>()));
         services.TryAddSingleton<Framework.Web.AI.IAiChatClientProvider>(sp => new Framework.Web.AI.AzureOpenAiChatClientProvider(
             sp.GetService<IConfiguration>(), sp.GetRequiredService<Framework.Web.AI.IAiSwitch>(), sp.GetService<Microsoft.Extensions.Logging.ILoggerFactory>()));
         services.TryAddSingleton<Framework.Web.AI.AiRequestRateLimiter>();
+        // Human-in-the-loop writes (plan Rev. 3, M2): policy, pending proposals, click-only executor, daily token quota.
+        services.TryAddSingleton<Framework.Web.AI.AiQuotaService>(sp => new Framework.Web.AI.AiQuotaService(
+            sp.GetRequiredService<TimeProvider>(), sp.GetService<IConfiguration>()));
+        services.TryAddSingleton<Framework.Web.AI.AiWritePolicy>();
+        // Saved chats (plan Rev. 3, M4): in memory unless a database store replaces it; retention is AI:RetentionDays.
+        services.TryAddSingleton<Framework.Assistant.IAiConversationStore>(sp => new Framework.Assistant.InMemoryAiConversationStore(sp.GetRequiredService<TimeProvider>()));
+        services.TryAddSingleton(sp => new Framework.Assistant.AiConversationRetentionOptions
+        {
+            RetentionDays = Framework.Web.AI.AiOptions.From(sp.GetService<IConfiguration>()).RetentionDays,
+        });
+        services.TryAddSingleton<Framework.Web.AI.AiProposalStore>();
+        // Bulk import and chat file staging (plan Rev. 3, M3): uploads and generated files live in server memory for 2 hours.
+        services.TryAddSingleton<Framework.Web.AI.IChatFileStagingStore>(sp => new Framework.Web.AI.ChatFileStagingStore(
+            sp.GetRequiredService<TimeProvider>(), sp.GetService<Framework.Imports.ImportLimits>()));
+        services.TryAddSingleton<Framework.Web.AI.AiProposalExecutor>();
+        services.TryAddScoped<Framework.Web.AI.AiProposalSink>();
         services.AddSingleton(sp => new Framework.Web.AI.AiAssistantService(
             sp.GetRequiredService<Framework.Web.AI.IAiChatClientProvider>(),
             sp.GetRequiredService<Framework.Web.AI.IAiSwitch>(),
             sp.GetService<IConfiguration>(),
             sp.GetRequiredService<IServiceScopeFactory>(),
             sp.GetRequiredService<Framework.Web.AI.AiRequestRateLimiter>(),
-            sp.GetService<Microsoft.Extensions.Logging.ILogger<Framework.Web.AI.AiAssistantService>>()));
+            sp.GetService<Microsoft.Extensions.Logging.ILogger<Framework.Web.AI.AiAssistantService>>(),
+            sp.GetRequiredService<Framework.Web.AI.AiQuotaService>(),
+            sp.GetService<Framework.Assistant.IAiConversationStore>()));
         services.AddSingleton<Framework.Web.AI.AiDraftValidator>();
         services.AddSingleton(sp => new Framework.Web.AI.AiDesignerService(
             sp.GetRequiredService<Framework.Web.AI.IAiChatClientProvider>(),

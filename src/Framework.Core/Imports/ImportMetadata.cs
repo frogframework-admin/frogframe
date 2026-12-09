@@ -7,17 +7,31 @@ namespace Framework.Imports;
 
 internal sealed class ImportMetadata(IMetadataProvider metadata, IPermissionService permissions)
 {
-    public bool CanImport(UserContext user, string docType) =>
-        metadata.Current.DocTypes.TryGetValue(docType, out var meta) && !meta.Def.IsChild && meta.Def.Import.Enabled && permissions.Can(user, meta, DocActions.Create);
+    public bool CanImport(UserContext user, string docType, ImportMode mode = ImportMode.Insert) =>
+        metadata.Current.DocTypes.TryGetValue(docType, out var meta) && !meta.Def.IsChild && meta.Def.Import.Enabled && Allowed(user, meta, mode);
 
-    public CompiledDocType Get(UserContext user, string docType)
+    private bool Allowed(UserContext user, CompiledDocType meta, ImportMode mode) => mode switch
+    {
+        ImportMode.Update => permissions.Can(user, meta, DocActions.Write),
+        ImportMode.Upsert => permissions.Can(user, meta, DocActions.Create) && permissions.Can(user, meta, DocActions.Write),
+        _ => permissions.Can(user, meta, DocActions.Create),
+    };
+
+    public CompiledDocType Get(UserContext user, string docType, ImportMode mode = ImportMode.Insert)
     {
         if (!metadata.Current.DocTypes.TryGetValue(docType, out var meta) || meta.Def.IsChild)
             throw new TemplateException($"DocType {docType} not found.");
         if (!meta.Def.Import.Enabled) throw new TemplateException($"Import is disabled for {meta.Title}.");
-        if (!permissions.Can(user, meta, DocActions.Create)) throw new PermissionDeniedException($"You are not allowed to create {meta.Title}.");
+        if (!Allowed(user, meta, mode))
+            throw new PermissionDeniedException(mode == ImportMode.Insert
+                ? $"You are not allowed to create {meta.Title}."
+                : $"You are not allowed to {(mode == ImportMode.Update ? "modify" : "create and modify")} {meta.Title}.");
         return meta;
     }
+
+    /// <summary>The field that supplies the document ID when the DocType is named by a field ("field:xyz"), otherwise null.</summary>
+    public static CompiledField? NamingField(CompiledDocType meta) =>
+        meta.Def.Naming.Pattern.StartsWith("field:") && meta.ByName.TryGetValue(meta.Def.Naming.Pattern["field:".Length..], out var field) ? field : null;
 
     public IReadOnlyList<CompiledField> Fields(UserContext user, CompiledDocType meta, bool child = false) => meta.Fields.Where(field =>
         !StandardFields.All.Contains(field.Name) && FieldKinds.IsImportable(field.Def.Type) && !field.IsDerived

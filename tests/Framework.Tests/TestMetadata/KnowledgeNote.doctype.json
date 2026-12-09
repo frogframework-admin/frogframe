@@ -1,0 +1,16 @@
+{
+  "name": "KnowledgeNote",
+  "version": 1,
+  "title": "Catatan pengetahuan",
+  "module": "CORE",
+  "naming": { "pattern": "KN-{####}" },
+  "document": { "allowDelete": true },
+  "ai": { "index": true, "titleField": "title", "fields": ["body"] },
+  "fields": [
+    { "name": "title", "type": "Data", "label": "Judul", "requiredWhen": "true", "inListView": true },
+    { "name": "body", "type": "TextEditor", "label": "Isi" }
+  ],
+  "permissions": [
+    { "role": "Employee", "actions": ["read"], "scope": "all" }
+  ]
+}

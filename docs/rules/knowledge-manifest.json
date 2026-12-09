@@ -1,0 +1,3148 @@
+{
+ "generatedBy": "tools/generate_ai_knowledge.py",
+ "adminRoles": [
+  "System Manager",
+  "Administrator"
+ ],
+ "files": {
+  "ERP_README.md": {
+   "policy": "public_authenticated"
+  },
+  "ERP_TEST_SCENARIOS.md": {
+   "policy": "public_authenticated"
+  },
+  "PROJECT_STRUCTURE.md": {
+   "policy": "public_authenticated"
+  },
+  "ai-assistant-mcp-rag-plan.md": {
+   "policy": "public_authenticated"
+  },
+  "assignments.md": {
+   "policy": "public_authenticated"
+  },
+  "auto-repeat.md": {
+   "policy": "public_authenticated"
+  },
+  "backup-disaster-recovery.md": {
+   "policy": "roles_any",
+   "roles": [
+    "System Manager",
+    "Administrator"
+   ]
+  },
+  "communications.md": {
+   "policy": "public_authenticated"
+  },
+  "custom-views.md": {
+   "policy": "public_authenticated"
+  },
+  "faq.md": {
+   "policy": "public_authenticated"
+  },
+  "high-priority-gaps.md": {
+   "policy": "public_authenticated"
+  },
+  "hooks-formactions-scheduler.md": {
+   "policy": "public_authenticated"
+  },
+  "hr-om-wsm-roadmap.md": {
+   "policy": "public_authenticated"
+  },
+  "index.md": {
+   "policy": "public_authenticated"
+  },
+  "observability.md": {
+   "policy": "roles_any",
+   "roles": [
+    "System Manager",
+    "Administrator"
+   ]
+  },
+  "operational-troubleshooting.md": {
+   "policy": "roles_any",
+   "roles": [
+    "System Manager",
+    "Administrator"
+   ]
+  },
+  "phase-3-automation-plan.md": {
+   "policy": "public_authenticated"
+  },
+  "production-readiness.md": {
+   "policy": "roles_any",
+   "roles": [
+    "System Manager",
+    "Administrator"
+   ]
+  },
+  "project-status-roadmap.md": {
+   "policy": "public_authenticated"
+  },
+  "security-baseline.md": {
+   "policy": "roles_any",
+   "roles": [
+    "System Manager",
+    "Administrator"
+   ]
+  },
+  "server-scripts.md": {
+   "policy": "public_authenticated"
+  },
+  "webhooks.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/360-feedback.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/admin-and-user-onboarding.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/ai-assistant.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/ai-designer.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/ai-evaluation.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/analytics-engine.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/api-integrations.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/attendance-codes.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/background-jobs.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/careers-portal-api.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/case-management.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/compensation-planning.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/custom-reports.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/database-migrations.md": {
+   "policy": "roles_any",
+   "roles": [
+    "System Manager",
+    "Administrator"
+   ]
+  },
+  "guides/database-roles.md": {
+   "policy": "roles_any",
+   "roles": [
+    "System Manager",
+    "Administrator"
+   ]
+  },
+  "guides/deployment-checks.md": {
+   "policy": "roles_any",
+   "roles": [
+    "System Manager",
+    "Administrator"
+   ]
+  },
+  "guides/doctype-and-workflow-catalog.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/doctype-and-workflows.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/doctype-data-entry-sequence.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/document-rename.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/ess-mobile-api.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/excel-import.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/file-and-image-storage.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/form-panels.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/framework-standalone.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/generic-lookup-and-hierarchy.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/glossary-id.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/goals-and-checkins.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/home-page.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/implementation-plan.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/inbox.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/it-service-management.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/kpi-catalog-and-dashboards.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/list-views-board-and-calendar.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/multi-language.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/multi-node.md": {
+   "policy": "roles_any",
+   "roles": [
+    "System Manager",
+    "Administrator"
+   ]
+  },
+  "guides/observability-alerting.md": {
+   "policy": "roles_any",
+   "roles": [
+    "System Manager",
+    "Administrator"
+   ]
+  },
+  "guides/openapi.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/payroll-formulas.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/pdf-printing.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/performance.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/position-templates.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/print-designer.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/process-modeling.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/production-deployment.md": {
+   "policy": "roles_any",
+   "roles": [
+    "System Manager",
+    "Administrator"
+   ]
+  },
+  "guides/rate-limiting.md": {
+   "policy": "roles_any",
+   "roles": [
+    "System Manager",
+    "Administrator"
+   ]
+  },
+  "guides/release.md": {
+   "policy": "roles_any",
+   "roles": [
+    "System Manager",
+    "Administrator"
+   ]
+  },
+  "guides/report-builder.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/roles.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/row-sharing.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/saved-query-apis.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/secrets.md": {
+   "policy": "roles_any",
+   "roles": [
+    "System Manager",
+    "Administrator"
+   ]
+  },
+  "guides/service-level-objectives.md": {
+   "policy": "roles_any",
+   "roles": [
+    "System Manager",
+    "Administrator"
+   ]
+  },
+  "guides/sql-dashboards.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/tags-bookmarks-follow.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/talent-management.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/template-reporting.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/tenants.md": {
+   "policy": "roles_any",
+   "roles": [
+    "System Manager",
+    "Administrator"
+   ]
+  },
+  "guides/trash.md": {
+   "policy": "public_authenticated"
+  },
+  "guides/two-factor-and-sso.md": {
+   "policy": "roles_any",
+   "roles": [
+    "System Manager",
+    "Administrator"
+   ]
+  },
+  "guides/visual-workflow-editor.md": {
+   "policy": "public_authenticated"
+  },
+  "rules/Account.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "Account"
+   ]
+  },
+  "rules/AccountingPeriod.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "AccountingPeriod"
+   ]
+  },
+  "rules/AdditionalSalary.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "AdditionalSalary"
+   ]
+  },
+  "rules/Address.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "Address"
+   ]
+  },
+  "rules/Announcement.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "Announcement"
+   ]
+  },
+  "rules/Appraisal.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "Appraisal"
+   ]
+  },
+  "rules/AppraisalCycle.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "AppraisalCycle"
+   ]
+  },
+  "rules/Asset.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "Asset"
+   ]
+  },
+  "rules/AssetDisposal.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "AssetDisposal"
+   ]
+  },
+  "rules/Attendance.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "Attendance"
+   ]
+  },
+  "rules/AttendanceCorrection.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "AttendanceCorrection"
+   ]
+  },
+  "rules/BankReconciliation.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "BankReconciliation"
+   ]
+  },
+  "rules/BankStatement.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "BankStatement"
+   ]
+  },
+  "rules/BiodataChangeRequest.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "BiodataChangeRequest"
+   ]
+  },
+  "rules/Budget.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "Budget"
+   ]
+  },
+  "rules/Campaign.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "Campaign"
+   ]
+  },
+  "rules/Case.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "Case"
+   ]
+  },
+  "rules/CaseTeam.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "CaseTeam"
+   ]
+  },
+  "rules/CommissionStatement.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "CommissionStatement"
+   ]
+  },
+  "rules/CompensationCycle.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "CompensationCycle"
+   ]
+  },
+  "rules/CompensationWorksheet.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "CompensationWorksheet"
+   ]
+  },
+  "rules/Contact.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "Contact"
+   ]
+  },
+  "rules/CurrencyExchangeRate.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "CurrencyExchangeRate"
+   ]
+  },
+  "rules/CustomerContract.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "CustomerContract"
+   ]
+  },
+  "rules/DepreciationRun.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "DepreciationRun"
+   ]
+  },
+  "rules/DevelopmentPlan.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "DevelopmentPlan"
+   ]
+  },
+  "rules/DisciplinaryAction.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "DisciplinaryAction"
+   ]
+  },
+  "rules/Employee.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "Employee"
+   ]
+  },
+  "rules/EmployeeAdvance.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "EmployeeAdvance"
+   ]
+  },
+  "rules/EmployeeAssignment.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "EmployeeAssignment"
+   ]
+  },
+  "rules/EmployeeDailySchedule.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "EmployeeDailySchedule"
+   ]
+  },
+  "rules/EmployeeSeparation.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "EmployeeSeparation"
+   ]
+  },
+  "rules/EmploymentContract.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "EmploymentContract"
+   ]
+  },
+  "rules/ExpenseClaim.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "ExpenseClaim"
+   ]
+  },
+  "rules/FaceRegistration.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "FaceRegistration"
+   ]
+  },
+  "rules/FeedbackResponse.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "FeedbackResponse"
+   ]
+  },
+  "rules/FeedbackTemplate.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "FeedbackTemplate"
+   ]
+  },
+  "rules/FiscalYear.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "FiscalYear"
+   ]
+  },
+  "rules/GoodsReceipt.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "GoodsReceipt"
+   ]
+  },
+  "rules/HRSettings.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "HRSettings"
+   ]
+  },
+  "rules/Interview.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "Interview"
+   ]
+  },
+  "rules/JobApplicant.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "JobApplicant"
+   ]
+  },
+  "rules/JobChange.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "JobChange"
+   ]
+  },
+  "rules/JobOffer.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "JobOffer"
+   ]
+  },
+  "rules/JobProfile.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "JobProfile"
+   ]
+  },
+  "rules/JobRequisition.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "JobRequisition"
+   ]
+  },
+  "rules/JournalEntry.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "JournalEntry"
+   ]
+  },
+  "rules/Lead.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "Lead"
+   ]
+  },
+  "rules/LeaveAllocation.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "LeaveAllocation"
+   ]
+  },
+  "rules/LeaveApplication.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "LeaveApplication"
+   ]
+  },
+  "rules/Location.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "Location"
+   ]
+  },
+  "rules/MultiRaterReview.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "MultiRaterReview"
+   ]
+  },
+  "rules/OffboardingList.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "OffboardingList"
+   ]
+  },
+  "rules/OkrObjective.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "OkrObjective"
+   ]
+  },
+  "rules/OnboardingList.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "OnboardingList"
+   ]
+  },
+  "rules/OneOnOne.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "OneOnOne"
+   ]
+  },
+  "rules/Opportunity.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "Opportunity"
+   ]
+  },
+  "rules/OrganizationUnit.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "OrganizationUnit"
+   ]
+  },
+  "rules/OrganizationUnitType.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "OrganizationUnitType"
+   ]
+  },
+  "rules/OvertimeRequest.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "OvertimeRequest"
+   ]
+  },
+  "rules/PaymentEntry.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "PaymentEntry"
+   ]
+  },
+  "rules/PaymentReconciliation.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "PaymentReconciliation"
+   ]
+  },
+  "rules/PaymentRun.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "PaymentRun"
+   ]
+  },
+  "rules/PayrollRun.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "PayrollRun"
+   ]
+  },
+  "rules/PayrollSettings.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "PayrollSettings"
+   ]
+  },
+  "rules/Payslip.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "Payslip"
+   ]
+  },
+  "rules/PeriodClosingVoucher.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "PeriodClosingVoucher"
+   ]
+  },
+  "rules/Position.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "Position"
+   ]
+  },
+  "rules/ProbationEvaluation.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "ProbationEvaluation"
+   ]
+  },
+  "rules/ProcessDictionaryEntry.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "ProcessDictionaryEntry"
+   ]
+  },
+  "rules/ProcessModel.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "ProcessModel"
+   ]
+  },
+  "rules/PurchaseDebitNote.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "PurchaseDebitNote"
+   ]
+  },
+  "rules/PurchaseInvoice.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "PurchaseInvoice"
+   ]
+  },
+  "rules/PurchaseOrder.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "PurchaseOrder"
+   ]
+  },
+  "rules/PurchaseRequest.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "PurchaseRequest"
+   ]
+  },
+  "rules/Quotation.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "Quotation"
+   ]
+  },
+  "rules/SalaryAssignment.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "SalaryAssignment"
+   ]
+  },
+  "rules/SalaryComponent.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "SalaryComponent"
+   ]
+  },
+  "rules/SalaryRateTable.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "SalaryRateTable"
+   ]
+  },
+  "rules/SalesCreditNote.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "SalesCreditNote"
+   ]
+  },
+  "rules/SalesInvoice.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "SalesInvoice"
+   ]
+  },
+  "rules/SalesOrder.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "SalesOrder"
+   ]
+  },
+  "rules/ScheduleGeneration.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "ScheduleGeneration"
+   ]
+  },
+  "rules/ScheduleOptimization.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "ScheduleOptimization"
+   ]
+  },
+  "rules/ShiftAssignment.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "ShiftAssignment"
+   ]
+  },
+  "rules/ShiftGroup.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "ShiftGroup"
+   ]
+  },
+  "rules/ShiftOverride.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "ShiftOverride"
+   ]
+  },
+  "rules/ShiftPattern.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "ShiftPattern"
+   ]
+  },
+  "rules/ShiftPreference.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "ShiftPreference"
+   ]
+  },
+  "rules/ShiftRequirement.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "ShiftRequirement"
+   ]
+  },
+  "rules/ShiftSwapRequest.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "ShiftSwapRequest"
+   ]
+  },
+  "rules/ShiftType.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "ShiftType"
+   ]
+  },
+  "rules/StockEntry.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "StockEntry"
+   ]
+  },
+  "rules/StockReconciliation.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "StockReconciliation"
+   ]
+  },
+  "rules/SuccessionPlan.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "SuccessionPlan"
+   ]
+  },
+  "rules/TalentReview.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "TalentReview"
+   ]
+  },
+  "rules/TaxInvoice.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "TaxInvoice"
+   ]
+  },
+  "rules/TrainingEvent.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "TrainingEvent"
+   ]
+  },
+  "rules/TrainingRequest.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "TrainingRequest"
+   ]
+  },
+  "rules/WithholdingCertificate.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "WithholdingCertificate"
+   ]
+  },
+  "rules/_shared-Accounts.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "EmployeeAdvance",
+    "ExpenseClaim",
+    "JournalEntry",
+    "PaymentEntry",
+    "PurchaseDebitNote",
+    "PurchaseInvoice",
+    "SalesCreditNote",
+    "SalesInvoice"
+   ]
+  },
+  "rules/_shared-Approval.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "Appraisal",
+    "Attendance",
+    "AttendanceCorrection",
+    "BiodataChangeRequest",
+    "Case",
+    "CaseTeam",
+    "DisciplinaryAction",
+    "Employee",
+    "EmployeeAdvance",
+    "EmployeeAssignment",
+    "EmployeeDailySchedule",
+    "EmployeeSeparation",
+    "EmploymentContract",
+    "ExpenseClaim",
+    "FaceRegistration",
+    "JobChange",
+    "JobRequisition",
+    "LeaveAllocation",
+    "LeaveApplication",
+    "MultiRaterReview",
+    "OrganizationUnit",
+    "OrganizationUnitType",
+    "OvertimeRequest",
+    "PaymentEntry",
+    "PaymentRun",
+    "PayrollRun",
+    "Payslip",
+    "Position",
+    "PurchaseOrder",
+    "PurchaseRequest",
+    "ScheduleGeneration",
+    "ScheduleOptimization",
+    "ShiftAssignment",
+    "ShiftGroup",
+    "ShiftOverride",
+    "ShiftPattern",
+    "ShiftPreference",
+    "ShiftSwapRequest",
+    "SuccessionPlan",
+    "TrainingEvent",
+    "TrainingRequest"
+   ]
+  },
+  "rules/_shared-AssetBook.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "Asset",
+    "AssetDisposal",
+    "DepreciationRun",
+    "EmploymentContract"
+   ]
+  },
+  "rules/_shared-BudgetControl.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "CommissionStatement",
+    "ExpenseClaim",
+    "JournalEntry",
+    "PayrollRun",
+    "PurchaseDebitNote",
+    "PurchaseInvoice",
+    "SalesCreditNote",
+    "SalesInvoice",
+    "StockEntry"
+   ]
+  },
+  "rules/_shared-EssAttendanceService.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ]
+  },
+  "rules/_shared-EssEndpoints.md": {
+   "policy": "roles_any",
+   "roles": [
+    "System Manager",
+    "Administrator"
+   ]
+  },
+  "rules/_shared-EssFeedbackService.md": {
+   "policy": "roles_any",
+   "roles": [
+    "System Manager",
+    "Administrator"
+   ]
+  },
+  "rules/_shared-EssRequestService.md": {
+   "policy": "roles_any",
+   "roles": [
+    "System Manager",
+    "Administrator"
+   ]
+  },
+  "rules/_shared-FaceTemplates.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "FaceRegistration"
+   ]
+  },
+  "rules/_shared-HrApply.md": {
+   "policy": "roles_any",
+   "roles": [
+    "System Manager",
+    "Administrator"
+   ]
+  },
+  "rules/_shared-InvoiceCore.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "PurchaseDebitNote",
+    "PurchaseInvoice",
+    "SalesCreditNote",
+    "SalesInvoice"
+   ]
+  },
+  "rules/_shared-LedgerException.md": {
+   "policy": "roles_any",
+   "roles": [
+    "System Manager",
+    "Administrator"
+   ]
+  },
+  "rules/_shared-Masters.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "Account",
+    "AccountingPeriod",
+    "AdditionalSalary",
+    "Address",
+    "Announcement",
+    "Appraisal",
+    "AppraisalCycle",
+    "Asset",
+    "AssetDisposal",
+    "Attendance",
+    "AttendanceCorrection",
+    "BankReconciliation",
+    "BankStatement",
+    "BiodataChangeRequest",
+    "Budget",
+    "Campaign",
+    "Case",
+    "CaseTeam",
+    "CommissionStatement",
+    "CompensationCycle",
+    "CompensationWorksheet",
+    "Contact",
+    "CurrencyExchangeRate",
+    "CustomerContract",
+    "DepreciationRun",
+    "DevelopmentPlan",
+    "DisciplinaryAction",
+    "Employee",
+    "EmployeeAdvance",
+    "EmployeeAssignment",
+    "EmployeeDailySchedule",
+    "EmployeeSeparation",
+    "EmploymentContract",
+    "ExpenseClaim",
+    "FaceRegistration",
+    "FeedbackResponse",
+    "FiscalYear",
+    "GoodsReceipt",
+    "HRSettings",
+    "Interview",
+    "JobApplicant",
+    "JobChange",
+    "JobOffer",
+    "JobProfile",
+    "JobRequisition",
+    "JournalEntry",
+    "Lead",
+    "LeaveAllocation",
+    "LeaveApplication",
+    "Location",
+    "MultiRaterReview",
+    "OffboardingList",
+    "OkrObjective",
+    "OnboardingList",
+    "OneOnOne",
+    "Opportunity",
+    "OrganizationUnit",
+    "OrganizationUnitType",
+    "OvertimeRequest",
+    "PaymentEntry",
+    "PaymentReconciliation",
+    "PaymentRun",
+    "PayrollRun",
+    "PayrollSettings",
+    "Payslip",
+    "PeriodClosingVoucher",
+    "Position",
+    "ProbationEvaluation",
+    "ProcessDictionaryEntry",
+    "PurchaseDebitNote",
+    "PurchaseInvoice",
+    "PurchaseOrder",
+    "PurchaseRequest",
+    "Quotation",
+    "SalaryAssignment",
+    "SalaryComponent",
+    "SalaryRateTable",
+    "SalesCreditNote",
+    "SalesInvoice",
+    "SalesOrder",
+    "ScheduleGeneration",
+    "ScheduleOptimization",
+    "ShiftAssignment",
+    "ShiftGroup",
+    "ShiftOverride",
+    "ShiftPattern",
+    "ShiftPreference",
+    "ShiftSwapRequest",
+    "ShiftType",
+    "StockEntry",
+    "StockReconciliation",
+    "SuccessionPlan",
+    "TalentReview",
+    "TaxInvoice",
+    "TrainingEvent",
+    "TrainingRequest",
+    "WithholdingCertificate"
+   ]
+  },
+  "rules/_shared-Overtime.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "Attendance",
+    "AttendanceCorrection",
+    "EmployeeDailySchedule",
+    "OvertimeRequest",
+    "Payslip",
+    "ScheduleOptimization",
+    "ShiftOverride",
+    "ShiftSwapRequest"
+   ]
+  },
+  "rules/_shared-PaymentRunExecutor.md": {
+   "policy": "roles_any",
+   "roles": [
+    "System Manager",
+    "Administrator"
+   ]
+  },
+  "rules/_shared-Payroll.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "AdditionalSalary",
+    "CommissionStatement",
+    "CompensationCycle",
+    "CompensationWorksheet",
+    "JobOffer",
+    "PaymentEntry",
+    "PayrollRun",
+    "Payslip",
+    "SalaryAssignment",
+    "SalaryComponent",
+    "SalaryRateTable"
+   ]
+  },
+  "rules/_shared-Periods.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "AssetDisposal",
+    "CommissionStatement",
+    "DepreciationRun",
+    "EmployeeAdvance",
+    "ExpenseClaim",
+    "GoodsReceipt",
+    "JournalEntry",
+    "PaymentEntry",
+    "PaymentReconciliation",
+    "PayrollRun",
+    "PeriodClosingVoucher",
+    "PurchaseDebitNote",
+    "PurchaseInvoice",
+    "SalesCreditNote",
+    "SalesInvoice",
+    "StockEntry",
+    "StockReconciliation"
+   ]
+  },
+  "rules/_shared-PostgresEssPunchStore.md": {
+   "policy": "roles_any",
+   "roles": [
+    "System Manager",
+    "Administrator"
+   ]
+  },
+  "rules/_shared-PostgresLedgerExtensionHandler.md": {
+   "policy": "roles_any",
+   "roles": [
+    "System Manager",
+    "Administrator"
+   ]
+  },
+  "rules/_shared-Posting.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "AssetDisposal",
+    "CommissionStatement",
+    "DepreciationRun",
+    "EmployeeAdvance",
+    "ExpenseClaim",
+    "GoodsReceipt",
+    "JournalEntry",
+    "PaymentEntry",
+    "PaymentReconciliation",
+    "PayrollRun",
+    "PeriodClosingVoucher",
+    "PurchaseDebitNote",
+    "PurchaseInvoice",
+    "SalesCreditNote",
+    "SalesInvoice",
+    "StockEntry",
+    "StockReconciliation"
+   ]
+  },
+  "rules/_shared-Rates.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "GoodsReceipt",
+    "JournalEntry",
+    "PaymentEntry",
+    "PurchaseDebitNote",
+    "PurchaseInvoice",
+    "SalesCreditNote",
+    "SalesInvoice"
+   ]
+  },
+  "rules/_shared-Stock.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "GoodsReceipt",
+    "PurchaseDebitNote",
+    "PurchaseInvoice",
+    "SalesCreditNote",
+    "SalesInvoice",
+    "StockEntry",
+    "StockReconciliation"
+   ]
+  },
+  "rules/_shared-StockPlan.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "GoodsReceipt",
+    "PurchaseDebitNote",
+    "PurchaseInvoice",
+    "SalesCreditNote",
+    "SalesInvoice",
+    "StockEntry",
+    "StockReconciliation"
+   ]
+  },
+  "rules/_shared-WsmLeaveSync.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "LeaveApplication",
+    "ShiftOverride",
+    "ShiftSwapRequest"
+   ]
+  },
+  "rules/_shared-WsmOptimizationService.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "ScheduleOptimization"
+   ]
+  }
+ },
+ "classes": {
+  "AccountRulesHook": {
+   "docTypes": [
+    "Account"
+   ],
+   "match": "any"
+  },
+  "AccountingPeriodRulesHook": {
+   "docTypes": [
+    "AccountingPeriod"
+   ],
+   "match": "any"
+  },
+  "Accounts": {
+   "docTypes": [
+    "EmployeeAdvance",
+    "ExpenseClaim",
+    "JournalEntry",
+    "PaymentEntry",
+    "PurchaseDebitNote",
+    "PurchaseInvoice",
+    "SalesCreditNote",
+    "SalesInvoice"
+   ],
+   "match": "any"
+  },
+  "AdditionalSalaryHook": {
+   "docTypes": [
+    "AdditionalSalary"
+   ],
+   "match": "any"
+  },
+  "AgingReport": {
+   "docTypes": [
+    "Currency",
+    "PaymentEntry"
+   ],
+   "match": "all"
+  },
+  "AnnouncementAcknowledgeAction": {
+   "docTypes": [
+    "Announcement"
+   ],
+   "match": "any"
+  },
+  "AnnouncementHook": {
+   "docTypes": [
+    "Announcement"
+   ],
+   "match": "any"
+  },
+  "Announcements": {
+   "docTypes": [
+    "Announcement",
+    "Employee",
+    "OrganizationUnit"
+   ],
+   "match": "all"
+  },
+  "ApplicantRetentionJob": {
+   "docTypes": [
+    "HRSettings",
+    "Interview",
+    "JobApplicant"
+   ],
+   "match": "all"
+  },
+  "AppraisalCreateJobChangeAction": {
+   "docTypes": [
+    "Appraisal"
+   ],
+   "match": "any"
+  },
+  "AppraisalCycleLaunch360Action": {
+   "docTypes": [
+    "AppraisalCycle"
+   ],
+   "match": "any"
+  },
+  "AppraisalFeedback": {
+   "docTypes": [],
+   "match": "none"
+  },
+  "AppraisalHook": {
+   "docTypes": [
+    "Appraisal"
+   ],
+   "match": "any"
+  },
+  "Approval": {
+   "docTypes": [
+    "Appraisal",
+    "Attendance",
+    "AttendanceCorrection",
+    "BiodataChangeRequest",
+    "Case",
+    "CaseTeam",
+    "DisciplinaryAction",
+    "Employee",
+    "EmployeeAdvance",
+    "EmployeeAssignment",
+    "EmployeeDailySchedule",
+    "EmployeeSeparation",
+    "EmploymentContract",
+    "ExpenseClaim",
+    "FaceRegistration",
+    "JobChange",
+    "JobRequisition",
+    "LeaveAllocation",
+    "LeaveApplication",
+    "MultiRaterReview",
+    "OrganizationUnit",
+    "OrganizationUnitType",
+    "OvertimeRequest",
+    "PaymentEntry",
+    "PaymentRun",
+    "PayrollRun",
+    "Payslip",
+    "Position",
+    "PurchaseOrder",
+    "PurchaseRequest",
+    "ScheduleGeneration",
+    "ScheduleOptimization",
+    "ShiftAssignment",
+    "ShiftGroup",
+    "ShiftOverride",
+    "ShiftPattern",
+    "ShiftPreference",
+    "ShiftSwapRequest",
+    "SuccessionPlan",
+    "TrainingEvent",
+    "TrainingRequest"
+   ],
+   "match": "any"
+  },
+  "ApprovalDelegationRefreshJob": {
+   "docTypes": [
+    "Appraisal",
+    "Employee",
+    "EmployeeAdvance",
+    "EmployeeAssignment",
+    "ExpenseClaim",
+    "LeaveApplication",
+    "OvertimeRequest",
+    "PurchaseRequest",
+    "TrainingRequest"
+   ],
+   "match": "all"
+  },
+  "AssetBook": {
+   "docTypes": [
+    "Asset",
+    "AssetDisposal",
+    "DepreciationRun",
+    "EmploymentContract"
+   ],
+   "match": "any"
+  },
+  "AssetDisposalHook": {
+   "docTypes": [
+    "AssetDisposal"
+   ],
+   "match": "any"
+  },
+  "AssetHook": {
+   "docTypes": [
+    "Asset"
+   ],
+   "match": "any"
+  },
+  "AttendanceClassifier": {
+   "docTypes": [],
+   "match": "none"
+  },
+  "AttendanceCodes": {
+   "docTypes": [],
+   "match": "none"
+  },
+  "AttendanceCorrectionHook": {
+   "docTypes": [
+    "AttendanceCorrection"
+   ],
+   "match": "any"
+  },
+  "AttendanceDailyJob": {
+   "docTypes": [
+    "HRSettings"
+   ],
+   "match": "all"
+  },
+  "AttendanceDays": {
+   "docTypes": [
+    "Attendance",
+    "Employee",
+    "HRSettings",
+    "Position"
+   ],
+   "match": "all"
+  },
+  "AttendanceHook": {
+   "docTypes": [
+    "Attendance"
+   ],
+   "match": "any"
+  },
+  "AttendanceRecapRow": {
+   "docTypes": [],
+   "match": "none"
+  },
+  "BalanceSheetReport": {
+   "docTypes": [
+    "Account"
+   ],
+   "match": "any"
+  },
+  "BankReconciliationHook": {
+   "docTypes": [
+    "BankReconciliation"
+   ],
+   "match": "any"
+  },
+  "BankStatementHook": {
+   "docTypes": [
+    "BankStatement"
+   ],
+   "match": "any"
+  },
+  "BankTransferListReport": {
+   "docTypes": [
+    "PaymentRun"
+   ],
+   "match": "any"
+  },
+  "BiodataChangeRequestHook": {
+   "docTypes": [
+    "BiodataChangeRequest"
+   ],
+   "match": "any"
+  },
+  "BudgetControl": {
+   "docTypes": [
+    "CommissionStatement",
+    "ExpenseClaim",
+    "JournalEntry",
+    "PayrollRun",
+    "PurchaseDebitNote",
+    "PurchaseInvoice",
+    "SalesCreditNote",
+    "SalesInvoice",
+    "StockEntry"
+   ],
+   "match": "any"
+  },
+  "BudgetHook": {
+   "docTypes": [
+    "Budget"
+   ],
+   "match": "any"
+  },
+  "BudgetVsActualReport": {
+   "docTypes": [
+    "Budget"
+   ],
+   "match": "any"
+  },
+  "CampaignHook": {
+   "docTypes": [
+    "Campaign"
+   ],
+   "match": "any"
+  },
+  "CaseHook": {
+   "docTypes": [
+    "Case"
+   ],
+   "match": "any"
+  },
+  "CaseRules": {
+   "docTypes": [],
+   "match": "none"
+  },
+  "CaseSlaJob": {
+   "docTypes": [
+    "Case",
+    "CaseSettings",
+    "CaseTeam"
+   ],
+   "match": "all"
+  },
+  "CaseTeamHook": {
+   "docTypes": [
+    "CaseTeam"
+   ],
+   "match": "any"
+  },
+  "CommissionStatementHook": {
+   "docTypes": [
+    "CommissionStatement"
+   ],
+   "match": "any"
+  },
+  "Comp": {
+   "docTypes": [
+    "Appraisal",
+    "CompensationCycle",
+    "Grade"
+   ],
+   "match": "all"
+  },
+  "CompanyInfo": {
+   "docTypes": [
+    "Company"
+   ],
+   "match": "all"
+  },
+  "CompensationApplyAction": {
+   "docTypes": [
+    "CompensationCycle"
+   ],
+   "match": "any"
+  },
+  "CompensationAwardsReport": {
+   "docTypes": [
+    "CompensationWorksheet"
+   ],
+   "match": "any"
+  },
+  "CompensationBudgetReport": {
+   "docTypes": [
+    "CompensationWorksheet"
+   ],
+   "match": "any"
+  },
+  "CompensationCancelAction": {
+   "docTypes": [
+    "CompensationCycle"
+   ],
+   "match": "any"
+  },
+  "CompensationCycleHook": {
+   "docTypes": [
+    "CompensationCycle"
+   ],
+   "match": "any"
+  },
+  "CompensationGenerateAction": {
+   "docTypes": [
+    "CompensationCycle"
+   ],
+   "match": "any"
+  },
+  "CompensationWorksheetHook": {
+   "docTypes": [
+    "CompensationWorksheet"
+   ],
+   "match": "any"
+  },
+  "CompetencyGapReport": {
+   "docTypes": [
+    "Employee"
+   ],
+   "match": "any"
+  },
+  "ContractExpiryReminderJob": {
+   "docTypes": [
+    "Employee",
+    "EmploymentContract",
+    "HRSettings"
+   ],
+   "match": "all"
+  },
+  "Crm": {
+   "docTypes": [
+    "CRMSettings",
+    "Item",
+    "ItemPrice",
+    "SalesStage"
+   ],
+   "match": "all"
+  },
+  "CrmDailyJob": {
+   "docTypes": [
+    "Activity",
+    "CustomerContract",
+    "Opportunity",
+    "Quotation",
+    "SalesStage"
+   ],
+   "match": "all"
+  },
+  "CrmLines": {
+   "docTypes": [],
+   "match": "none"
+  },
+  "CurrencyExchangeRateRulesHook": {
+   "docTypes": [
+    "CurrencyExchangeRate"
+   ],
+   "match": "any"
+  },
+  "CustomerContractHook": {
+   "docTypes": [
+    "CustomerContract"
+   ],
+   "match": "any"
+  },
+  "D": {
+   "docTypes": [],
+   "match": "none"
+  },
+  "DepreciationRunHook": {
+   "docTypes": [
+    "DepreciationRun"
+   ],
+   "match": "any"
+  },
+  "DevelopmentPlanHook": {
+   "docTypes": [
+    "DevelopmentPlan"
+   ],
+   "match": "any"
+  },
+  "DisciplinaryActionHook": {
+   "docTypes": [
+    "DisciplinaryAction"
+   ],
+   "match": "any"
+  },
+  "EmployeeAdvanceHook": {
+   "docTypes": [
+    "EmployeeAdvance"
+   ],
+   "match": "any"
+  },
+  "EmployeeAssignmentHook": {
+   "docTypes": [
+    "EmployeeAssignment"
+   ],
+   "match": "any"
+  },
+  "EmployeeDailyScheduleHook": {
+   "docTypes": [
+    "EmployeeDailySchedule"
+   ],
+   "match": "any"
+  },
+  "EmployeeHook": {
+   "docTypes": [
+    "Employee"
+   ],
+   "match": "any"
+  },
+  "EmployeeSeparationHook": {
+   "docTypes": [
+    "EmployeeSeparation"
+   ],
+   "match": "any"
+  },
+  "EmploymentContractHook": {
+   "docTypes": [
+    "EmploymentContract"
+   ],
+   "match": "any"
+  },
+  "ErpEventHandler": {
+   "docTypes": [
+    "Asset",
+    "AttendanceCorrection",
+    "BiodataChangeRequest",
+    "Customer",
+    "Employee",
+    "EmployeeSeparation",
+    "FaceRegistration",
+    "FiscalYear",
+    "HRSettings",
+    "JobChange",
+    "Opportunity",
+    "OrganizationUnit",
+    "OrganizationUnitType",
+    "PayrollSettings",
+    "Position",
+    "PurchaseInvoice",
+    "Quotation",
+    "SalaryAssignment",
+    "SalaryComponent",
+    "SalesInvoice",
+    "SalesStage",
+    "TaxInvoice",
+    "Vendor",
+    "WithholdingCertificate"
+   ],
+   "match": "all"
+  },
+  "ErpEvents": {
+   "docTypes": [],
+   "match": "none"
+  },
+  "Errors": {
+   "docTypes": [],
+   "match": "none"
+  },
+  "EssApprovalNotifier": {
+   "docTypes": [
+    "AttendanceCorrection",
+    "BiodataChangeRequest",
+    "FaceRegistration",
+    "LeaveApplication",
+    "OvertimeRequest"
+   ],
+   "match": "any"
+  },
+  "EssAttendanceAggregationJob": {
+   "docTypes": [
+    "Attendance"
+   ],
+   "match": "all"
+  },
+  "EssAttendanceRules": {
+   "docTypes": [],
+   "match": "none"
+  },
+  "EssAttendanceService": {
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
+   "match": "any"
+  },
+  "EssCacheInvalidationHook": {
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
+   "match": "any"
+  },
+  "EssEndpoints": {
+   "docTypes": [
+    "Attendance",
+    "AttendanceCorrection",
+    "BiodataChangeRequest",
+    "Employee",
+    "EmployeeDailySchedule",
+    "ExpenseClaim",
+    "FaceRegistration",
+    "LeaveApplication",
+    "OvertimeRequest",
+    "Payslip",
+    "ShiftPreference",
+    "ShiftSwapRequest"
+   ],
+   "match": "all"
+  },
+  "EssFeedbackService": {
+   "docTypes": [
+    "FeedbackResponse",
+    "MultiRaterReview"
+   ],
+   "match": "all"
+  },
+  "EssLeave": {
+   "docTypes": [
+    "LeaveAllocation",
+    "LeaveApplication",
+    "LeaveType"
+   ],
+   "match": "all"
+  },
+  "EssReason": {
+   "docTypes": [],
+   "match": "none"
+  },
+  "EssRequestService": {
+   "docTypes": [
+    "AttendanceCorrection",
+    "BiodataChangeRequest",
+    "Employee",
+    "EmployeeAdvance",
+    "ExpenseClaim",
+    "FaceRegistration",
+    "LeaveApplication",
+    "OvertimeRequest",
+    "Project",
+    "ShiftSwapRequest"
+   ],
+   "match": "all"
+  },
+  "EssReviewService": {
+   "docTypes": [
+    "Attendance",
+    "AttendanceCorrection",
+    "BiodataChangeRequest",
+    "Employee",
+    "FaceRegistration",
+    "HRSettings"
+   ],
+   "match": "all"
+  },
+  "ExpenseClaimHook": {
+   "docTypes": [
+    "ExpenseClaim"
+   ],
+   "match": "any"
+  },
+  "FaceRegistrationHook": {
+   "docTypes": [
+    "FaceRegistration"
+   ],
+   "match": "any"
+  },
+  "FaceTemplates": {
+   "docTypes": [
+    "FaceRegistration"
+   ],
+   "match": "any"
+  },
+  "FeedbackDemoSeeder": {
+   "docTypes": [
+    "FeedbackTemplate"
+   ],
+   "match": "all"
+  },
+  "FeedbackReminderJob": {
+   "docTypes": [
+    "FeedbackResponse",
+    "MultiRaterReview"
+   ],
+   "match": "all"
+  },
+  "FeedbackResponseHook": {
+   "docTypes": [
+    "FeedbackResponse"
+   ],
+   "match": "any"
+  },
+  "FeedbackSummaryReport": {
+   "docTypes": [
+    "MultiRaterReview"
+   ],
+   "match": "any"
+  },
+  "FeedbackTemplateHook": {
+   "docTypes": [
+    "FeedbackTemplate"
+   ],
+   "match": "any"
+  },
+  "FiscalYearRulesHook": {
+   "docTypes": [
+    "FiscalYear"
+   ],
+   "match": "any"
+  },
+  "GoalCheckInReport": {
+   "docTypes": [
+    "OkrObjective"
+   ],
+   "match": "any"
+  },
+  "GoalMath": {
+   "docTypes": [],
+   "match": "none"
+  },
+  "GoodsReceiptHook": {
+   "docTypes": [
+    "GoodsReceipt"
+   ],
+   "match": "any"
+  },
+  "GoodsReceiptStockHook": {
+   "docTypes": [
+    "GoodsReceipt"
+   ],
+   "match": "any"
+  },
+  "HRSettingsTalentAccessHook": {
+   "docTypes": [],
+   "match": "none"
+  },
+  "Hr": {
+   "docTypes": [
+    "Employee",
+    "EmployeeAssignment",
+    "JobProfile",
+    "LeaveApplication",
+    "OrganizationUnit",
+    "OrganizationUnitType",
+    "Position",
+    "Project"
+   ],
+   "match": "all"
+  },
+  "HrApply": {
+   "docTypes": [
+    "Appraisal",
+    "Employee",
+    "PayrollSettings",
+    "SalaryAssignment",
+    "TrainingRequest"
+   ],
+   "match": "all"
+  },
+  "HrEffectiveDateJob": {
+   "docTypes": [
+    "EmployeeSeparation",
+    "JobChange",
+    "OrganizationUnit"
+   ],
+   "match": "all"
+  },
+  "HrNotices": {
+   "docTypes": [],
+   "match": "none"
+  },
+  "IdentityDocumentExpiryReminderJob": {
+   "docTypes": [
+    "Employee"
+   ],
+   "match": "all"
+  },
+  "InMemoryEssPunchStore": {
+   "docTypes": [],
+   "match": "none"
+  },
+  "InMemoryLedgerExtensionHandler": {
+   "docTypes": [],
+   "match": "none"
+  },
+  "InMemoryLedgerReader": {
+   "docTypes": [],
+   "match": "none"
+  },
+  "InterviewHook": {
+   "docTypes": [
+    "Interview"
+   ],
+   "match": "any"
+  },
+  "InvoiceCore": {
+   "docTypes": [
+    "PurchaseDebitNote",
+    "PurchaseInvoice",
+    "SalesCreditNote",
+    "SalesInvoice"
+   ],
+   "match": "any"
+  },
+  "InvoiceTotals": {
+   "docTypes": [],
+   "match": "none"
+  },
+  "JobApplicantHook": {
+   "docTypes": [
+    "JobApplicant"
+   ],
+   "match": "any"
+  },
+  "JobChangeHook": {
+   "docTypes": [
+    "JobChange"
+   ],
+   "match": "any"
+  },
+  "JobOfferCreateEmployeeAction": {
+   "docTypes": [
+    "JobOffer"
+   ],
+   "match": "any"
+  },
+  "JobOfferHook": {
+   "docTypes": [
+    "JobOffer"
+   ],
+   "match": "any"
+  },
+  "JobProfileHook": {
+   "docTypes": [
+    "JobProfile"
+   ],
+   "match": "any"
+  },
+  "JobRequisitionHook": {
+   "docTypes": [
+    "JobRequisition"
+   ],
+   "match": "any"
+  },
+  "JournalAutoReverseJob": {
+   "docTypes": [
+    "JournalEntry"
+   ],
+   "match": "all"
+  },
+  "JournalEntryHook": {
+   "docTypes": [
+    "JournalEntry"
+   ],
+   "match": "any"
+  },
+  "LeadConvertAction": {
+   "docTypes": [
+    "Lead"
+   ],
+   "match": "any"
+  },
+  "LeadHook": {
+   "docTypes": [
+    "Lead"
+   ],
+   "match": "any"
+  },
+  "LeaveAllocationHook": {
+   "docTypes": [
+    "LeaveAllocation"
+   ],
+   "match": "any"
+  },
+  "LeaveAllocationJob": {
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "LeaveAllocation",
+    "LeaveApplication",
+    "LeavePolicy",
+    "LeaveType"
+   ],
+   "match": "all"
+  },
+  "LeaveApplicationHook": {
+   "docTypes": [
+    "LeaveApplication"
+   ],
+   "match": "any"
+  },
+  "LeaveBalanceReport": {
+   "docTypes": [
+    "LeaveAllocation"
+   ],
+   "match": "any"
+  },
+  "LeaveMath": {
+   "docTypes": [
+    "EmployeeDailySchedule",
+    "HolidayList",
+    "ShiftType"
+   ],
+   "match": "all"
+  },
+  "LedgerException": {
+   "docTypes": [
+    "Account",
+    "AccountingPeriod"
+   ],
+   "match": "all"
+  },
+  "LedgerHookExtensions": {
+   "docTypes": [],
+   "match": "none"
+  },
+  "LedgerRenameGuard": {
+   "docTypes": [],
+   "match": "none"
+  },
+  "LiveScope": {
+   "docTypes": [],
+   "match": "none"
+  },
+  "Masters": {
+   "docTypes": [
+    "Account",
+    "AccountingPeriod",
+    "AdditionalSalary",
+    "Address",
+    "Announcement",
+    "Appraisal",
+    "AppraisalCycle",
+    "Asset",
+    "AssetDisposal",
+    "Attendance",
+    "AttendanceCorrection",
+    "BankReconciliation",
+    "BankStatement",
+    "BiodataChangeRequest",
+    "Budget",
+    "Campaign",
+    "Case",
+    "CaseTeam",
+    "CommissionStatement",
+    "CompensationCycle",
+    "CompensationWorksheet",
+    "Contact",
+    "CurrencyExchangeRate",
+    "CustomerContract",
+    "DepreciationRun",
+    "DevelopmentPlan",
+    "DisciplinaryAction",
+    "Employee",
+    "EmployeeAdvance",
+    "EmployeeAssignment",
+    "EmployeeDailySchedule",
+    "EmployeeSeparation",
+    "EmploymentContract",
+    "ExpenseClaim",
+    "FaceRegistration",
+    "FeedbackResponse",
+    "FiscalYear",
+    "GoodsReceipt",
+    "HRSettings",
+    "Interview",
+    "JobApplicant",
+    "JobChange",
+    "JobOffer",
+    "JobProfile",
+    "JobRequisition",
+    "JournalEntry",
+    "Lead",
+    "LeaveAllocation",
+    "LeaveApplication",
+    "Location",
+    "MultiRaterReview",
+    "OffboardingList",
+    "OkrObjective",
+    "OnboardingList",
+    "OneOnOne",
+    "Opportunity",
+    "OrganizationUnit",
+    "OrganizationUnitType",
+    "OvertimeRequest",
+    "PaymentEntry",
+    "PaymentReconciliation",
+    "PaymentRun",
+    "PayrollRun",
+    "PayrollSettings",
+    "Payslip",
+    "PeriodClosingVoucher",
+    "Position",
+    "ProbationEvaluation",
+    "ProcessDictionaryEntry",
+    "PurchaseDebitNote",
+    "PurchaseInvoice",
+    "PurchaseOrder",
+    "PurchaseRequest",
+    "Quotation",
+    "SalaryAssignment",
+    "SalaryComponent",
+    "SalaryRateTable",
+    "SalesCreditNote",
+    "SalesInvoice",
+    "SalesOrder",
+    "ScheduleGeneration",
+    "ScheduleOptimization",
+    "ShiftAssignment",
+    "ShiftGroup",
+    "ShiftOverride",
+    "ShiftPattern",
+    "ShiftPreference",
+    "ShiftSwapRequest",
+    "ShiftType",
+    "StockEntry",
+    "StockReconciliation",
+    "SuccessionPlan",
+    "TalentReview",
+    "TaxInvoice",
+    "TrainingEvent",
+    "TrainingRequest",
+    "WithholdingCertificate"
+   ],
+   "match": "any"
+  },
+  "MultiRater": {
+   "docTypes": [
+    "FeedbackResponse"
+   ],
+   "match": "all"
+  },
+  "MultiRaterCancelAction": {
+   "docTypes": [
+    "MultiRaterReview"
+   ],
+   "match": "any"
+  },
+  "MultiRaterCloseAction": {
+   "docTypes": [
+    "MultiRaterReview"
+   ],
+   "match": "any"
+  },
+  "MultiRaterReviewHook": {
+   "docTypes": [
+    "MultiRaterReview"
+   ],
+   "match": "any"
+  },
+  "MultiRaterSendRequestsAction": {
+   "docTypes": [
+    "MultiRaterReview"
+   ],
+   "match": "any"
+  },
+  "MultiRaterSubmitNominationsAction": {
+   "docTypes": [
+    "MultiRaterReview"
+   ],
+   "match": "any"
+  },
+  "NineBoxReport": {
+   "docTypes": [
+    "TalentReview"
+   ],
+   "match": "any"
+  },
+  "Notify": {
+   "docTypes": [],
+   "match": "none"
+  },
+  "OffboardingListHook": {
+   "docTypes": [
+    "OffboardingList"
+   ],
+   "match": "any"
+  },
+  "OkrObjectiveHook": {
+   "docTypes": [
+    "OkrObjective"
+   ],
+   "match": "any"
+  },
+  "OnboardingListHook": {
+   "docTypes": [
+    "OnboardingList"
+   ],
+   "match": "any"
+  },
+  "OneOnOneHook": {
+   "docTypes": [
+    "OneOnOne"
+   ],
+   "match": "any"
+  },
+  "OneOnOneReminderJob": {
+   "docTypes": [
+    "Employee",
+    "OneOnOne"
+   ],
+   "match": "all"
+  },
+  "OpenItems": {
+   "docTypes": [],
+   "match": "none"
+  },
+  "OpportunityHook": {
+   "docTypes": [
+    "Opportunity"
+   ],
+   "match": "any"
+  },
+  "OpportunityTerritoryHook": {
+   "docTypes": [
+    "Opportunity"
+   ],
+   "match": "any"
+  },
+  "OrganizationUnitActivateAction": {
+   "docTypes": [
+    "OrganizationUnit"
+   ],
+   "match": "any"
+  },
+  "OrganizationUnitHook": {
+   "docTypes": [
+    "OrganizationUnit"
+   ],
+   "match": "any"
+  },
+  "OrganizationUnitTypeHook": {
+   "docTypes": [
+    "OrganizationUnitType"
+   ],
+   "match": "any"
+  },
+  "OrganizationUnitTypeSyncPositionsAction": {
+   "docTypes": [
+    "OrganizationUnitType"
+   ],
+   "match": "any"
+  },
+  "Overtime": {
+   "docTypes": [
+    "Attendance",
+    "AttendanceCorrection",
+    "EmployeeDailySchedule",
+    "OvertimeRequest",
+    "Payslip",
+    "ScheduleOptimization",
+    "ShiftOverride",
+    "ShiftSwapRequest"
+   ],
+   "match": "any"
+  },
+  "OvertimeRequestHook": {
+   "docTypes": [
+    "OvertimeRequest"
+   ],
+   "match": "any"
+  },
+  "PartyPrimaryHook": {
+   "docTypes": [
+    "Address",
+    "Contact"
+   ],
+   "match": "any"
+  },
+  "PayRun": {
+   "docTypes": [
+    "Bank",
+    "EmployeeAdvance",
+    "ExpenseClaim",
+    "PurchaseInvoice"
+   ],
+   "match": "all"
+  },
+  "PaymentEntryHook": {
+   "docTypes": [
+    "PaymentEntry"
+   ],
+   "match": "any"
+  },
+  "PaymentReconciliationHook": {
+   "docTypes": [
+    "PaymentReconciliation"
+   ],
+   "match": "any"
+  },
+  "PaymentRunExecutor": {
+   "docTypes": [
+    "PaymentEntry",
+    "PaymentRun"
+   ],
+   "match": "all"
+  },
+  "PaymentRunGetItemsAction": {
+   "docTypes": [
+    "PaymentRun"
+   ],
+   "match": "any"
+  },
+  "PaymentRunHook": {
+   "docTypes": [
+    "PaymentRun"
+   ],
+   "match": "any"
+  },
+  "Payroll": {
+   "docTypes": [
+    "AdditionalSalary",
+    "CommissionStatement",
+    "CompensationCycle",
+    "CompensationWorksheet",
+    "JobOffer",
+    "PaymentEntry",
+    "PayrollRun",
+    "Payslip",
+    "SalaryAssignment",
+    "SalaryComponent",
+    "SalaryRateTable"
+   ],
+   "match": "any"
+  },
+  "PayrollCalc": {
+   "docTypes": [],
+   "match": "none"
+  },
+  "PayrollFormulas": {
+   "docTypes": [],
+   "match": "none"
+  },
+  "PayrollRegisterReport": {
+   "docTypes": [
+    "Payslip"
+   ],
+   "match": "any"
+  },
+  "PayrollRunCreatePayslipsAction": {
+   "docTypes": [
+    "PayrollRun"
+   ],
+   "match": "any"
+  },
+  "PayrollRunHook": {
+   "docTypes": [
+    "PayrollRun"
+   ],
+   "match": "any"
+  },
+  "PayrollRunSubmitPayslipsAction": {
+   "docTypes": [
+    "PayrollRun"
+   ],
+   "match": "any"
+  },
+  "PayrollSettingsHook": {
+   "docTypes": [
+    "PayrollSettings"
+   ],
+   "match": "any"
+  },
+  "PayslipHook": {
+   "docTypes": [
+    "Payslip"
+   ],
+   "match": "any"
+  },
+  "PeriodClosingVoucherHook": {
+   "docTypes": [
+    "PeriodClosingVoucher"
+   ],
+   "match": "any"
+  },
+  "Periods": {
+   "docTypes": [
+    "AssetDisposal",
+    "CommissionStatement",
+    "DepreciationRun",
+    "EmployeeAdvance",
+    "ExpenseClaim",
+    "GoodsReceipt",
+    "JournalEntry",
+    "PaymentEntry",
+    "PaymentReconciliation",
+    "PayrollRun",
+    "PeriodClosingVoucher",
+    "PurchaseDebitNote",
+    "PurchaseInvoice",
+    "SalesCreditNote",
+    "SalesInvoice",
+    "StockEntry",
+    "StockReconciliation"
+   ],
+   "match": "any"
+  },
+  "PositionHook": {
+   "docTypes": [
+    "Position"
+   ],
+   "match": "any"
+  },
+  "PostgresEssPunchStore": {
+   "docTypes": [],
+   "match": "none"
+  },
+  "PostgresLedgerExtensionHandler": {
+   "docTypes": [],
+   "match": "none"
+  },
+  "PostgresLedgerReader": {
+   "docTypes": [],
+   "match": "none"
+  },
+  "Posting": {
+   "docTypes": [
+    "AssetDisposal",
+    "CommissionStatement",
+    "DepreciationRun",
+    "EmployeeAdvance",
+    "ExpenseClaim",
+    "GoodsReceipt",
+    "JournalEntry",
+    "PaymentEntry",
+    "PaymentReconciliation",
+    "PayrollRun",
+    "PeriodClosingVoucher",
+    "PurchaseDebitNote",
+    "PurchaseInvoice",
+    "SalesCreditNote",
+    "SalesInvoice",
+    "StockEntry",
+    "StockReconciliation"
+   ],
+   "match": "any"
+  },
+  "Pph21AnnualReport": {
+   "docTypes": [
+    "Payslip"
+   ],
+   "match": "any"
+  },
+  "ProbationEvaluationHook": {
+   "docTypes": [
+    "ProbationEvaluation"
+   ],
+   "match": "any"
+  },
+  "ProbationReminderJob": {
+   "docTypes": [
+    "Employee",
+    "ProbationEvaluation"
+   ],
+   "match": "all"
+  },
+  "ProcessConventionsService": {
+   "docTypes": [
+    "ProcessDictionaryEntry",
+    "ProcessModelingSettings"
+   ],
+   "match": "all"
+  },
+  "ProcessDemoSeeder": {
+   "docTypes": [
+    "Employee",
+    "GoodsReceipt",
+    "LeaveApplication",
+    "PaymentEntry",
+    "ProcessDictionaryEntry",
+    "ProcessModel",
+    "PurchaseInvoice",
+    "PurchaseOrder",
+    "PurchaseRequest",
+    "SalesInvoice",
+    "SalesOrder",
+    "StockEntry"
+   ],
+   "match": "all"
+  },
+  "ProcessDictionaryEntryHook": {
+   "docTypes": [
+    "ProcessDictionaryEntry"
+   ],
+   "match": "any"
+  },
+  "ProcessHubService": {
+   "docTypes": [
+    "ProcessModel"
+   ],
+   "match": "all"
+  },
+  "ProcessMiningService": {
+   "docTypes": [],
+   "match": "none"
+  },
+  "ProcessModelHook": {
+   "docTypes": [
+    "ProcessModel"
+   ],
+   "match": "any"
+  },
+  "Procure": {
+   "docTypes": [
+    "GoodsReceipt",
+    "PurchaseInvoice"
+   ],
+   "match": "all"
+  },
+  "ProfitAndLossReport": {
+   "docTypes": [
+    "Account"
+   ],
+   "match": "any"
+  },
+  "PurchaseDebitNoteHook": {
+   "docTypes": [
+    "PurchaseDebitNote"
+   ],
+   "match": "any"
+  },
+  "PurchaseInvoiceHook": {
+   "docTypes": [
+    "PurchaseInvoice"
+   ],
+   "match": "any"
+  },
+  "PurchaseInvoicePoHook": {
+   "docTypes": [
+    "PurchaseInvoice"
+   ],
+   "match": "any"
+  },
+  "PurchaseOrderHook": {
+   "docTypes": [
+    "PurchaseOrder"
+   ],
+   "match": "any"
+  },
+  "PurchaseOrderReceiveAction": {
+   "docTypes": [
+    "PurchaseOrder"
+   ],
+   "match": "any"
+  },
+  "PurchaseRequestHook": {
+   "docTypes": [
+    "PurchaseRequest"
+   ],
+   "match": "any"
+  },
+  "PurchaseRequestMakeOrderAction": {
+   "docTypes": [
+    "PurchaseRequest"
+   ],
+   "match": "any"
+  },
+  "PurchaseStockHook": {
+   "docTypes": [
+    "PurchaseDebitNote",
+    "PurchaseInvoice"
+   ],
+   "match": "any"
+  },
+  "QuotationHook": {
+   "docTypes": [
+    "Quotation"
+   ],
+   "match": "any"
+  },
+  "QuotationMakeInvoiceAction": {
+   "docTypes": [
+    "Quotation"
+   ],
+   "match": "any"
+  },
+  "QuotationMakeSalesOrderAction": {
+   "docTypes": [
+    "Quotation"
+   ],
+   "match": "any"
+  },
+  "Rates": {
+   "docTypes": [
+    "GoodsReceipt",
+    "JournalEntry",
+    "PaymentEntry",
+    "PurchaseDebitNote",
+    "PurchaseInvoice",
+    "SalesCreditNote",
+    "SalesInvoice"
+   ],
+   "match": "any"
+  },
+  "RecruitmentMetricsReport": {
+   "docTypes": [
+    "JobApplicant"
+   ],
+   "match": "any"
+  },
+  "Reversal": {
+   "docTypes": [],
+   "match": "none"
+  },
+  "RosterRollingHorizonJob": {
+   "docTypes": [
+    "ShiftAssignment"
+   ],
+   "match": "all"
+  },
+  "Rpt": {
+   "docTypes": [
+    "Account",
+    "PeriodClosingVoucher"
+   ],
+   "match": "all"
+  },
+  "SalaryAssignmentHook": {
+   "docTypes": [
+    "SalaryAssignment"
+   ],
+   "match": "any"
+  },
+  "SalaryComponentHook": {
+   "docTypes": [
+    "SalaryComponent"
+   ],
+   "match": "any"
+  },
+  "SalaryRateTableHook": {
+   "docTypes": [
+    "SalaryRateTable"
+   ],
+   "match": "any"
+  },
+  "SalesCreditNoteHook": {
+   "docTypes": [
+    "SalesCreditNote"
+   ],
+   "match": "any"
+  },
+  "SalesInvoiceHook": {
+   "docTypes": [
+    "SalesInvoice"
+   ],
+   "match": "any"
+  },
+  "SalesInvoiceSalesRepHook": {
+   "docTypes": [
+    "SalesInvoice"
+   ],
+   "match": "any"
+  },
+  "SalesOrderHook": {
+   "docTypes": [
+    "SalesOrder"
+   ],
+   "match": "any"
+  },
+  "SalesOrderMakeInvoiceAction": {
+   "docTypes": [
+    "SalesOrder"
+   ],
+   "match": "any"
+  },
+  "SalesPipelineReport": {
+   "docTypes": [
+    "Opportunity"
+   ],
+   "match": "any"
+  },
+  "SalesStockHook": {
+   "docTypes": [
+    "SalesCreditNote",
+    "SalesInvoice"
+   ],
+   "match": "any"
+  },
+  "ScheduleGenerationHook": {
+   "docTypes": [
+    "ScheduleGeneration"
+   ],
+   "match": "any"
+  },
+  "ScheduleGenerationRunAction": {
+   "docTypes": [
+    "ScheduleGeneration"
+   ],
+   "match": "any"
+  },
+  "ScheduleOptimizationApplyAction": {
+   "docTypes": [
+    "ScheduleOptimization"
+   ],
+   "match": "any"
+  },
+  "ScheduleOptimizationDiscardAction": {
+   "docTypes": [
+    "ScheduleOptimization"
+   ],
+   "match": "any"
+  },
+  "ScheduleOptimizationHook": {
+   "docTypes": [
+    "ScheduleOptimization"
+   ],
+   "match": "any"
+  },
+  "ScheduleOptimizationRunAction": {
+   "docTypes": [
+    "ScheduleOptimization"
+   ],
+   "match": "any"
+  },
+  "Settings": {
+   "docTypes": [],
+   "match": "none"
+  },
+  "ShiftAssignmentHook": {
+   "docTypes": [
+    "ShiftAssignment"
+   ],
+   "match": "any"
+  },
+  "ShiftGroupHook": {
+   "docTypes": [
+    "ShiftGroup"
+   ],
+   "match": "any"
+  },
+  "ShiftOverrideHook": {
+   "docTypes": [
+    "ShiftOverride"
+   ],
+   "match": "any"
+  },
+  "ShiftPatternHook": {
+   "docTypes": [
+    "ShiftPattern"
+   ],
+   "match": "any"
+  },
+  "ShiftPreferenceHook": {
+   "docTypes": [
+    "ShiftPreference"
+   ],
+   "match": "any"
+  },
+  "ShiftRequirementHook": {
+   "docTypes": [
+    "ShiftRequirement"
+   ],
+   "match": "any"
+  },
+  "ShiftSwapRequestHook": {
+   "docTypes": [
+    "ShiftSwapRequest"
+   ],
+   "match": "any"
+  },
+  "Stock": {
+   "docTypes": [
+    "GoodsReceipt",
+    "PurchaseDebitNote",
+    "PurchaseInvoice",
+    "SalesCreditNote",
+    "SalesInvoice",
+    "StockEntry",
+    "StockReconciliation"
+   ],
+   "match": "any"
+  },
+  "StockBalanceReport": {
+   "docTypes": [
+    "StockEntry"
+   ],
+   "match": "any"
+  },
+  "StockEntryHook": {
+   "docTypes": [
+    "StockEntry"
+   ],
+   "match": "any"
+  },
+  "StockLedgerReport": {
+   "docTypes": [
+    "StockEntry"
+   ],
+   "match": "any"
+  },
+  "StockPlan": {
+   "docTypes": [
+    "GoodsReceipt",
+    "PurchaseDebitNote",
+    "PurchaseInvoice",
+    "SalesCreditNote",
+    "SalesInvoice",
+    "StockEntry",
+    "StockReconciliation"
+   ],
+   "match": "any"
+  },
+  "StockPosting": {
+   "docTypes": [],
+   "match": "none"
+  },
+  "StockReconciliationFetchAction": {
+   "docTypes": [
+    "StockReconciliation"
+   ],
+   "match": "any"
+  },
+  "StockReconciliationHook": {
+   "docTypes": [
+    "StockReconciliation"
+   ],
+   "match": "any"
+  },
+  "SuccessionPlanHook": {
+   "docTypes": [
+    "SuccessionPlan"
+   ],
+   "match": "any"
+  },
+  "SystemDocs": {
+   "docTypes": [],
+   "match": "none"
+  },
+  "TalentAccess": {
+   "docTypes": [
+    "DevelopmentPlan",
+    "Employee",
+    "HRSettings",
+    "SuccessionPlan",
+    "TalentReview"
+   ],
+   "match": "all"
+  },
+  "TalentAccessRefreshJob": {
+   "docTypes": [],
+   "match": "none"
+  },
+  "TalentReviewHook": {
+   "docTypes": [
+    "TalentReview"
+   ],
+   "match": "any"
+  },
+  "TaxInvoiceHook": {
+   "docTypes": [
+    "TaxInvoice"
+   ],
+   "match": "any"
+  },
+  "TrainingEventHook": {
+   "docTypes": [
+    "TrainingEvent"
+   ],
+   "match": "any"
+  },
+  "TrainingRequestHook": {
+   "docTypes": [
+    "TrainingRequest"
+   ],
+   "match": "any"
+  },
+  "TrialBalanceReport": {
+   "docTypes": [
+    "Account"
+   ],
+   "match": "any"
+  },
+  "VatRegisterReport": {
+   "docTypes": [
+    "TaxInvoice"
+   ],
+   "match": "any"
+  },
+  "WithholdingCertificateHook": {
+   "docTypes": [
+    "WithholdingCertificate"
+   ],
+   "match": "any"
+  },
+  "WithholdingRegisterReport": {
+   "docTypes": [
+    "WithholdingCertificate"
+   ],
+   "match": "any"
+  },
+  "WsmConstraintEngine": {
+   "docTypes": [
+    "EmployeeDailySchedule",
+    "OrganizationUnit",
+    "ShiftType",
+    "WorkScheduleRule"
+   ],
+   "match": "all"
+  },
+  "WsmCoverage": {
+   "docTypes": [
+    "Employee",
+    "EmployeeDailySchedule",
+    "ShiftRequirement"
+   ],
+   "match": "all"
+  },
+  "WsmDemoSeeder": {
+   "docTypes": [
+    "Company",
+    "Employee",
+    "EmployeeAssignment",
+    "ExpenseClaim",
+    "ExpenseClaimType",
+    "OrganizationUnit",
+    "Project",
+    "ScheduleGeneration",
+    "ScheduleOptimization",
+    "ShiftAssignment",
+    "ShiftGroup",
+    "ShiftOverride",
+    "ShiftPattern",
+    "ShiftPreference",
+    "ShiftRequirement",
+    "ShiftSwapRequest",
+    "WorkScheduleRule"
+   ],
+   "match": "all"
+  },
+  "WsmLeaveSync": {
+   "docTypes": [
+    "LeaveApplication",
+    "ShiftOverride",
+    "ShiftSwapRequest"
+   ],
+   "match": "any"
+  },
+  "WsmOptimizationService": {
+   "docTypes": [
+    "ScheduleOptimization"
+   ],
+   "match": "any"
+  },
+  "WsmOptimizerEngine": {
+   "docTypes": [],
+   "match": "none"
+  },
+  "WsmRosterView": {
+   "docTypes": [
+    "Employee"
+   ],
+   "match": "all"
+  },
+  "WsmScheduleGenerator": {
+   "docTypes": [
+    "Company",
+    "Employee",
+    "EmployeeDailySchedule",
+    "HRSettings",
+    "HolidayList",
+    "LeaveApplication",
+    "LeaveType",
+    "ShiftAssignment",
+    "ShiftGroup",
+    "ShiftPattern",
+    "ShiftType"
+   ],
+   "match": "all"
+  },
+  "WsmTime": {
+   "docTypes": [],
+   "match": "none"
+  }
+ },
+ "xml": {
+  "excludedTypes": [
+   "SecretProtector",
+   "PasswordHasher",
+   "WebhookSsrfValidator",
+   "AppRoleProvisioner"
+  ],
+  "excludedNamespaceParts": [
+   ".Security",
+   ".Auth",
+   ".Crypto"
+  ],
+  "frameworkPolicy": "roles_any",
+  "unmappedAppsClassPolicy": "roles_any"
+ }
+}

@@ -1261,6 +1261,8 @@ public static class PostgreSqlServiceCollectionExtensions
         services.Replace(ServiceDescriptor.Singleton<Framework.Jobs.IScheduledJobLogStore, PostgresScheduledJobLogStore>());
         services.Replace(ServiceDescriptor.Singleton<Framework.Observability.IErrorLogStore, PostgresErrorLogStore>());
         services.Replace(ServiceDescriptor.Singleton<Framework.Administration.IAdminAuditStore, PostgresAdminAuditStore>());
+        services.Replace(ServiceDescriptor.Singleton<Framework.Assistant.IAiConversationStore, PostgresAiConversationStore>());
+        services.Replace(ServiceDescriptor.Singleton<Framework.Assistant.IAiKnowledgeStore, PostgresAiKnowledgeStore>());
         services.Replace(ServiceDescriptor.Singleton<Framework.Localization.ITranslationStore, PostgresTranslationStore>());
         services.AddDataProtection()
             .SetApplicationName("FrogFrame");

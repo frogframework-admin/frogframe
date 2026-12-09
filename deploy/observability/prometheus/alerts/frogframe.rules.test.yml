@@ -186,3 +186,61 @@ tests:
       - eval_time: 6m
         alertname: FrogFrameReadinessProbeFailing
         exp_alerts: []
+
+  # AI assistant: 20% of requests fail (1 of 5 per minute) -> the error alert fires.
+  - interval: 1m
+    input_series:
+      - series: 'frogframe_ai_requests_total{job="frogframe",feature="ask",slot="fast",status="ok"}'
+        values: '0+4x40'
+      - series: 'frogframe_ai_requests_total{job="frogframe",feature="ask",slot="fast",status="error"}'
+        values: '0+1x40'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: FrogFrameAiHighErrorRate
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              team: ops
+              job: frogframe
+            exp_annotations:
+              summary: "More than 10% of AI assistant requests fail on frogframe"
+              description: "Over the last 10 minutes, more than 10% of assistant requests ended in an error or timeout. Check the model endpoint, the deployment name (AI:Deployment) and the application logs."
+              runbook_url: "docs/guides/observability-alerting.md#ai-assistant"
+
+  # AI assistant: a lone failure among few requests (below the 5-request floor) does not page.
+  - interval: 1m
+    input_series:
+      - series: 'frogframe_ai_requests_total{job="frogframe",feature="ask",slot="fast",status="ok"}'
+        values: '0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0'
+      - series: 'frogframe_ai_requests_total{job="frogframe",feature="ask",slot="fast",status="error"}'
+        values: '0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1 1 1 1 1 1 1 1 1 1 1'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: FrogFrameAiHighErrorRate
+        exp_alerts: []
+
+  # AI assistant: every answer takes 15-30 s -> p95 is about 29 s, the latency alert fires.
+  - interval: 1m
+    input_series:
+      - series: 'frogframe_ai_duration_milliseconds_bucket{job="frogframe",feature="ask",model="m",le="5000"}'
+        values: '0x40'
+      - series: 'frogframe_ai_duration_milliseconds_bucket{job="frogframe",feature="ask",model="m",le="15000"}'
+        values: '0x40'
+      - series: 'frogframe_ai_duration_milliseconds_bucket{job="frogframe",feature="ask",model="m",le="30000"}'
+        values: '0+10x40'
+      - series: 'frogframe_ai_duration_milliseconds_bucket{job="frogframe",feature="ask",model="m",le="+Inf"}'
+        values: '0+10x40'
+      - series: 'frogframe_ai_requests_total{job="frogframe",feature="ask",slot="fast",status="ok"}'
+        values: '0+10x40'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: FrogFrameAiHighLatency
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              team: ops
+              job: frogframe
+            exp_annotations:
+              summary: "AI assistant p95 latency above 15 s on frogframe"
+              description: "The 95th percentile of assistant answers took longer than 15 seconds over the last 10 minutes. Check the model deployment, its rate limits, and whether tool calls are slow."
+              runbook_url: "docs/guides/observability-alerting.md#ai-assistant"

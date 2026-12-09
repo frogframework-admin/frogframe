@@ -5,17 +5,19 @@ using Framework.Security;
 
 namespace Framework.Imports;
 
-internal sealed record PreparedImportRow(int RowNumber, string? Key, Dictionary<string, object?>? Payload, List<string> Errors);
+/// <param name="DocName">ID of the existing document this row targets (Update/Upsert): the "Document ID" cell, or the naming field's value.</param>
+internal sealed record PreparedImportRow(int RowNumber, string? Key, Dictionary<string, object?>? Payload, List<string> Errors, string? DocName = null);
 
 internal sealed class ImportRowPreparer(
     DocumentService docs, IMetadataProvider metadata, ImportMetadata importMetadata, ImportSessionParser sessionParser)
 {
     public async Task<(List<PreparedImportRow> Rows, List<string> Warnings)> PrepareAsync(UserContext user, ImportSession session, CancellationToken ct)
     {
-        var meta = importMetadata.Get(user, session.DocType);
+        var meta = importMetadata.Get(user, session.DocType, session.Mode);
         var converter = new ImportValueConverter(docs, metadata, user);
         var missing = sessionParser.MissingRequired(user, session);
-        if (missing.Count > 0) throw new TemplateException("Required columns not mapped: " + string.Join(", ", missing));
+        // Update rows only change mapped columns, and an Upsert row may target an existing document, so required columns are only enforced for pure inserts.
+        if (session.Mode == ImportMode.Insert && missing.Count > 0) throw new TemplateException("Required columns not mapped: " + string.Join(", ", missing));
         var warnings = new List<string>();
 
         async Task<(Dictionary<string, object?> Values, List<string> Errors)> PrepareRowAsync(
@@ -70,12 +72,25 @@ internal sealed class ImportRowPreparer(
                 }
                 values[table.Name] = childValues;
             }
-            result.Add(new PreparedImportRow(session.Main.RowNumber(index), key, errors.Count == 0 ? values : null, errors));
+            var docName = DocNameOf(session.Main, meta, row, values);
+            if (session.Mode == ImportMode.Update && docName is null)
+                errors.Add($"No document ID: add a \"{ImportSessionParser.IdHeader}\" column (or fill the naming field) so the existing document can be found.");
+            result.Add(new PreparedImportRow(session.Main.RowNumber(index), key, errors.Count == 0 ? values : null, errors, docName));
         }
         foreach (var (table, groups) in childRows)
             foreach (var key in groups.Keys.Where(key => !seenKeys.Contains(key)))
                 warnings.Add($"Sheet \"{session.Children[table].Data.Name}\": the {DataImportService.KeyHeader} value '{key}' does not exist in the main sheet; {groups[key].Count} rows were ignored.");
         return (result, warnings);
+    }
+
+    internal static string? DocNameOf(ImportSheet sheet, CompiledDocType meta, object?[] row, Dictionary<string, object?> values)
+    {
+        if (sheet.IdColumn >= 0 && sheet.IdColumn < row.Length && row[sheet.IdColumn] is { } id
+            && ImportValueConverter.Display(id).Trim() is { Length: > 0 } text)
+            return text;
+        return ImportMetadata.NamingField(meta) is { } naming && values.TryGetValue(naming.Name, out var value) && value is not null
+            ? Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture)
+            : null;
     }
 
     internal static string? KeyOf(ImportSheet sheet, object?[] row) =>

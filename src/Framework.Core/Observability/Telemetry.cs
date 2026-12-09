@@ -57,5 +57,27 @@ public static class FrogFrameTelemetry
 
     public static readonly Counter<long> HealthCheckFailures =
         Meter.CreateCounter<long>("frogframe.health.failures", "{failure}", "Readiness probe answers that were not ready (tags: probe, dependency)");
+
+    // AI assistant (docs/ai-assistant-mcp-rag-plan.md, Step 5.1). Tags stay low-cardinality: never user, tenant or document ids.
+    public static readonly Counter<long> AiRequests =
+        Meter.CreateCounter<long>("frogframe.ai.requests", "{request}", "Assistant requests (tags: feature, slot=fast|heavy, status=ok|error|cancelled|rejected)");
+
+    public static readonly Histogram<double> AiDuration =
+        Meter.CreateHistogram<double>("frogframe.ai.duration", "ms", "Assistant request duration (tags: feature, model)");
+
+    public static readonly Counter<long> AiTokens =
+        Meter.CreateCounter<long>("frogframe.ai.tokens", "{token}", "Model tokens used (tags: direction=input|output, model)");
+
+    public static readonly Counter<long> AiToolCalls =
+        Meter.CreateCounter<long>("frogframe.ai.tool_calls", "{call}", "Assistant tool calls (tags: tool, source=builtin|mcp, status=ok|error)");
+
+    public static readonly Counter<long> AiProposals =
+        Meter.CreateCounter<long>("frogframe.ai.proposals", "{proposal}", "Write proposals (tags: kind=insert|update|bulk-import|file, outcome=proposed|applied|cancelled|failed)");
+
+    public static readonly Histogram<long> AiRagHits =
+        Meter.CreateHistogram<long>("frogframe.ai.rag_hits", "{chunk}", "Knowledge passages returned per search (tags: source=guides|company)");
+
+    public static readonly Counter<long> AiFeedback =
+        Meter.CreateCounter<long>("frogframe.ai.feedback", "{rating}", "Thumbs on assistant answers (tags: rating=up|down)");
 }
 

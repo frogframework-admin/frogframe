@@ -15,6 +15,9 @@
     "allowDelete": true,
     "restrictAdmin": true
   },
+  "ai": {
+    "allowWriteProposal": false
+  },
   "fields": [
     {
       "name": "payroll_run",

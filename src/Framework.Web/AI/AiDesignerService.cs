@@ -272,7 +272,7 @@ public sealed class AiDesignerService(
         if (request.Length > options.MaxPromptChars) throw new ArgumentException($"The description is too long (maximum {options.MaxPromptChars} characters).");
         CheckRateLimit(user, options);
 
-        var chatClient = chatClients.GetChatClient(); // throws AiUnavailableException when switched off
+        var chatClient = chatClients.GetChatClient(AiModelSlot.Heavy); // authoring uses the heavy slot when configured; throws AiUnavailableException when switched off
         AIAgent agent = chatClient.AsAIAgent(instructions: instructions, name: "FrogFrameDesigner", tools: tools);
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);

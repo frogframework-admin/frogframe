@@ -397,7 +397,9 @@ catalog = [dict(id=f"{os.path.basename(e['file'])}:{e['line']}", **{k: e[k] for 
 files["error-catalog.json"] = json.dumps({"generatedBy": "tools/generate_ai_rules.py", "entries": catalog}, ensure_ascii=False, indent=1) + "\n"
 
 check = "--check" in sys.argv
-existing = {os.path.basename(p) for p in glob.glob(os.path.join(OUT, "*")) if os.path.basename(p) != "README.md"}
+# Files owned by tools/generate_ai_knowledge.py live in the same folder and must be neither reported as stale nor deleted here.
+OTHER_GENERATOR_FILES = {"README.md", "knowledge-manifest.json", "logic-vault.json"}
+existing = {os.path.basename(p) for p in glob.glob(os.path.join(OUT, "*")) if os.path.basename(p) not in OTHER_GENERATOR_FILES}
 stale = sorted(n for n, t in files.items() if not os.path.exists(os.path.join(OUT, n)) or open(os.path.join(OUT, n), encoding="utf-8").read() != t)
 extra = sorted(existing - set(files))
 print(f"{len(entries)} aturan ({sum(e['kind'] == 'Error' for e in entries)} error, {sum(e['kind'] == 'Warning' for e in entries)} peringatan, "

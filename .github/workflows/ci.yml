@@ -13,7 +13,8 @@ jobs:
 
     services:
       postgres:
-        image: postgres:17-alpine
+        # pgvector/pgvector is stock PostgreSQL 17 plus the vector extension, so migration 054 creates the embeddings table.
+        image: pgvector/pgvector:pg17
         env:
           POSTGRES_DB: frogframe
           POSTGRES_USER: frogframe

@@ -1,0 +1,16 @@
+{
+  "name": "FinanceNote",
+  "version": 1,
+  "title": "Catatan keuangan",
+  "module": "CORE",
+  "naming": { "pattern": "FN-{####}" },
+  "document": { "allowDelete": true },
+  "ai": { "index": true, "titleField": "title", "fields": ["body"] },
+  "fields": [
+    { "name": "title", "type": "Data", "label": "Judul", "requiredWhen": "true", "inListView": true },
+    { "name": "body", "type": "Text", "label": "Isi" }
+  ],
+  "permissions": [
+    { "role": "Finance", "actions": ["read"], "scope": "all" }
+  ]
+}

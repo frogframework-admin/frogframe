@@ -8,9 +8,9 @@ namespace Framework.Imports;
 
 internal sealed class ImportSessionParser(ImportMetadata metadata, ImportLimits limits)
 {
-    public ImportSession Open(UserContext user, string docType, string fileName, byte[] file)
+    public ImportSession Open(UserContext user, string docType, string fileName, byte[] file, ImportMode mode = ImportMode.Insert)
     {
-        var meta = metadata.Get(user, docType);
+        var meta = metadata.Get(user, docType, mode);
         var sheets = SpreadsheetReader.Read(file, fileName, limits.MaxFileBytes)
             .Where(sheet => !Norm(sheet.Name).Equals("instructions") && !Norm(sheet.Name).Equals("petunjuk") && !sheet.Name.StartsWith('_') && sheet.Rows.Count > 0)
             .ToList();
@@ -25,7 +25,7 @@ internal sealed class ImportSessionParser(ImportMetadata metadata, ImportLimits 
         var main = sheets.FirstOrDefault(sheet => Norm(sheet.Name) == Norm(ImportTemplateBuilder.SheetName(meta.Title)) || Norm(sheet.Name) == Norm(meta.Name))
                    ?? sheets.First(sheet => !childSheets.Values.Contains(sheet));
 
-        var session = new ImportSession { DocType = docType, FileName = fileName, Main = MapSheet(main, metadata.Fields(user, meta)) };
+        var session = new ImportSession { DocType = docType, FileName = fileName, Main = MapSheet(main, metadata.Fields(user, meta)), Mode = mode };
         foreach (var (table, child) in tables)
             if (childSheets.TryGetValue(table.Name, out var childSheet))
                 session.Children[table.Name] = MapSheet(childSheet, metadata.Fields(user, child, child: true));
@@ -38,6 +38,26 @@ internal sealed class ImportSessionParser(ImportMetadata metadata, ImportLimits 
         if (formulas > 0) session.Warnings.Add($"{formulas:N0} cells contain formulas; the stored calculated values are used.");
         foreach (var sheet in sheets.Where(sheet => sheet != main && !childSheets.Values.Contains(sheet)))
             session.Warnings.Add($"Sheet \"{sheet.Name}\" is not recognized and will be ignored.");
+        return session;
+    }
+
+    /// <summary>Session over in-memory rows (see <see cref="DataImportService.OpenRows"/>): same column matching and limits as a file.</summary>
+    public ImportSession FromRows(UserContext user, string docType, string fileName, IReadOnlyList<string> headers,
+        IReadOnlyList<IReadOnlyList<object?>> rows, ImportMode mode)
+    {
+        var meta = metadata.Get(user, docType, mode);
+        if (rows.Count == 0) throw new TemplateException("There are no rows to import.");
+        if (rows.Count > limits.MaxRows)
+            throw new TemplateException($"The import limit is {limits.MaxRows:N0} rows per file (received {rows.Count:N0}).");
+        var data = new List<object?[]> { headers.Cast<object?>().ToArray() };
+        data.AddRange(rows.Select(row => row.ToArray()));
+        var session = new ImportSession
+        {
+            DocType = docType, FileName = fileName, Mode = mode,
+            Main = MapSheet(new SheetData(ImportTemplateBuilder.SheetName(meta.Title), data), metadata.Fields(user, meta)),
+        };
+        foreach (var column in session.Main.Columns.Where(column => column.Field is null))
+            session.Warnings.Add($"Column \"{column.Header}\" does not match a field you can import into and was ignored.");
         return session;
     }
 
@@ -64,6 +84,7 @@ internal sealed class ImportSessionParser(ImportMetadata metadata, ImportLimits 
         var header = data.Rows[0];
         var columns = new List<ImportColumn>();
         var keyColumn = -1;
+        var idColumn = -1;
         for (var index = 0; index < header.Length; index++)
         {
             var value = Convert.ToString(header[index], CultureInfo.InvariantCulture) ?? "";
@@ -73,6 +94,11 @@ internal sealed class ImportSessionParser(ImportMetadata metadata, ImportLimits 
                 continue;
             }
             if (value.Trim().Length == 0) continue;
+            if (idColumn < 0 && IdHeaders.Contains(Norm(value)) && !fields.Any(field => Norm(field.Label) == Norm(value) || Norm(field.Name) == Norm(value)))
+            {
+                idColumn = index;
+                continue;
+            }
             var match = fields.FirstOrDefault(field => Norm(field.Label) == Norm(value)) ?? fields.FirstOrDefault(field => Norm(field.Name) == Norm(value));
             columns.Add(new ImportColumn
             {
@@ -86,8 +112,12 @@ internal sealed class ImportSessionParser(ImportMetadata metadata, ImportLimits 
         // A field can be mapped only once; later columns mapped to the same field are ignored.
         foreach (var duplicate in columns.Where(column => column.Field is not null).GroupBy(column => column.Field).SelectMany(group => group.Skip(1)))
             duplicate.Field = null;
-        return new ImportSheet { Data = data, Columns = columns, KeyColumn = keyColumn };
+        return new ImportSheet { Data = data, Columns = columns, KeyColumn = keyColumn, IdColumn = idColumn };
     }
+
+    /// <summary>Header names recognised as the existing document's ID by Update/Upsert imports.</summary>
+    internal static readonly HashSet<string> IdHeaders = new(["document id", "doc id", "id", "name", "document name"], StringComparer.Ordinal);
+    internal const string IdHeader = "Document ID";
 
     private static string Norm(string? value) => Regex.Replace((value ?? "").Replace("*", ""), @"\s+", " ").Trim().ToLowerInvariant();
 }

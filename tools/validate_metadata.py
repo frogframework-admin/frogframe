@@ -85,6 +85,18 @@ for cur, d in defs.items():
         if n in STD: errors.append((cur, n, "nama dicadangkan"))
     roots_ok = set(names) | STD | {"user"} | ({"parent"} if is_child else set())
 
+    # "ai": { "index": true } feeds the assistant's document search: never admin-restricted DocTypes, child tables or permLevel > 0 fields.
+    ai = d.get("ai") or {}
+    if ai.get("index"):
+        if is_child: errors.append((cur, "ai.index", "tabel child tidak boleh diindeks"))
+        if d.get("document", {}).get("restrictAdmin"): errors.append((cur, "ai.index", "DocType restrictAdmin tidak boleh diindeks"))
+        for fn in ai.get("fields", []):
+            if fn not in by: errors.append((cur, "ai.fields", f"field '{fn}' tidak ada"))
+            elif by[fn].get("permLevel", 0) > 0: errors.append((cur, "ai.fields", f"field '{fn}' ber-permLevel > 0"))
+            elif by[fn]["type"] not in ("Data", "Text", "TextEditor", "Markdown", "HTML"): errors.append((cur, "ai.fields", f"field '{fn}' bukan field teks"))
+        if ai.get("titleField") and ai["titleField"] not in by: errors.append((cur, "ai.titleField", "bukan field"))
+        if ai.get("publishedField") and by.get(ai["publishedField"], {}).get("type") != "Check": errors.append((cur, "ai.publishedField", "harus field Check"))
+
     def check_expr(src, where, ctx_fields=None):
         if not src: return
         for r in expr_roots(src):

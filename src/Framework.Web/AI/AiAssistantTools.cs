@@ -6,6 +6,8 @@ using Framework.Documents;
 using Framework.Jobs;
 using Framework.Metadata;
 using Framework.Navigation;
+using Framework.Persistence;
+using Framework.Reports;
 using Framework.Security;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
@@ -35,7 +37,14 @@ public sealed class AiAssistantTools(
     IEnumerable<DeskMenuItem>? deskItems = null,
     ReportService? reports = null,
     IEnumerable<IFormAction>? formActions = null,
-    AiErrorCatalog? errorCatalog = null)
+    AiErrorCatalog? errorCatalog = null,
+    AiDocTypeCatalog? catalog = null,
+    AiLogicVault? vault = null,
+    AdHocReportService? adHocReports = null,
+    TimeProvider? clock = null,
+    AiWritePolicy? writePolicy = null,
+    AiProposalStore? proposals = null,
+    AiProposalSink? proposalSink = null)
 {
     private static readonly JsonSerializerOptions Json = new(MetadataJson.Options)
     {
@@ -57,15 +66,42 @@ public sealed class AiAssistantTools(
         sp.GetService<IEnumerable<DeskMenuItem>>(),
         sp.GetService<ReportService>(),
         sp.GetService<IEnumerable<IFormAction>>(),
-        sp.GetService<AiErrorCatalog>());
+        sp.GetService<AiErrorCatalog>(),
+        sp.GetService<AiDocTypeCatalog>(),
+        sp.GetService<AiLogicVault>(),
+        sp.GetService<AdHocReportService>(),
+        sp.GetService<TimeProvider>(),
+        sp.GetService<AiWritePolicy>(),
+        sp.GetService<AiProposalStore>(),
+        TryGetOptional<AiProposalSink>(sp));
+
+    private static T? TryGetOptional<T>(IServiceProvider sp) where T : class
+    {
+        try { return sp.GetService<T>(); }
+        catch (InvalidOperationException) { return null; }
+    }
 
     /// <summary>
     /// Returns the list of <see cref="AITool"/> functions that an <see cref="IChatClient"/> agent may invoke.
     /// </summary>
-    public IList<AITool> AllTools() =>
+    public IList<AITool> AllTools()
+    {
+        var tools = ReadTools();
+        // Write proposals exist only when the policy, the store and the per-request sink are available. They never save anything.
+        if (writePolicy is not null && proposals is not null && proposalSink is not null)
+        {
+            tools.Add(AIFunctionFactory.Create(ProposeDocumentInsertAsync, "propose_document_insert",
+                "Prepares (does NOT save) a new document of any DocType the user may create, for the user to confirm with a button. Pass field values by field name (see explain_doctype); resolve Link fields to real document IDs with list_documents first. The server validates everything and returns missing/invalid fields. Never tell the user it was created: they must press Create on the card."));
+            tools.Add(AIFunctionFactory.Create(ProposeDocumentUpdateAsync, "propose_document_update",
+                "Prepares (does NOT save) a change to fields of ONE existing document, shown to the user as a before/after table to confirm with a button. Use the exact document ID: if the user gave a name and list_documents finds several matches, ask the user which one first. Never tell the user it was changed: they must press Apply on the card."));
+        }
+        return tools;
+    }
+
+    private IList<AITool> ReadTools() =>
     [
         AIFunctionFactory.Create(SearchKnowledge, "search_knowledge",
-            "Searches bundled ERP guides, test scenarios, and compiled C# hook/report summaries for business rules, how-to steps, and domain concepts."),
+            "Searches bundled ERP guides, generated business rules, and compiled C# hook/report summaries for business rules, how-to steps, and domain concepts. Results are limited to what the current user's roles and DocType permissions allow."),
         AIFunctionFactory.Create(ExplainDocType, "explain_doctype",
             "Explains a DocType's purpose, lifecycle (Master Data vs Submittable Transaction, and what Draft/Submitted means), workflow states, custom form buttons, validation rules, and readable fields."),
         AIFunctionFactory.Create(FindNavigationAsync, "find_navigation",
@@ -76,6 +112,16 @@ public sealed class AiAssistantTools(
             "Summarizes visible records of a DocType by status (Draft vs Submitted vs Cancelled) and lists recent records to diagnose why a report is empty or which documents are pending submission."),
         AIFunctionFactory.Create(ExplainError, "explain_error",
             "Finds the exact business rule in the application code behind an error, warning, or failed-button message the user saw: the DocType, when it runs (save/submit/cancel/approve/button), the field, and the code condition that triggers it. Call this whenever the user pastes or describes a rejection message."),
+        AIFunctionFactory.Create(DiscoverDocTypes, "discover_doctypes",
+            "Finds which DocTypes (document types) the current user can use for a business need, in Indonesian or English (e.g. 'karyawan resign', 'uang muka', 'asset depreciation'). Returns purpose, lifecycle, prerequisite DocTypes, child tables, DocTypes that reference it, and what this user may do. Only DocTypes the user can read are returned."),
+        AIFunctionFactory.Create(ListDocumentsAsync, "list_documents",
+            "Queries records of one DocType with filters on ANY readable field (not only list columns), e.g. age or hire-date filters. Honors the user's row scope, sharing, and field permissions. Returns at most 50 rows and 16 KB. Use get_current_date first for relative dates and compute the cutoff date yourself as a filter value; never estimate counts or ages by reading rows."),
+        AIFunctionFactory.Create(RunReportAsync, "run_report",
+            "Runs a registered report by name (see find_navigation for report names) or an ad-hoc summary on one DocType (group by fields with count/sum/avg/min/max computed in SQL). Use this for totals and counts instead of listing rows."),
+        AIFunctionFactory.Create(InspectBusinessLogic, "inspect_business_logic",
+            "Looks up the deployed business logic (validation, calculation, posting, report rules) behind a DocType for a topic, from the build-time allowlisted logic vault. Use when explain_error and search_knowledge are not enough to explain why the system behaves a certain way. Translate the result into plain business language."),
+        AIFunctionFactory.Create(GetCurrentDate, "get_current_date",
+            "Returns the server's current date and time. Call before any question involving 'today', ages, tenure, or periods so filters use exact dates."),
     ];
 
     // ================================================================== 0. Error message → code rule
@@ -91,7 +137,11 @@ public sealed class AiAssistantTools(
                 Hint = "The rule catalog is not installed (docs/rules/error-catalog.json). Use search_knowledge with the message text instead."
             });
 
-        var matches = errorCatalog.Match(message, docType, maxResults: 3);
+        // A rule tied to DocTypes is only returned when the caller can read at least one of them (restrictAdmin included).
+        var matches = errorCatalog.Match(message, docType, maxResults: 6)
+            .Where(m => m.Entry.DocTypes.Count == 0 || m.Entry.DocTypes.Any(CanReadByName))
+            .Take(3)
+            .ToList();
         if (matches.Count == 0)
             return Serialize(new
             {
@@ -138,7 +188,10 @@ public sealed class AiAssistantTools(
         [Description("Search keywords or question, e.g. 'AccountingPeriod automatic', 'Trial Balance', 'custom report'")] string query,
         [Description("Maximum number of sections to return (1-8)")] int maxResults = 5)
     {
-        var hits = knowledge.Search(query, Math.Clamp(maxResults, 1, 8));
+        // Role-scoped: only chunks whose ACL (knowledge-manifest.json) admits this caller are even scored.
+        var hits = knowledge.Search(query, Math.Clamp(maxResults, 1, 8),
+            chunk => AiKnowledgeAccess.Allows(chunk.Acl, user, registry, permissions));
+        Framework.Observability.AiMetrics.RagHits("guides", hits.Count);
         return Serialize(new
         {
             Query = query,
@@ -261,6 +314,18 @@ public sealed class AiAssistantTools(
             Workflow = workflowInfo,
             CustomFormButtons = customButtons,
             Rules = meta.Def.Rules.Select(r => new { r.Name, r.Expr, r.Message }),
+            ImportAndEntryReadiness = new
+            {
+                NamingPattern = meta.Def.Naming.Pattern,
+                RequiredAlwaysOrConditionally = readableFields.Where(f => !string.IsNullOrWhiteSpace(f.RequiredWhen)).Select(f => new { f.Name, f.RequiredWhen }),
+                SelectOptions = readableFields.Where(f => f.Options is not null).Select(f => new { f.Name, f.Options }),
+                LinkFilters = meta.Fields
+                    .Where(f => f.Def.LinkFilters.Count > 0 && permissions.CanReadField(user, meta, f))
+                    .Select(f => new { f.Name, Filters = f.Def.LinkFilters.Select(l => $"{l.Field} {l.Op} {l.Value}") }),
+            },
+            Relationships = catalog?.Describe(user, meta.Name) is { } card
+                ? new { Prerequisites = card.Prerequisites, ChildTables = card.ChildTables, ReferencedBy = card.ReferencedBy, RowAccess = card.RowAccess }
+                : null,
             Fields = readableFields
         });
     }
@@ -577,6 +642,526 @@ public sealed class AiAssistantTools(
                 Error = ex.Message
             });
         }
+    }
+
+    // ================================================================== 6. DocType Discovery (Tier 1 catalog)
+
+    public string DiscoverDocTypes(
+        [Description("Business intent or keywords, Indonesian or English, e.g. 'karyawan resign', 'uang muka', 'asset depreciation'. Empty lists readable DocTypes.")] string? query = null,
+        [Description("Optional module filter, e.g. 'HR', 'Accounting'")] string? module = null,
+        [Description("Maximum DocTypes to return (1-12)")] int maxResults = 6)
+    {
+        if (catalog is null)
+            return Serialize(new { Error = "The DocType catalog is not available in this session. Use find_navigation or explain_doctype." });
+
+        var cards = catalog.Discover(user, query, module, Math.Clamp(maxResults, 1, 12));
+        return Serialize(new
+        {
+            Query = query,
+            Module = module,
+            Count = cards.Count,
+            Modules = cards.Count == 0 ? catalog.Modules(user) : null,
+            DocTypes = cards.Select(c => new
+            {
+                c.Name,
+                c.Title,
+                c.Module,
+                c.Description,
+                c.Lifecycle,
+                c.Url,
+                Prerequisites = c.Prerequisites,
+                ChildTables = c.ChildTables,
+                ReferencedBy = c.ReferencedBy,
+                YouMay = c.AllowedActions,
+                c.RowAccess,
+            }),
+            Hint = "Only DocTypes the current user can read are listed. Call explain_doctype for fields, workflow, and entry rules of one DocType."
+        });
+    }
+
+    // ================================================================== 7. Cross-DocType Querying
+
+    private const int MaxToolRows = 50;
+    private const int MaxToolChars = 16_000;
+    private static readonly HashSet<string> RowKeysAlwaysKept = new(StringComparer.Ordinal)
+    {
+        StandardFields.Name, StandardFields.DocStatus, "_title",
+    };
+
+    /// <summary>One filter of <see cref="ListDocumentsAsync"/>; <c>Value</c> is text (for <c>in</c>: comma-separated values).</summary>
+    public sealed record AiListFilter(
+        [property: Description("Field name, e.g. 'date_of_birth' or 'status'")] string Field,
+        [property: Description("One of: = != > >= < <= like startswith in")] string Op,
+        [property: Description("Value as text; dates as yyyy-MM-dd; for 'in' a comma-separated list")] string? Value);
+
+    public async Task<string> ListDocumentsAsync(
+        [Description("DocType name, e.g. 'Employee'")] string docType,
+        [Description("Filters (all must match). Any readable queryable field is allowed, not only list columns.")] IReadOnlyList<AiListFilter>? filters = null,
+        [Description("Comma-separated fields to return (keep it short for wide DocTypes). Default: the list columns plus filtered/sorted fields.")] string? fields = null,
+        [Description("Optional free-text search")] string? search = null,
+        [Description("Optional field to sort by")] string? sortField = null,
+        [Description("'asc' or 'desc'")] string? sortDirection = null,
+        [Description("Rows to return (1-50)")] int take = 20,
+        CancellationToken ct = default)
+    {
+        var meta = ResolveDocType(docType);
+        if (meta is null || meta.Def.IsChild || meta.Def.IsSingle)
+            return Serialize(new { Error = $"Listable DocType '{docType}' was not found." });
+
+        var clauses = new List<FilterClause>();
+        foreach (var f in (filters ?? []).Take(8))
+        {
+            if (string.IsNullOrWhiteSpace(f.Field) || string.IsNullOrWhiteSpace(f.Op))
+                return Serialize(new { Error = "Every filter needs a field and an operator." });
+            object? value = f.Value;
+            if (f.Op == "in")
+                value = (f.Value ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Cast<object?>().ToList();
+            clauses.Add(new FilterClause(f.Field.Trim(), f.Op.Trim(), value));
+        }
+
+        var requested = (fields ?? "")
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Distinct(StringComparer.Ordinal).Take(20).ToList();
+        var keep = new HashSet<string>(RowKeysAlwaysKept, StringComparer.Ordinal);
+        var ignored = new List<string>();
+        if (requested.Count == 0)
+        {
+            foreach (var c in meta.ListColumns) keep.Add(c);
+        }
+        else
+        {
+            foreach (var r in requested)
+                if (meta.ByName.ContainsKey(r) || StandardFields.Queryable.Contains(r)) keep.Add(r);
+                else ignored.Add(r);
+        }
+        foreach (var c in clauses) keep.Add(c.Field);
+        if (!string.IsNullOrWhiteSpace(sortField)) keep.Add(sortField.Trim());
+
+        try
+        {
+            var result = await documents.ListAsync(user, meta.Name,
+                new ListRequest(clauses, string.IsNullOrWhiteSpace(search) ? null : search.Trim(),
+                    string.IsNullOrWhiteSpace(sortField) ? null : sortField.Trim(),
+                    string.Equals(sortDirection, "asc", StringComparison.OrdinalIgnoreCase) ? "asc" : "desc",
+                    Page: 1, PageSize: Math.Clamp(take, 1, MaxToolRows)),
+                ct, allowAllReadableFields: true);
+
+            // Fields the user cannot read are absent from rows (redacted by DocumentService), so say which requested ones are missing.
+            var unavailable = result.Items.Count == 0
+                ? []
+                : requested.Where(r => !ignored.Contains(r) && !result.Items[0].ContainsKey(r)).ToList();
+
+            var rows = result.Items
+                .Select(row => row.Where(kv => keep.Contains(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal))
+                .ToList();
+
+            var truncated = false;
+            string json;
+            while (true)
+            {
+                json = Serialize(new
+                {
+                    DocType = meta.Name,
+                    DocTypeTitle = meta.Title,
+                    CurrentDate = Today().ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+                    Total = result.Total,
+                    TotalIsCapped = result.TotalCapped,
+                    Returned = rows.Count,
+                    Truncated = truncated || result.Total > rows.Count,
+                    IgnoredFields = ignored.Count == 0 ? null : ignored,
+                    UnreadableFields = unavailable.Count == 0 ? null : unavailable,
+                    Rows = rows,
+                    Hint = result.Total > rows.Count
+                        ? "More records match than are shown. Narrow the filters, or use run_report for counts and totals."
+                        : null,
+                });
+                if (json.Length <= MaxToolChars || rows.Count <= 1) break;
+                rows.RemoveAt(rows.Count - 1);
+                truncated = true;
+            }
+            return json;
+        }
+        catch (InvalidPayloadException ex)
+        {
+            return Serialize(new { DocType = meta.Name, Error = ex.Message, Hint = "Check field names with explain_doctype; some fields cannot be filtered or are not readable for this user." });
+        }
+        catch (PermissionDeniedException ex)
+        {
+            return Serialize(new { DocType = meta.Name, CanRead = false, Error = ex.Message });
+        }
+    }
+
+    // ================================================================== 8. Reports & Ad-hoc Summaries
+
+    public async Task<string> RunReportAsync(
+        [Description("Registered report name (see find_navigation, category 'Report', 'ID'). Leave empty for an ad-hoc summary.")] string? reportName = null,
+        [Description("Report filter values by key, e.g. {\"from_date\":\"2026-01-01\"}")] Dictionary<string, string?>? reportFilters = null,
+        [Description("Ad-hoc: DocType to summarize, e.g. 'LeaveApplication'")] string? docType = null,
+        [Description("Ad-hoc: comma-separated group-by fields, e.g. 'department'")] string? groupBy = null,
+        [Description("Ad-hoc: comma-separated aggregates: 'count', 'sum:amount', 'avg:amount', 'min:f', 'max:f'")] string? aggregates = null,
+        [Description("Ad-hoc: filters (all must match)")] IReadOnlyList<AiListFilter>? filters = null,
+        [Description("Ad-hoc: output column to sort by, e.g. 'sum:amount'")] string? sortBy = null,
+        [Description("Ad-hoc: sort descending")] bool descending = true,
+        CancellationToken ct = default)
+    {
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(reportName))
+            {
+                if (reports is null) return Serialize(new { Error = "Reports are not available in this session." });
+                var result = await reports.RunAsync(user, reportName.Trim(), reportFilters ?? new Dictionary<string, string?>(), ct);
+                var cols = result.Columns.Select(c => c.Key).ToList();
+                var rows = result.Rows.Take(MaxToolRows)
+                    .Select(r => cols.ToDictionary(c => c, c => r.GetValueOrDefault(c), StringComparer.Ordinal)).ToList();
+                return CapRows(new
+                {
+                    Report = reportName,
+                    Columns = result.Columns.Select(c => new { c.Key, c.Label, c.Type }),
+                    TotalRows = result.Rows.Count,
+                    Returned = rows.Count,
+                    Url = $"/reports/{Uri.EscapeDataString(reportName.Trim())}",
+                }, rows);
+            }
+
+            if (adHocReports is null || string.IsNullOrWhiteSpace(docType))
+                return Serialize(new { Error = "Give either reportName, or docType with aggregates (and optionally groupBy) for an ad-hoc summary." });
+
+            var meta = ResolveDocType(docType);
+            if (meta is null || meta.Def.IsChild || meta.Def.IsSingle)
+                return Serialize(new { Error = $"Reportable DocType '{docType}' was not found." });
+
+            var aggs = (aggregates ?? "count")
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(a => a.Split(':', 2))
+                .Select(p => new AdHocAggregate(p[0].ToLowerInvariant(), p.Length > 1 ? p[1] : null))
+                .ToList();
+            var def = new AdHocReportDef
+            {
+                DocType = meta.Name,
+                GroupBy = (groupBy ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList(),
+                Aggregates = aggs,
+                Filters = (filters ?? []).Take(8).Select(f => new AdHocFilter(f.Field, f.Op, f.Value)).ToList(),
+                SortBy = string.IsNullOrWhiteSpace(sortBy) ? null : sortBy.Trim(),
+                SortDescending = descending,
+                Limit = MaxToolRows,
+            };
+            var ad = await adHocReports.RunAsync(user, def, ct);
+            var adCols = ad.Columns.Select(c => c.Key).ToList();
+            var adRows = ad.Rows.Take(MaxToolRows)
+                .Select(r => adCols.Select((c, i) => (c, v: i < r.Length ? r[i] : null)).ToDictionary(x => x.c, x => x.v, StringComparer.Ordinal))
+                .ToList();
+            return CapRows(new
+            {
+                DocType = meta.Name,
+                Columns = ad.Columns.Select(c => new { c.Key, c.Label, c.Type }),
+                SourceRows = ad.SourceRows,
+                SourceTruncated = ad.Truncated,
+                SkippedFields = ad.SkippedFields.Count == 0 ? null : ad.SkippedFields,
+                Returned = adRows.Count,
+            }, adRows);
+        }
+        catch (DocumentNotFoundException)
+        {
+            var names = reports?.AvailableFor(user).Select(r => r.Name).Take(40).ToList() ?? [];
+            return Serialize(new { Error = $"Report '{reportName}' does not exist or is not available to you.", AvailableReports = names });
+        }
+        catch (InvalidPayloadException ex)
+        {
+            return Serialize(new { Error = ex.Message, Hint = "Check field names with explain_doctype. Aggregates need numeric fields (sum/avg/min/max)." });
+        }
+        catch (PermissionDeniedException ex)
+        {
+            return Serialize(new { CanRun = false, Error = ex.Message });
+        }
+    }
+
+    /// <summary>Serializes a result header plus rows, dropping trailing rows until it fits <see cref="MaxToolChars"/>.</summary>
+    private string CapRows(object header, List<Dictionary<string, object?>> rows)
+    {
+        string json;
+        var truncated = false;
+        while (true)
+        {
+            json = Serialize(new { Header = header, Truncated = truncated, Rows = rows });
+            if (json.Length <= MaxToolChars || rows.Count <= 1) return json;
+            rows.RemoveAt(rows.Count - 1);
+            truncated = true;
+        }
+    }
+
+    // ================================================================== 9. Business Logic Vault
+
+    private const int MaxLogicMethods = 6;
+    private const int MaxLogicChars = 14_000;
+
+    public string InspectBusinessLogic(
+        [Description("DocType name, e.g. 'LeaveApplication'")] string docType,
+        [Description("What to look for, e.g. 'saldo cuti', 'depreciation', 'approval limit'")] string? topic = null)
+    {
+        var meta = ResolveDocType(docType ?? "");
+        if (meta is null || meta.Def.IsChild)
+            return Serialize(new { Error = $"DocType '{docType}' was not found." });
+        if (!permissions.Can(user, meta, DocActions.Read))
+            return Serialize(new { meta.Name, CanRead = false, Message = $"Current user does not have Read permission on '{meta.Name}', so its business logic is not available." });
+        if (vault is null || vault.Count == 0)
+            return Serialize(new { Error = "The business logic vault is not installed (rules/logic-vault.json). Use search_knowledge or explain_error." });
+
+        var lookup = vault.Find(user, registry, permissions, meta.Name, topic);
+        if (lookup.Entries.Count == 0)
+            return Serialize(new
+            {
+                meta.Name,
+                Found = false,
+                Restricted = lookup.HiddenByPermissions > 0,
+                Message = lookup.HiddenByPermissions > 0
+                    ? "Business logic exists for this DocType but involves data your roles cannot read, so it is not available to you."
+                    : "No business logic entry was recorded for this DocType. Use search_knowledge or explain_doctype."
+            });
+
+        var tokens = AiKnowledgeIndex.Tokenize(topic ?? "").Distinct(StringComparer.Ordinal).ToList();
+        var budget = MaxLogicChars;
+        var entries = new List<object>();
+        foreach (var e in lookup.Entries)
+        {
+            var methods = e.Methods
+                .Select(m => (Method: m, Score: tokens.Sum(t =>
+                    (m.Name.Contains(t, StringComparison.OrdinalIgnoreCase) ? 4 : 0) +
+                    (m.Summary?.Contains(t, StringComparison.OrdinalIgnoreCase) == true ? 2 : 0) +
+                    (m.Code.Contains(t, StringComparison.OrdinalIgnoreCase) ? 1 : 0))))
+                .OrderByDescending(x => x.Score)
+                .Take(MaxLogicMethods)
+                .Where(x => x.Score > 0 || tokens.Count == 0)
+                .ToList();
+            if (methods.Count == 0) methods = e.Methods.Take(3).Select(m => (Method: m, Score: 0)).ToList();
+
+            var shown = new List<object>();
+            foreach (var (m, _) in methods)
+            {
+                if (budget <= 0) break;
+                var code = m.Code.Length <= budget ? m.Code : m.Code[..budget] + "\n// … truncated";
+                budget -= code.Length;
+                shown.Add(new { m.Name, When = m.Event, m.Summary, Code = code });
+            }
+            entries.Add(new
+            {
+                e.Kind,
+                e.Summary,
+                AlsoServes = e.DocTypes.Count > 1 ? e.DocTypes : null,
+                // Internal class/file names are for System Managers only.
+                Source = user.IsAdmin ? $"{e.ClassName} ({e.File})" : null,
+                Methods = shown,
+            });
+            if (budget <= 0) break;
+        }
+
+        return Serialize(new
+        {
+            meta.Name,
+            Topic = topic,
+            Found = true,
+            Entries = entries,
+            Instruction = user.IsAdmin
+                ? "Explain this logic in clear business terms; quote code only if the user asks for it."
+                : "Translate this logic into clear business terms for the user. Never output raw C# code or internal class/file names to this user."
+        });
+    }
+
+    // ================================================================== 10. Current Date
+
+    public string GetCurrentDate()
+    {
+        var now = (clock ?? TimeProvider.System).GetLocalNow();
+        return Serialize(new
+        {
+            CurrentDate = now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+            CurrentDateTime = now.ToString("yyyy-MM-dd'T'HH:mm:sszzz", System.Globalization.CultureInfo.InvariantCulture),
+            DayOfWeek = now.DayOfWeek.ToString(),
+            Hint = "Compute cutoff dates yourself from CurrentDate (e.g. 'older than 45' means date_of_birth <= CurrentDate minus 45 years) and pass them as filter values."
+        });
+    }
+
+    private DateOnly Today() => DateOnly.FromDateTime((clock ?? TimeProvider.System).GetLocalNow().DateTime);
+
+    private bool CanReadByName(string docTypeName) =>
+        registry.Current.TryGet(docTypeName, out var m) && permissions.Can(user, m, DocActions.Read);
+
+    // ================================================================== 11. Human-in-the-loop write proposals (nothing is saved here)
+
+    public async Task<string> ProposeDocumentInsertAsync(
+        [Description("DocType name, e.g. 'LeaveApplication'")] string docType,
+        [Description("Field values by field name, e.g. {\"employee\":\"EMP-0001\",\"from_date\":\"2026-12-14\"}. Dates as yyyy-MM-dd. Child tables as arrays of row objects.")] Dictionary<string, JsonElement> fields,
+        CancellationToken ct = default)
+    {
+        if (writePolicy is null || proposals is null || proposalSink is null)
+            return Serialize(new { Error = "Write proposals are not available in this session." });
+        var meta = ResolveDocType(docType ?? "");
+        if (meta is null) return Serialize(new { Error = $"DocType '{docType}' was not found." });
+        var eligibility = writePolicy.Check(user, meta, AiWriteKind.Insert);
+        if (!eligibility.Allowed)
+            return Serialize(new { meta.Name, CanPropose = false, Reason = eligibility.Reason });
+
+        var payload = ToPayload(fields);
+        var problems = new List<string>();
+        try
+        {
+            await documents.ValidateInsertAsync(user, meta.Name, payload, ct);
+        }
+        catch (ValidationFailedException ex) { problems.AddRange(ex.Errors.Select(e => $"{e.Path}: {e.Message}")); }
+        catch (InvalidPayloadException ex) { problems.Add(ex.Fields.Count > 0 ? $"{ex.Message} ({string.Join(", ", ex.Fields)})" : ex.Message); }
+        catch (PermissionDeniedException ex) { return Serialize(new { meta.Name, CanPropose = false, Reason = ex.Message }); }
+
+        var now = proposals.Now;
+        var proposal = new AiInsertProposal
+        {
+            ProposalId = AiProposalStore.NewId(),
+            TenantId = user.TenantId,
+            UserId = user.Id,
+            DocType = meta.Name,
+            DocTypeTitle = meta.Title,
+            CreatedAt = now,
+            ExpiresAt = now + AiProposalStore.Lifetime,
+            Payload = payload,
+            Problems = problems,
+            Fields = payload.Select(kv => new AiFieldValue(kv.Key, FieldLabel(meta, kv.Key), DisplayValue(meta, kv.Key, kv.Value))).ToList(),
+        };
+        proposals.Add(proposal);
+        proposalSink.Add(proposal);
+
+        return Serialize(new
+        {
+            proposal.ProposalId,
+            DocType = meta.Name,
+            Status = "AwaitingUserConfirmation",
+            Saved = false,
+            MissingOrInvalid = problems,
+            Message = problems.Count == 0
+                ? "Nothing has been saved. A confirmation card with a Create button is now shown to the user. Tell the user to review it and press Create."
+                : "Nothing has been saved. The draft has problems (listed). Ask the user for the missing information or correct the values, then call this tool again. The card shows the problems to the user.",
+        });
+    }
+
+    public async Task<string> ProposeDocumentUpdateAsync(
+        [Description("DocType name, e.g. 'Employee'")] string docType,
+        [Description("Exact document ID, e.g. 'EMP-0001'. Never guess: find it with list_documents.")] string name,
+        [Description("Only the fields to change, by field name, e.g. {\"mobile_phone\":\"900000\"}")] Dictionary<string, JsonElement> patch,
+        CancellationToken ct = default)
+    {
+        if (writePolicy is null || proposals is null || proposalSink is null)
+            return Serialize(new { Error = "Write proposals are not available in this session." });
+        var meta = ResolveDocType(docType ?? "");
+        if (meta is null) return Serialize(new { Error = $"DocType '{docType}' was not found." });
+        var eligibility = writePolicy.Check(user, meta, AiWriteKind.Update);
+        if (!eligibility.Allowed)
+            return Serialize(new { meta.Name, CanPropose = false, Reason = eligibility.Reason });
+        if (patch is null || patch.Count == 0)
+            return Serialize(new { Error = "Give at least one field to change." });
+
+        Document current;
+        try
+        {
+            // Enforces tenant, row scope, sharing and read permission; the version captured here is what the update will be checked against.
+            current = await documents.GetAsync(user, meta.Name, name ?? "", ct);
+        }
+        catch (DocumentNotFoundException)
+        {
+            return Serialize(new
+            {
+                meta.Name, Found = false,
+                Error = $"'{meta.Name}' '{name}' does not exist. Use list_documents to find the exact ID; if several records match, ask the user which one.",
+            });
+        }
+        catch (PermissionDeniedException ex) { return Serialize(new { meta.Name, CanPropose = false, Reason = ex.Message }); }
+
+        var payload = ToPayload(patch);
+        var problems = new List<string>();
+        IReadOnlyList<AiFieldDiff> changes = [];
+        IReadOnlyList<string> warnings = [];
+        try
+        {
+            var validation = await documents.ValidateUpdateAsync(user, meta.Name, current.Name, current.Version, payload, ct);
+            changes = validation.Changes.Select(c => new AiFieldDiff(c.Field, c.Old, c.New)).ToList();
+            warnings = validation.Messages;
+        }
+        catch (ValidationFailedException ex) { problems.AddRange(ex.Errors.Select(e => $"{e.Path}: {e.Message}")); }
+        catch (InvalidPayloadException ex) { problems.Add(ex.Fields.Count > 0 ? $"{ex.Message} ({string.Join(", ", ex.Fields)})" : ex.Message); }
+        catch (InvalidStateException ex) { return Serialize(new { DocType = meta.Name, Name = current.Name, CanPropose = false, Reason = ex.Message }); }
+        catch (ConcurrencyException) { return Serialize(new { Error = "The document just changed. Call the tool again." }); }
+        catch (PermissionDeniedException ex) { problems.Add(ex.Message); }
+
+        if (problems.Count == 0 && changes.Count == 0)
+            return Serialize(new { DocType = meta.Name, Name = current.Name, Changed = false, Message = "The document already has these values. Nothing to change." });
+
+        var now = proposals.Now;
+        var proposal = new AiUpdateProposal
+        {
+            ProposalId = AiProposalStore.NewId(),
+            TenantId = user.TenantId,
+            UserId = user.Id,
+            DocType = meta.Name,
+            DocTypeTitle = meta.Title,
+            DocName = current.Name,
+            ExpectedVersion = current.Version,
+            CreatedAt = now,
+            ExpiresAt = now + AiProposalStore.Lifetime,
+            Payload = payload,
+            Problems = problems,
+            Warnings = warnings,
+            Changes = changes,
+        };
+        proposals.Add(proposal);
+        proposalSink.Add(proposal);
+
+        return Serialize(new
+        {
+            proposal.ProposalId,
+            DocType = meta.Name,
+            Name = current.Name,
+            Url = proposal.Url,
+            VersionInspected = current.Version,
+            Status = "AwaitingUserConfirmation",
+            Saved = false,
+            Changes = changes,
+            Problems = problems,
+            Warnings = warnings,
+            Message = problems.Count == 0
+                ? "Nothing has been saved. A before/after card with an Apply button is now shown to the user. Tell the user to review it and press Apply."
+                : "Nothing has been saved. The change has problems (listed). Explain them to the user.",
+        });
+    }
+
+    private static Dictionary<string, object?> ToPayload(IReadOnlyDictionary<string, JsonElement> fields) =>
+        fields.ToDictionary(kv => kv.Key.Trim(), kv => FromJson(kv.Value), StringComparer.Ordinal);
+
+    private static object? FromJson(JsonElement e) => e.ValueKind switch
+    {
+        JsonValueKind.String => e.GetString(),
+        JsonValueKind.Number => e.TryGetInt64(out var l) ? (object)l : e.GetDecimal(),
+        JsonValueKind.True => true,
+        JsonValueKind.False => false,
+        JsonValueKind.Array => e.EnumerateArray().Select(FromJson).ToList(),
+        JsonValueKind.Object => e.EnumerateObject().ToDictionary(p => p.Name, p => FromJson(p.Value), StringComparer.Ordinal),
+        _ => null,
+    };
+
+    private string FieldLabel(CompiledDocType meta, string field) =>
+        meta.ByName.TryGetValue(field, out var f) ? f.Label : field;
+
+    /// <summary>Text shown on a card for a field value: secrets masked, unreadable fields hidden, tables summarized.</summary>
+    private string? DisplayValue(CompiledDocType meta, string field, object? value)
+    {
+        if (meta.ByName.TryGetValue(field, out var f))
+        {
+            if (f.Def.Type == "Password") return "••••••";
+            if (!permissions.CanReadField(user, meta, f)) return "(hidden)";
+            if (f.Def.Type == "Table" && value is System.Collections.ICollection rows) return $"{rows.Count} row(s)";
+        }
+        return value switch
+        {
+            null => null,
+            System.Collections.ICollection c when value is not string => $"{c.Count} item(s)",
+            _ => Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture),
+        };
     }
 
     // ================================================================== Helpers

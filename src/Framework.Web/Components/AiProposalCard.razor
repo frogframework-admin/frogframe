@@ -1,0 +1,208 @@
+@using Framework.Web.AI
+@using Framework.Imports
+@inject AiProposalExecutor Executor
+@inject CurrentUser Current
+
+@* Confirmation card for a write the assistant PREPARED. Nothing is saved until the user presses the button here;
+   the executor then re-validates everything with the user's own permissions. All text is model-supplied data and is HTML-encoded by Razor. *@
+<div class="ai-proposal ai-proposal-@Proposal.Status.ToString().ToLowerInvariant()">
+    <div class="ai-proposal-head">
+        <strong>@Title</strong>
+        <span class="ai-proposal-status">@StatusLabel</span>
+    </div>
+
+    @if (Proposal is AiInsertProposal insert)
+    {
+        <table class="ai-proposal-table">
+            <tbody>
+                @foreach (var f in insert.Fields)
+                {
+                    <tr><th>@f.Label</th><td>@(f.Display ?? "—")</td></tr>
+                }
+            </tbody>
+        </table>
+    }
+    else if (Proposal is AiUpdateProposal update)
+    {
+        <div class="ai-proposal-target">
+            <a href="@update.Url">@update.DocTypeTitle @update.DocName</a>
+            <span class="muted small">· version @update.ExpectedVersion</span>
+        </div>
+        <table class="ai-proposal-table">
+            <thead><tr><th>Field</th><th>Before</th><th>After</th></tr></thead>
+            <tbody>
+                @foreach (var c in update.Changes)
+                {
+                    <tr><th>@c.Label</th><td>@(c.Before ?? "—")</td><td>@(c.After ?? "—")</td></tr>
+                }
+            </tbody>
+        </table>
+    }
+    else if (Proposal is AiBulkImportProposal bulk)
+    {
+        <div class="ai-proposal-target">
+            <span class="ai-proposal-badge">@bulk.Mode</span>
+            <span class="muted small">@bulk.FileName</span>
+        </div>
+        <table class="ai-proposal-table">
+            <tbody>
+                <tr><th>Rows</th><td>@bulk.TotalRows.ToString("N0")</td></tr>
+                <tr><th>Valid</th><td>@bulk.ValidRows.ToString("N0")@(bulk.Mode == ImportMode.Insert ? "" : $" ({bulk.CreateRows:N0} new, {bulk.UpdateRows:N0} updates)")</td></tr>
+                <tr><th>Failed</th><td>@bulk.FailedRows.ToString("N0")</td></tr>
+            </tbody>
+        </table>
+        @if (bulk.RowIssues.Count > 0)
+        {
+            <ul class="ai-proposal-problems">
+                @foreach (var issue in bulk.RowIssues)
+                {
+                    <li>@issue</li>
+                }
+                @if (bulk.FailedRows > bulk.RowIssues.Count)
+                {
+                    <li class="muted">… and @((bulk.FailedRows - bulk.RowIssues.Count).ToString("N0")) more failed rows</li>
+                }
+            </ul>
+        }
+        @if (!string.IsNullOrWhiteSpace(bulk.FailedRowsUrl))
+        {
+            <a class="ai-proposal-link" href="@bulk.FailedRowsUrl" download>Download failed rows (.xlsx)</a>
+        }
+        <details class="ai-proposal-mapping">
+            <summary class="muted small">Column mapping</summary>
+            <ul>
+                @foreach (var line in bulk.ColumnMapping)
+                {
+                    <li>@line</li>
+                }
+            </ul>
+        </details>
+    }
+    else if (Proposal is AiFileCardProposal fileCard)
+    {
+        <table class="ai-proposal-table">
+            <tbody>
+                <tr><th>Rows</th><td>@fileCard.TotalRows.ToString("N0")</td></tr>
+                <tr><th>Ready</th><td>@fileCard.ReadyRows.ToString("N0")</td></tr>
+                <tr><th>Need review</th><td>@fileCard.ReviewRows.ToString("N0")</td></tr>
+            </tbody>
+        </table>
+        @if (fileCard.ReviewNotes.Count > 0)
+        {
+            <ul class="ai-proposal-problems">
+                @foreach (var note in fileCard.ReviewNotes)
+                {
+                    <li>@note</li>
+                }
+            </ul>
+        }
+        <div class="ai-proposal-actions">
+            <a class="bb-like-button" href="@fileCard.DownloadUrl" download="@fileCard.FileName">Download converted template (.xlsx)</a>
+        </div>
+    }
+
+    @if (Proposal.Problems.Count > 0)
+    {
+        <ul class="ai-proposal-problems">
+            @foreach (var p in Proposal.Problems)
+            {
+                <li>@p</li>
+            }
+        </ul>
+    }
+    @if (Proposal.Warnings.Count > 0)
+    {
+        <ul class="ai-proposal-warnings">
+            @foreach (var w in Proposal.Warnings)
+            {
+                <li>@w</li>
+            }
+        </ul>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(Proposal.ResultMessage) && Proposal is not AiFileCardProposal)
+    {
+        <div class="ai-proposal-result">
+            @Proposal.ResultMessage
+            @if (!string.IsNullOrWhiteSpace(Proposal.ResultUrl))
+            {
+                <a href="@Proposal.ResultUrl">Open</a>
+            }
+        </div>
+    }
+
+    @if (Proposal.Status == AiProposalStatus.Pending)
+    {
+        <div class="ai-proposal-actions">
+            <BbButton Disabled="@(busy || !Proposal.CanApply)" OnClick="ApplyAsync">
+                @ApplyLabel
+            </BbButton>
+            <BbButton Variant="ButtonVariant.Ghost" Disabled="@busy" OnClick="Cancel">Cancel</BbButton>
+            @if (Proposal is AiInsertProposal)
+            {
+                <a class="ai-proposal-link" href="@($"/app/{Proposal.DocType}/new")">Open blank form</a>
+            }
+            else if (Proposal is AiUpdateProposal u)
+            {
+                <a class="ai-proposal-link" href="@u.Url">Open document</a>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public AiActionProposal Proposal { get; set; } = default!;
+
+    private bool busy;
+
+    private string Title => Proposal switch
+    {
+        AiInsertProposal => $"New {Proposal.DocTypeTitle}",
+        AiUpdateProposal u => $"Change {Proposal.DocTypeTitle} {u.DocName}",
+        AiBulkImportProposal b => $"{b.Mode} {b.DocTypeTitle} · bulk import",
+        AiFileCardProposal => $"Converted {Proposal.DocTypeTitle} import template",
+        _ => Proposal.DocTypeTitle,
+    };
+
+    private string ApplyLabel => Proposal switch
+    {
+        AiInsertProposal => "Create document",
+        AiBulkImportProposal b => b.FailedRows > 0 ? $"Import {b.ValidRows:N0} valid rows" : $"Import {b.TotalRows:N0} rows",
+        _ => "Apply update",
+    };
+
+    private string StatusLabel => Proposal.Status switch
+    {
+        AiProposalStatus.Pending => Proposal.Problems.Count > 0 ? "Needs fixes" : "Waiting for your confirmation",
+        AiProposalStatus.Applying => "Saving…",
+        AiProposalStatus.Applied => Proposal is AiFileCardProposal ? "Ready to download" : "Done",
+        AiProposalStatus.Cancelled => "Cancelled",
+        AiProposalStatus.Conflict => "Document changed",
+        AiProposalStatus.Expired => "Expired",
+        _ => "Not saved",
+    };
+
+    private async Task ApplyAsync()
+    {
+        if (busy || Current.User is not { } user) return;
+        busy = true;
+        try
+        {
+            await Executor.ApplyAsync(user, Proposal.ProposalId);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception)
+        {
+            Proposal.ResultMessage = "The change could not be saved. You can try again.";
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private void Cancel()
+    {
+        if (Current.User is { } user) Executor.Cancel(user, Proposal.ProposalId);
+    }
+}

@@ -14,6 +14,12 @@
     "allowAmend": false,
     "allowDelete": true
   },
+  "ai": {
+    "index": true,
+    "titleField": "title",
+    "publishedField": "is_published",
+    "fields": ["body"]
+  },
   "fields": [
     {
       "name": "title",

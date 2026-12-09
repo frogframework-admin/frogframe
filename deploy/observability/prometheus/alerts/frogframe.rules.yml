@@ -217,3 +217,36 @@ groups:
           summary: "Prometheus cannot scrape the OpenTelemetry Collector"
           description: "{{ $labels.instance }} has been down for 2 minutes."
           runbook_url: "docs/guides/observability-alerting.md#no-metrics"
+
+  # AI assistant (docs/ai-assistant-mcp-rag-plan.md, Step 5.2). The MCP client alert (FrogFrameMcpClientErrors) arrives with M8:
+  # there are no MCP metrics while MCP is deferred. At least 5 requests in the window, so a single failure never pages.
+  - name: frogframe.ai
+    rules:
+      - alert: FrogFrameAiHighErrorRate
+        expr: |
+          (
+            sum by (job) (increase(frogframe_ai_requests_total{status="error"}[10m]))
+              / sum by (job) (increase(frogframe_ai_requests_total{status=~"ok|error"}[10m]))
+          ) > 0.10
+          and sum by (job) (increase(frogframe_ai_requests_total{status=~"ok|error"}[10m])) >= 5
+        for: 5m
+        labels:
+          severity: warning
+          team: ops
+        annotations:
+          summary: "More than 10% of AI assistant requests fail on {{ $labels.job }}"
+          description: "Over the last 10 minutes, more than 10% of assistant requests ended in an error or timeout. Check the model endpoint, the deployment name (AI:Deployment) and the application logs."
+          runbook_url: "docs/guides/observability-alerting.md#ai-assistant"
+
+      - alert: FrogFrameAiHighLatency
+        expr: |
+          histogram_quantile(0.95, sum by (job, le) (rate(frogframe_ai_duration_milliseconds_bucket[10m]))) > 15000
+          and sum by (job) (increase(frogframe_ai_requests_total{status="ok"}[10m])) >= 5
+        for: 5m
+        labels:
+          severity: warning
+          team: ops
+        annotations:
+          summary: "AI assistant p95 latency above 15 s on {{ $labels.job }}"
+          description: "The 95th percentile of assistant answers took longer than 15 seconds over the last 10 minutes. Check the model deployment, its rate limits, and whether tool calls are slow."
+          runbook_url: "docs/guides/observability-alerting.md#ai-assistant"

@@ -87,6 +87,8 @@ services:
       - AI__Auth=${FROGFRAME_AI_AUTH:-ManagedIdentity}
       - AI__ManagedIdentityClientId=${FROGFRAME_AI_MANAGED_IDENTITY_CLIENT_ID:-}
       - AI__ApiKey=${FROGFRAME_AI_API_KEY:-}
+      - AI__RagEnabled=${FROGFRAME_AI_RAG_ENABLED:-false}
+      - AI__EmbeddingDeployment=${FROGFRAME_AI_EMBEDDING_DEPLOYMENT:-}
       # File & attachment contents: S3 = SeaweedFS below (default), Database = PostgreSQL bytea as before.
       # Records (owner, document link, size) always stay in PostgreSQL. See docs/guides/object-storage.md.
       - Storage__Provider=${FROGFRAME_STORAGE_PROVIDER:-S3}
@@ -177,7 +179,10 @@ services:
     restart: unless-stopped
 
   postgres:
-    image: postgres:17-alpine
+    # Default stays postgres:17-alpine. For semantic assistant search use FROGFRAME_POSTGRES_IMAGE=pgvector/pgvector:pg17 on a NEW
+    # volume: that image is Debian (glibc), the alpine one is musl, and sort orders differ, so an existing alpine data directory must be
+    # moved with pg_dump/pg_restore (or REINDEX everything), not by only changing the image.
+    image: ${FROGFRAME_POSTGRES_IMAGE:-postgres:17-alpine}
     container_name: frogframe-postgres
     environment:
       POSTGRES_DB: frogframe

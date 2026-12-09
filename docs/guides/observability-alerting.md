@@ -83,6 +83,13 @@ are kept (`add_metric_suffixes: true` in the collector's Prometheus exporter).
 | | `frogframe.db.pool_exhausted` → `frogframe_db_pool_exhausted_total` | requests that failed with "connection pool has been exhausted" |
 | | `frogframe.health.failures` → `frogframe_health_failures_total` (labels `probe`, `dependency` = database / object_storage) | readiness failures seen by the app |
 | | `frogframe.http.errors` → `frogframe_http_errors_total` | dashboard (unhandled exceptions) |
+| | `frogframe.ai.requests` → `frogframe_ai_requests_total` (`feature`, `slot`, `status` = ok / error / cancelled) | assistant error rate |
+| | `frogframe.ai.duration` → `frogframe_ai_duration_milliseconds_*` (`feature`, `model`) | assistant p95 latency |
+| | `frogframe.ai.tokens` → `frogframe_ai_tokens_total` (`direction`, `model`) | token burn |
+| | `frogframe.ai.tool_calls` → `frogframe_ai_tool_calls_total` (`tool`, `source`, `status`) | dashboard |
+| | `frogframe.ai.proposals` → `frogframe_ai_proposals_total` (`kind`, `outcome` = proposed / applied / cancelled / failed) | proposal conversion |
+| | `frogframe.ai.rag_hits` → `frogframe_ai_rag_hits_*` (`source` = guides / company) | passages per search |
+| | `frogframe.ai.feedback` → `frogframe_ai_feedback_total` (`rating` = up / down) | thumbs-up ratio |
 
 Deadlocks and pool exhaustion are recognised by `DatabaseFaults` on every request that fails with an unhandled
 exception (API and pages), without a reference to the database driver. The PostgreSQL exporter adds the server's
@@ -97,7 +104,7 @@ rules or the dashboard is renamed. Units that are not annotations become part of
 
 ## 3. Dashboard
 
-*FrogFrame Overview* (`grafana/dashboards/frogframe-overview.json`, uid `frogframe-overview`) has four rows:
+*FrogFrame Overview* (`grafana/dashboards/frogframe-overview.json`, uid `frogframe-overview`) has five rows:
 
 - **Overview**: requests/s, 5xx rate, p95 latency, readiness, busiest database pool, firing alerts. Colours follow
   the alert thresholds.
@@ -105,6 +112,7 @@ rules or the dashboard is renamed. Units that are not annotations become part of
   slowest routes (p95, 15 min), 5xx by route, unhandled exceptions.
 - **Database**: pool connections by state and maximum, requests waiting for a connection, deadlocks and pool
   exhaustion (app and PostgreSQL), database operation latency, PostgreSQL backends.
+- **AI Assistant**: requests per minute by status, p95 answer time, token burn by model, top tools, share of proposals applied, thumbs-up share, tool errors.
 - **Health & application**: probe results, readiness failures by dependency, Kestrel connections, document
   operations, outbox, scheduled job runs.
 
@@ -147,6 +155,12 @@ find what holds connections (long reports, `idle in transaction` sessions in `pg
   service), or it is still starting. The JSON answer of `/health/ready` names the failing dependency.
 - `FrogFrameReadinessFailing` with `dependency="object_storage"`: the app is up but uploads and attachments fail;
   check SeaweedFS / S3.
+
+### AI assistant
+`FrogFrameAiHighErrorRate` (more than 10% of assistant requests failed over 10 minutes, at least 5 requests) or `FrogFrameAiHighLatency`
+(p95 above 15 s). Check the model endpoint and deployment name (`AI:Endpoint`, `AI:Deployment`), the provider's rate limits and quota,
+and the application logs ("AI assistant request failed"). A rise in `status="error"` right after a deployment change usually means a wrong
+deployment name or key. Tool errors show on the dashboard (*Tool errors*). Metric tags never carry user, tenant or document ids.
 
 ### No metrics
 `FrogFrameTelemetryMissing` or `FrogFrameCollectorDown`: the app no longer exports or the collector is down. Check

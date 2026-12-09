@@ -302,7 +302,7 @@ public sealed class InboundEmailProcessor(
                                 refDocName = docNameCandidate;
                                 break;
                             }
-                            catch (DocumentNotFoundException)
+                            catch (Exception ex) when (ex is DocumentNotFoundException or PermissionDeniedException)
                             {
                             }
                         }

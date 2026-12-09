@@ -1,9 +1,10 @@
-@using Framework.Communication
 @using Framework.Web.AI
-@using Markdig
+@using Framework.Assistant
+@using System.Text.Json
 @using Microsoft.JSInterop
 @implements IDisposable
 @inject AiAssistantService Assistant
+@inject IChatFileStagingStore Staging
 @inject CurrentUser Current
 @inject NavigationManager Nav
 @inject Microsoft.JSInterop.IJSRuntime JS
@@ -15,10 +16,19 @@
                 <span class="ai-assistant-heading-icon"><LucideIcon Name="sparkles" Size="18" /></span>
                 <div>
                     <BbDrawerTitle>FrogFrame Assistant</BbDrawerTitle>
-                    <BbDrawerDescription>Read-only help for your current workspace</BbDrawerDescription>
+                    <BbDrawerDescription>Help for your workspace. Changes always need your confirmation.</BbDrawerDescription>
                 </div>
             </div>
             <div class="ai-assistant-header-actions">
+                @if (Assistant.HasConversationStore)
+                {
+                    <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon" OnClick="ToggleRecentAsync" Disabled="@busy" AriaLabel="Recent chats">
+                        <LucideIcon Name="history" Size="16" />
+                    </BbButton>
+                    <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon" OnClick="DeleteChatAsync" Disabled="@(busy || conversationId is null)" AriaLabel="Delete this chat">
+                        <LucideIcon Name="trash-2" Size="16" />
+                    </BbButton>
+                }
                 <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon" OnClick="NewChat" Disabled="@busy" AriaLabel="Start a new chat">
                     <LucideIcon Name="message-square-plus" Size="16" />
                 </BbButton>
@@ -29,6 +39,26 @@
         </BbDrawerHeader>
 
         <div class="ai-assistant-body">
+            @if (showRecent)
+            {
+                <div class="ai-recent">
+                    @if (recent.Count == 0)
+                    {
+                        <span class="muted small">No saved chats yet.</span>
+                    }
+                    else
+                    {
+                        @foreach (var chat in recent)
+                        {
+                            <button type="button" class="ai-recent-item @(chat.Id == conversationId ? "active" : "")" @onclick="() => OpenChatAsync(chat.Id)" @key="chat.Id">
+                                <strong>@chat.Title</strong>
+                                <span class="muted small">@chat.UpdatedAt.ToLocalTime().ToString("dd MMM HH:mm")</span>
+                            </button>
+                        }
+                        <button type="button" class="ai-recent-delete" @onclick="DeleteAllAsync">@(confirmDeleteAll ? "Click again to delete all my chats" : "Delete all my chats")</button>
+                    }
+                </div>
+            }
             <div class="ai-assistant-transcript" @ref="transcript">
                 @if (messages.Count == 0)
                 {
@@ -65,6 +95,29 @@
                                         }
                                     </BbBubbleContent>
                                 </BbBubble>
+                                @if (message.Proposals is { Count: > 0 })
+                                {
+                                    @foreach (var proposal in message.Proposals)
+                                    {
+                                        <AiProposalCard Proposal="proposal" @key="proposal.ProposalId" />
+                                    }
+                                }
+                                @if (message.SavedCards is { Count: > 0 })
+                                {
+                                    <ul class="ai-saved-cards">
+                                        @foreach (var card in message.SavedCards)
+                                        {
+                                            <li>@card <span class="muted small">(prepared earlier; ask again to confirm)</span></li>
+                                        }
+                                    </ul>
+                                }
+                                @if (!message.IsUser && message.MessageId > 0 && !busy)
+                                {
+                                    <div class="ai-feedback">
+                                        <button type="button" class="@(message.Feedback == 1 ? "on" : "")" aria-label="Good answer" @onclick="() => FeedbackAsync(message, 1)"><LucideIcon Name="thumbs-up" Size="13" /></button>
+                                        <button type="button" class="@(message.Feedback == -1 ? "on" : "")" aria-label="Bad answer" @onclick="() => FeedbackAsync(message, -1)"><LucideIcon Name="thumbs-down" Size="13" /></button>
+                                    </div>
+                                }
                             </BbMessageContent>
                         </BbMessage>
                     }
@@ -77,7 +130,20 @@
                         <BbMessageContent>
                             <BbMessageHeader>FrogFrame Assistant</BbMessageHeader>
                             <BbBubble Variant="BubbleVariant.Secondary" Align="BubbleAlign.Start">
-                                <BbBubbleContent><span class="ai-assistant-thinking"><span></span><span></span><span></span></span></BbBubbleContent>
+                                <BbBubbleContent>
+                                    @if (!string.IsNullOrEmpty(streamingText))
+                                    {
+                                        @((MarkupString)RenderMarkdown(streamingText))
+                                    }
+                                    else
+                                    {
+                                        <span class="ai-assistant-thinking"><span></span><span></span><span></span></span>
+                                    }
+                                    @if (!string.IsNullOrEmpty(toolLabel))
+                                    {
+                                        <div class="ai-tool-pill">@toolLabel</div>
+                                    }
+                                </BbBubbleContent>
                             </BbBubble>
                         </BbMessageContent>
                     </BbMessage>
@@ -101,12 +167,32 @@
             }
 
             <div class="ai-assistant-composer" @onkeydown="OnComposerKeyDown">
+                @if (attachments.Count > 0)
+                {
+                    <div class="ai-composer-files">
+                        @foreach (var file in attachments)
+                        {
+                            <span class="ai-file-chip" @key="file.FileId">
+                                <LucideIcon Name="file-spreadsheet" Size="13" /> @file.FileName
+                                <button type="button" aria-label="@($"Remove {file.FileName}")" @onclick="() => RemoveAttachment(file)" disabled="@busy">×</button>
+                            </span>
+                        }
+                    </div>
+                }
                 <BbTextarea Value="@draft" ValueChanged="OnDraftChanged" UpdateTiming="UpdateTiming.Immediate" Rows="3"
                             Placeholder="Ask about this page or your work… (Ctrl+Enter to send)" AriaLabel="Ask the AI assistant"
                             Disabled="@(busy || !Assistant.IsEnabled)" />
                 <div class="ai-assistant-composer-footer">
-                    <span class="muted small">Read-only · @Math.Max(0, Assistant.ConversationTurnLimit - turnsUsed) turns left</span>
-                    <BbButton Disabled="@(busy || !Assistant.IsEnabled || string.IsNullOrWhiteSpace(draft) || turnsUsed >= Assistant.ConversationTurnLimit)"
+                    <label class="bb-like-button ai-attach" title="Attach .xlsx, .csv or .txt (max 10 MB)">
+                        <LucideIcon Name="paperclip" Size="15" /> Attach
+                        <InputFile accept=".xlsx,.csv,.txt" OnChange="AttachAsync" disabled="@(busy || !Assistant.IsEnabled)" style="display:none" />
+                    </label>
+                    <span class="muted small">Changes need your confirmation@(Assistant.HasConversationStore ? "" : $" · {Math.Max(0, Assistant.ConversationTurnLimit - turnsUsed)} turns left")</span>
+                    @if (busy)
+                    {
+                        <BbButton Variant="ButtonVariant.Outline" OnClick="CancelRequest"><LucideIcon Name="square" Size="14" /> Stop</BbButton>
+                    }
+                    <BbButton Disabled="@(busy || !Assistant.IsEnabled || string.IsNullOrWhiteSpace(draft) || (!Assistant.HasConversationStore && turnsUsed >= Assistant.ConversationTurnLimit))"
                               OnClick="SendAsync">
                         <LucideIcon Name="send" Size="15" /> @(busy ? "Thinking…" : "Send")
                     </BbButton>
@@ -117,7 +203,6 @@
 </BbDrawer>
 
 @code {
-    private static readonly MarkdownPipeline MarkdownPipeline = new MarkdownPipelineBuilder().UseAdvancedExtensions().Build();
     private readonly List<UiMessage> messages = [];
     private readonly List<AiAssistantTurn> conversation = [];
     private string draft = "";
@@ -125,6 +210,14 @@
     private bool busy;
     private bool shouldScroll;
     private int turnsUsed;
+    private readonly List<StagedFile> attachments = [];
+    private string? conversationId;
+    private bool showRecent;
+    private bool confirmDeleteAll;
+    private IReadOnlyList<AiConversation> recent = [];
+    private string streamingText = "";
+    private string? toolLabel;
+    private const int MaxAttachments = 3;
     private CancellationTokenSource? cts;
     private ElementReference transcript;
 
@@ -148,15 +241,50 @@
         try
         {
             var route = "/" + Nav.ToBaseRelativePath(Nav.Uri);
-            var reply = await Assistant.AskAsync(user, question, route, conversation.ToArray(), cts.Token);
-            conversation.Add(new AiAssistantTurn("user", question));
-            conversation.Add(new AiAssistantTurn("assistant", reply.Answer));
-            messages.Add(new UiMessage(false, reply.Answer));
-            turnsUsed = reply.TurnsUsed;
+            var fileIds = attachments.Select(file => file.FileId).ToList();
+            if (Assistant.HasConversationStore)
+            {
+                // Streamed: text arrives in small pieces; tool activity shows as a pill; cards arrive when the answer is complete.
+                var proposals = new List<AiActionProposal>();
+                streamingText = "";
+                toolLabel = null;
+                long messageId = 0;
+                var lastRender = DateTime.UtcNow;
+                await foreach (var chunk in Assistant.AskStreamingAsync(user, question, route, conversationId, fileIds, cts.Token))
+                {
+                    switch (chunk)
+                    {
+                        case AiToolStarted tool: toolLabel = tool.Label; break;
+                        case AiTextDelta delta: streamingText += delta.Text; toolLabel = null; break;
+                        case AiProposalReady ready: proposals.Add(ready.Proposal); break;
+                        case AiCompleted done: conversationId = done.ConversationId; messageId = done.MessageId; turnsUsed = done.TurnsUsed; break;
+                    }
+                    if ((DateTime.UtcNow - lastRender).TotalMilliseconds >= 50)
+                    {
+                        lastRender = DateTime.UtcNow;
+                        shouldScroll = true;
+                        await InvokeAsync(StateHasChanged);
+                    }
+                }
+                messages.Add(new UiMessage(false, streamingText, proposals) { MessageId = messageId });
+                streamingText = "";
+                toolLabel = null;
+                if (showRecent) recent = await Assistant.ListConversationsAsync(user);
+            }
+            else
+            {
+                var reply = await Assistant.AskAsync(user, question, route, conversation.ToArray(), cts.Token, fileIds);
+                conversation.Add(new AiAssistantTurn("user", question));
+                conversation.Add(new AiAssistantTurn("assistant", reply.Answer));
+                messages.Add(new UiMessage(false, reply.Answer, reply.Proposals));
+                turnsUsed = reply.TurnsUsed;
+            }
         }
         catch (OperationCanceledException)
         {
             error = "The request was cancelled.";
+            streamingText = "";
+            toolLabel = null;
         }
         catch (Exception ex)
         {
@@ -165,8 +293,97 @@
         finally
         {
             busy = false;
+            streamingText = "";
+            toolLabel = null;
             shouldScroll = true;
         }
+    }
+
+    private void CancelRequest() => cts?.Cancel();
+
+    private async Task ToggleRecentAsync()
+    {
+        showRecent = !showRecent;
+        confirmDeleteAll = false;
+        if (showRecent && Current.User is { } user) recent = await Assistant.ListConversationsAsync(user);
+    }
+
+    private async Task OpenChatAsync(string id)
+    {
+        if (busy || Current.User is not { } user) return;
+        var loaded = await Assistant.LoadConversationAsync(user, id);
+        if (loaded is null) { error = "That chat is no longer available."; return; }
+        messages.Clear();
+        conversation.Clear();
+        foreach (var m in loaded.Messages.Where(m => m.Role is "user" or "assistant"))
+            messages.Add(new UiMessage(m.Role == "user", m.Content) { MessageId = m.Role == "assistant" ? m.Id : 0, Feedback = m.Feedback, SavedCards = SavedCards(m.ProposalsJson) });
+        conversationId = loaded.Conversation.Id;
+        turnsUsed = loaded.Conversation.TurnCount;
+        showRecent = false;
+        error = null;
+        shouldScroll = true;
+    }
+
+    private static IReadOnlyList<string>? SavedCards(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return null;
+        try
+        {
+            return JsonSerializer.Deserialize<List<AiProposalSummary>>(json, new JsonSerializerOptions(JsonSerializerDefaults.Web))?.Select(p => p.Title).ToList();
+        }
+        catch (JsonException) { return null; }
+    }
+
+    private async Task DeleteChatAsync()
+    {
+        if (conversationId is null || Current.User is not { } user) return;
+        await Assistant.DeleteConversationAsync(user, conversationId);
+        NewChat();
+        if (showRecent) recent = await Assistant.ListConversationsAsync(user);
+    }
+
+    private async Task DeleteAllAsync()
+    {
+        if (Current.User is not { } user) return;
+        if (!confirmDeleteAll) { confirmDeleteAll = true; return; }
+        await Assistant.DeleteAllConversationsAsync(user);
+        confirmDeleteAll = false;
+        recent = [];
+        NewChat();
+    }
+
+    private async Task FeedbackAsync(UiMessage message, int value)
+    {
+        if (conversationId is null || Current.User is not { } user) return;
+        var next = message.Feedback == value ? (int?)null : value; // pressing the same thumb again clears it
+        if (await Assistant.SetFeedbackAsync(user, conversationId, message.MessageId, next)) message.Feedback = next;
+    }
+
+    private async Task AttachAsync(InputFileChangeEventArgs e)
+    {
+        if (Current.User is not { } user) return;
+        error = null;
+        try
+        {
+            if (attachments.Count >= MaxAttachments)
+                throw new ArgumentException($"You can attach up to {MaxAttachments} files per chat. Remove one first.");
+            const long maxBytes = 10 * 1024 * 1024;
+            if (e.File.Size > maxBytes) throw new ArgumentException("The file is larger than 10 MB.");
+            await using var stream = e.File.OpenReadStream(maxBytes);
+            using var buffer = new MemoryStream();
+            await stream.CopyToAsync(buffer);
+            attachments.Add(Staging.AddUpload(user, e.File.Name, buffer.ToArray()));
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException)
+        {
+            error = ex.Message;
+        }
+    }
+
+    private void RemoveAttachment(StagedFile file)
+    {
+        if (Current.User is { } user) Staging.Remove(user, file.FileId);
+        attachments.Remove(file);
     }
 
     private Task OnDraftChanged(string? value)
@@ -178,7 +395,7 @@
     private async Task UseSuggestion(string value)
     {
         draft = value;
-        if (!busy && Assistant.IsEnabled && turnsUsed < Assistant.ConversationTurnLimit)
+        if (!busy && Assistant.IsEnabled && (Assistant.HasConversationStore || turnsUsed < Assistant.ConversationTurnLimit))
             await SendAsync();
     }
 
@@ -186,7 +403,7 @@
     {
         if ((e.CtrlKey || e.MetaKey) && e.Key == "Enter"
             && !busy && Assistant.IsEnabled && !string.IsNullOrWhiteSpace(draft)
-            && turnsUsed < Assistant.ConversationTurnLimit)
+            && (Assistant.HasConversationStore || turnsUsed < Assistant.ConversationTurnLimit))
         {
             await SendAsync();
         }
@@ -197,6 +414,12 @@
         cts?.Cancel();
         messages.Clear();
         conversation.Clear();
+        conversationId = null;
+        streamingText = "";
+        toolLabel = null;
+        if (Current.User is { } me)
+            foreach (var file in attachments) Staging.Remove(me, file.FileId);
+        attachments.Clear();
         draft = "";
         error = null;
         busy = false;
@@ -220,11 +443,8 @@
         catch (OperationCanceledException) { }
     }
 
-    private static string RenderMarkdown(string content)
-    {
-        var html = Markdig.Markdown.ToHtml(content, MarkdownPipeline);
-        return HtmlContentSanitizer.Sanitize(html) ?? "";
-    }
+    // Strict AI profile: no images/remote media, links only to same-origin application paths (see AiMarkdownSanitizer).
+    private static string RenderMarkdown(string content) => AiMarkdownSanitizer.Render(content);
 
     public void Dispose()
     {
@@ -232,5 +452,10 @@
         cts?.Dispose();
     }
 
-    private sealed record UiMessage(bool IsUser, string Content);
+    private sealed record UiMessage(bool IsUser, string Content, IReadOnlyList<AiActionProposal>? Proposals = null)
+    {
+        public long MessageId { get; init; }
+        public int? Feedback { get; set; }
+        public IReadOnlyList<string>? SavedCards { get; init; }
+    }
 }

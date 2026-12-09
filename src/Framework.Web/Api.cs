@@ -52,6 +52,31 @@ public static class DocApi
             return Results.File(output.Content, output.ContentType, output.FileName);
         });
 
+        // ---------- AI assistant staged files (converted templates, failure reports) ----------
+        // Only the user who owns the staged file can download it (cookie accepted, GET); anything else is 404.
+        app.MapGet("/api/ai/files/{id}", (HttpContext http, string id) => RunAuthenticated(http, (user, sp) =>
+        {
+            var store = sp.GetService<Framework.Web.AI.IChatFileStagingStore>();
+            if (store?.Get(user, id) is not { } file) return Task.FromResult<IResult>(Results.NotFound());
+            http.Response.Headers["X-Content-Type-Options"] = "nosniff";
+            http.Response.Headers.CacheControl = "no-store";
+            return Task.FromResult<IResult>(Results.File(file.Content, file.ContentType, file.FileName));
+        }));
+
+        // ---------- AI assistant evaluation (System Manager only; tools/run_ai_eval.py) ----------
+        // Body: { "cases": [ ...AiEvalDataset cases... ], "includeModel": false, "judge": false }. Offline cases cost nothing; includeModel
+        // asks the configured model (at most 60 cases per request) and judge adds one grading call per case. Nothing is saved.
+        app.MapPost("/api/ai/eval", (HttpContext http, Framework.Web.AI.AiEvalRequest body) => RunAuthenticated(http, async (user, sp) =>
+        {
+            if (!user.IsAdmin) return Problem(403, "Not allowed", "Only a System Manager can run the assistant evaluation.");
+            if (body.Cases is null || body.Cases.Count == 0) return Problem(400, "No cases", "Send the cases of AiEvalDataset.json.");
+            if (body.Cases.Count > Framework.Web.AI.AiEvalRunner.MaxCases)
+                return Problem(400, "Too many cases", $"At most {Framework.Web.AI.AiEvalRunner.MaxCases} cases per request.");
+            var report = await new Framework.Web.AI.AiEvalRunner(sp).RunAsync(user.TenantId, body.Cases, body.IncludeModel, body.Judge, http.RequestAborted);
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(report);
+        }));
+
         var api = app.MapGroup("/api").RequireRateLimiting(ServiceCollectionExtensions.ApiRateLimit);
 
         // ---------- API dari query tersimpan: GET /api/query/{slug}?Param=nilai ----------

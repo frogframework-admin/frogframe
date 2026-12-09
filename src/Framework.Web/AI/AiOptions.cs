@@ -30,6 +30,9 @@ public sealed class AiOptions
     /// <summary>Deployment name created in Microsoft Foundry (not necessarily the model name).</summary>
     public string? Deployment { get; set; }
 
+    /// <summary>Optional second deployment for authoring and long reasoning (<see cref="AiModelSlot.Heavy"/>). Empty = use <see cref="Deployment"/>.</summary>
+    public string? HeavyDeployment { get; set; }
+
     /// <summary>
     /// "ManagedIdentity" (production; optional <see cref="ManagedIdentityClientId"/> for a user-assigned identity),
     /// "DefaultCredential" (development: Azure CLI / Visual Studio sign-in), or "ApiKey".
@@ -62,12 +65,59 @@ public sealed class AiOptions
     /// <summary>Maximum user turns allowed in one assistant conversation.</summary>
     public int MaxConversationTurns { get; set; } = 12;
 
+    /// <summary>Estimated tokens of history above which older turns are compacted (tool results first, then a summary).</summary>
+    public int CompactAtTokens { get; set; } = 24_000;
+
+    /// <summary>Most recent messages that are never compacted.</summary>
+    public int KeepRecentMessages { get; set; } = 6;
+
+    /// <summary>Days a saved chat is kept after its last message. 0 = until the user deletes it.</summary>
+    public int RetentionDays { get; set; } = 90;
+
+    /// <summary>
+    /// Semantic search over company documents (plan M7). Off by default: lexical search is used until this is on AND
+    /// <see cref="EmbeddingDeployment"/> is set AND pgvector is installed (migration 054 / deploy/sql/enable-pgvector.sql).
+    /// </summary>
+    public bool RagEnabled { get; set; }
+
+    /// <summary>Embedding deployment in Microsoft Foundry. Changing it re-embeds in the background while search keeps working.</summary>
+    public string? EmbeddingDeployment { get; set; }
+
+    /// <summary>Vector size, sent explicitly so Matryoshka models return exactly this many numbers. The database column is vector(1536).</summary>
+    public int EmbeddingDimensions { get; set; } = 1536;
+
+    /// <summary>Passages returned by a document search before the per-user access check.</summary>
+    public int RagTopK { get; set; } = 6;
+
+    /// <summary>Characters per indexed chunk (overlap is 200). Changing it takes effect when documents are re-indexed.</summary>
+    public int RagChunkSizeChars { get; set; } = 1400;
+
+    /// <summary>Daily token budgets (<c>AI:Quota:*</c>). 0 = unlimited.</summary>
+    public AiQuotaOptions Quota { get; set; } = new();
+
     public static AiOptions From(IConfiguration? configuration)
     {
         var options = new AiOptions();
         configuration?.GetSection(SectionName).Bind(options);
         return options;
     }
+}
+
+/// <summary>Daily token budgets for the assistant, enforced before each model call (plan Rule 4.9).</summary>
+/// <summary>Identifies an embedding model in the database: deployment and size, so a change of either starts a fresh set of vectors.</summary>
+public static class AiEmbeddingModel
+{
+    public static string Id(AiOptions o) => $"{o.EmbeddingDeployment}:{o.EmbeddingDimensions}";
+    public static bool Configured(AiOptions o) => o.RagEnabled && !string.IsNullOrWhiteSpace(o.EmbeddingDeployment) && o.EmbeddingDimensions is > 0 and <= 2000;
+}
+
+public sealed class AiQuotaOptions
+{
+    /// <summary>Total input + output tokens all users of one tenant may use per day. 0 = unlimited.</summary>
+    public long TenantTokensPerDay { get; set; }
+
+    /// <summary>Total input + output tokens one user may use per day. 0 = unlimited.</summary>
+    public long UserTokensPerDay { get; set; }
 }
 
 /// <summary>Whether the AI designer may be used right now. Read on every request so configuration reloads apply.</summary>

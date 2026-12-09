@@ -32,6 +32,9 @@ public sealed record ListRequest(
 
 public sealed record ListResponse(IReadOnlyList<Dictionary<string, object?>> Items, int Total, int Page, int PageSize, IReadOnlyList<string> Columns, bool TotalCapped = false);
 
+/// <summary>Result of <see cref="DocumentService.ValidateUpdateAsync"/>: the merged document (redacted for the caller), the field changes, and non-fatal warnings.</summary>
+public sealed record UpdateValidation(Document Merged, IReadOnlyList<FieldChange> Changes, IReadOnlyList<string> Messages);
+
 public sealed record LinkOption(string Name, string? Title, string? Subtitle = null);
 
 /// <summary>An approver person or role expected to act on the document's active workflow state.</summary>
@@ -977,6 +980,24 @@ public sealed class DocumentService(
         activity?.SetTag("frogframe.user", user.Id);
 
         using var hookScope = hooks.EnterDocument(docType, name);
+        var p = await PrepareUpdateAsync(user, docType, name, expectedVersion, patch, ct);
+        var (meta, current, doc, ctx) = (p.Meta, p.Current, p.Doc, p.Ctx);
+
+        var changes = Diff(meta, current, doc);
+        var uow = new UnitOfWork();
+        uow.Upserts.Add((doc, expectedVersion));
+        if (changes.Count > 0) ctx.Events.Add(Event(doc, EventTypes.DocumentUpdated, user));
+        await FinishAsync(ctx, doc, uow, changes.Count > 0 ? Audit(doc, user, "Diubah", changes) : null, ct);
+        return RedactForRead(user, meta, doc);
+    }
+
+    private sealed record PreparedUpdate(CompiledDocType Meta, Document Current, Document Doc, DocumentContext Ctx);
+
+    /// <summary>Shared update preparation for saves and dry runs: permission, row scope, version and status checks →
+    /// patch applied to a copy → validation and hook pipeline → scope re-check. Nothing is persisted here.</summary>
+    private async Task<PreparedUpdate> PrepareUpdateAsync(UserContext user, string docType, string name, int expectedVersion,
+        IDictionary<string, object?> patch, CancellationToken ct)
+    {
         var meta = TopLevel(docType);
         if (!permissions.Can(user, meta, DocActions.Write) && !await HasElevatedWriteAsync(user, meta, name, ct))
             permissions.Demand(user, meta, DocActions.Write);
@@ -1000,13 +1021,22 @@ public sealed class DocumentService(
         await hooks.RunAsync(DocHookStage.BeforeUpdate, CreateHookContext(ctx), ct, Diff(meta, current, doc));
         if (!await InScopeAsync(user, meta, DocActions.Write, doc, ct))
             throw new PermissionDeniedException("This modification moves the document outside your data scope.");
+        return new PreparedUpdate(meta, current, doc, ctx);
+    }
 
-        var changes = Diff(meta, current, doc);
-        var uow = new UnitOfWork();
-        uow.Upserts.Add((doc, expectedVersion));
-        if (changes.Count > 0) ctx.Events.Add(Event(doc, EventTypes.DocumentUpdated, user));
-        await FinishAsync(ctx, doc, uow, changes.Count > 0 ? Audit(doc, user, "Diubah", changes) : null, ct);
-        return RedactForRead(user, meta, doc);
+    /// <summary>
+    /// Dry run of <see cref="UpdateAsync"/> (used by the AI assistant's update proposals): runs the same permission, row-scope,
+    /// version, field-write and hook/validation pipeline against the merged state, persists nothing, and reports what would change.
+    /// Throws the same exceptions as <see cref="UpdateAsync"/> (<see cref="ConcurrencyException"/>, <see cref="ValidationFailedException"/>, ...).
+    /// </summary>
+    public async Task<UpdateValidation> ValidateUpdateAsync(UserContext user, string docType, string name, int expectedVersion,
+        IDictionary<string, object?> patch, CancellationToken ct = default)
+    {
+        using var readScope = DocumentReadScope.Begin();
+        using var hookScope = hooks.EnterDocument(docType, name);
+        var p = await PrepareUpdateAsync(user, docType, name, expectedVersion, patch, ct);
+        ThrowIfErrors(p.Ctx);
+        return new UpdateValidation(RedactForRead(user, p.Meta, p.Doc), Diff(p.Meta, p.Current, p.Doc), p.Ctx.Messages.ToList());
     }
 
     public async Task DeleteAsync(UserContext user, string docType, string name, int expectedVersion, CancellationToken ct = default)

@@ -37,6 +37,37 @@ public sealed class DocTypeDef
     public string? Workflow { get; set; }
     /// <summary>Format cetak (A4). Bila null, dipakai format default dari layout form.</summary>
     public PrintFormatDef? PrintFormat { get; set; }
+    /// <summary>AI assistant settings for this DocType. Null = defaults.</summary>
+    public AiDef? Ai { get; set; }
+}
+
+/// <summary>
+/// Per-DocType AI assistant settings (<c>"ai": { "allowWriteProposal": false }</c>).
+/// </summary>
+public sealed class AiDef
+{
+    /// <summary>
+    /// <c>false</c>: the assistant never prepares inserts, updates or imports for this DocType (use for engine-generated
+    /// documents such as payslips or ledger entries). <c>null</c> (default): allowed when the caller's permissions allow it,
+    /// except DocTypes with <c>restrictAdmin</c>, which require an explicit <c>true</c>.
+    /// </summary>
+    public bool? AllowWriteProposal { get; set; }
+
+    /// <summary>
+    /// <c>true</c>: documents of this DocType are indexed (PostgreSQL full text) so the assistant can answer questions from them
+    /// (<c>"ai": { "index": true, "titleField": "title", "fields": ["summary", "content"] }</c>). Opt-in per DocType; never for
+    /// DocTypes with <c>restrictAdmin</c>. Fields above permission level 0 are never indexed.
+    /// </summary>
+    public bool Index { get; set; }
+
+    /// <summary>Fields whose text is indexed. Only Data, Small Text, Text, Long Text and Text Editor fields at permission level 0 count.</summary>
+    public List<string> Fields { get; set; } = [];
+
+    /// <summary>Field shown as the title of a search hit (default: the document name).</summary>
+    public string? TitleField { get; set; }
+
+    /// <summary>Optional Check field that must be set for a document to be indexed (e.g. <c>is_published</c>). Submittable DocTypes are indexed only when submitted.</summary>
+    public string? PublishedField { get; set; }
 }
 
 /// <summary>

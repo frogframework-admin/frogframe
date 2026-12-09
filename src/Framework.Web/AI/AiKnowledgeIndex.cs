@@ -11,7 +11,8 @@ public sealed record AiKnowledgeChunk(
     string Source,
     string Section,
     string Kind,
-    string Content);
+    string Content,
+    AiKnowledgeAcl? Acl = null);
 
 /// <summary>
 /// Ranked search hit returned by <see cref="AiKnowledgeIndex.Search"/>.
@@ -55,15 +56,24 @@ public sealed partial class AiKnowledgeIndex
     public AiKnowledgeIndex(string? baseDirectory = null)
     {
         var baseDir = baseDirectory ?? AppContext.BaseDirectory;
-        LoadMarkdownDirectory(ResolveMarkdownDirectory(baseDir));
+        var markdownRoot = ResolveMarkdownDirectory(baseDir);
+        Manifest = AiKnowledgeManifest.Load(markdownRoot);
+        LoadMarkdownDirectory(markdownRoot);
         LoadXmlDocumentation(baseDir);
     }
+
+    /// <summary>Build-time ACL manifest that assigned an <see cref="AiKnowledgeChunk.Acl"/> to every chunk.</summary>
+    public AiKnowledgeManifest Manifest { get; }
 
     /// <summary>
     /// Searches the indexed knowledge base for chunks relevant to the specified query.
     /// Supports multi-word queries, camelCase identifiers (e.g. <c>AccountingPeriod</c>), and exact phrases.
+    /// <para>
+    /// <paramref name="allow"/> filters chunks BEFORE scoring. Any code that serves a user (assistant tools) must pass a filter built from
+    /// <see cref="AiKnowledgeAccess.Allows"/>; calling without one searches the whole index and is only meant for tests and tooling.
+    /// </para>
     /// </summary>
-    public IReadOnlyList<AiKnowledgeHit> Search(string? query, int maxResults = 5)
+    public IReadOnlyList<AiKnowledgeHit> Search(string? query, int maxResults = 5, Func<AiKnowledgeChunk, bool>? allow = null)
     {
         if (string.IsNullOrWhiteSpace(query) || maxResults <= 0)
             return [];
@@ -79,6 +89,9 @@ public sealed partial class AiKnowledgeIndex
 
         foreach (var item in _chunks)
         {
+            if (allow is not null && !allow(item.Chunk))
+                continue;
+
             double score = 0;
 
             // Exact substring bonus on title/source and content
@@ -233,9 +246,10 @@ public sealed partial class AiKnowledgeIndex
                     LoadGlossary(text);
                 // docs/rules/*.md are generated from hook code by tools/generate_ai_rules.py (validation messages, conditions, buttons).
                 var kind = relativePath.StartsWith("rules/", StringComparison.OrdinalIgnoreCase) ? "Rule" : "Guide";
+                var acl = Manifest.ForMarkdown(relativePath);
                 foreach (var (section, content) in SplitMarkdownSections(relativePath, text))
                 {
-                    AddChunk(new AiKnowledgeChunk(relativePath, section, kind, content));
+                    AddChunk(new AiKnowledgeChunk(relativePath, section, kind, content, acl));
                 }
             }
             catch
@@ -411,7 +425,8 @@ public sealed partial class AiKnowledgeIndex
                             Source: $"{assemblyName}.xml",
                             Section: $"{shortType} ({typeName})",
                             Kind: "CodeSummary",
-                            Content: content.Length <= MaxChunkChars ? content : content[..MaxChunkChars]));
+                            Content: content.Length <= MaxChunkChars ? content : content[..MaxChunkChars],
+                            Acl: Manifest.ForCodeSummary($"{assemblyName}.xml", typeName)));
                     }
                 }
             }

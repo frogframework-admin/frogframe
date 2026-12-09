@@ -31,12 +31,15 @@ sealed partial class Tests
     public Task AiAssistantTools_explain_error_returns_rule_condition_and_guide()
     {
         var tools = AiAssistantTools.ForUser(sp, U("dewi"));
-        using var found = JsonDocument.Parse(tools.ExplainError("Only 3 days of Annual Leave remain", "LeaveApplication"));
-        Assert.True(found.RootElement.GetProperty("found").GetBoolean(), "leave balance message is explained");
+        using var found = JsonDocument.Parse(tools.ExplainError("Period 2026-01 is closed", "JournalEntry"));
+        Assert.True(found.RootElement.GetProperty("found").GetBoolean(), "period closed message is explained for Finance");
         var first = found.RootElement.GetProperty("matches")[0];
-        Assert.Equal("to_date", first.GetProperty("field").GetString(), "field of the leave balance rule");
-        Assert.True((first.GetProperty("triggeredWhen").GetString() ?? "").Contains("balance"), "condition mentions the balance");
-        Assert.Equal("rules/LeaveApplication.md", first.GetProperty("relatedGuide").GetString(), "points to the DocType rule guide");
+        Assert.True((first.GetProperty("triggeredWhen").GetString() ?? "").Contains("Open"), "condition mentions Open period status");
+        Assert.True((first.GetProperty("relatedGuide").GetString() ?? "").StartsWith("rules/", StringComparison.Ordinal), "points to a rule guide");
+
+        var andiTools = AiAssistantTools.ForUser(sp, U("andi"));
+        using var denied = JsonDocument.Parse(andiTools.ExplainError("Period 2026-01 is closed", "JournalEntry"));
+        Assert.True(!denied.RootElement.GetProperty("found").GetBoolean(), "Employee without Finance read access does not see Finance period rules");
 
         using var missing = JsonDocument.Parse(tools.ExplainError("Something completely unrelated happened"));
         Assert.True(!missing.RootElement.GetProperty("found").GetBoolean(), "no match reports found = false");
