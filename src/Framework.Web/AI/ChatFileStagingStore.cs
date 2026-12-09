@@ -1,9 +1,12 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text;
+using Framework.Files;
 using Framework.Imports;
 using Framework.Reports;
 using Framework.Security;
+using UglyToad.PdfPig;
+using UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor;
 
 namespace Framework.Web.AI;
 
@@ -15,6 +18,8 @@ public sealed record StagedFile(
     {
         ".xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         ".csv" => "text/csv; charset=utf-8",
+        ".pdf" => "application/pdf",
+        ".docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         _ => "text/plain; charset=utf-8",
     };
     public string Url => $"/api/ai/files/{Uri.EscapeDataString(FileId)}";
@@ -27,7 +32,7 @@ public sealed record StagedFile(
 /// </summary>
 public interface IChatFileStagingStore
 {
-    /// <summary>Stores an upload (.xlsx, .csv or .txt, up to the size limit). Throws <see cref="ArgumentException"/> when it is not acceptable.</summary>
+    /// <summary>Stores an upload (.xlsx, .csv, .txt, .pdf or .docx, up to the size limit). Throws <see cref="ArgumentException"/> when it is not acceptable.</summary>
     StagedFile AddUpload(UserContext user, string fileName, byte[] content);
     /// <summary>Stores a file produced by the assistant (always .xlsx).</summary>
     StagedFile AddGenerated(UserContext user, string fileName, byte[] content);
@@ -41,7 +46,7 @@ public sealed class ChatFileStagingStore(TimeProvider clock, ImportLimits? limit
     public static readonly TimeSpan Lifetime = TimeSpan.FromHours(2);
     public const int MaxFilesPerUser = 20;
     public const long MaxBytesPerUser = 60L * 1024 * 1024;
-    public static readonly IReadOnlySet<string> UploadExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".xlsx", ".csv", ".txt" };
+    public static readonly IReadOnlySet<string> UploadExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".xlsx", ".csv", ".txt", ".pdf", ".docx" };
 
     private readonly ConcurrentDictionary<string, StagedFile> files = new(StringComparer.Ordinal);
     private long MaxFileBytes => limits?.MaxFileBytes ?? 10 * 1024 * 1024;
@@ -50,7 +55,7 @@ public sealed class ChatFileStagingStore(TimeProvider clock, ImportLimits? limit
     {
         var name = CleanName(fileName);
         if (!UploadExtensions.Contains(Path.GetExtension(name)))
-            throw new ArgumentException("Only .xlsx, .csv and .txt files can be attached.");
+            throw new ArgumentException("Only .xlsx, .csv, .txt, .pdf and .docx files can be attached.");
         return Add(user, name, "upload", content);
     }
 
@@ -122,9 +127,12 @@ public static class AiFileInspector
         var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
         try
         {
-            if (extension == ".txt")
+            if (IsTextDocument(extension))
             {
-                var text = Encoding.UTF8.GetString(file.Content);
+                var text = ExtractText(file);
+                if (text.Trim().Length == 0)
+                    return new AiFileDescriptor(file.FileId, file.FileName, file.Kind, file.Content.Length, [],
+                        null, 0, extension == ".pdf" ? "No selectable text was found in this PDF (it may be a scanned image)." : "The file contains no text.");
                 return new AiFileDescriptor(file.FileId, file.FileName, file.Kind, file.Content.Length, [],
                     Truncate(text, MaxTextPreviewChars), text.Split('\n').Length, null);
             }
@@ -139,18 +147,73 @@ public static class AiFileInspector
             return new AiFileDescriptor(file.FileId, file.FileName, file.Kind, file.Content.Length, sheets, null, null,
                 sheets.Count == 0 ? "The file contains no data." : null);
         }
-        catch (Exception ex) when (ex is TemplateException or InvalidDataException or IOException or ArgumentException)
+        catch (Exception ex) when (ex is TemplateException or InvalidDataException or IOException or ArgumentException or UglyToad.PdfPig.Core.PdfDocumentFormatException)
         {
             return new AiFileDescriptor(file.FileId, file.FileName, file.Kind, file.Content.Length, [], null, null, "The file could not be read: " + ex.Message);
         }
     }
 
-    /// <summary>Lines [offset, offset+count) of a text file, capped at 6,000 characters, for pasted lists too long for the descriptor preview.</summary>
+    public static bool IsTextDocument(string extension) => extension is ".txt" or ".pdf" or ".docx";
+
+    /// <summary>Extracts plain text from .txt, .docx or .pdf (capped to avoid unbounded memory use).</summary>
+    public static string ExtractText(StagedFile file, int maxChars = 200_000)
+    {
+        var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
+        return ext switch
+        {
+            ".txt" => Truncate(Encoding.UTF8.GetString(file.Content), maxChars),
+            ".docx" => ExtractDocxText(file, maxChars),
+            ".pdf" => ExtractPdfText(file.Content, maxChars),
+            _ => throw new InvalidDataException($"'{ext}' is not a text document."),
+        };
+    }
+
+    /// <summary>Lines [offset, offset+count) of a text/document file (.txt, .docx, .pdf), capped at 6,000 characters.</summary>
     public static string ReadTextLines(StagedFile file, int offset, int count)
     {
-        var lines = Encoding.UTF8.GetString(file.Content).Split('\n');
+        var lines = ExtractText(file).Split('\n');
         var slice = lines.Skip(Math.Max(0, offset)).Take(Math.Clamp(count, 1, 200));
         return Truncate(string.Join('\n', slice.Select(line => line.TrimEnd('\r'))), 6000);
+    }
+
+    private static string ExtractDocxText(StagedFile file, int maxChars)
+    {
+        var preview = FilePreviewBuilder.Build(file.FileName, "application/vnd.openxmlformats-officedocument.wordprocessingml.document", file.Content);
+        if (preview.Kind != FilePreviewKind.Document || preview.Blocks is null)
+            throw new InvalidDataException(preview.Message ?? "The Word document could not be read.");
+        var sb = new StringBuilder();
+        foreach (var b in preview.Blocks)
+        {
+            if (b.Kind == PreviewBlockKind.Table && b.Rows is not null)
+            {
+                foreach (var row in b.Rows)
+                {
+                    sb.AppendLine(string.Join(" | ", row.Select(c => c.Replace('\n', ' ').Trim())));
+                    if (sb.Length >= maxChars) break;
+                }
+            }
+            else if (!string.IsNullOrWhiteSpace(b.Text))
+            {
+                if (b.Kind == PreviewBlockKind.ListItem) sb.Append("- ");
+                sb.AppendLine(b.Text.Trim());
+            }
+            if (sb.Length >= maxChars) break;
+        }
+        return Truncate(sb.ToString().TrimEnd(), maxChars);
+    }
+
+    private static string ExtractPdfText(byte[] content, int maxChars)
+    {
+        using var pdf = PdfDocument.Open(content);
+        var sb = new StringBuilder();
+        foreach (var page in pdf.GetPages())
+        {
+            if (pdf.NumberOfPages > 1) sb.AppendLine($"--- Page {page.Number} ---");
+            var pageText = ContentOrderTextExtractor.GetText(page);
+            if (!string.IsNullOrWhiteSpace(pageText)) sb.AppendLine(pageText.Trim());
+            if (sb.Length >= maxChars) break;
+        }
+        return Truncate(sb.ToString().TrimEnd(), maxChars);
     }
 
     private static string Cell(object? value) => Truncate(Framework.Imports.DataImportService.Display(value), MaxCellChars);

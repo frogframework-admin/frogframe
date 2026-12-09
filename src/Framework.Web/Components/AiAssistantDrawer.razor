@@ -183,9 +183,9 @@
                             Placeholder="Ask about this page or your work… (Ctrl+Enter to send)" AriaLabel="Ask the AI assistant"
                             Disabled="@(busy || !Assistant.IsEnabled)" />
                 <div class="ai-assistant-composer-footer">
-                    <label class="bb-like-button ai-attach" title="Attach .xlsx, .csv or .txt (max 10 MB)">
+                    <label class="bb-like-button ai-attach" title="Attach .xlsx, .csv, .txt, .pdf or .docx (max 10 MB)">
                         <LucideIcon Name="paperclip" Size="15" /> Attach
-                        <InputFile accept=".xlsx,.csv,.txt" OnChange="AttachAsync" disabled="@(busy || !Assistant.IsEnabled)" style="display:none" />
+                        <InputFile accept=".xlsx,.csv,.txt,.pdf,.docx" OnChange="AttachAsync" disabled="@(busy || !Assistant.IsEnabled)" style="display:none" />
                     </label>
                     <span class="muted small">Changes need your confirmation@(Assistant.HasConversationStore ? "" : $" · {Math.Max(0, Assistant.ConversationTurnLimit - turnsUsed)} turns left")</span>
                     @if (busy)

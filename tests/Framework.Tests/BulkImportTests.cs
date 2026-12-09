@@ -334,4 +334,59 @@ sealed partial class Tests
         var denied = await AiImportTools.ForUser(scope.ServiceProvider, U("dewi"))!.ConvertToImportTemplateAsync(file.FileId, "Vendor", spec);
         Assert.True(denied.Contains("not found or has expired"), "another user cannot convert my file: " + denied);
     }
+
+    [Test]
+    public Task ChatFileStaging_accepts_pdf_and_docx_documents_and_extracts_text()
+    {
+        var admin = U("admin");
+        using var scope = sp.CreateScope();
+        var tools = AiImportTools.ForUser(scope.ServiceProvider, admin)!;
+        var staging = sp.GetRequiredService<IChatFileStagingStore>();
+
+        // 1. Minimal valid .docx in memory
+        byte[] docxBytes;
+        using (var ms = new MemoryStream())
+        {
+            using (var zip = new System.IO.Compression.ZipArchive(ms, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+            {
+                var entry = zip.CreateEntry("word/document.xml");
+                using var writer = new StreamWriter(entry.Open(), System.Text.Encoding.UTF8);
+                writer.Write("""
+                    <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+                    <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+                      <w:body>
+                        <w:p><w:r><w:t>CURRICULUM VITAE - Siti Rahma</w:t></w:r></w:p>
+                        <w:p><w:r><w:t>Email: siti.rahma@example.com</w:t></w:r></w:p>
+                      </w:body>
+                    </w:document>
+                    """);
+            }
+            docxBytes = ms.ToArray();
+        }
+        var docxFile = staging.AddUpload(admin, "cv-siti.docx", docxBytes);
+        var docxDesc = AiFileInspector.Describe(docxFile);
+        Assert.True(docxDesc.Problem is null && (docxDesc.TextPreview ?? "").Contains("Siti Rahma"), "docx preview extracts CV text");
+        var docxRead = tools.ReadAttachedText(docxFile.FileId);
+        Assert.True(docxRead.Contains("siti.rahma@example.com"), "read_attached_text reads docx lines");
+
+        // 2. Minimal valid .pdf in memory via PdfPig
+        byte[] pdfBytes;
+        {
+            var builder = new UglyToad.PdfPig.Writer.PdfDocumentBuilder();
+            var page = builder.AddPage(UglyToad.PdfPig.Content.PageSize.A4);
+            var font = builder.AddStandard14Font(UglyToad.PdfPig.Fonts.Standard14Fonts.Standard14Font.Helvetica);
+            page.AddText("CURRICULUM VITAE - Budi Santoso", 12, new UglyToad.PdfPig.Core.PdfPoint(50, 750), font);
+            page.AddText("Phone: 081234567890", 12, new UglyToad.PdfPig.Core.PdfPoint(50, 730), font);
+            pdfBytes = builder.Build();
+        }
+        var pdfFile = staging.AddUpload(admin, "cv-budi.pdf", pdfBytes);
+        var pdfDesc = AiFileInspector.Describe(pdfFile);
+        Assert.True(pdfDesc.Problem is null && (pdfDesc.TextPreview ?? "").Contains("Budi Santoso"), "pdf preview extracts CV text");
+        var pdfRead = tools.ReadAttachedText(pdfFile.FileId);
+        Assert.True(pdfRead.Contains("081234567890"), "read_attached_text reads pdf lines");
+
+        // 3. Disallowed extensions still rejected
+        Assert.Throws<ArgumentException>(() => staging.AddUpload(admin, "malware.exe", [1, 2, 3]), "unsupported extension rejected");
+        return Task.CompletedTask;
+    }
 }

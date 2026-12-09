@@ -121,7 +121,7 @@ public sealed class AiImportTools(
         AIFunctionFactory.Create(DescribeAttachedFile, "describe_attached_file",
             "Returns the descriptor of a file the user attached (sheet names, column headers, row counts, up to 8 truncated sample rows; for .txt a preview). Attached files are referred to by fileId and are never pasted into the conversation."),
         AIFunctionFactory.Create(ReadAttachedText, "read_attached_text",
-            "Reads lines of an attached .txt file when the descriptor preview is not enough (pasted lists, WhatsApp text). Use it to extract records, then call prepare_bulk_import with inlineRows."),
+            "Reads lines of an attached .txt, .pdf or .docx document (such as a CV/resume, SOP or pasted list) when the descriptor preview is not enough. Use it to extract fields for propose_document_insert (e.g. JobApplicant/Employee) or rows for prepare_bulk_import (inlineRows)."),
         AIFunctionFactory.Create(PrepareBulkImportAsync, "prepare_bulk_import",
             "Prepares (does NOT save) a bulk Insert, Update or Upsert of many documents of one DocType, from rows you extracted (inlineRows, up to 200) OR from an attached .xlsx/.csv (fileId, up to 10,000 rows). ALL rows are dry-run validated by the server and the user sees a confirmation card with counts and row errors. Update/Upsert find the existing document by a 'Document ID' column (or the naming field) and change only the mapped, non-empty columns. Never tell the user it was imported: they must press the button on the card."),
         AIFunctionFactory.Create(ConvertToImportTemplateAsync, "convert_to_import_template",
@@ -138,15 +138,23 @@ public sealed class AiImportTools(
     }
 
     public string ReadAttachedText(
-        [Description("The fileId of a .txt file")] string fileId,
+        [Description("The fileId of a .txt, .pdf or .docx file")] string fileId,
         [Description("First line to read (0-based)")] int offsetLine = 0,
         [Description("Number of lines (1-200)")] int lineCount = 100)
     {
         var file = files.Get(user, fileId ?? "");
         if (file is null) return Serialize(new { Error = "That file was not found or has expired. Ask the user to attach it again." });
-        if (!file.FileName.EndsWith(".txt", StringComparison.OrdinalIgnoreCase))
+        var ext = Path.GetExtension(file.FileName);
+        if (!AiFileInspector.IsTextDocument(ext))
             return Serialize(new { Error = "This is a spreadsheet. Use describe_attached_file, then prepare_bulk_import with the fileId." });
-        return Serialize(new { file.FileName, OffsetLine = offsetLine, Text = AiFileInspector.ReadTextLines(file, offsetLine, lineCount) });
+        try
+        {
+            return Serialize(new { file.FileName, OffsetLine = offsetLine, Text = AiFileInspector.ReadTextLines(file, offsetLine, lineCount) });
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UglyToad.PdfPig.Core.PdfDocumentFormatException)
+        {
+            return Serialize(new { Error = "The file could not be read: " + ex.Message });
+        }
     }
 
     // ================================================================== prepare_bulk_import
@@ -178,8 +186,8 @@ public sealed class AiImportTools(
             {
                 var file = files.Get(user, fileId);
                 if (file is null) return Serialize(new { Error = "That file was not found or has expired. Ask the user to attach it again." });
-                if (file.FileName.EndsWith(".txt", StringComparison.OrdinalIgnoreCase))
-                    return Serialize(new { Error = "Text files cannot be imported directly. Read them with read_attached_text, extract the rows, and pass inlineRows." });
+                if (AiFileInspector.IsTextDocument(Path.GetExtension(file.FileName)))
+                    return Serialize(new { Error = "Document files (.txt, .pdf, .docx) cannot be imported directly. Read them with read_attached_text, then call propose_document_insert for one record or prepare_bulk_import with inlineRows." });
                 session = importer.Open(user, meta.Name, file.FileName, file.Content, importMode);
                 sourceName = file.FileName;
                 ApplyMappings(session, meta, columnMappings);
