@@ -7,6 +7,7 @@ Aturan yang dijalankan kode saat dokumen Expense Claim (ExpenseClaim) disimpan, 
 ## Ringkasan perilaku
 
 - **ExpenseClaimHook**: Klaim biaya. Simpan: akun & cost center baris dari jenis biaya/karyawan, batas & bukti, uang muka yang dipotong. Disetujui: Dr beban / Cr utang ke karyawan (net, open item klaim ini) / Cr uang muka (open item uang muka).
+- **EssApprovalNotifier**: Inbox notifications for self-service requests: the next approver (supervisor, project approver or the HR role) when a request reaches their stage, and the requester when it is decided. The ESS app shows them and links to the approval.
 
 ## Validasi (dokumen ditolak): Pemeriksaan AdvanceAsync
 

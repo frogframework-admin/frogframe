@@ -1013,6 +1013,13 @@
     "ShiftType"
    ]
   },
+  "rules/_shared-EssClaimService.md": {
+   "policy": "roles_any",
+   "roles": [
+    "System Manager",
+    "Administrator"
+   ]
+  },
   "rules/_shared-EssEndpoints.md": {
    "policy": "roles_any",
    "roles": [
@@ -1021,6 +1028,13 @@
    ]
   },
   "rules/_shared-EssFeedbackService.md": {
+   "policy": "roles_any",
+   "roles": [
+    "System Manager",
+    "Administrator"
+   ]
+  },
+  "rules/_shared-EssMobileEndpoints.md": {
    "policy": "roles_any",
    "roles": [
     "System Manager",
@@ -1038,6 +1052,13 @@
    "policy": "doctype_any",
    "docTypes": [
     "FaceRegistration"
+   ]
+  },
+  "rules/_shared-FcmPushSender.md": {
+   "policy": "roles_any",
+   "roles": [
+    "System Manager",
+    "Administrator"
    ]
   },
   "rules/_shared-HrApply.md": {
@@ -1368,6 +1389,10 @@
     "OrganizationUnit"
    ],
    "match": "all"
+  },
+  "ApnsPushSender": {
+   "docTypes": [],
+   "match": "none"
   },
   "ApplicantRetentionJob": {
    "docTypes": [
@@ -1815,6 +1840,7 @@
    "docTypes": [
     "AttendanceCorrection",
     "BiodataChangeRequest",
+    "ExpenseClaim",
     "FaceRegistration",
     "LeaveApplication",
     "OvertimeRequest"
@@ -1849,6 +1875,14 @@
    ],
    "match": "any"
   },
+  "EssClaimService": {
+   "docTypes": [
+    "ExpenseClaim",
+    "ExpenseClaimItem",
+    "ExpenseClaimType"
+   ],
+   "match": "all"
+  },
   "EssEndpoints": {
    "docTypes": [
     "Attendance",
@@ -1880,6 +1914,23 @@
     "LeaveType"
    ],
    "match": "all"
+  },
+  "EssMobileEndpoints": {
+   "docTypes": [
+    "ExpenseClaim"
+   ],
+   "match": "all"
+  },
+  "EssPushDispatcher": {
+   "docTypes": [
+    "ExpenseClaim",
+    "LeaveApplication"
+   ],
+   "match": "all"
+  },
+  "EssPushSender": {
+   "docTypes": [],
+   "match": "none"
   },
   "EssReason": {
    "docTypes": [],
@@ -1928,6 +1979,10 @@
     "FaceRegistration"
    ],
    "match": "any"
+  },
+  "FcmPushSender": {
+   "docTypes": [],
+   "match": "none"
   },
   "FeedbackDemoSeeder": {
    "docTypes": [
@@ -2032,6 +2087,10 @@
     "Employee"
    ],
    "match": "all"
+  },
+  "InMemoryEssDeviceStore": {
+   "docTypes": [],
+   "match": "none"
   },
   "InMemoryEssPunchStore": {
    "docTypes": [],
@@ -2177,6 +2236,10 @@
    "match": "none"
   },
   "LiveScope": {
+   "docTypes": [],
+   "match": "none"
+  },
+  "LoggingEssPushSender": {
    "docTypes": [],
    "match": "none"
   },
@@ -2559,6 +2622,10 @@
    ],
    "match": "any"
   },
+  "PostgresEssDeviceStore": {
+   "docTypes": [],
+   "match": "none"
+  },
   "PostgresEssPunchStore": {
    "docTypes": [],
    "match": "none"
@@ -2719,6 +2786,10 @@
     "PurchaseInvoice"
    ],
    "match": "any"
+  },
+  "PushJwt": {
+   "docTypes": [],
+   "match": "none"
   },
   "QuotationHook": {
    "docTypes": [

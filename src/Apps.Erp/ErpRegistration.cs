@@ -29,6 +29,12 @@ public static class ErpRegistration
             : new Ess.InMemoryEssPunchStore());
         services.TryAddSingleton<Ess.EssAttendanceService>();
         services.TryAddSingleton<Ess.EssRequestService>();
+        services.TryAddSingleton<Ess.EssClaimService>();
+        services.TryAddSingleton<Ess.IEssDeviceStore>(sp => sp.GetService<NpgsqlDataSource>() is { } db
+            ? new Ess.PostgresEssDeviceStore(db)
+            : new Ess.InMemoryEssDeviceStore());
+        services.TryAddSingleton<Ess.IEssPushSender, Ess.EssPushSender>(); // FCM / APNs from Ess:Push:*; LoggingEssPushSender stays available for tests
+        services.TryAddSingleton<Ess.EssPushDispatcher>();
         services.TryAddSingleton<Ess.EssFeedbackService>();
         services.AddDocHook<Employee, Ess.EssCacheInvalidationHook>();
         services.AddDocHook<Ess.Location, Ess.EssCacheInvalidationHook>();
@@ -280,6 +286,7 @@ public static class ErpRegistration
         services.AddDocHook<AttendanceCorrection, EssApprovalNotifier>();
         services.AddDocHook<FaceRegistration, EssApprovalNotifier>();
         services.AddDocHook<BiodataChangeRequest, EssApprovalNotifier>();
+        services.AddDocHook<ExpenseClaim, EssApprovalNotifier>();
 
         // RECRUITMENT
         services.AddDocHook<JobRequisition, JobRequisitionHook>();

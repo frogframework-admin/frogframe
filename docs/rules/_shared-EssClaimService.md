@@ -1,0 +1,14 @@
+<!-- Dihasilkan otomatis oleh tools/generate_ai_rules.py dari kode hook. Jangan diedit manual; jalankan ulang skripnya. -->
+
+# Aturan bersama EssClaimService
+
+Dipakai oleh: beberapa proses (job/event).
+
+Expense claims of the ESS app. Claims are created and submitted as the employee, so the workflow (project approver → line manager → Finance), the ExpenseClaim hook validation and row permissions apply exactly as on the desk.
+
+## Validasi (dokumen ditolak)
+
+- `items`: "Add at least one expense" — terjadi bila `items.Count == 0` (EssClaimService, EssClaims.cs:62)
+- `items`: "At most {MaxItems} expenses per claim" — terjadi bila `!(items.Count == 0) && items.Count > MaxItems` (EssClaimService, EssClaims.cs:64)
+- `items[{i}].amount`: "Amount must be greater than zero" — terjadi bila `it.Amount is not > 0` (EssClaimService, EssClaims.cs:71)
+- `items[{i}].expenseDate`: "Date format must be yyyy-MM-dd" — terjadi bila `!DateOnly.TryParseExact(it.ExpenseDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)` (EssClaimService, EssClaims.cs:73)

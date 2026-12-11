@@ -417,19 +417,41 @@ internal static class Notify
 {
     /// <summary>Notifikasi inbox ke user yang terhubung ke karyawan (atribut employee). Id deterministik = idempoten.</summary>
     public static async Task ToEmployeesAsync(IUserDirectory users, INotificationStore inbox, string tenant, IEnumerable<string?> employees,
+        string subject, string body, string? docType, string? docName, string key, CancellationToken ct) =>
+        await EmployeesAsync(users, inbox, tenant, employees, subject, body, docType, docName, key, ct);
+
+    public static async Task ToRoleAsync(IUserDirectory users, INotificationStore inbox, string tenant, string role,
+        string subject, string body, string? docType, string? docName, string key, CancellationToken ct) =>
+        await RoleAsync(users, inbox, tenant, role, subject, body, docType, docName, key, ct);
+
+    /// <summary>Seperti <see cref="ToEmployeesAsync"/>, tetapi mengembalikan notifikasi yang ditulis (untuk push).</summary>
+    public static async Task<IReadOnlyList<Notification>> EmployeesAsync(IUserDirectory users, INotificationStore inbox, string tenant, IEnumerable<string?> employees,
         string subject, string body, string? docType, string? docName, string key, CancellationToken ct)
     {
         var targets = employees.OfType<string>().ToHashSet(StringComparer.Ordinal);
-        if (targets.Count == 0) return;
+        var written = new List<Notification>();
+        if (targets.Count == 0) return written;
         foreach (var u in (await users.ListAsync(tenant, ct)).Where(u => u.Attr("employee") is { } e && targets.Contains(e)))
-            inbox.Add(new Notification(DeterministicId($"{tenant}|{key}|{u.Id}"), tenant, u.Id, subject, body, docType, docName, DateTimeOffset.UtcNow));
+        {
+            var n = new Notification(DeterministicId($"{tenant}|{key}|{u.Id}"), tenant, u.Id, subject, body, docType, docName, DateTimeOffset.UtcNow);
+            inbox.Add(n);
+            written.Add(n);
+        }
+        return written;
     }
 
-    public static async Task ToRoleAsync(IUserDirectory users, INotificationStore inbox, string tenant, string role,
+    /// <summary>Seperti <see cref="ToRoleAsync"/>, tetapi mengembalikan notifikasi yang ditulis (untuk push).</summary>
+    public static async Task<IReadOnlyList<Notification>> RoleAsync(IUserDirectory users, INotificationStore inbox, string tenant, string role,
         string subject, string body, string? docType, string? docName, string key, CancellationToken ct)
     {
+        var written = new List<Notification>();
         foreach (var u in (await users.ListAsync(tenant, ct)).Where(u => u.Roles.Contains(role)))
-            inbox.Add(new Notification(DeterministicId($"{tenant}|{key}|{u.Id}"), tenant, u.Id, subject, body, docType, docName, DateTimeOffset.UtcNow));
+        {
+            var n = new Notification(DeterministicId($"{tenant}|{key}|{u.Id}"), tenant, u.Id, subject, body, docType, docName, DateTimeOffset.UtcNow);
+            inbox.Add(n);
+            written.Add(n);
+        }
+        return written;
     }
 
     private static Guid DeterministicId(string key) => new(System.Security.Cryptography.MD5.HashData(System.Text.Encoding.UTF8.GetBytes(key)));

@@ -257,6 +257,66 @@
    "shared": true
   },
   {
+   "id": "EssClaims.cs:62",
+   "kind": "Error",
+   "message": "Add at least one expense",
+   "pattern": "Add\\s+at\\s+least\\s+one\\s+expense",
+   "field": "items",
+   "condition": "items.Count == 0",
+   "docTypes": [],
+   "event": "Pemeriksaan CreateAsync",
+   "className": "EssClaimService",
+   "method": "CreateAsync",
+   "file": "src/Apps.Erp/Ess/EssClaims.cs",
+   "line": 62,
+   "shared": true
+  },
+  {
+   "id": "EssClaims.cs:64",
+   "kind": "Error",
+   "message": "At most {MaxItems} expenses per claim",
+   "pattern": "At\\s+most\\s+.+?\\s+expenses\\s+per\\s+claim",
+   "field": "items",
+   "condition": "!(items.Count == 0) && items.Count > MaxItems",
+   "docTypes": [],
+   "event": "Pemeriksaan CreateAsync",
+   "className": "EssClaimService",
+   "method": "CreateAsync",
+   "file": "src/Apps.Erp/Ess/EssClaims.cs",
+   "line": 64,
+   "shared": true
+  },
+  {
+   "id": "EssClaims.cs:71",
+   "kind": "Error",
+   "message": "Amount must be greater than zero",
+   "pattern": "Amount\\s+must\\s+be\\s+greater\\s+than\\s+zero",
+   "field": "items[{i}].amount",
+   "condition": "it.Amount is not > 0",
+   "docTypes": [],
+   "event": "Pemeriksaan CreateAsync",
+   "className": "EssClaimService",
+   "method": "CreateAsync",
+   "file": "src/Apps.Erp/Ess/EssClaims.cs",
+   "line": 71,
+   "shared": true
+  },
+  {
+   "id": "EssClaims.cs:73",
+   "kind": "Error",
+   "message": "Date format must be yyyy-MM-dd",
+   "pattern": "Date\\s+format\\s+must\\s+be\\s+yyyy\\-MM\\-dd",
+   "field": "items[{i}].expenseDate",
+   "condition": "!DateOnly.TryParseExact(it.ExpenseDate, \"yyyy-MM-dd\", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)",
+   "docTypes": [],
+   "event": "Pemeriksaan CreateAsync",
+   "className": "EssClaimService",
+   "method": "CreateAsync",
+   "file": "src/Apps.Erp/Ess/EssClaims.cs",
+   "line": 73,
+   "shared": true
+  },
+  {
    "id": "EssEndpoints.cs:111",
    "kind": "Error",
    "message": "Date range cannot exceed 62 days and 'to' cannot be earlier than 'from'",
@@ -392,7 +452,7 @@
    "shared": true
   },
   {
-   "id": "EssEndpoints.cs:492",
+   "id": "EssEndpoints.cs:495",
    "kind": "Error",
    "message": "Date format must be yyyy-MM-dd",
    "pattern": "Date\\s+format\\s+must\\s+be\\s+yyyy\\-MM\\-dd",
@@ -403,7 +463,7 @@
    "className": "EssEndpoints",
    "method": "ParseDate",
    "file": "src/Apps.Erp/Ess/EssEndpoints.cs",
-   "line": 492,
+   "line": 495,
    "shared": true
   },
   {
@@ -437,6 +497,66 @@
    "shared": true
   },
   {
+   "id": "EssMobileEndpoints.cs:61",
+   "kind": "Error",
+   "message": "token is required (max 4096 characters)",
+   "pattern": "token\\s+is\\s+required\\s+\\(max\\s+4096\\s+characters\\)",
+   "field": "token",
+   "condition": "string.IsNullOrEmpty(token) || token.Length > 4096",
+   "docTypes": [],
+   "event": "Pemeriksaan MapEssMobileApi",
+   "className": "EssMobileEndpoints",
+   "method": "MapEssMobileApi",
+   "file": "src/Apps.Erp/Ess/EssMobileEndpoints.cs",
+   "line": 61,
+   "shared": true
+  },
+  {
+   "id": "EssMobileEndpoints.cs:63",
+   "kind": "Error",
+   "message": "platform must be one of: {string.Join(\", \", Platforms)}",
+   "pattern": "platform\\s+must\\s+be\\s+one\\s+of:\\s+.+?",
+   "field": "platform",
+   "condition": "!(string.IsNullOrEmpty(token) || token.Length > 4096) && platform is null || !Platforms.Contains(platform)",
+   "docTypes": [],
+   "event": "Pemeriksaan MapEssMobileApi",
+   "className": "EssMobileEndpoints",
+   "method": "MapEssMobileApi",
+   "file": "src/Apps.Erp/Ess/EssMobileEndpoints.cs",
+   "line": 63,
+   "shared": true
+  },
+  {
+   "id": "EssMobileEndpoints.cs:108",
+   "kind": "Error",
+   "message": "Send multipart/form-data with a 'file' field",
+   "pattern": "Send\\s+multipart/form\\-data\\s+with\\s+a\\s+'file'\\s+field",
+   "field": "file",
+   "condition": "!http.Request.HasFormContentType",
+   "docTypes": [],
+   "event": "Pemeriksaan MapEssMobileApi",
+   "className": "EssMobileEndpoints",
+   "method": "MapEssMobileApi",
+   "file": "src/Apps.Erp/Ess/EssMobileEndpoints.cs",
+   "line": 108,
+   "shared": true
+  },
+  {
+   "id": "EssMobileEndpoints.cs:111",
+   "kind": "Error",
+   "message": "Upload a file in the 'file' form field",
+   "pattern": "Upload\\s+a\\s+file\\s+in\\s+the\\s+'file'\\s+form\\s+field",
+   "field": "file",
+   "condition": "!(!http.Request.HasFormContentType)",
+   "docTypes": [],
+   "event": "Pemeriksaan MapEssMobileApi",
+   "className": "EssMobileEndpoints",
+   "method": "MapEssMobileApi",
+   "file": "src/Apps.Erp/Ess/EssMobileEndpoints.cs",
+   "line": 111,
+   "shared": true
+  },
+  {
    "id": "EssPunches.cs:157",
    "kind": "Error",
    "message": "Punch conflict could not be resolved",
@@ -449,6 +569,21 @@
    "method": "InsertAsync",
    "file": "src/Apps.Erp/Ess/EssPunches.cs",
    "line": 157,
+   "shared": true
+  },
+  {
+   "id": "EssPushSenders.cs:191",
+   "kind": "Error",
+   "message": "Google returned no access_token",
+   "pattern": "Google\\s+returned\\s+no\\s+access_token",
+   "field": null,
+   "condition": "!(_accessToken is not null && clock.GetUtcNow() < _expires - TimeSpan.FromMinutes(1))",
+   "docTypes": [],
+   "event": "Pemeriksaan AccessTokenAsync",
+   "className": "FcmPushSender",
+   "method": "AccessTokenAsync",
+   "file": "src/Apps.Erp/Ess/EssPushSenders.cs",
+   "line": 191,
    "shared": true
   },
   {
@@ -1931,7 +2066,7 @@
    "shared": true
   },
   {
-   "id": "Common.cs:444",
+   "id": "Common.cs:466",
    "kind": "Error",
    "message": "Account {acc.Name} is a group account",
    "pattern": "Account\\s+.+?\\s+is\\s+a\\s+group\\s+account",
@@ -1951,11 +2086,11 @@
    "className": "Accounts",
    "method": "RequirePostableAsync",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 444,
+   "line": 466,
    "shared": true
   },
   {
-   "id": "Common.cs:445",
+   "id": "Common.cs:467",
    "kind": "Error",
    "message": "Account {acc.Name} is inactive",
    "pattern": "Account\\s+.+?\\s+is\\s+inactive",
@@ -1975,11 +2110,11 @@
    "className": "Accounts",
    "method": "RequirePostableAsync",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 445,
+   "line": 467,
    "shared": true
   },
   {
-   "id": "Common.cs:446",
+   "id": "Common.cs:468",
    "kind": "Error",
    "message": "Account {acc.Name} is frozen",
    "pattern": "Account\\s+.+?\\s+is\\s+frozen",
@@ -1999,7 +2134,7 @@
    "className": "Accounts",
    "method": "RequirePostableAsync",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 446,
+   "line": 468,
    "shared": true
   },
   {

@@ -353,7 +353,7 @@ public static class EssEndpoints
             });
         })));
 
-        g.MapPost("/face/registrations", (HttpContext http) => Ess(http, async (user, emp, sp, ct) =>
+        g.MapPost("/face/registrations", (Func<HttpContext, Task<IResult>>)(http => Ess(http, async (user, emp, sp, ct) =>
         {
             if (!http.Request.HasFormContentType)
                 throw new ValidationFailedException([new FieldError("photos", "Send multipart/form-data with photo files and a 'template' field")]);
@@ -380,7 +380,7 @@ public static class EssEndpoints
                 DeviceId = form["deviceId"].ToString(), AppVersion = form["appVersion"].ToString(),
             }, ct);
             return Results.Json(FaceDto(doc), statusCode: StatusCodes.Status201Created);
-        })).DisableAntiforgery();
+        }))).DisableAntiforgery();
 
         g.MapPost("/face/registrations/{name}/withdraw", (HttpContext http, string name) => Ess(http, async (user, emp, sp, ct) =>
             Results.Ok(FaceDto(await sp.GetRequiredService<EssRequestService>().WithdrawAsync(user, "FaceRegistration", "employee", emp, name, ct)))));
@@ -472,12 +472,15 @@ public static class EssEndpoints
         g.MapGet("/feedback/results", (Func<HttpContext, Task<IResult>>)(http => Ess(http, async (user, emp, sp, ct) =>
             Results.Ok(new { items = (await sp.GetRequiredService<EssFeedbackService>().ResultsAsync(user, emp, ct)).Select(EssFeedbackService.ResultDto) }))));
 
+        // ---------------- Notifications, push devices, expense claims ----------------
+        g.MapEssMobileApi();
+
         return app;
     }
 
     // ------------------------------------------------------------------ helpers
 
-    private static Task<IResult> Ess(HttpContext http, Func<UserContext, string, IServiceProvider, CancellationToken, Task<IResult>> action) =>
+    internal static Task<IResult> Ess(HttpContext http, Func<UserContext, string, IServiceProvider, CancellationToken, Task<IResult>> action) =>
         DocApi.RunAuthenticated(http, async (user, sp) =>
             user.Attr("employee") is { Length: > 0 } emp
                 ? await action(user, emp, sp, http.RequestAborted)
@@ -625,6 +628,7 @@ public static class EssEndpoints
             "OvertimeRequest" => OvertimeDto(d),
             "LeaveApplication" => LeaveDto(d) is var l ? new { request = l, attachment = Url("attachment") } : null,
             "ShiftSwapRequest" => SwapDto(d),
+            "ExpenseClaim" => EssMobileEndpoints.ClaimDto(d),
             _ => (object)x.Where(kv => kv.Value is string or decimal or bool or long or int).ToDictionary(kv => kv.Key, kv => kv.Value),
         };
     }

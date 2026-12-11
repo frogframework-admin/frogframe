@@ -6,6 +6,6 @@ Dipakai oleh: EmployeeAdvance, ExpenseClaim, JournalEntry, PaymentEntry, Purchas
 
 ## Validasi (dokumen ditolak)
 
-- `{path}`: "Account {acc.Name} is a group account" — terjadi bila `acc.Data.Bool("is_group")` (Accounts, Common.cs:444)
-- `{path}`: "Account {acc.Name} is inactive" — terjadi bila `acc.Data.TryGetValue("is_active", out var active) && active is false` (Accounts, Common.cs:445)
-- `{path}`: "Account {acc.Name} is frozen" — terjadi bila `acc.Data.Bool("is_frozen") && !user.IsAdmin` (Accounts, Common.cs:446)
+- `{path}`: "Account {acc.Name} is a group account" — terjadi bila `acc.Data.Bool("is_group")` (Accounts, Common.cs:466)
+- `{path}`: "Account {acc.Name} is inactive" — terjadi bila `acc.Data.TryGetValue("is_active", out var active) && active is false` (Accounts, Common.cs:467)
+- `{path}`: "Account {acc.Name} is frozen" — terjadi bila `acc.Data.Bool("is_frozen") && !user.IsAdmin` (Accounts, Common.cs:468)

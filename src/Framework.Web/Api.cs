@@ -517,10 +517,12 @@ public static class DocApi
                 return Results.Ok(new { on });
             }));
         }
-        api.MapGet("/bookmarks/me", (HttpContext http) => Run(http, async (user, sp) =>
-            Results.Ok(await Social(sp).BookmarksAsync(user, http.RequestAborted))));
-        api.MapGet("/following/me", (HttpContext http) => Run(http, async (user, sp) =>
-            Results.Ok(await Social(sp).FollowingAsync(user, http.RequestAborted))));
+        // Explicit Func<HttpContext, Task<IResult>> casts: a bare (HttpContext) => Task<IResult> lambda binds as a
+        // RequestDelegate, which discards the IResult (empty 200 response).
+        api.MapGet("/bookmarks/me", (Func<HttpContext, Task<IResult>>)(http => Run(http, async (user, sp) =>
+            Results.Ok(await Social(sp).BookmarksAsync(user, http.RequestAborted)))));
+        api.MapGet("/following/me", (Func<HttpContext, Task<IResult>>)(http => Run(http, async (user, sp) =>
+            Results.Ok(await Social(sp).FollowingAsync(user, http.RequestAborted)))));
 
         // ---------- Assignments (ToDo / My Tasks) ----------
         api.MapGet("/assignments/me", (HttpContext http, string? status, bool? overdue, bool? dueToday, string? search, int? skip, int? take) =>
@@ -540,8 +542,8 @@ public static class DocApi
                 return Results.Ok(items);
             }));
 
-        api.MapGet("/assignments/me/counts", (HttpContext http) => Run(http, async (user, sp) =>
-            Results.Ok(await Assignments(sp).CountMyTasksAsync(user, http.RequestAborted))));
+        api.MapGet("/assignments/me/counts", (Func<HttpContext, Task<IResult>>)(http => Run(http, async (user, sp) =>
+            Results.Ok(await Assignments(sp).CountMyTasksAsync(user, http.RequestAborted)))));
 
         api.MapGet("/data/{doctype}/{name}/assignments", (HttpContext http, string doctype, string name) => Run(http, $"doc:{doctype}:read", async (user, sp) =>
         {

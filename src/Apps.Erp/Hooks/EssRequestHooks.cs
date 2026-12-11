@@ -288,8 +288,10 @@ public sealed class BiodataChangeRequestHook(IDocumentStore store, IMetadataProv
 /// Inbox notifications for self-service requests: the next approver (supervisor, project approver or the HR role) when a
 /// request reaches their stage, and the requester when it is decided. The ESS app shows them and links to the approval.
 /// </summary>
-public sealed class EssApprovalNotifier(Framework.Security.IUserDirectory? users = null, Framework.Persistence.INotificationStore? inbox = null)
-    : IAfterSave<LeaveApplication>, IAfterSave<OvertimeRequest>, IAfterSave<AttendanceCorrection>, IAfterSave<FaceRegistration>, IAfterSave<BiodataChangeRequest>
+public sealed class EssApprovalNotifier(Framework.Security.IUserDirectory? users = null, Framework.Persistence.INotificationStore? inbox = null,
+    Apps.Erp.Ess.EssPushDispatcher? push = null)
+    : IAfterSave<LeaveApplication>, IAfterSave<OvertimeRequest>, IAfterSave<AttendanceCorrection>, IAfterSave<FaceRegistration>, IAfterSave<BiodataChangeRequest>,
+      IAfterSave<ExpenseClaim>
 {
     /// <summary>(DocType, state) → who decides next: an employee field of the document, or a role.</summary>
     internal static readonly IReadOnlyDictionary<(string DocType, string State), (string? Field, string? Role)> NextApprover =
@@ -302,6 +304,9 @@ public sealed class EssApprovalNotifier(Framework.Security.IUserDirectory? users
             [("AttendanceCorrection", "Pending HR Approval")] = (null, "HR-Time-Attendance"),
             [("FaceRegistration", "Pending Verification")] = (null, "HR-Time-Attendance"),
             [("BiodataChangeRequest", "Pending HR Approval")] = (null, "HR-Employee-Management"),
+            [("ExpenseClaim", "Pending Project Approval")] = ("project_approver", null),
+            [("ExpenseClaim", "Pending Manager")] = ("expense_approver", null),
+            [("ExpenseClaim", "Pending Finance Review")] = (null, "Finance-Payable"),
         };
 
     public async Task AfterSaveAsync(HookContext c, CancellationToken ct)
@@ -318,17 +323,20 @@ public sealed class EssApprovalNotifier(Framework.Security.IUserDirectory? users
         {
             var subject = $"{title} from {who} awaits your approval";
             var body = $"{c.Doc.Name} is waiting for your decision ({state}).";
+            IReadOnlyList<Framework.Documents.Notification> written = [];
             if (next.Field is { } field && d.Str(field) is { } approver)
-                await Notify.ToEmployeesAsync(users, inbox, c.Doc.TenantId, [approver], subject, body, c.Doc.DocType, c.Doc.Name, key, ct);
+                written = await Notify.EmployeesAsync(users, inbox, c.Doc.TenantId, [approver], subject, body, c.Doc.DocType, c.Doc.Name, key, ct);
             else if (next.Role is { } role)
-                await Notify.ToRoleAsync(users, inbox, c.Doc.TenantId, role, subject, body, c.Doc.DocType, c.Doc.Name, key, ct);
+                written = await Notify.RoleAsync(users, inbox, c.Doc.TenantId, role, subject, body, c.Doc.DocType, c.Doc.Name, key, ct);
+            if (push is not null && written.Count > 0) await push.DispatchAsync(written, ct);
             return;
         }
         if (state is Approval.Approved or "Active" or "Rejected")
         {
             var outcome = state == "Rejected" ? "rejected" : "approved";
-            await Notify.ToEmployeesAsync(users, inbox, c.Doc.TenantId, [d.Str("employee")],
+            var decided = await Notify.EmployeesAsync(users, inbox, c.Doc.TenantId, [d.Str("employee")],
                 $"Your {title.ToLowerInvariant()} {c.Doc.Name} was {outcome}", $"{c.Doc.Name}: {state}.", c.Doc.DocType, c.Doc.Name, key, ct);
+            if (push is not null && decided.Count > 0) await push.DispatchAsync(decided, ct);
         }
     }
 }

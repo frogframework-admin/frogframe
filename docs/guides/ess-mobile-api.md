@@ -446,7 +446,7 @@ employee record; expense claims and advances go to Finance verification on the w
 ### 7.4 Notifications
 The approver gets an inbox notification when a request reaches their stage (the supervisor or project approver by
 employee link, HR by role), and the requester when it is approved or rejected. Notifications carry `docType`/`docName`
-so the app can open the approval detail directly.
+so the app can open the approval detail directly. The app reads them through section 14 and receives them as push through section 15.
 
 ## 8. General Document API Integration (Transitional)
 
@@ -462,7 +462,7 @@ If-Match: "1"
 { "comment": null }
 ```
 DocType schema metadata: `GET /api/meta/OvertimeRequest` (also `ExpenseClaim`, `EmployeeAdvance`). Claim receipts attachment:
-`POST /api/data/ExpenseClaim/{name}/attachments` (multipart). Dedicated ESS convenience endpoints for these three DocTypes are planned for v1.1.
+`POST /api/data/ExpenseClaim/{name}/attachments` (multipart). Dedicated ESS endpoints for expense claims exist since v1.1 (section 16); overtime has them in section 12, employee advances are planned.
 
 ## 9. ERP Configuration (HR Setup)
 
@@ -612,3 +612,94 @@ Only questions sent are changed. A submitted response cannot be changed; after t
 the open request disappears from the list. Show the employee that their answers are combined with others and are not
 shown with their name (except self and manager answers).
 
+## 14. Notifications (in-app inbox)
+
+The signed-in user's inbox, the same notifications as the web desk (approval requests, decisions, shares, assignments).
+Archived notifications are left out; newest first.
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /notifications?unreadOnly=false&take=50` | `{ unread, items: [ { id, subject, body, docType, docName, at, read, category, type } ] }` (`take` 1–200) |
+| `GET /notifications/unread-count` | `{ "count": 3 }` for the bell badge |
+| `POST /notifications/{id}/read` | Mark one as read → 204; 404 when it is not in the user's inbox |
+| `POST /notifications/read-all` | Mark everything as read → 204 |
+
+`type` tells the app where to go when the item is tapped; it is the same value the push message carries (section 15).
+Open the document with `docType`/`docName`.
+
+## 15. Push devices
+
+The app registers the phone's push token after login and removes it on logout. A token belongs to one user at a time:
+registering it again after another employee signs in on the same phone moves it, so the previous employee stops
+receiving pushes on that phone.
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /devices` | `{ "token": "…", "platform": "android\|ios\|windows", "appVersion": "1.0.3", "deviceModel": "Pixel 8" }` → 204. Call again whenever the token changes or the app starts. `token` is the FCM registration token (Android) or the APNs device token in hex (iOS) |
+| `DELETE /devices/{token}` | Remove the token (URL-encode it) → 204, also when it was already removed |
+
+**What the server sends.** When a request reaches an approver, or is approved or rejected, the recipient gets an inbox
+notification and, if they have registered devices, a push with `title`, `body` and the data fields `type`, `refId`,
+`docType` and `docName`. `type` is `leave_approval` / `claim_approval` (the approver's decision page),
+`leave_status` / `claim_status` (the requester's status page), `approval` (any other request waiting for a decision) or
+`info`. `refId` equals `docName`.
+
+**Delivery.** Pushes go through `IEssPushSender`. The default `EssPushSender` sends Android devices through FCM HTTP v1
+(data-only messages, high priority) and iOS devices through APNs (token-based, HTTP/2). A platform without credentials is
+skipped with a warning, so the server runs fine without push. Configure it under `Ess:Push` (environment variables use
+`__`, e.g. `Ess__Push__Fcm__ServiceAccountFile`; prefer secret files such as `/run/secrets/...` over inline values):
+
+| Key | Meaning |
+|---|---|
+| `Ess:Push:Fcm:ServiceAccountFile` or `ServiceAccountJson` | Firebase service account JSON (Project settings › Service accounts › Generate new private key). Needs `project_id`, `client_email`, `private_key`. Optional `Ess:Push:Fcm:ProjectId` overrides the project |
+| `Ess:Push:Apns:KeyFile` or `Key` | The APNs auth key (`.p8`) |
+| `Ess:Push:Apns:KeyId`, `TeamId`, `BundleId` | From the Apple Developer account; the bundle id of the app (`com.perusahaan.essapp`) |
+| `Ess:Push:Apns:Production` | `true` (default) for TestFlight/App Store builds, `false` for development builds (sandbox) |
+
+Credentials that cannot be read are logged and push stays off for that platform. To use another provider, register your own
+`IEssPushSender`:
+
+```csharp
+services.AddSingleton<IEssPushSender, MyPushSender>(); // return the tokens the push service reports as invalid
+```
+
+Tokens a sender returns as invalid are removed from the registry. A push failure is logged and never blocks the approval.
+Storage: table `ess_devices` (migration 1003) on PostgreSQL, memory otherwise.
+
+## 16. Expense claims
+
+Claims are created and submitted as the employee on the `ExpenseClaim` DocType: validation (receipt required, limit per
+item), the approval workflow (project approver → line manager → Finance verification) and permissions are those of the
+web desk. Approvers decide through the approval inbox (section 7, `ExpenseClaim` items); Finance verifies on the desk.
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /expense-claims/types?year=2026` | `{ year, items: [ { name, requiresReceipt, maxAmountPerItem, claimedThisYear } ] }`. `maxAmountPerItem` is null without a limit; `claimedThisYear` excludes rejected and cancelled claims. There is no annual ceiling in the data model |
+| `POST /expense-claims/receipts` | `multipart/form-data`, field `file` (max 10 MB, PDF or image) → 201 `{ fileId, fileName, size }` |
+| `POST /expense-claims` | Create (and submit unless `"submit": false`) → 201 with the claim |
+| `GET /expense-claims` | The employee's claims, newest first (`{ items: [ … ] }`) |
+| `GET /expense-claims/{name}` | One of the employee's own claims; 404 for anyone else's |
+| `POST /expense-claims/{name}/withdraw` | Withdraw while pending approval |
+
+```json
+POST /api/ess/v1/expense-claims
+{ "purpose": "Client visit Surabaya", "project": null, "submit": true,
+  "items": [ { "expenseDate": "2026-12-08", "expenseType": "Transport", "description": "Taxi to the client",
+               "amount": 150000, "receiptFileId": "f_9c1…" } ] }
+```
+
+Response (201):
+
+```json
+{ "name": "EXP-2026-000012", "purpose": "Client visit Surabaya", "project": null, "postingDate": "2026-12-10",
+  "totalClaimed": 150000, "advanceSettled": 0, "netPayable": 150000, "approver": "EMP-0042", "projectApprover": null,
+  "paymentStatus": null, "state": "Pending Manager", "docstatus": 1, "created": "…", "modified": "…",
+  "items": [ { "expenseDate": "2026-12-08", "expenseType": "Transport", "description": "Taxi to the client", "amount": 150000,
+               "receipt": "f_9c1…", "receiptUrl": "/files/f_9c1…" } ] }
+```
+
+Upload each receipt first and send its `fileId` on the expense row; 1–50 rows per
+claim. Errors are 422 with `errors[].field` such as `items[0].receipt` or `items[0].amount`. States: `Draft`,
+`Pending Project Approval`, `Pending Manager`, `Pending Finance Review`, `Approved`, `Rejected`, `Cancelled`.
+Approvers open a claim through `GET /approvals/ExpenseClaim/{name}`: `details` is the same claim object with its rows and
+`receiptUrl` (download with the bearer token). Employee advances (`advanceSettled`) are not settled from the app.

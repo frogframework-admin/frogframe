@@ -260,6 +260,32 @@
    ]
   },
   {
+   "id": "ApnsPushSender",
+   "className": "ApnsPushSender",
+   "kind": "Service",
+   "file": "EssPushSenders.cs",
+   "docTypes": [],
+   "match": "none",
+   "summary": "APNs over HTTP/2 with a token-based (.p8) provider token.",
+   "restrictAdmin": [],
+   "restrictedFields": {},
+   "minPermLevel": 0,
+   "methods": [
+    {
+     "name": "SendAsync",
+     "event": null,
+     "summary": "",
+     "code": "    public async Task<IReadOnlyList<string>> SendAsync(IReadOnlyList<EssDevice> devices, EssPushMessage m, CancellationToken ct)\n    {\n        var dead = new List<string>();\n        var payload = new Dictionary<string, object?>\n        {\n            [\"aps\"] = new { alert = new { title = m.Title, body = m.Body }, sound = \"default\" },\n            [\"type\"] = m.Type, [\"refId\"] = m.RefId, [\"docType\"] = m.DocType, [\"docName\"] = m.DocName,\n        };\n        foreach (var device in devices)\n        {\n            using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(BaseUri, $\"/3/device/{device.Token}\"))\n            {\n                Version = HttpVersion.Version20, VersionPolicy = HttpVersionPolicy.RequestVersionOrHigher,\n                Content = JsonContent.Create(payload),\n            };\n            request.Headers.Authorization = new AuthenticationHeaderValue(\"bearer\", ProviderToken());\n            request.Headers.TryAddWithoutValidation(\"apns-topic\", options.BundleId);\n            request.Headers.TryAddWithoutValidation(\"apns-push-type\", \"alert\");\n            request.Headers.TryAddWithoutValidation(\"apns-priority\", \"10\");\n            using var response = await http.SendAsync(request, ct);\n            if (response.IsSuccessStatusCode) continue;\n            var body = await response.Content.ReadAsStringAsync(ct);\n            if (response.StatusCode == HttpStatusCode.Gone || body.Contains(\"BadDeviceToken\", StringComparison.Ordinal)) dead.Add(device.Token);\n            else\n            {\n                if (body.Contains(\"ExpiredProviderToken\", StringComparison.Ordinal)) _jwt = null;\n                log.LogWarning(\"APNs push failed: {Status} {Body}\", (int)response.StatusCode, body.Length > 300 ? body[..300] : body);\n            }\n        }\n        return dead;\n    }"
+    },
+    {
+     "name": "ProviderToken",
+     "event": null,
+     "summary": "Provider token, reused for 40 minutes (Apple accepts 20–60 minutes).",
+     "code": "    private string ProviderToken()\n    {\n        if (_jwt is not null && clock.GetUtcNow() - _issued < TimeSpan.FromMinutes(40)) return _jwt;\n        using var key = ECDsa.Create();\n        key.ImportFromPem(options.KeyPem);\n        _issued = clock.GetUtcNow();\n        return _jwt = PushJwt.Sign(new { alg = \"ES256\", kid = options.KeyId }, new { iss = options.TeamId, iat = _issued.ToUnixTimeSeconds() },\n            input => key.SignData(input, HashAlgorithmName.SHA256));\n    }"
+    }
+   ]
+  },
+  {
    "id": "ApplicantRetentionJob",
    "className": "ApplicantRetentionJob",
    "kind": "Service",
@@ -2423,6 +2449,7 @@
    "docTypes": [
     "AttendanceCorrection",
     "BiodataChangeRequest",
+    "ExpenseClaim",
     "FaceRegistration",
     "LeaveApplication",
     "OvertimeRequest"
@@ -2437,7 +2464,7 @@
      "name": "AfterSaveAsync",
      "event": "Setelah simpan/submit (posting, efek ke dokumen lain)",
      "summary": "",
-     "code": "    public async Task AfterSaveAsync(HookContext c, CancellationToken ct)\n    {\n        if (users is null || inbox is null) return;\n        var state = c.Doc.WorkflowState;\n        if (state is null || state == c.Previous?.WorkflowState) return;\n        var d = c.Doc.Data;\n        var who = d.Str(\"employee_name\") ?? d.Str(\"employee\") ?? \"\";\n        var title = c.Meta.Title;\n        var key = $\"ess-approval|{c.Doc.DocType}|{c.Doc.Name}|{state}\";\n\n        if (NextApprover.TryGetValue((c.Doc.DocType, state), out var next))\n        {\n            var subject = $\"{title} from {who} awaits your approval\";\n            var body = $\"{c.Doc.Name} is waiting for your decision ({state}).\";\n            if (next.Field is { } field && d.Str(field) is { } approver)\n                await Notify.ToEmployeesAsync(users, inbox, c.Doc.TenantId, [approver], subject, body, c.Doc.DocType, c.Doc.Name, key, ct);\n            else if (next.Role is { } role)\n                await Notify.ToRoleAsync(users, inbox, c.Doc.TenantId, role, subject, body, c.Doc.DocType, c.Doc.Name, key, ct);\n            return;\n        }\n        if (state is Approval.Approved or \"Active\" or \"Rejected\")\n        {\n            var outcome = state == \"Rejected\" ? \"rejected\" : \"approved\";\n            await Notify.ToEmployeesAsync(users, inbox, c.Doc.TenantId, [d.Str(\"employee\")],\n                $\"Your {title.ToLowerInvariant()} {c.Doc.Name} was {outcome}\", $\"{c.Doc.Name}: {state}.\", c.Doc.DocType, c.Doc.Name, key, ct);\n        }\n    }"
+     "code": "    public async Task AfterSaveAsync(HookContext c, CancellationToken ct)\n    {\n        if (users is null || inbox is null) return;\n        var state = c.Doc.WorkflowState;\n        if (state is null || state == c.Previous?.WorkflowState) return;\n        var d = c.Doc.Data;\n        var who = d.Str(\"employee_name\") ?? d.Str(\"employee\") ?? \"\";\n        var title = c.Meta.Title;\n        var key = $\"ess-approval|{c.Doc.DocType}|{c.Doc.Name}|{state}\";\n\n        if (NextApprover.TryGetValue((c.Doc.DocType, state), out var next))\n        {\n            var subject = $\"{title} from {who} awaits your approval\";\n            var body = $\"{c.Doc.Name} is waiting for your decision ({state}).\";\n            IReadOnlyList<Framework.Documents.Notification> written = [];\n            if (next.Field is { } field && d.Str(field) is { } approver)\n                written = await Notify.EmployeesAsync(users, inbox, c.Doc.TenantId, [approver], subject, body, c.Doc.DocType, c.Doc.Name, key, ct);\n            else if (next.Role is { } role)\n                written = await Notify.RoleAsync(users, inbox, c.Doc.TenantId, role, subject, body, c.Doc.DocType, c.Doc.Name, key, ct);\n            if (push is not null && written.Count > 0) await push.DispatchAsync(written, ct);\n            return;\n        }\n        if (state is Approval.Approved or \"Active\" or \"Rejected\")\n        {\n            var outcome = state == \"Rejected\" ? \"rejected\" : \"approved\";\n            var decided = await Notify.EmployeesAsync(users, inbox, c.Doc.TenantId, [d.Str(\"employee\")],\n                $\"Your {title.ToLowerInvariant()} {c.Doc.Name} was {outcome}\", $\"{c.Doc.Name}: {state}.\", c.Doc.DocType, c.Doc.Name, key, ct);\n            if (push is not null && decided.Count > 0) await push.DispatchAsync(decided, ct);\n        }\n    }"
     }
    ]
   },
@@ -2630,6 +2657,54 @@
    ]
   },
   {
+   "id": "EssClaimService",
+   "className": "EssClaimService",
+   "kind": "Service",
+   "file": "EssClaims.cs",
+   "docTypes": [
+    "ExpenseClaim",
+    "ExpenseClaimItem",
+    "ExpenseClaimType"
+   ],
+   "match": "all",
+   "summary": "Expense claims of the ESS app. Claims are created and submitted as the employee, so the workflow (project approver → line manager → Finance), the ExpenseClaim hook validation and row permissions apply exactly as on the desk.",
+   "restrictAdmin": [],
+   "restrictedFields": {},
+   "minPermLevel": 0,
+   "methods": [
+    {
+     "name": "TypesAsync",
+     "event": null,
+     "summary": "Active expense types with their rules and the amount the employee already claimed in .",
+     "code": "    public async Task<IReadOnlyList<EssClaimType>> TypesAsync(UserContext user, string employee, int year, CancellationToken ct)\n    {\n        var m = new Masters(store, user.TenantId);\n        var types = await m.QueryAsync(\"ExpenseClaimType\", [], ct, take: 500);\n        var claimed = new Dictionary<string, decimal>(StringComparer.Ordinal);\n        foreach (var claim in await m.QueryAsync(\"ExpenseClaim\", [new(\"employee\", \"=\", employee)], ct, take: 1000))\n        {\n            if (claim.WorkflowState is \"Rejected\" or \"Cancelled\") continue;\n            foreach (var row in claim.Data.Rows(\"items\"))\n            {\n                if (D.ToDate(row.GetValueOrDefault(\"expense_date\")) is not { } date || date.Year != year || row.Str(\"expense_type\") is not { } type) continue;\n                claimed[type] = claimed.GetValueOrDefault(type) + row.Dec(\"amount\");\n            }\n        }\n        return types\n            .Where(t => !(t.Data.TryGetValue(\"is_active\", out var active) && active is false))\n            .OrderBy(t => t.Name, StringComparer.OrdinalIgnoreCase)\n            .Select(t => new EssClaimType(t.Name, t.Data.Bool(\"requires_receipt\"), t.Data.Dec(\"max_amount_per_item\"), claimed.GetValueOrDefault(t.Name)))\n            .ToList();\n    }"
+    },
+    {
+     "name": "UploadReceiptAsync",
+     "event": null,
+     "summary": "Stores a receipt (image, PDF) for an expense row and returns the file id to put in ReceiptFileId.",
+     "code": "    public Task<string> UploadReceiptAsync(UserContext user, string fileName, Stream content, CancellationToken ct) =>\n        fileService.UploadFieldFileAsync(user, \"ExpenseClaimItem\", \"receipt\", fileName, content, ct, parentDocType: \"ExpenseClaim\");"
+    },
+    {
+     "name": "CreateAsync",
+     "event": null,
+     "summary": "",
+     "code": "    public async Task<Document> CreateAsync(UserContext user, string employee, EssClaimRequest req, CancellationToken ct)\n    {\n        var items = req.Items ?? [];\n        if (items.Count == 0)\n            throw new ValidationFailedException([new FieldError(\"items\", \"Add at least one expense\")]);\n        if (items.Count > MaxItems)\n            throw new ValidationFailedException([new FieldError(\"items\", $\"At most {MaxItems} expenses per claim\")]);\n\n        var rows = new List<Dictionary<string, object?>>();\n        for (var i = 0; i < items.Count; i++)\n        {\n            var it = items[i];\n            if (it.Amount is not > 0)\n                throw new ValidationFailedException([new FieldError($\"items[{i}].amount\", \"Amount must be greater than zero\")]);\n            if (!DateOnly.TryParseExact(it.ExpenseDate, \"yyyy-MM-dd\", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))\n                throw new ValidationFailedException([new FieldError($\"items[{i}].expenseDate\", \"Date format must be yyyy-MM-dd\")]);\n            rows.Add(new Dictionary<string, object?>\n            {\n                [\"expense_date\"] = D.Iso(date),\n                [\"expense_type\"] = string.IsNullOrWhiteSpace(it.ExpenseType) ? null : it.ExpenseType.Trim(),\n                [\"description\"] = string.IsNullOrWhiteSpace(it.Description) ? null : it.Description.Trim(),\n                [\"amount\"] = it.Amount,\n                [\"receipt\"] = string.IsNullOrWhiteSpace(it.ReceiptFileId) ? null : it.ReceiptFileId,\n            });\n        }\n\n        var payload = new Dictionary<string, object?>\n        {\n            [\"employee\"] = employee, [\"purpose\"] = string.IsNullOrWhiteSpace(req.Purpose) ? null : req.Purpose.Trim(), [\"items\"] = rows,\n        };\n        if (!string.IsNullOrWhiteSpace(req.Project)) payload[\"project\"] = req.Project.Trim();\n\n        var doc = await docs.InsertAsync(user, \"ExpenseClaim\", payload, \"Created via ESS Mobile\", ct);\n        if (req.Submit == false) return doc;\n        var action = doc.Data.Str(\"project_approver\") is null ? \"Submit for approval\" : \"Submit for project approval\";\n        return await docs.RunActionAsync(user, \"ExpenseClaim\", doc.Name, action, doc.Version, null, ct);\n    }"
+    },
+    {
+     "name": "MineAsync",
+     "event": null,
+     "summary": "The employee's claims, newest first.",
+     "code": "    public async Task<IReadOnlyList<Document>> MineAsync(UserContext user, string employee, int take, CancellationToken ct) =>\n        await new Masters(store, user.TenantId).QueryAsync(\"ExpenseClaim\", [new(\"employee\", \"=\", employee)], ct, StandardFields.Modified, \"desc\", take);"
+    },
+    {
+     "name": "GetOwnAsync",
+     "event": null,
+     "summary": "One claim of the employee; someone else's claim is reported as not found.",
+     "code": "    public async Task<Document> GetOwnAsync(UserContext user, string employee, string name, CancellationToken ct)\n    {\n        var doc = await docs.GetAsync(user, \"ExpenseClaim\", name, ct);\n        return doc.Data.Str(\"employee\") == employee ? doc : throw new DocumentNotFoundException(\"ExpenseClaim\", name);\n    }"
+    }
+   ]
+  },
+  {
    "id": "EssEndpoints",
    "className": "EssEndpoints",
    "kind": "Service",
@@ -2670,7 +2745,7 @@
      "name": "Ess",
      "event": null,
      "summary": "",
-     "code": "    private static Task<IResult> Ess(HttpContext http, Func<UserContext, string, IServiceProvider, CancellationToken, Task<IResult>> action) =>\n        DocApi.RunAuthenticated(http, async (user, sp) =>\n            user.Attr(\"employee\") is { Length: > 0 } emp\n                ? await action(user, emp, sp, http.RequestAborted)\n                : DocApi.ProblemResult(403, \"Account not linked to an employee\",\n                    \"This account has no linked employee record ('employee' claim). Ask HR to link your account to an employee profile.\"));"
+     "code": "    internal static Task<IResult> Ess(HttpContext http, Func<UserContext, string, IServiceProvider, CancellationToken, Task<IResult>> action) =>\n        DocApi.RunAuthenticated(http, async (user, sp) =>\n            user.Attr(\"employee\") is { Length: > 0 } emp\n                ? await action(user, emp, sp, http.RequestAborted)\n                : DocApi.ProblemResult(403, \"Account not linked to an employee\",\n                    \"This account has no linked employee record ('employee' claim). Ask HR to link your account to an employee profile.\"));"
     },
     {
      "name": "Now",
@@ -2760,7 +2835,7 @@
      "name": "ApprovalDetails",
      "event": null,
      "summary": "What the approver needs to decide: requested vs recorded values, photos and attachments (as /files/{id} URLs).",
-     "code": "    private static object ApprovalDetails(Document d)\n    {\n        var x = d.Data;\n        string? Url(string field) => x.Str(field) is { } id ? $\"/files/{Uri.EscapeDataString(id)}\" : null;\n        return d.DocType switch\n        {\n            \"FaceRegistration\" => new\n            {\n                photos = new[] { Url(\"photo_1\"), Url(\"photo_2\"), Url(\"photo_3\") }.Where(u => u is not null),\n                modelName = x.Str(\"model_name\"), modelVersion = x.Str(\"model_version\"), dimensions = x.Dec(\"template_dimensions\"),\n                qualityScore = x.Dec(\"quality_score\"), livenessScore = x.Dec(\"liveness_score\"),\n                consentAt = DatetimeFieldType.ToZone(x.GetValueOrDefault(\"consent_at\")), deviceId = x.Str(\"device_id\"),\n            },\n            \"AttendanceCorrection\" => CorrectionDto(d),\n            \"BiodataChangeRequest\" => BiodataDto(d) is var b ? new { request = b, attachment = Url(\"attachment\") } : null,\n            \"OvertimeRequest\" => OvertimeDto(d),\n            \"LeaveApplication\" => LeaveDto(d) is var l ? new { request = l, attachment = Url(\"attachment\") } : null,\n            \"ShiftSwapRequest\" => SwapDto(d),\n            _ => (object)x.Where(kv => kv.Value is string or decimal or bool or long or int).ToDictionary(kv => kv.Key, kv => kv.Value),\n        };\n    }"
+     "code": "    private static object ApprovalDetails(Document d)\n    {\n        var x = d.Data;\n        string? Url(string field) => x.Str(field) is { } id ? $\"/files/{Uri.EscapeDataString(id)}\" : null;\n        return d.DocType switch\n        {\n            \"FaceRegistration\" => new\n            {\n                photos = new[] { Url(\"photo_1\"), Url(\"photo_2\"), Url(\"photo_3\") }.Where(u => u is not null),\n                modelName = x.Str(\"model_name\"), modelVersion = x.Str(\"model_version\"), dimensions = x.Dec(\"template_dimensions\"),\n                qualityScore = x.Dec(\"quality_score\"), livenessScore = x.Dec(\"liveness_score\"),\n                consentAt = DatetimeFieldType.ToZone(x.GetValueOrDefault(\"consent_at\")), deviceId = x.Str(\"device_id\"),\n            },\n            \"AttendanceCorrection\" => CorrectionDto(d),\n            \"BiodataChangeRequest\" => BiodataDto(d) is var b ? new { request = b, attachment = Url(\"attachment\") } : null,\n            \"OvertimeRequest\" => OvertimeDto(d),\n            \"LeaveApplication\" => LeaveDto(d) is var l ? new { request = l, attachment = Url(\"attachment\") } : null,\n            \"ShiftSwapRequest\" => SwapDto(d),\n            \"ExpenseClaim\" => EssMobileEndpoints.ClaimDto(d),\n            _ => (object)x.Where(kv => kv.Value is string or decimal or bool or long or int).ToDictionary(kv => kv.Key, kv => kv.Value),\n        };\n    }"
     },
     {
      "name": "ScheduleDto",
@@ -2862,6 +2937,137 @@
      "event": null,
      "summary": "Active leave types with the employee's balance in the allocation valid today (quota types only): allocated, used (submitted applications), pending (applications waiting for approval) and balance = allocated − used. Shared by the ESS API and the home page.",
      "code": "    internal static async Task<List<EssLeaveBalance>> BalancesAsync(Masters m, string emp, DateOnly today, CancellationToken ct)\n    {\n        var allocations = (await m.QueryAsync(\"LeaveAllocation\", [new(\"employee\", \"=\", emp)], ct, take: 200))\n            .Where(a => a.DocStatus == DocStatus.Submitted).ToList();\n        // Only applications that can overlap an allocation valid today count: skip years of history.\n        var windowStart = allocations.Where(a => a.Data.Date(\"from_date\") <= today && today <= a.Data.Date(\"to_date\"))\n            .Select(a => a.Data.Date(\"from_date\") ?? today).DefaultIfEmpty(today).Min();\n        var apps = (await m.QueryAsync(\"LeaveApplication\", [new(\"employee\", \"=\", emp), new(\"to_date\", \">=\", D.Iso(windowStart))], ct, take: 1000))\n            .Where(LeaveMath.Active).ToList();\n        var result = new List<EssLeaveBalance>();\n        foreach (var type in await m.QueryAsync(\"LeaveType\", [], ct, take: 200))\n        {\n            if (type.Data.ContainsKey(\"is_active\") && type.Data[\"is_active\"] is false) continue;\n            var quota = type.Data.Bool(\"is_annual_quota\");\n            var alloc = quota ? allocations.FirstOrDefault(a => a.Data.Str(\"leave_type\") == type.Name\n                                                                && a.Data.Date(\"from_date\") <= today && today <= a.Data.Date(\"to_date\")) : null;\n            decimal? allocated = null, used = null, pending = null, balance = null;\n            if (alloc is not null)\n            {\n                var from = alloc.Data.Date(\"from_date\"); var to = alloc.Data.Date(\"to_date\");\n                var inWindow = apps.Where(a => a.Data.Str(\"leave_type\") == type.Name && Hr.Overlaps(from, to, a.Data.Date(\"from_date\"), a.Data.Date(\"to_date\"))).ToList();\n                allocated = alloc.Data.Dec(\"total_leaves\");\n                used = inWindow.Where(a => a.DocStatus == DocStatus.Submitted).Sum(a => a.Data.Dec(\"total_days\"));\n                pending = inWindow.Where(a => a.DocStatus == DocStatus.Draft && a.WorkflowState is { } s && s.StartsWith(\"Pending\", StringComparison.Ordinal))\n                    .Sum(a => a.Data.Dec(\"total_days\"));\n                balance = allocated - used;\n            }\n            result.Add(new EssLeaveBalance(type.Name, type.Data.Bool(\"is_paid\"), quota, type.Data.Bool(\"requires_attachment\"),\n                type.Data.Dec(\"max_consecutive_days\"), allocated, used, pending, balance, alloc?.Data.Str(\"from_date\"), alloc?.Data.Str(\"to_date\")));\n        }\n        return result;\n    }"
+    }
+   ]
+  },
+  {
+   "id": "EssMobileEndpoints",
+   "className": "EssMobileEndpoints",
+   "kind": "Service",
+   "file": "EssMobileEndpoints.cs",
+   "docTypes": [
+    "ExpenseClaim"
+   ],
+   "match": "all",
+   "summary": "ESS endpoints for the in-app notification inbox, push devices and expense claims (/api/ess/v1, same group, authentication and rate limits as EssEndpoints). Documentation: docs/guides/ess-mobile-api.md sections 14–16.",
+   "restrictAdmin": [],
+   "restrictedFields": {},
+   "minPermLevel": 0,
+   "methods": [
+    {
+     "name": "MapEssMobileApi",
+     "event": null,
+     "summary": "",
+     "code": "    public static IEndpointRouteBuilder MapEssMobileApi(this IEndpointRouteBuilder g)\n    {\n        // ---------------- Notifications (inbox of the signed-in user) ----------------\n        g.MapGet(\"/notifications\", (HttpContext http, bool? unreadOnly, int? take) => EssEndpoints.Ess(http, (user, emp, sp, ct) =>\n        {\n            var inbox = Inbox(sp, user);\n            var items = inbox.Where(n => unreadOnly != true || !n.Read).Take(Math.Clamp(take ?? 50, 1, 200)).Select(NotificationDto).ToList();\n            return Task.FromResult(Results.Ok(new { unread = inbox.Count(n => !n.Read), items }));\n        }));\n\n        g.MapGet(\"/notifications/unread-count\", (Func<HttpContext, Task<IResult>>)(http => EssEndpoints.Ess(http, (user, emp, sp, ct) =>\n            Task.FromResult(Results.Ok(new { count = Inbox(sp, user).Count(n => !n.Read) })))));\n\n        g.MapPost(\"/notifications/read-all\", (Func<HttpContext, Task<IResult>>)(http => EssEndpoints.Ess(http, (user, emp, sp, ct) =>\n        {\n            var store = sp.GetRequiredService<INotificationStore>();\n            foreach (var n in Inbox(sp, user).Where(n => !n.Read)) store.MarkRead(user.TenantId, user.Id, n.Id);\n            return Task.FromResult(Results.NoContent());\n        })));\n\n        g.MapPost(\"/notifications/{id:guid}/read\", (HttpContext http, Guid id) => EssEndpoints.Ess(http, (user, emp, sp, ct) =>\n        {\n            // Only the user's own notifications: the store call is scoped to (tenant, user), and unknown ids are reported as 404.\n            if (Inbox(sp, user).All(n => n.Id != id))\n                return Task.FromResult(DocApi.ProblemResult(404, \"Notification not found\", $\"No notification {id} in your inbox.\"));\n            sp.GetRequiredService<INotificationStore>().MarkRead(user.TenantId, user.Id, id);\n            return Task.FromResult(Results.NoContent());\n        }));\n\n        // ---------------- Push devices ----------------\n        g.MapPost(\"/devices\", (HttpContext http, EssDeviceRequest body) => EssEndpoints.Ess(http, async (user, emp, sp, ct) =>\n        {\n            var token = body.Token?.Trim();\n            var platform = body.Platform?.Trim().ToLowerInvariant();\n            if (string.IsNullOrEmpty(token) || token.Length > 4096)\n                throw new ValidationFailedException([new FieldError(\"token\", \"token is required (max 4096 characters)\")]);\n            if (platform is null || !Platforms.Contains(platform))\n                throw new ValidationFailedException([new FieldError(\"platform\", $\"platform must be one of: {string.Join(\", \", Platforms)}\")]);\n            var now = (sp.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow();\n            await sp.GetRequiredService<IEssDeviceStore>().UpsertAsync(\n                new EssDevice(user.TenantId, token, user.Id, emp, platform, Trim(body.AppVersion, 50), Trim(body.DeviceModel, 100), now, now), ct);\n            return Results.NoContent();\n        }));\n\n        g.MapDelete(\"/devices/{token}\", (HttpContext http, string token) => EssEndpoints.Ess(http, async (user, emp, sp, ct) =>\n        {\n            // Idempotent: the app calls this on logout, also when the token was already removed or reassigned.\n            await sp.GetRequiredService<IEssDeviceStore>().RemoveAsync(user.TenantId, user.Id, token, ct);\n            return Results.NoContent();\n        }));\n\n        // ---------------- Expense claims ----------------\n        g.MapGet(\"/expense-claims/types\", (HttpContext http, int? year) => EssEndpoints.Ess(http, async (user, emp, sp, ct) =>\n        {\n            var y = year ?? (sp.GetService<TimeProvider>() ?? TimeProvider.System).GetLocalNow().Year;\n            var types = await sp.GetRequiredService<EssClaimService>().TypesAsync(user, emp, y, ct);\n            return Results.Ok(new\n            {\n                year = y,\n                items = types.Select(t => new\n                {\n                    name = t.Name, requiresReceipt = t.RequiresReceipt,\n                    maxAmountPe\n// … dipotong"
+    },
+    {
+     "name": "Inbox",
+     "event": null,
+     "summary": "The user's non-archived notifications, newest first.",
+     "code": "    private static List<Notification> Inbox(IServiceProvider sp, UserContext user) =>\n        sp.GetRequiredService<INotificationStore>().ForUser(user.TenantId, user.Id)\n            .Where(n => !n.IsArchived).OrderByDescending(n => n.At).ToList();"
+    },
+    {
+     "name": "NotificationDto",
+     "event": null,
+     "summary": "",
+     "code": "    private static object NotificationDto(Notification n) => new\n    {\n        id = n.Id, subject = n.Subject, body = n.Body, docType = n.DocType, docName = n.DocName, at = n.At, read = n.Read,\n        category = NotificationCategories.Of(n), type = EssPushDispatcher.TypeOf(n),\n    };"
+    },
+    {
+     "name": "ClaimDto",
+     "event": null,
+     "summary": "The claim with its expense rows; also the approver's view (GET /approvals/ExpenseClaim/{name} details).",
+     "code": "    internal static object ClaimDto(Document d) => new\n    {\n        name = d.Name, purpose = d.Data.Str(\"purpose\"), project = d.Data.Str(\"project\"), postingDate = d.Data.Str(\"posting_date\"),\n        totalClaimed = d.Data.Dec(\"total_claimed\"), advanceSettled = d.Data.Dec(\"advance_settled\"), netPayable = d.Data.Dec(\"net_payable\"),\n        approver = d.Data.Str(\"expense_approver\"), projectApprover = d.Data.Str(\"project_approver\"), paymentStatus = d.Data.Str(\"payment_status\"),\n        state = d.WorkflowState ?? \"Draft\", docstatus = (int)d.DocStatus, created = d.Created, modified = d.Modified,\n        items = d.Data.Rows(\"items\").Select(r => new\n        {\n            expenseDate = r.Str(\"expense_date\"), expenseType = r.Str(\"expense_type\"), description = r.Str(\"description\"), amount = r.Dec(\"amount\"),\n            receipt = r.Str(\"receipt\"), receiptUrl = r.Str(\"receipt\") is { } id ? $\"/files/{Uri.EscapeDataString(id)}\" : null,\n        }),\n    };"
+    },
+    {
+     "name": "Trim",
+     "event": null,
+     "summary": "",
+     "code": "    private static string? Trim(string? value, int max) =>\n        string.IsNullOrWhiteSpace(value) ? null : value.Trim() is var t && t.Length > max ? t[..max] : t;"
+    }
+   ]
+  },
+  {
+   "id": "EssPushDispatcher",
+   "className": "EssPushDispatcher",
+   "kind": "Service",
+   "file": "EssDevices.cs",
+   "docTypes": [
+    "ExpenseClaim",
+    "LeaveApplication"
+   ],
+   "match": "all",
+   "summary": "Turns inbox notifications into pushes: finds the devices of the recipient and hands them to IEssPushSender. Failures are logged and never propagate, so a push outage cannot block an approval.",
+   "restrictAdmin": [],
+   "restrictedFields": {},
+   "minPermLevel": 0,
+   "methods": [
+    {
+     "name": "DispatchAsync",
+     "event": null,
+     "summary": "",
+     "code": "    public async Task DispatchAsync(IEnumerable<Notification> notifications, CancellationToken ct = default)\n    {\n        foreach (var byTenant in notifications.GroupBy(n => n.TenantId))\n        {\n            try\n            {\n                var list = byTenant.ToList();\n                var all = await devices.ListForUsersAsync(byTenant.Key, list.Select(n => n.UserId).Distinct().ToList(), ct);\n                var dead = new List<string>();\n                foreach (var n in list)\n                {\n                    var targets = all.Where(d => d.UserId == n.UserId).ToList();\n                    if (targets.Count > 0) dead.AddRange(await sender.SendAsync(targets, ToMessage(n), ct));\n                }\n                if (dead.Count > 0) await devices.RemoveTokensAsync(byTenant.Key, dead, ct);\n            }\n            catch (Exception ex) when (ex is not OperationCanceledException)\n            {\n                log.LogWarning(ex, \"ESS push dispatch failed for tenant {Tenant}\", byTenant.Key);\n            }\n        }\n    }"
+    },
+    {
+     "name": "ToMessage",
+     "event": null,
+     "summary": "",
+     "code": "    public static EssPushMessage ToMessage(Notification n) =>\n        new(n.Subject, n.Body, TypeOf(n), n.DocName, n.DocType, n.DocName);"
+    },
+    {
+     "name": "TypeOf",
+     "event": null,
+     "summary": "Tap target for the app: the request owner's status page, or the approver's decision page.",
+     "code": "    public static string TypeOf(Notification n)\n    {\n        var approval = n.Subject.Contains(\"awaits your approval\", StringComparison.Ordinal);\n        return n.DocType switch\n        {\n            \"LeaveApplication\" => approval ? \"leave_approval\" : \"leave_status\",\n            \"ExpenseClaim\" => approval ? \"claim_approval\" : \"claim_status\",\n            null or \"\" => \"info\",\n            _ => approval ? \"approval\" : \"info\",\n        };\n    }"
+    }
+   ]
+  },
+  {
+   "id": "EssPushSender",
+   "className": "EssPushSender",
+   "kind": "Service",
+   "file": "EssPushSenders.cs",
+   "docTypes": [],
+   "match": "none",
+   "summary": "The production IEssPushSender: Android devices through FCM HTTP v1, iOS devices through APNs. A platform whose credentials are not configured is skipped (logged), so the app still runs without push. Configuration (section Ess:Push): Fcm:ServiceAccountFile (path of the Firebase service account JSON, e.g. a Docker secret) or Fcm:ServiceAccountJson; optional Fcm:ProjectId. Apns:KeyFile (path of the .p8 key) or Apns:Key (its contents), Apns:KeyId, Apns:TeamId, Apns:BundleId, Apns:Production (default true).",
+   "restrictAdmin": [],
+   "restrictedFields": {},
+   "minPermLevel": 0,
+   "methods": [
+    {
+     "name": "EssPushSender",
+     "event": null,
+     "summary": "",
+     "code": "    public EssPushSender(IConfiguration configuration, ILogger<EssPushSender> log, TimeProvider? clock = null)\n    {\n        _log = log;\n        clock ??= TimeProvider.System;\n        var section = configuration.GetSection(\"Ess:Push\");\n        try\n        {\n            if (LoadFcm(section.GetSection(\"Fcm\")) is { } fcm) _android = new FcmPushSender(fcm, new HttpClient(), clock, log);\n            if (LoadApns(section.GetSection(\"Apns\")) is { } apns) _ios = new ApnsPushSender(apns, CreateHttp2Client(), clock, log);\n        }\n        catch (Exception ex) when (ex is IOException or JsonException or CryptographicException or FormatException or UnauthorizedAccessException)\n        {\n            log.LogError(ex, \"ESS push credentials could not be loaded; push stays disabled for the platform being configured\");\n        }\n        if (_android is null) log.LogWarning(\"ESS push: FCM is not configured (Ess:Push:Fcm); Android devices receive no push\");\n        if (_ios is null) log.LogWarning(\"ESS push: APNs is not configured (Ess:Push:Apns); iOS devices receive no push\");\n    }"
+    },
+    {
+     "name": "EssPushSender",
+     "event": null,
+     "summary": "",
+     "code": "    internal EssPushSender(IEssPlatformPushSender? android, IEssPlatformPushSender? ios, ILogger log) =>\n        (_android, _ios, _log) = (android, ios, log);"
+    },
+    {
+     "name": "SendAsync",
+     "event": null,
+     "summary": "",
+     "code": "    public async Task<IReadOnlyList<string>> SendAsync(IReadOnlyList<EssDevice> devices, EssPushMessage message, CancellationToken ct = default)\n    {\n        var dead = new List<string>();\n        foreach (var group in devices.GroupBy(d => d.Platform))\n        {\n            var sender = group.Key switch { \"android\" => _android, \"ios\" => _ios, _ => null };\n            if (sender is null) continue;\n            try { dead.AddRange(await sender.SendAsync(group.ToList(), message, ct)); }\n            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException or CryptographicException)\n            {\n                _log.LogWarning(ex, \"ESS push to {Platform} failed\", group.Key);\n            }\n        }\n        return dead;\n    }"
+    },
+    {
+     "name": "LoadFcm",
+     "event": null,
+     "summary": "",
+     "code": "    private static FcmOptions? LoadFcm(IConfigurationSection s)\n    {\n        var json = s[\"ServiceAccountJson\"] is { Length: > 0 } inline ? inline\n                 : s[\"ServiceAccountFile\"] is { Length: > 0 } path ? File.ReadAllText(path) : null;\n        if (json is null) return null;\n        using var doc = JsonDocument.Parse(json);\n        var root = doc.RootElement;\n        string Required(string name) => root.TryGetProperty(name, out var v) && v.GetString() is { Length: > 0 } text\n            ? text : throw new FormatException($\"Firebase service account JSON has no '{name}'\");\n        var project = s[\"ProjectId\"] is { Length: > 0 } p ? p : Required(\"project_id\");\n        var tokenUri = root.TryGetProperty(\"token_uri\", out var t) && t.GetString() is { Length: > 0 } uri ? uri : \"https://oauth2.googleapis.com/token\";\n        return new FcmOptions(project, Required(\"client_email\"), Required(\"private_key\"), tokenUri);\n    }"
+    },
+    {
+     "name": "LoadApns",
+     "event": null,
+     "summary": "",
+     "code": "    private static ApnsOptions? LoadApns(IConfigurationSection s)\n    {\n        var key = s[\"Key\"] is { Length: > 0 } inline ? inline : s[\"KeyFile\"] is { Length: > 0 } path ? File.ReadAllText(path) : null;\n        if (key is null) return null;\n        string Required(string name) => s[name] is { Length: > 0 } v ? v : throw new FormatException($\"Ess:Push:Apns:{name} is required\");\n        return new ApnsOptions(key, Required(\"KeyId\"), Required(\"TeamId\"), Required(\"BundleId\"), !bool.TryParse(s[\"Production\"], out var prod) || prod);\n    }"
+    },
+    {
+     "name": "CreateHttp2Client",
+     "event": null,
+     "summary": "",
+     "code": "    private static HttpClient CreateHttp2Client() =>\n        new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(30) })\n        {\n            DefaultRequestVersion = HttpVersion.Version20,\n            DefaultVersionPolicy = HttpVersionPolicy.RequestVersionOrHigher,\n        };"
     }
    ]
   },
@@ -3238,6 +3444,44 @@
      "event": null,
      "summary": "SHA-256 of the canonical template, to compare versions without exposing the template.",
      "code": "    public static string Fingerprint(string canonical) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical))).ToLowerInvariant();"
+    }
+   ]
+  },
+  {
+   "id": "FcmPushSender",
+   "className": "FcmPushSender",
+   "kind": "Service",
+   "file": "EssPushSenders.cs",
+   "docTypes": [],
+   "match": "none",
+   "summary": "FCM HTTP v1. Data-only messages: the app builds the notification itself (foreground and background alike).",
+   "restrictAdmin": [],
+   "restrictedFields": {},
+   "minPermLevel": 0,
+   "methods": [
+    {
+     "name": "SendAsync",
+     "event": null,
+     "summary": "",
+     "code": "    public async Task<IReadOnlyList<string>> SendAsync(IReadOnlyList<EssDevice> devices, EssPushMessage message, CancellationToken ct)\n    {\n        var dead = new List<string>();\n        foreach (var device in devices)\n        {\n            using var response = await PostAsync(device.Token, message, ct);\n            if (response.StatusCode == HttpStatusCode.Unauthorized)\n            {\n                _accessToken = null; // expired or revoked: fetch a new one for the next push\n                log.LogWarning(\"FCM rejected the access token (401)\");\n                continue;\n            }\n            if (response.IsSuccessStatusCode) continue;\n            var body = await response.Content.ReadAsStringAsync(ct);\n            if (IsUnregistered(response.StatusCode, body)) dead.Add(device.Token);\n            else log.LogWarning(\"FCM push failed: {Status} {Body}\", (int)response.StatusCode, body.Length > 300 ? body[..300] : body);\n        }\n        return dead;\n    }"
+    },
+    {
+     "name": "PostAsync",
+     "event": null,
+     "summary": "",
+     "code": "    private async Task<HttpResponseMessage> PostAsync(string deviceToken, EssPushMessage m, CancellationToken ct)\n    {\n        var data = new Dictionary<string, string> { [\"title\"] = m.Title, [\"body\"] = m.Body, [\"type\"] = m.Type };\n        if (m.RefId is not null) data[\"refId\"] = m.RefId;\n        if (m.DocType is not null) data[\"docType\"] = m.DocType;\n        if (m.DocName is not null) data[\"docName\"] = m.DocName;\n        using var request = new HttpRequestMessage(HttpMethod.Post, SendUri)\n        {\n            Content = JsonContent.Create(new { message = new { token = deviceToken, android = new { priority = \"high\" }, data } }),\n        };\n        request.Headers.Authorization = new AuthenticationHeaderValue(\"Bearer\", await AccessTokenAsync(ct));\n        return await http.SendAsync(request, ct);\n    }"
+    },
+    {
+     "name": "IsUnregistered",
+     "event": null,
+     "summary": "",
+     "code": "    private static bool IsUnregistered(HttpStatusCode status, string body) =>\n        // A bare 404 can also mean a wrong project id, which must not wipe every token: require FCM's own error code.\n        body.Contains(\"UNREGISTERED\", StringComparison.Ordinal)\n        || (status == HttpStatusCode.BadRequest && body.Contains(\"not a valid FCM registration token\", StringComparison.OrdinalIgnoreCase));"
+    },
+    {
+     "name": "AccessTokenAsync",
+     "event": null,
+     "summary": "",
+     "code": "    private async Task<string> AccessTokenAsync(CancellationToken ct)\n    {\n        await _tokenLock.WaitAsync(ct);\n        try\n        {\n            if (_accessToken is not null && clock.GetUtcNow() < _expires - TimeSpan.FromMinutes(1)) return _accessToken;\n\n            using var rsa = RSA.Create();\n            rsa.ImportFromPem(options.PrivateKeyPem);\n            var now = clock.GetUtcNow().ToUnixTimeSeconds();\n            var assertion = PushJwt.Sign(new { alg = \"RS256\", typ = \"JWT\" },\n                new { iss = options.ClientEmail, scope = Scope, aud = options.TokenUri, iat = now, exp = now + 3600 },\n                input => rsa.SignData(input, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1));\n\n            using var response = await http.PostAsync(options.TokenUri, new FormUrlEncodedContent(new Dictionary<string, string>\n            {\n                [\"grant_type\"] = \"urn:ietf:params:oauth:grant-type:jwt-bearer\", [\"assertion\"] = assertion,\n            }), ct);\n            response.EnsureSuccessStatusCode();\n            using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));\n            _accessToken = doc.RootElement.GetProperty(\"access_token\").GetString() ?? throw new InvalidOperationException(\"Google returned no access_token\");\n            _expires = clock.GetUtcNow().AddSeconds(doc.RootElement.TryGetProperty(\"expires_in\", out var e) ? e.GetInt32() : 3600);\n            return _accessToken;\n        }\n        finally { _tokenLock.Release(); }\n    }"
     }
    ]
   },
@@ -3774,6 +4018,44 @@
      "event": "Saat tombol aksi / proses dijalankan",
      "summary": "",
      "code": "    public async Task ExecuteAsync(ScheduledJobContext context, CancellationToken ct)\n    {\n        var m = new Masters(context.Services.GetRequiredService<IDocumentStore>(), context.TenantId);\n        var users = context.Services.GetRequiredService<IUserDirectory>();\n        var inbox = context.Services.GetRequiredService<INotificationStore>();\n        var today = DateOnly.FromDateTime(context.ScheduledTime.Date);\n\n        foreach (var emp in await m.QueryAsync(\"Employee\", [], ct, take: 50000))\n        {\n            if (emp.Data.Str(\"status\") == Hr.Left) continue;\n            foreach (var doc in emp.Data.Rows(\"identity_documents\"))\n            {\n                if (doc.Date(\"expiry_date\") is not { } exp || exp < today) continue;\n                var daysLeft = exp.DayNumber - today.DayNumber;\n                if (daysLeft > 30) continue;\n                var bucket = daysLeft <= 7 ? \"7d\" : \"30d\";\n                var docType = doc.Str(\"document_type\") ?? \"Identity Document\";\n                var docNo = doc.Str(\"document_no\") ?? \"\";\n                var subject = $\"{docType} ({docNo}) of {emp.Data.Str(\"full_name\")} expires on {D.Iso(exp)}\";\n                var body = $\"Renew {docType} and update the expiry date on the employee record.\";\n                var dedup = $\"id-expiry-{bucket}|{emp.Name}|{docType}|{docNo}|{D.Iso(exp)}\";\n                await Notify.ToEmployeesAsync(users, inbox, context.TenantId, [emp.Name], subject, body, \"Employee\", emp.Name, dedup, ct);\n                await Notify.ToRoleAsync(users, inbox, context.TenantId, ErpRoles.HrEmployeeManagement, subject, body, \"Employee\", emp.Name, dedup, ct);\n            }\n            foreach (var cert in emp.Data.Rows(\"certifications\"))\n            {\n                if (cert.Date(\"expiry_date\") is not { } exp || exp < today) continue;\n                var daysLeft = exp.DayNumber - today.DayNumber;\n                if (daysLeft > 30) continue;\n                var bucket = daysLeft <= 7 ? \"7d\" : \"30d\";\n                var certName = cert.Str(\"certification_name\") ?? \"Certification\";\n                var certNo = cert.Str(\"certificate_no\") ?? \"\";\n                var subject = $\"Certification {certName} of {emp.Data.Str(\"full_name\")} expires on {D.Iso(exp)}\";\n                var body = $\"Renew {certName} and update the expiry date on the employee record.\";\n                var dedup = $\"cert-expiry-{bucket}|{emp.Name}|{certName}|{certNo}|{D.Iso(exp)}\";\n                await Notify.ToEmployeesAsync(users, inbox, context.TenantId, [emp.Name], subject, body, \"Employee\", emp.Name, dedup, ct);\n                await Notify.ToRoleAsync(users, inbox, context.TenantId, ErpRoles.HrEmployeeManagement, subject, body, \"Employee\", emp.Name, dedup, ct);\n            }\n        }\n    }"
+    }
+   ]
+  },
+  {
+   "id": "InMemoryEssDeviceStore",
+   "className": "InMemoryEssDeviceStore",
+   "kind": "Service",
+   "file": "EssDevices.cs",
+   "docTypes": [],
+   "match": "none",
+   "summary": "",
+   "restrictAdmin": [],
+   "restrictedFields": {},
+   "minPermLevel": 0,
+   "methods": [
+    {
+     "name": "UpsertAsync",
+     "event": null,
+     "summary": "",
+     "code": "    public Task UpsertAsync(EssDevice device, CancellationToken ct = default)\n    {\n        _devices.AddOrUpdate((device.TenantId, device.Token), device,\n            (_, old) => device with { RegisteredAt = old.UserId == device.UserId ? old.RegisteredAt : device.RegisteredAt });\n        return Task.CompletedTask;\n    }"
+    },
+    {
+     "name": "RemoveAsync",
+     "event": null,
+     "summary": "",
+     "code": "    public Task<bool> RemoveAsync(string tenantId, string userId, string token, CancellationToken ct = default) =>\n        Task.FromResult(_devices.TryGetValue((tenantId, token), out var d) && d.UserId == userId\n                        && _devices.TryRemove(new KeyValuePair<(string, string), EssDevice>((tenantId, token), d)));"
+    },
+    {
+     "name": "ListForUsersAsync",
+     "event": null,
+     "summary": "",
+     "code": "    public Task<IReadOnlyList<EssDevice>> ListForUsersAsync(string tenantId, IReadOnlyCollection<string> userIds, CancellationToken ct = default) =>\n        Task.FromResult<IReadOnlyList<EssDevice>>(_devices.Values.Where(d => d.TenantId == tenantId && userIds.Contains(d.UserId)).ToList());"
+    },
+    {
+     "name": "RemoveTokensAsync",
+     "event": null,
+     "summary": "",
+     "code": "    public Task RemoveTokensAsync(string tenantId, IReadOnlyCollection<string> tokens, CancellationToken ct = default)\n    {\n        foreach (var t in tokens) _devices.TryRemove((tenantId, t), out _);\n        return Task.CompletedTask;\n    }"
     }
    ]
   },
@@ -4658,6 +4940,26 @@
    ]
   },
   {
+   "id": "LoggingEssPushSender",
+   "className": "LoggingEssPushSender",
+   "kind": "Service",
+   "file": "EssDevices.cs",
+   "docTypes": [],
+   "match": "none",
+   "summary": "",
+   "restrictAdmin": [],
+   "restrictedFields": {},
+   "minPermLevel": 0,
+   "methods": [
+    {
+     "name": "SendAsync",
+     "event": null,
+     "summary": "",
+     "code": "    public Task<IReadOnlyList<string>> SendAsync(IReadOnlyList<EssDevice> devices, EssPushMessage message, CancellationToken ct = default)\n    {\n        log.LogInformation(\"ESS push (no sender configured): '{Title}' → {Count} device(s) [{Type} {DocType} {DocName}]\",\n            message.Title, devices.Count, message.Type, message.DocType, message.DocName);\n        return Task.FromResult<IReadOnlyList<string>>([]);\n    }"
+    }
+   ]
+  },
+  {
    "id": "Masters",
    "className": "Masters",
    "kind": "Service",
@@ -5067,13 +5369,25 @@
      "name": "ToEmployeesAsync",
      "event": null,
      "summary": "Notifikasi inbox ke user yang terhubung ke karyawan (atribut employee). Id deterministik = idempoten.",
-     "code": "    public static async Task ToEmployeesAsync(IUserDirectory users, INotificationStore inbox, string tenant, IEnumerable<string?> employees,\n        string subject, string body, string? docType, string? docName, string key, CancellationToken ct)\n    {\n        var targets = employees.OfType<string>().ToHashSet(StringComparer.Ordinal);\n        if (targets.Count == 0) return;\n        foreach (var u in (await users.ListAsync(tenant, ct)).Where(u => u.Attr(\"employee\") is { } e && targets.Contains(e)))\n            inbox.Add(new Notification(DeterministicId($\"{tenant}|{key}|{u.Id}\"), tenant, u.Id, subject, body, docType, docName, DateTimeOffset.UtcNow));\n    }"
+     "code": "    public static async Task ToEmployeesAsync(IUserDirectory users, INotificationStore inbox, string tenant, IEnumerable<string?> employees,\n        string subject, string body, string? docType, string? docName, string key, CancellationToken ct) =>\n        await EmployeesAsync(users, inbox, tenant, employees, subject, body, docType, docName, key, ct);"
     },
     {
      "name": "ToRoleAsync",
      "event": null,
      "summary": "",
-     "code": "    public static async Task ToRoleAsync(IUserDirectory users, INotificationStore inbox, string tenant, string role,\n        string subject, string body, string? docType, string? docName, string key, CancellationToken ct)\n    {\n        foreach (var u in (await users.ListAsync(tenant, ct)).Where(u => u.Roles.Contains(role)))\n            inbox.Add(new Notification(DeterministicId($\"{tenant}|{key}|{u.Id}\"), tenant, u.Id, subject, body, docType, docName, DateTimeOffset.UtcNow));\n    }"
+     "code": "    public static async Task ToRoleAsync(IUserDirectory users, INotificationStore inbox, string tenant, string role,\n        string subject, string body, string? docType, string? docName, string key, CancellationToken ct) =>\n        await RoleAsync(users, inbox, tenant, role, subject, body, docType, docName, key, ct);"
+    },
+    {
+     "name": "EmployeesAsync",
+     "event": null,
+     "summary": "Seperti ToEmployeesAsync, tetapi mengembalikan notifikasi yang ditulis (untuk push).",
+     "code": "    public static async Task<IReadOnlyList<Notification>> EmployeesAsync(IUserDirectory users, INotificationStore inbox, string tenant, IEnumerable<string?> employees,\n        string subject, string body, string? docType, string? docName, string key, CancellationToken ct)\n    {\n        var targets = employees.OfType<string>().ToHashSet(StringComparer.Ordinal);\n        var written = new List<Notification>();\n        if (targets.Count == 0) return written;\n        foreach (var u in (await users.ListAsync(tenant, ct)).Where(u => u.Attr(\"employee\") is { } e && targets.Contains(e)))\n        {\n            var n = new Notification(DeterministicId($\"{tenant}|{key}|{u.Id}\"), tenant, u.Id, subject, body, docType, docName, DateTimeOffset.UtcNow);\n            inbox.Add(n);\n            written.Add(n);\n        }\n        return written;\n    }"
+    },
+    {
+     "name": "RoleAsync",
+     "event": null,
+     "summary": "Seperti ToRoleAsync, tetapi mengembalikan notifikasi yang ditulis (untuk push).",
+     "code": "    public static async Task<IReadOnlyList<Notification>> RoleAsync(IUserDirectory users, INotificationStore inbox, string tenant, string role,\n        string subject, string body, string? docType, string? docName, string key, CancellationToken ct)\n    {\n        var written = new List<Notification>();\n        foreach (var u in (await users.ListAsync(tenant, ct)).Where(u => u.Roles.Contains(role)))\n        {\n            var n = new Notification(DeterministicId($\"{tenant}|{key}|{u.Id}\"), tenant, u.Id, subject, body, docType, docName, DateTimeOffset.UtcNow);\n            inbox.Add(n);\n            written.Add(n);\n        }\n        return written;\n    }"
     },
     {
      "name": "DeterministicId",
@@ -6271,6 +6585,44 @@
    ]
   },
   {
+   "id": "PostgresEssDeviceStore",
+   "className": "PostgresEssDeviceStore",
+   "kind": "Service",
+   "file": "EssDevices.cs",
+   "docTypes": [],
+   "match": "none",
+   "summary": "",
+   "restrictAdmin": [],
+   "restrictedFields": {},
+   "minPermLevel": 0,
+   "methods": [
+    {
+     "name": "UpsertAsync",
+     "event": null,
+     "summary": "",
+     "code": "    public async Task UpsertAsync(EssDevice d, CancellationToken ct = default)\n    {\n        await using var cmd = db.CreateCommand(\n            \"INSERT INTO ess_devices (tenant_id, token, user_id, employee, platform, app_version, device_model, registered_at, last_seen_at) \" +\n            \"VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$8) \" +\n            \"ON CONFLICT (tenant_id, token) DO UPDATE SET \" +\n            \"registered_at = CASE WHEN ess_devices.user_id = EXCLUDED.user_id THEN ess_devices.registered_at ELSE EXCLUDED.registered_at END, \" +\n            \"user_id = EXCLUDED.user_id, employee = EXCLUDED.employee, platform = EXCLUDED.platform, \" +\n            \"app_version = EXCLUDED.app_version, device_model = EXCLUDED.device_model, last_seen_at = EXCLUDED.last_seen_at\");\n        cmd.Parameters.AddWithValue(d.TenantId);\n        cmd.Parameters.AddWithValue(d.Token);\n        cmd.Parameters.AddWithValue(d.UserId);\n        cmd.Parameters.AddWithValue(d.Employee);\n        cmd.Parameters.AddWithValue(d.Platform);\n        cmd.Parameters.Add(new NpgsqlParameter { Value = (object?)d.AppVersion ?? DBNull.Value, NpgsqlDbType = NpgsqlDbType.Text });\n        cmd.Parameters.Add(new NpgsqlParameter { Value = (object?)d.DeviceModel ?? DBNull.Value, NpgsqlDbType = NpgsqlDbType.Text });\n        cmd.Parameters.AddWithValue(d.LastSeenAt.ToUniversalTime());\n        await cmd.ExecuteNonQueryAsync(ct);\n    }"
+    },
+    {
+     "name": "RemoveAsync",
+     "event": null,
+     "summary": "",
+     "code": "    public async Task<bool> RemoveAsync(string tenantId, string userId, string token, CancellationToken ct = default)\n    {\n        await using var cmd = db.CreateCommand(\"DELETE FROM ess_devices WHERE tenant_id = $1 AND user_id = $2 AND token = $3\");\n        cmd.Parameters.AddWithValue(tenantId);\n        cmd.Parameters.AddWithValue(userId);\n        cmd.Parameters.AddWithValue(token);\n        return await cmd.ExecuteNonQueryAsync(ct) == 1;\n    }"
+    },
+    {
+     "name": "ListForUsersAsync",
+     "event": null,
+     "summary": "",
+     "code": "    public async Task<IReadOnlyList<EssDevice>> ListForUsersAsync(string tenantId, IReadOnlyCollection<string> userIds, CancellationToken ct = default)\n    {\n        if (userIds.Count == 0) return [];\n        await using var cmd = db.CreateCommand(\n            \"SELECT tenant_id, token, user_id, employee, platform, app_version, device_model, registered_at, last_seen_at \" +\n            \"FROM ess_devices WHERE tenant_id = $1 AND user_id = ANY($2)\");\n        cmd.Parameters.AddWithValue(tenantId);\n        cmd.Parameters.AddWithValue(userIds.ToArray());\n        var list = new List<EssDevice>();\n        await using var r = await cmd.ExecuteReaderAsync(ct);\n        while (await r.ReadAsync(ct))\n            list.Add(new EssDevice(r.GetString(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetString(4),\n                r.IsDBNull(5) ? null : r.GetString(5), r.IsDBNull(6) ? null : r.GetString(6),\n                r.GetFieldValue<DateTimeOffset>(7), r.GetFieldValue<DateTimeOffset>(8)));\n        return list;\n    }"
+    },
+    {
+     "name": "RemoveTokensAsync",
+     "event": null,
+     "summary": "",
+     "code": "    public async Task RemoveTokensAsync(string tenantId, IReadOnlyCollection<string> tokens, CancellationToken ct = default)\n    {\n        if (tokens.Count == 0) return;\n        await using var cmd = db.CreateCommand(\"DELETE FROM ess_devices WHERE tenant_id = $1 AND token = ANY($2)\");\n        cmd.Parameters.AddWithValue(tenantId);\n        cmd.Parameters.AddWithValue(tokens.ToArray());\n        await cmd.ExecuteNonQueryAsync(ct);\n    }"
+    }
+   ]
+  },
+  {
    "id": "PostgresEssPunchStore",
    "className": "PostgresEssPunchStore",
    "kind": "Service",
@@ -7188,6 +7540,32 @@
      "event": "Setelah simpan/submit (posting, efek ke dokumen lain)",
      "summary": "",
      "code": "    async Task IAfterSave<PurchaseInvoice>.AfterSaveAsync(HookContext c, CancellationToken ct)\n    {\n        if (c.Doc.DocStatus != DocStatus.Submitted || c.Previous?.DocStatus != DocStatus.Draft || !c.Doc.Data.Bool(\"update_stock\")) return;\n        var m = new Masters(store, c.Doc.TenantId);\n        var d = c.Doc.Data;\n        var wh = d.Str(\"warehouse\")!;\n        var fx = d.Dec(\"exchange_rate\") is > 0m and var x ? x : 1m;\n        var plan = await StockPlan.CreateAsync(m, c.Doc, ct);\n        var rows = d.Rows(\"items\");\n        for (var i = 0; i < rows.Count; i++)\n        {\n            var r = rows[i];\n            if ((await m.GetAsync(\"Item\", r.Str(\"item\"), ct))?.Data.Bool(\"is_stock_item\") != true) continue;\n            var value = D.R2(r.Dec(\"amount\") * fx); // sama dengan nilai yang didebit ke akun persediaan oleh jurnal faktur\n            r[\"stock_amount\"] = value;\n            r[\"valuation_rate\"] = r.Dec(\"qty\") > 0 ? Math.Round(value / r.Dec(\"qty\"), 4) : 0m;\n            plan.In(r.Str(\"item\")!, wh, r.Dec(\"qty\"), value, $\"items[{i}].qty\");\n        }\n        plan.Errors.ThrowIfAny();\n    }"
+    }
+   ]
+  },
+  {
+   "id": "PushJwt",
+   "className": "PushJwt",
+   "kind": "Service",
+   "file": "EssPushSenders.cs",
+   "docTypes": [],
+   "match": "none",
+   "summary": "",
+   "restrictAdmin": [],
+   "restrictedFields": {},
+   "minPermLevel": 0,
+   "methods": [
+    {
+     "name": "Base64Url",
+     "event": null,
+     "summary": "",
+     "code": "    public static string Base64Url(ReadOnlySpan<byte> bytes) => Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');"
+    },
+    {
+     "name": "Sign",
+     "event": null,
+     "summary": "",
+     "code": "    public static string Sign(object header, object claims, Func<byte[], byte[]> sign)\n    {\n        var opts = JsonSerializerOptions.Web;\n        var signingInput = Base64Url(JsonSerializer.SerializeToUtf8Bytes(header, opts)) + \".\" + Base64Url(JsonSerializer.SerializeToUtf8Bytes(claims, opts));\n        return signingInput + \".\" + Base64Url(sign(Encoding.ASCII.GetBytes(signingInput)));\n    }"
     }
    ]
   },
