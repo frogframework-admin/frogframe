@@ -36,6 +36,7 @@ public static class ErpRegistration
         services.TryAddSingleton<Ess.IEssPushSender, Ess.EssPushSender>(); // FCM / APNs from Ess:Push:*; LoggingEssPushSender stays available for tests
         services.TryAddSingleton<Ess.EssPushDispatcher>();
         services.TryAddSingleton<Ess.EssFeedbackService>();
+        services.TryAddSingleton<Ess.EssGoalService>();
         services.AddDocHook<Employee, Ess.EssCacheInvalidationHook>();
         services.AddDocHook<Ess.Location, Ess.EssCacheInvalidationHook>();
         services.AddDocHook<Ess.ShiftType, Ess.EssCacheInvalidationHook>();

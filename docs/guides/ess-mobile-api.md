@@ -703,3 +703,74 @@ claim. Errors are 422 with `errors[].field` such as `items[0].receipt` or `items
 `Pending Project Approval`, `Pending Manager`, `Pending Finance Review`, `Approved`, `Rejected`, `Cancelled`.
 Approvers open a claim through `GET /approvals/ExpenseClaim/{name}`: `details` is the same claim object with its rows and
 `receiptUrl` (download with the bearer token). Employee advances (`advanceSettled`) are not settled from the app.
+
+## 17. Announcements
+
+`GET /api/ess/v1/announcements` returns the announcements the signed-in employee may see (published, inside the publish
+window, matching the employee's company and unit; at most 5, newest first):
+
+```json
+{ "items": [ { "name": "ANN-2026-00001", "title": "...", "body": "...", "publishFrom": "2026-12-01",
+               "publishTo": null, "requireAcknowledgment": true, "acknowledged": false } ] }
+```
+
+`POST /api/ess/v1/announcements/{name}/acknowledge` records "I have read this" for the employee. It answers 404 for an
+announcement the employee cannot see, 422 when the announcement does not require acknowledgment, 409 when concurrent edits
+kept winning (retry). Acknowledging twice is not an error. It shares its code with the desk action of the same name.
+
+## 18. Approval history
+
+`GET /api/ess/v1/approvals/history?take=50` lists recently decided requests (leave, overtime, shift swap, correction, face
+registration, biodata, claims, advances) in the approver's read scope, newest first. The items have the same shape as
+`GET /approvals` with `stage = "history"` and no actions.
+
+Note: a request appears when it sits in a state that one of the user's roles can move a request into (for example
+Approved or Rejected). It shows what the role has decided recently; it is not an audit of what this person did.
+Requests are not filtered by who acted.
+
+## 19. Shift swap submit action
+
+`POST /shift-swaps` with `submit: true` runs the workflow action **Submit for peer acceptance** (an earlier version
+called an action `Request Swap` that does not exist in the workflow). Then: the colleague answers with
+`POST /shift-swaps/{name}/accept|decline`, the requester may `withdraw` while the colleague has not answered, and the
+manager decides through `/approvals/ShiftSwapRequest/{name}/approve|reject`.
+
+## 20. Location and device integrity checks
+
+Besides `mock_location`, a punch is checked for:
+
+| Reason code | When | Default | HR Settings |
+|---|---|---|---|
+| `impossible_travel` | The distance to the previous counted punch, less both GPS accuracy circles, needs more than `ess_max_travel_speed_kmh` (default 250). Hops under 1 km are ignored as GPS jitter. | flagged | `ess_reject_impossible_travel` rejects instead |
+| `device_compromised` | The app sets `isDeviceCompromised: true` in the punch body (it guesses that the phone is rooted or jailbroken). | flagged | `ess_reject_compromised_device` rejects instead |
+
+`isDeviceCompromised` comes from the phone itself, so a determined user can hide it. Treat it as a signal for review, not as proof.
+`impossible_travel` is decided on the server from stored coordinates and times and cannot be bypassed from the phone, but it only
+catches large jumps: a spoofer who stays near the previous location is not caught by it.
+
+## 21. Notes on schedules and photos
+
+- `GET /schedules` returns `scheduledStart` and `scheduledEnd` in the application time zone (offset included), like the other ESS DTOs.
+- `ess_require_photo` is only announced by `GET /me` (`attendance.requirePhoto`). The server does not reject or flag a punch that has no photo; the app is expected to take the photo before it punches and to upload it to `POST /attendance/punches/{id}/photo` right after.
+
+## 22. Goals (OKR)
+
+The employee's goals with their key results. Progress is computed by the server (key result 0–100 %, goal = weighted
+average); the app only shows it and sends check-ins. Goals are read with the employee's own permissions.
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /goals?scope=mine\|team\|company&period=2026-Q1` | `{ items: [ { name, title, period, level, status, progressPercent, employee, employeeName, startDate, endDate, keyResults: [ … ] } ] }`. `mine` (default) = own goals, `team` = goals of direct reports (read only), `company` = company-level goals. Cancelled goals are left out; newest end date first |
+| `GET /goals/{name}` | The same plus `description` and `parent: { name, title }` (the goal it is aligned to) |
+| `PUT /goals/{name}/key-results/{index}` | Check-in on one key result of **your own** goal; `index` is the position in `keyResults` (from 0) |
+
+Key result: `{ index, description, direction: "Increase"\|"Decrease"\|"Milestone", startValue, targetValue, currentValue, uom, isDone, weight, progressPercent, confidence: "On track"\|"At risk"\|"Off track", latestUpdate }`.
+
+```json
+PUT /api/ess/v1/goals/OKR-2026-00012/key-results/0
+{ "currentValue": 50, "confidence": "At risk", "latestUpdate": "Half of the forms are in" }
+```
+
+Only the fields sent change. `currentValue` is for Increase/Decrease, `isDone` only for a milestone (422 otherwise);
+`latestUpdate` is cut at 200 characters. The response is the whole goal with the recomputed progress. A closed goal
+(Achieved, Missed, Cancelled) and a goal of someone else answer 409. Creating goals and changing their weights stays in the web desk.

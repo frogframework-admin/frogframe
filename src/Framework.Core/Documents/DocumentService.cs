@@ -686,6 +686,35 @@ public sealed class DocumentService(
     }
 
     /// <summary>
+    /// Documents already decided by someone holding one of the user's roles: documents that sit in a state which one of the
+    /// user's role-restricted actions leads to (not a withdraw/cancel), within the user's read scope, newest first.
+    /// This is "what my role has decided recently", not an audit of what this person personally did.
+    /// </summary>
+    public async Task<IReadOnlyList<(CompiledDocType Meta, Document Doc)>> DecisionHistoryAsync(
+        UserContext user, IReadOnlyCollection<string> docTypes, int takePerDocType = 30, CancellationToken ct = default)
+    {
+        var targets = new List<(CompiledDocType Meta, List<object?> States)>();
+        foreach (var meta in Meta.DocTypes.Values.Where(m => m.Workflow is not null && docTypes.Contains(m.Name) && permissions.Can(user, m, DocActions.Read)))
+        {
+            var states = meta.Workflow!.Transitions
+                .Where(t => t.Def.AllowedRoles.Any(user.HasRole) && t.Def.Action is not ("Withdraw" or "Cancel" or "Revoke"))
+                .Select(t => (object?)t.Def.To).Distinct().ToList();
+            if (states.Count > 0) targets.Add((meta, states));
+        }
+
+        var found = new System.Collections.Concurrent.ConcurrentBag<(CompiledDocType, Document)>();
+        await Parallel.ForEachAsync(targets, new ParallelOptions { MaxDegreeOfParallelism = HomeQueryParallelism, CancellationToken = ct }, async (t, token) =>
+        {
+            var scope = await ScopeAsync(user, t.Meta, DocActions.Read, token);
+            var res = await store.QueryAsync(new StoreQuery(user.TenantId, t.Meta.Name, scope,
+                [new FilterClause(StandardFields.WorkflowState, "in", t.States)],
+                null, [], [new SortDef { Field = StandardFields.Modified, Direction = "desc" }], 0, takePerDocType) { CountTotal = false }, token);
+            foreach (var d in res.Items) found.Add((t.Meta, RedactForRead(user, t.Meta, d)));
+        });
+        return found.OrderByDescending(x => x.Item2.Modified).ToList();
+    }
+
+    /// <summary>
     /// Recent documents visible to the user (workflow/submittable DocTypes first) with their available workflow actions.
     /// DocTypes are queried a few at a time without a total count; actions are evaluated only for the documents returned.
     /// </summary>

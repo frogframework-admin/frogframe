@@ -1034,6 +1034,13 @@
     "Administrator"
    ]
   },
+  "rules/_shared-EssGoalService.md": {
+   "policy": "roles_any",
+   "roles": [
+    "System Manager",
+    "Administrator"
+   ]
+  },
   "rules/_shared-EssMobileEndpoints.md": {
    "policy": "roles_any",
    "roles": [
@@ -1907,6 +1914,13 @@
    ],
    "match": "all"
   },
+  "EssGoalService": {
+   "docTypes": [
+    "Company",
+    "OkrObjective"
+   ],
+   "match": "all"
+  },
   "EssLeave": {
    "docTypes": [
     "LeaveAllocation",
@@ -1917,6 +1931,7 @@
   },
   "EssMobileEndpoints": {
    "docTypes": [
+    "Announcement",
     "ExpenseClaim"
    ],
    "match": "all"

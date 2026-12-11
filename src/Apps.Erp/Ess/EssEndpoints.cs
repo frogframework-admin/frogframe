@@ -141,7 +141,7 @@ public static class EssEndpoints
                 ["reason"] = body.Reason,
             }, "Created via ESS Mobile", ct);
             if (body.Submit == true)
-                doc = await docs.RunActionAsync(user, "ShiftSwapRequest", doc.Name, "Request Swap", doc.Version, null, ct);
+                doc = await docs.RunActionAsync(user, "ShiftSwapRequest", doc.Name, "Submit for peer acceptance", doc.Version, null, ct);
             return Results.Created($"{Prefix}/shift-swaps/{doc.Name}", SwapDto(doc));
         }));
 
@@ -353,7 +353,7 @@ public static class EssEndpoints
             });
         })));
 
-        g.MapPost("/face/registrations", (Func<HttpContext, Task<IResult>>)(http => Ess(http, async (user, emp, sp, ct) =>
+        g.MapPost("/face/registrations", (HttpContext http) => Ess(http, async (user, emp, sp, ct) =>
         {
             if (!http.Request.HasFormContentType)
                 throw new ValidationFailedException([new FieldError("photos", "Send multipart/form-data with photo files and a 'template' field")]);
@@ -380,7 +380,7 @@ public static class EssEndpoints
                 DeviceId = form["deviceId"].ToString(), AppVersion = form["appVersion"].ToString(),
             }, ct);
             return Results.Json(FaceDto(doc), statusCode: StatusCodes.Status201Created);
-        }))).DisableAntiforgery();
+        })).DisableAntiforgery();
 
         g.MapPost("/face/registrations/{name}/withdraw", (HttpContext http, string name) => Ess(http, async (user, emp, sp, ct) =>
             Results.Ok(FaceDto(await sp.GetRequiredService<EssRequestService>().WithdrawAsync(user, "FaceRegistration", "employee", emp, name, ct)))));
@@ -443,6 +443,12 @@ public static class EssEndpoints
             });
         }));
 
+        g.MapGet("/approvals/history", (HttpContext http, int? take) => Ess(http, async (user, emp, sp, ct) =>
+        {
+            var items = await sp.GetRequiredService<EssRequestService>().ApprovalHistoryAsync(user, Math.Clamp(take ?? 50, 1, 200), ct);
+            return Results.Ok(new { items = items.Select(ApprovalDto) });
+        }));
+
         g.MapGet("/approvals/{doctype}/{name}", (HttpContext http, string doctype, string name) => Ess(http, async (user, emp, sp, ct) =>
         {
             var item = (await sp.GetRequiredService<EssRequestService>().ApprovalInboxAsync(user, includeOverrides: true, ct))
@@ -471,6 +477,20 @@ public static class EssEndpoints
 
         g.MapGet("/feedback/results", (Func<HttpContext, Task<IResult>>)(http => Ess(http, async (user, emp, sp, ct) =>
             Results.Ok(new { items = (await sp.GetRequiredService<EssFeedbackService>().ResultsAsync(user, emp, ct)).Select(EssFeedbackService.ResultDto) }))));
+
+        // ---------------- Goals (OKR) ----------------
+        g.MapGet("/goals", (HttpContext http, string? scope, string? period) => Ess(http, async (user, emp, sp, ct) =>
+            Results.Ok(new { items = (await sp.GetRequiredService<EssGoalService>().ListAsync(user, emp, scope, period, ct)).Select(d => EssGoalService.Dto(d, false)) })));
+
+        g.MapGet("/goals/{name}", (HttpContext http, string name) => Ess(http, async (user, emp, sp, ct) =>
+        {
+            var svc = sp.GetRequiredService<EssGoalService>();
+            var doc = await svc.GetAsync(user, name, ct);
+            return Results.Ok(EssGoalService.Dto(doc, true, await svc.TitleOfAsync(user, doc.Data.Str("parent_objective"), ct)));
+        }));
+
+        g.MapPut("/goals/{name}/key-results/{index:int}", (HttpContext http, string name, int index, EssKeyResultCheckIn body) => Ess(http, async (user, emp, sp, ct) =>
+            Results.Ok(EssGoalService.Dto(await sp.GetRequiredService<EssGoalService>().CheckInAsync(user, emp, name, index, body, ct), true))));
 
         // ---------------- Notifications, push devices, expense claims ----------------
         g.MapEssMobileApi();
@@ -640,8 +660,8 @@ public static class EssEndpoints
         scheduleType = d.Data.Str("schedule_type"),
         dayCategory = d.Data.Str("day_category"),
         shiftType = d.Data.Str("shift_type"),
-        scheduledStart = d.Data.Str("scheduled_start_datetime"),
-        scheduledEnd = d.Data.Str("scheduled_end_datetime"),
+        scheduledStart = DatetimeFieldType.ToZone(d.Data.GetValueOrDefault("scheduled_start_datetime")),
+        scheduledEnd = DatetimeFieldType.ToZone(d.Data.GetValueOrDefault("scheduled_end_datetime")),
         isPublicHoliday = d.Data.Bool("is_public_holiday"),
         isRestDay = d.Data.Bool("is_rest_day"),
         isLocked = d.Data.Bool("is_locked"),

@@ -220,7 +220,7 @@ public static class WsmDemoSeeder
                     ["target_swap_date"] = swapDate,
                     ["reason"] = "Sample shift swap request for family appointment",
                 }, "Seeded demo data", ct);
-                await docs.RunActionAsync(admin, "ShiftSwapRequest", swapDoc.Name, "Request Swap", swapDoc.Version, null, ct);
+                await docs.RunActionAsync(admin, "ShiftSwapRequest", swapDoc.Name, "Submit for peer acceptance", swapDoc.Version, null, ct);
             }
             catch (ValidationFailedException)
             {

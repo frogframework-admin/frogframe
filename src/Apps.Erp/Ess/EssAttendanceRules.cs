@@ -8,6 +8,12 @@ public sealed record EssAttendancePolicy
     /// <summary>GPS accuracy worse than this threshold flags the punch for HR review rather than rejecting it.</summary>
     public int MaxAccuracyM { get; init; } = 100;
     public bool RejectMockLocation { get; init; } = true;
+    /// <summary>A jump between two counted punches faster than this speed (km/h) is flagged as impossible travel.</summary>
+    public int MaxTravelSpeedKmh { get; init; } = 250;
+    /// <summary>Impossible travel rejects the punch instead of flagging it for review.</summary>
+    public bool RejectImpossibleTravel { get; init; }
+    /// <summary>A rooted or jailbroken phone rejects the punch instead of flagging it for review.</summary>
+    public bool RejectCompromisedDevice { get; init; }
     /// <summary>Single device per employee: the first phone to punch is bound to Employee.ess_device_id; HR clears it to allow switching phones.</summary>
     public bool BindDevice { get; init; } = true;
     /// <summary>Offline punches older than this threshold are rejected.</summary>
@@ -69,6 +75,8 @@ public sealed record EssPunchRequest
     public decimal? Longitude { get; init; }
     public decimal? Accuracy { get; init; }
     public bool IsMockLocation { get; init; }
+    /// <summary>The app's own guess that the phone is rooted or jailbroken. Easy to hide on a compromised phone, so it is a signal, not proof.</summary>
+    public bool IsDeviceCompromised { get; init; }
     public bool IsOffline { get; init; }
     public DateTimeOffset? DeviceTime { get; init; }
     public string? DeviceId { get; init; }
@@ -92,6 +100,8 @@ public static class EssReason
     public const string DeviceIdMissing = "device_id_missing";
     public const string MockLocation = "mock_location";
     public const string LocationMissing = "location_missing";
+    public const string ImpossibleTravel = "impossible_travel";
+    public const string DeviceCompromised = "device_compromised";
     public const string OutsideGeofence = "outside_geofence";
     public const string NoSiteConfigured = "no_site_configured";
     public const string LowAccuracy = "low_accuracy";
@@ -119,6 +129,8 @@ public static class EssReason
         DeviceNotRegistered => "This phone is not the registered device for your attendance. Please ask HR to reset your registered device.",
         DeviceIdMissing => "Device ID was not provided. Please update the mobile application.",
         MockLocation => "Mock or simulated GPS location detected. Disable any location spoofing apps.",
+        ImpossibleTravel => "The distance from your previous punch cannot be covered in the time elapsed. Punch recorded for HR review.",
+        DeviceCompromised => "This phone looks rooted or jailbroken, so its location cannot be trusted.",
         LocationMissing => "GPS coordinates were not provided. Enable location services and try again.",
         OutsideGeofence => "You are outside the permitted work location radius.",
         NoSiteConfigured => "Your work location does not have geofence coordinates configured. Punch recorded for HR review.",
@@ -155,6 +167,26 @@ public static class EssAttendanceRules
         var dLon = Rad(lon2 - lon1);
         var a = Math.Sin(dLat / 2) * Math.Sin(dLat / 2) + Math.Cos(Rad(lat1)) * Math.Cos(Rad(lat2)) * Math.Sin(dLon / 2) * Math.Sin(dLon / 2);
         return 2 * R * Math.Asin(Math.Min(1, Math.Sqrt(a)));
+    }
+
+    /// <summary>Shorter hops than this are treated as GPS jitter, however short the time between punches.</summary>
+    private const double MinTravelCheckM = 1000;
+
+    /// <summary>
+    /// True when the distance between the previous counted punch and this one, less both GPS accuracy circles, could only be
+    /// covered faster than <see cref="EssAttendancePolicy.MaxTravelSpeedKmh"/>. Needs coordinates on both punches and a later punch time.
+    /// </summary>
+    public static bool IsImpossibleTravel(EssPunchRequest req, EssPunch? last, DateTimeOffset punchTime, EssAttendancePolicy policy)
+    {
+        if (policy.MaxTravelSpeedKmh <= 0 || last is null) return false;
+        if (req.Latitude is not { } lat || req.Longitude is not { } lon || last.Latitude is not { } lastLat || last.Longitude is not { } lastLon) return false;
+        var elapsed = punchTime - last.PunchTime;
+        if (elapsed <= TimeSpan.Zero) return false;
+        var slack = (double)((req.Accuracy ?? 0) + (last.AccuracyM ?? 0));
+        var moved = DistanceMeters(lastLat, lastLon, lat, lon) - slack;
+        if (moved < MinTravelCheckM) return false;
+        var speedKmh = moved / 1000d / elapsed.TotalHours;
+        return speedKmh > policy.MaxTravelSpeedKmh;
     }
 
     /// <summary>Returns candidate sites applicable to the employee: assigned work location or all mobile-enabled sites.</summary>
@@ -194,6 +226,8 @@ public static class EssAttendanceRules
         }
 
         if (req.IsMockLocation) reasons.Add(EssReason.MockLocation);
+        if (req.IsDeviceCompromised) reasons.Add(EssReason.DeviceCompromised);
+        if (IsImpossibleTravel(req, lastCounted, punchTime, policy)) reasons.Add(EssReason.ImpossibleTravel);
 
         // Geofence & GPS evaluation
         EssSite? site = null;
@@ -251,6 +285,8 @@ public static class EssAttendanceRules
         var blocking = reasons.Any(EssReason.Blocking.Contains)
                        || (policy.RejectFaceMismatch && reasons.Contains(EssReason.FaceMismatch))
                        || (policy.RejectMockLocation && reasons.Contains(EssReason.MockLocation))
+                       || (policy.RejectCompromisedDevice && reasons.Contains(EssReason.DeviceCompromised))
+                       || (policy.RejectImpossibleTravel && reasons.Contains(EssReason.ImpossibleTravel))
                        || (policy.RejectOutsideGeofence && (reasons.Contains(EssReason.OutsideGeofence) || reasons.Contains(EssReason.LocationMissing)));
         var status = blocking ? EssPunchStatus.Rejected : reasons.Count > 0 ? EssPunchStatus.Flagged : EssPunchStatus.Accepted;
         return new EssPunchEvaluation(status, reasons, punchTime, workDate, site, distance is null ? null : Math.Round(distance.Value, 1),

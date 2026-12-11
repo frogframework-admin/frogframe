@@ -25,6 +25,42 @@ public static class EssMobileEndpoints
 
     public static IEndpointRouteBuilder MapEssMobileApi(this IEndpointRouteBuilder g)
     {
+        // ---------------- Announcements ----------------
+        g.MapGet("/announcements", (Func<HttpContext, Task<IResult>>)(http => EssEndpoints.Ess(http, async (user, emp, sp, ct) =>
+        {
+            var tz = sp.GetService<TimeProvider>() ?? TimeProvider.System;
+            var m = new Masters(sp.GetRequiredService<IDocumentStore>(), user.TenantId);
+            var today = DateOnly.FromDateTime(tz.GetLocalNow().DateTime);
+            var items = await Announcements.VisibleAsync(m, emp, today, ct);
+            return Results.Ok(new
+            {
+                items = items.Select(a => new
+                {
+                    name = a.Name,
+                    title = a.Data.Str("title"),
+                    body = a.Data.Str("body"),
+                    publishFrom = a.Data.Str("publish_from"),
+                    publishTo = a.Data.Str("publish_to"),
+                    requireAcknowledgment = a.Data.Bool("require_acknowledgment"),
+                    acknowledged = Announcements.Acknowledged(a, emp),
+                }),
+            });
+        })));
+
+        g.MapPost("/announcements/{name}/acknowledge", (HttpContext http, string name) => EssEndpoints.Ess(http, async (user, emp, sp, ct) =>
+        {
+            var m = new Masters(sp.GetRequiredService<IDocumentStore>(), user.TenantId);
+            var today = DateOnly.FromDateTime((sp.GetService<TimeProvider>() ?? TimeProvider.System).GetLocalNow().DateTime);
+            // Only announcements this employee can actually see may be acknowledged.
+            var visible = (await Announcements.VisibleAsync(m, emp, today, ct)).FirstOrDefault(a => a.Name == name)
+                          ?? throw new DocumentNotFoundException("Announcement", name);
+            if (!visible.Data.Bool("require_acknowledgment"))
+                throw new ValidationFailedException([new FieldError("name", "This announcement does not need acknowledgment")]);
+            var ok = await Announcements.AcknowledgeAsync(sp.GetRequiredService<DocumentService>(), sp.GetRequiredService<IDocumentStore>(),
+                sp.GetService<TimeProvider>() ?? TimeProvider.System, user.TenantId, name, emp, ct);
+            return ok ? Results.Ok(new { name, acknowledged = true }) : Results.Conflict(new { error = "Please try again." });
+        }));
+
         // ---------------- Notifications (inbox of the signed-in user) ----------------
         g.MapGet("/notifications", (HttpContext http, bool? unreadOnly, int? take) => EssEndpoints.Ess(http, (user, emp, sp, ct) =>
         {
@@ -102,9 +138,7 @@ public static class EssMobileEndpoints
         g.MapPost("/expense-claims/{name}/withdraw", (HttpContext http, string name) => EssEndpoints.Ess(http, async (user, emp, sp, ct) =>
             Results.Ok(ClaimDto(await sp.GetRequiredService<EssRequestService>().WithdrawAsync(user, "ExpenseClaim", "employee", emp, name, ct)))));
 
-        // Explicit Func<HttpContext, Task<IResult>>: a bare (HttpContext) => Task lambda binds as a RequestDelegate, whose
-        // returned IResult is discarded (empty 200 response).
-        g.MapPost("/expense-claims/receipts", (Func<HttpContext, Task<IResult>>)(http => EssEndpoints.Ess(http, async (user, emp, sp, ct) =>
+        g.MapPost("/expense-claims/receipts", (HttpContext http) => EssEndpoints.Ess(http, async (user, emp, sp, ct) =>
         {
             if (!http.Request.HasFormContentType)
                 throw new ValidationFailedException([new FieldError("file", "Send multipart/form-data with a 'file' field")]);
@@ -114,7 +148,7 @@ public static class EssMobileEndpoints
             await using var stream = file.OpenReadStream();
             var id = await sp.GetRequiredService<EssClaimService>().UploadReceiptAsync(user, file.FileName, stream, ct);
             return Results.Json(new { fileId = id, fileName = file.FileName, size = file.Length }, statusCode: StatusCodes.Status201Created);
-        }))).DisableAntiforgery();
+        })).DisableAntiforgery();
 
         return g;
     }

@@ -12,5 +12,5 @@ Self-service requests of the ESS app: face registration, overtime, attendance co
 - `photos`: "Send 1–{MaxFacePhotos} face photos" — terjadi bila `!(!input.Consent) && input.Photos.Count is < 1 or > MaxFacePhotos` (EssRequestService, EssRequests.cs:67)
 - `{field}`: "Use yyyy-MM-ddTHH:mm" — terjadi bila `!(string.IsNullOrWhiteSpace(value)) && value.EndsWith('Z') || value.Length > 19 && (value[^6] is '+' or '-')` (EssRequestService, EssRequests.cs:149)
 - `{field}`: "Use yyyy-MM-ddTHH:mm" — terjadi bila `!(string.IsNullOrWhiteSpace(value)) && !(value.EndsWith('Z') || value.Length > 19 && (value[^6] is '+' or '-')) && !DateTime.TryParse(value, CultureInfo.InvariantCulture, styles, out var local)` (EssRequestService, EssRequests.cs:151)
-- `decision`: "decision must be 'approve' or 'reject'" (EssRequestService, EssRequests.cs:241)
-- `comment`: "A comment is required for '{chosen.Action}'" — terjadi bila `!(!ApprovalDocTypes.Contains(docType)) && chosen.RequireComment && string.IsNullOrWhiteSpace(comment)` (EssRequestService, EssRequests.cs:255)
+- `decision`: "decision must be 'approve' or 'reject'" (EssRequestService, EssRequests.cs:248)
+- `comment`: "A comment is required for '{chosen.Action}'" — terjadi bila `!(!ApprovalDocTypes.Contains(docType)) && chosen.RequireComment && string.IsNullOrWhiteSpace(comment)` (EssRequestService, EssRequests.cs:262)

@@ -137,7 +137,7 @@
    "shared": true
   },
   {
-   "id": "EssAttendanceService.cs:147",
+   "id": "EssAttendanceService.cs:150",
    "kind": "Error",
    "message": "id (UUID from mobile app) is required",
    "pattern": "id\\s+\\(UUID\\s+from\\s+mobile\\s+app\\)\\s+is\\s+required",
@@ -153,11 +153,11 @@
    "className": "EssAttendanceService",
    "method": "PunchAsync",
    "file": "src/Apps.Erp/Ess/EssAttendanceService.cs",
-   "line": 147,
+   "line": 150,
    "shared": true
   },
   {
-   "id": "EssAttendanceService.cs:148",
+   "id": "EssAttendanceService.cs:151",
    "kind": "Error",
    "message": "type must be 'in' or 'out'",
    "pattern": "type\\s+must\\s+be\\s+'in'\\s+or\\s+'out'",
@@ -173,11 +173,11 @@
    "className": "EssAttendanceService",
    "method": "PunchAsync",
    "file": "src/Apps.Erp/Ess/EssAttendanceService.cs",
-   "line": 148,
+   "line": 151,
    "shared": true
   },
   {
-   "id": "EssAttendanceService.cs:154",
+   "id": "EssAttendanceService.cs:157",
    "kind": "Error",
    "message": "This punch ID is already in use",
    "pattern": "This\\s+punch\\s+ID\\s+is\\s+already\\s+in\\s+use",
@@ -193,11 +193,11 @@
    "className": "EssAttendanceService",
    "method": "PunchAsync",
    "file": "src/Apps.Erp/Ess/EssAttendanceService.cs",
-   "line": 154,
+   "line": 157,
    "shared": true
   },
   {
-   "id": "EssAttendanceService.cs:174",
+   "id": "EssAttendanceService.cs:177",
    "kind": "Error",
    "message": "This punch ID is already in use",
    "pattern": "This\\s+punch\\s+ID\\s+is\\s+already\\s+in\\s+use",
@@ -213,11 +213,11 @@
    "className": "EssAttendanceService",
    "method": "PunchAsync",
    "file": "src/Apps.Erp/Ess/EssAttendanceService.cs",
-   "line": 174,
+   "line": 177,
    "shared": true
   },
   {
-   "id": "EssAttendanceService.cs:217",
+   "id": "EssAttendanceService.cs:220",
    "kind": "Error",
    "message": "Photo size cannot exceed 1 MB",
    "pattern": "Photo\\s+size\\s+cannot\\s+exceed\\s+1\\s+MB",
@@ -233,11 +233,11 @@
    "className": "EssAttendanceService",
    "method": "AttachPhotoAsync",
    "file": "src/Apps.Erp/Ess/EssAttendanceService.cs",
-   "line": 217,
+   "line": 220,
    "shared": true
   },
   {
-   "id": "EssAttendanceService.cs:221",
+   "id": "EssAttendanceService.cs:224",
    "kind": "Error",
    "message": "Photo format must be JPEG, PNG, or WebP",
    "pattern": "Photo\\s+format\\s+must\\s+be\\s+JPEG,\\s+PNG,\\s+or\\s+WebP",
@@ -253,7 +253,7 @@
    "className": "EssAttendanceService",
    "method": "AttachPhotoAsync",
    "file": "src/Apps.Erp/Ess/EssAttendanceService.cs",
-   "line": 221,
+   "line": 224,
    "shared": true
   },
   {
@@ -452,7 +452,7 @@
    "shared": true
   },
   {
-   "id": "EssEndpoints.cs:495",
+   "id": "EssEndpoints.cs:515",
    "kind": "Error",
    "message": "Date format must be yyyy-MM-dd",
    "pattern": "Date\\s+format\\s+must\\s+be\\s+yyyy\\-MM\\-dd",
@@ -463,7 +463,7 @@
    "className": "EssEndpoints",
    "method": "ParseDate",
    "file": "src/Apps.Erp/Ess/EssEndpoints.cs",
-   "line": 495,
+   "line": 515,
    "shared": true
   },
   {
@@ -497,7 +497,97 @@
    "shared": true
   },
   {
-   "id": "EssMobileEndpoints.cs:61",
+   "id": "EssGoals.cs:30",
+   "kind": "Error",
+   "message": "Use mine, team or company",
+   "pattern": "Use\\s+mine,\\s+team\\s+or\\s+company",
+   "field": "scope",
+   "condition": null,
+   "docTypes": [],
+   "event": "Pemeriksaan ListAsync",
+   "className": "EssGoalService",
+   "method": "ListAsync",
+   "file": "src/Apps.Erp/Ess/EssGoals.cs",
+   "line": 30,
+   "shared": true
+  },
+  {
+   "id": "EssGoals.cs:54",
+   "kind": "Error",
+   "message": "Key result {index} does not exist",
+   "pattern": "Key\\s+result\\s+.+?\\s+does\\s+not\\s+exist",
+   "field": "index",
+   "condition": "!(doc.Data.Str(\"employee\") != employee) && !(Closed.Contains(doc.Data.Str(\"status\"))) && index < 0 || index >= rows.Count",
+   "docTypes": [],
+   "event": "Pemeriksaan CheckInAsync",
+   "className": "EssGoalService",
+   "method": "CheckInAsync",
+   "file": "src/Apps.Erp/Ess/EssGoals.cs",
+   "line": 54,
+   "shared": true
+  },
+  {
+   "id": "EssGoals.cs:61",
+   "kind": "Error",
+   "message": "A milestone has no value; send isDone",
+   "pattern": "A\\s+milestone\\s+has\\s+no\\s+value;\\s+send\\s+isDone",
+   "field": "currentValue",
+   "condition": "direction == GoalMath.Milestone",
+   "docTypes": [],
+   "event": "Pemeriksaan CheckInAsync",
+   "className": "EssGoalService",
+   "method": "CheckInAsync",
+   "file": "src/Apps.Erp/Ess/EssGoals.cs",
+   "line": 61,
+   "shared": true
+  },
+  {
+   "id": "EssGoals.cs:67",
+   "kind": "Error",
+   "message": "Only a milestone is marked done; send currentValue",
+   "pattern": "Only\\s+a\\s+milestone\\s+is\\s+marked\\s+done;\\s+send\\s+currentValue",
+   "field": "isDone",
+   "condition": "direction != GoalMath.Milestone",
+   "docTypes": [],
+   "event": "Pemeriksaan CheckInAsync",
+   "className": "EssGoalService",
+   "method": "CheckInAsync",
+   "file": "src/Apps.Erp/Ess/EssGoals.cs",
+   "line": 67,
+   "shared": true
+  },
+  {
+   "id": "EssGoals.cs:73",
+   "kind": "Error",
+   "message": "Choose one of {string.Join(\", \", Confidence)}",
+   "pattern": "Choose\\s+one\\s+of\\s+.+?",
+   "field": "confidence",
+   "condition": "!Confidence.Contains(confidence)",
+   "docTypes": [],
+   "event": "Pemeriksaan CheckInAsync",
+   "className": "EssGoalService",
+   "method": "CheckInAsync",
+   "file": "src/Apps.Erp/Ess/EssGoals.cs",
+   "line": 73,
+   "shared": true
+  },
+  {
+   "id": "EssMobileEndpoints.cs:58",
+   "kind": "Error",
+   "message": "This announcement does not need acknowledgment",
+   "pattern": "This\\s+announcement\\s+does\\s+not\\s+need\\s+acknowledgment",
+   "field": "name",
+   "condition": "!visible.Data.Bool(\"require_acknowledgment\")",
+   "docTypes": [],
+   "event": "Pemeriksaan MapEssMobileApi",
+   "className": "EssMobileEndpoints",
+   "method": "MapEssMobileApi",
+   "file": "src/Apps.Erp/Ess/EssMobileEndpoints.cs",
+   "line": 58,
+   "shared": true
+  },
+  {
+   "id": "EssMobileEndpoints.cs:97",
    "kind": "Error",
    "message": "token is required (max 4096 characters)",
    "pattern": "token\\s+is\\s+required\\s+\\(max\\s+4096\\s+characters\\)",
@@ -508,11 +598,11 @@
    "className": "EssMobileEndpoints",
    "method": "MapEssMobileApi",
    "file": "src/Apps.Erp/Ess/EssMobileEndpoints.cs",
-   "line": 61,
+   "line": 97,
    "shared": true
   },
   {
-   "id": "EssMobileEndpoints.cs:63",
+   "id": "EssMobileEndpoints.cs:99",
    "kind": "Error",
    "message": "platform must be one of: {string.Join(\", \", Platforms)}",
    "pattern": "platform\\s+must\\s+be\\s+one\\s+of:\\s+.+?",
@@ -523,11 +613,11 @@
    "className": "EssMobileEndpoints",
    "method": "MapEssMobileApi",
    "file": "src/Apps.Erp/Ess/EssMobileEndpoints.cs",
-   "line": 63,
+   "line": 99,
    "shared": true
   },
   {
-   "id": "EssMobileEndpoints.cs:108",
+   "id": "EssMobileEndpoints.cs:144",
    "kind": "Error",
    "message": "Send multipart/form-data with a 'file' field",
    "pattern": "Send\\s+multipart/form\\-data\\s+with\\s+a\\s+'file'\\s+field",
@@ -538,11 +628,11 @@
    "className": "EssMobileEndpoints",
    "method": "MapEssMobileApi",
    "file": "src/Apps.Erp/Ess/EssMobileEndpoints.cs",
-   "line": 108,
+   "line": 144,
    "shared": true
   },
   {
-   "id": "EssMobileEndpoints.cs:111",
+   "id": "EssMobileEndpoints.cs:147",
    "kind": "Error",
    "message": "Upload a file in the 'file' form field",
    "pattern": "Upload\\s+a\\s+file\\s+in\\s+the\\s+'file'\\s+form\\s+field",
@@ -553,7 +643,7 @@
    "className": "EssMobileEndpoints",
    "method": "MapEssMobileApi",
    "file": "src/Apps.Erp/Ess/EssMobileEndpoints.cs",
-   "line": 111,
+   "line": 147,
    "shared": true
   },
   {
@@ -647,7 +737,7 @@
    "shared": true
   },
   {
-   "id": "EssRequests.cs:241",
+   "id": "EssRequests.cs:248",
    "kind": "Error",
    "message": "decision must be 'approve' or 'reject'",
    "pattern": "decision\\s+must\\s+be\\s+'approve'\\s+or\\s+'reject'",
@@ -658,11 +748,11 @@
    "className": "EssRequestService",
    "method": "DecideAsync",
    "file": "src/Apps.Erp/Ess/EssRequests.cs",
-   "line": 241,
+   "line": 248,
    "shared": true
   },
   {
-   "id": "EssRequests.cs:255",
+   "id": "EssRequests.cs:262",
    "kind": "Error",
    "message": "A comment is required for '{chosen.Action}'",
    "pattern": "A\\s+comment\\s+is\\s+required\\s+for\\s+'.+?'",
@@ -673,7 +763,7 @@
    "className": "EssRequestService",
    "method": "DecideAsync",
    "file": "src/Apps.Erp/Ess/EssRequests.cs",
-   "line": 255,
+   "line": 262,
    "shared": true
   },
   {
@@ -1137,7 +1227,7 @@
    "shared": false
   },
   {
-   "id": "AnnouncementHooks.cs:95",
+   "id": "AnnouncementHooks.cs:125",
    "kind": "ActionFailure",
    "message": "Your account is not linked to an employee.",
    "pattern": "Your\\s+account\\s+is\\s+not\\s+linked\\s+to\\s+an\\s+employee\\.",
@@ -1150,16 +1240,16 @@
    "className": "AnnouncementAcknowledgeAction",
    "method": "ExecuteAsync",
    "file": "src/Apps.Erp/Hooks/AnnouncementHooks.cs",
-   "line": 95,
+   "line": 125,
    "shared": false
   },
   {
-   "id": "AnnouncementHooks.cs:117",
+   "id": "AnnouncementHooks.cs:128",
    "kind": "ActionFailure",
    "message": "Please try again.",
    "pattern": "Please\\s+try\\s+again\\.",
    "field": null,
-   "condition": "!(string.IsNullOrEmpty(empId)) && !(Announcements.Acknowledged(current, empId))",
+   "condition": "!(string.IsNullOrEmpty(empId))",
    "docTypes": [
     "Announcement"
    ],
@@ -1167,7 +1257,7 @@
    "className": "AnnouncementAcknowledgeAction",
    "method": "ExecuteAsync",
    "file": "src/Apps.Erp/Hooks/AnnouncementHooks.cs",
-   "line": 117,
+   "line": 128,
    "shared": false
   },
   {

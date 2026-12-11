@@ -227,6 +227,13 @@ public sealed class EssRequestService(
         return result.OrderBy(a => a.Doc.Modified).ToList();
     }
 
+    /// <summary>Recently decided requests in the user's scope (see <see cref="DocumentService.DecisionHistoryAsync"/>), newest first.</summary>
+    public async Task<IReadOnlyList<EssApproval>> ApprovalHistoryAsync(UserContext user, int take, CancellationToken ct)
+    {
+        var decided = await docs.DecisionHistoryAsync(user, ApprovalDocTypes, ct: ct);
+        return decided.Take(take).Select(x => new EssApproval(x.Meta, x.Doc, "history", [], false)).ToList();
+    }
+
     /// <summary>
     /// Runs the user's approve or reject action on a request. <paramref name="action"/> picks one action when the
     /// state offers several (e.g. "Approve (HR)"); otherwise the only approve/reject action available is used.

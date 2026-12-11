@@ -132,6 +132,30 @@
       "section": "Mobile attendance (ESS)"
     },
     {
+      "name": "ess_max_travel_speed_kmh",
+      "type": "Int",
+      "label": "Impossible travel speed (km/h)",
+      "default": 250,
+      "section": "Mobile attendance (ESS)",
+      "description": "Two punches whose locations are farther apart than this speed allows are flagged. Both GPS accuracy circles are subtracted and hops under 1 km are ignored."
+    },
+    {
+      "name": "ess_reject_impossible_travel",
+      "type": "Check",
+      "label": "Reject impossible travel",
+      "default": false,
+      "section": "Mobile attendance (ESS)",
+      "description": "Off: the punch is accepted but flagged for HR review."
+    },
+    {
+      "name": "ess_reject_compromised_device",
+      "type": "Check",
+      "label": "Reject rooted or jailbroken phones",
+      "default": false,
+      "section": "Mobile attendance (ESS)",
+      "description": "The app only guesses from common signs and a determined user can hide them. Off: the punch is accepted but flagged."
+    },
+    {
       "name": "ess_bind_device",
       "type": "Check",
       "label": "One registered phone per employee",

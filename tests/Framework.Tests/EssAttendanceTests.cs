@@ -92,6 +92,41 @@ sealed partial class Tests
     }
 
     [Test]
+    public Task Ess_impossible_travel_and_compromised_device_are_flagged_and_can_be_rejected()
+    {
+        var now = new DateTimeOffset(2026, 11, 18, 1, 0, 0, TimeSpan.Zero);
+        // Previous punch 5 minutes ago at the warehouse (about 42 km from HQ): needs roughly 500 km/h.
+        var previous = EssStored("in", now.AddMinutes(-5), new DateOnly(2026, 11, 18)) with
+        {
+            Latitude = EssWarehouse.Latitude, Longitude = EssWarehouse.Longitude, AccuracyM = 10m,
+        };
+        var anywhere = EssEmp with { AttendanceMode = EssAttendanceMode.Anywhere };
+        var policy = new EssAttendancePolicy { MinPunchIntervalMinutes = 1 };
+
+        var jump = EssAttendanceRules.Evaluate(EssReq("out"), "out", anywhere, [EssHq, EssWarehouse], policy, previous, now, EssZone);
+        Assert.True(jump.Reasons.Contains(EssReason.ImpossibleTravel), "a 42 km jump in 5 minutes is flagged");
+        Assert.Equal(EssPunchStatus.Flagged, jump.Status, "flagged, not rejected, by default");
+
+        var strict = EssAttendanceRules.Evaluate(EssReq("out"), "out", anywhere, [EssHq, EssWarehouse],
+            policy with { RejectImpossibleTravel = true }, previous, now, EssZone);
+        Assert.Equal(EssPunchStatus.Rejected, strict.Status, "rejected when the policy says so");
+
+        var slow = EssAttendanceRules.Evaluate(EssReq("out"), "out", anywhere, [EssHq, EssWarehouse], policy, previous with { PunchTime = now.AddHours(-3), ServerTime = now.AddHours(-3) }, now, EssZone);
+        Assert.True(!slow.Reasons.Contains(EssReason.ImpossibleTravel), "the same trip in 3 hours is plausible");
+
+        var jitter = previous with { Latitude = EssHq.Latitude + 0.002m, Longitude = EssHq.Longitude }; // about 220 m away
+        var near = EssAttendanceRules.Evaluate(EssReq("out"), "out", anywhere, [EssHq], policy, jitter with { PunchTime = now.AddSeconds(-90) }, now, EssZone);
+        Assert.True(!near.Reasons.Contains(EssReason.ImpossibleTravel), "hops under 1 km are GPS jitter");
+
+        var rooted = EssAttendanceRules.Evaluate(EssReq() with { IsDeviceCompromised = true }, "in", EssEmp, [EssHq], new EssAttendancePolicy(), null, now, EssZone);
+        Assert.True(rooted.Status == EssPunchStatus.Flagged && rooted.Reasons.Contains(EssReason.DeviceCompromised), "rooted phone is flagged by default");
+        var rootedStrict = EssAttendanceRules.Evaluate(EssReq() with { IsDeviceCompromised = true }, "in", EssEmp, [EssHq],
+            new EssAttendancePolicy { RejectCompromisedDevice = true }, null, now, EssZone);
+        Assert.Equal(EssPunchStatus.Rejected, rootedStrict.Status, "rooted phone rejected when the policy says so");
+        return Task.CompletedTask;
+    }
+
+    [Test]
     public Task Ess_offline_punch_and_night_shift_work_date()
     {
         var now = new DateTimeOffset(2026, 11, 18, 2, 0, 0, TimeSpan.Zero); // 09:00 WIB

@@ -11,8 +11,8 @@ Aturan yang dijalankan kode saat dokumen Announcement (Announcement) disimpan, d
 
 ## Tombol aksi gagal: Saat tombol aksi diklik
 
-- "Your account is not linked to an employee." — terjadi bila `string.IsNullOrEmpty(empId)` (AnnouncementAcknowledgeAction, AnnouncementHooks.cs:95)
-- "Please try again." — terjadi bila `!(string.IsNullOrEmpty(empId)) && !(Announcements.Acknowledged(current, empId))` (AnnouncementAcknowledgeAction, AnnouncementHooks.cs:117)
+- "Your account is not linked to an employee." — terjadi bila `string.IsNullOrEmpty(empId)` (AnnouncementAcknowledgeAction, AnnouncementHooks.cs:125)
+- "Please try again." — terjadi bila `!(string.IsNullOrEmpty(empId))` (AnnouncementAcknowledgeAction, AnnouncementHooks.cs:128)
 
 ## Tombol aksi: I have read this
 

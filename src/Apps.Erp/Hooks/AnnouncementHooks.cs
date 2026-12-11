@@ -60,6 +60,36 @@ internal static class Announcements
     public static bool Acknowledged(Document announcement, string? employeeId) =>
         !string.IsNullOrEmpty(employeeId) && announcement.Data.Rows("acknowledgments").Any(r => r.Str("employee") == employeeId);
 
+    /// <summary>
+    /// Records the employee on a mandatory announcement (once). Returns false when concurrent edits kept winning.
+    /// An already recorded acknowledgment counts as success.
+    /// </summary>
+    public static async Task<bool> AcknowledgeAsync(DocumentService docs, IDocumentStore store, TimeProvider clock, string tenantId, string name, string empId, CancellationToken ct)
+    {
+        var sys = UserContext.System(tenantId);
+        var m = new Masters(store, tenantId);
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            var current = await docs.GetAsync(sys, "Announcement", name, ct);
+            if (Acknowledged(current, empId)) return true;
+            var rows = current.Data.Rows("acknowledgments").Select(r => new Dictionary<string, object?>(r)).ToList();
+            rows.Add(new Dictionary<string, object?>
+            {
+                ["employee"] = empId,
+                ["employee_name"] = await m.StrAsync("Employee", empId, "full_name", ct),
+                ["acknowledged_at"] = clock.GetUtcNow().ToString(DatetimeFieldType.Format, CultureInfo.InvariantCulture),
+            });
+            try
+            {
+                await docs.UpdateAsync(sys, "Announcement", current.Name, current.Version,
+                    new Dictionary<string, object?> { ["acknowledgments"] = rows }, ct);
+                return true;
+            }
+            catch (ConcurrencyException) { /* someone else acknowledged at the same moment: read again */ }
+        }
+        return false;
+    }
+
     public static bool NeedsAcknowledgment(Document announcement, string? employeeId) =>
         announcement.Data.Bool("require_acknowledgment") && !string.IsNullOrEmpty(employeeId) && !Acknowledged(announcement, employeeId);
 }
@@ -93,27 +123,8 @@ public sealed class AnnouncementAcknowledgeAction(TimeProvider clock) : IFormAct
     {
         var empId = ctx.User.Attr("employee");
         if (string.IsNullOrEmpty(empId)) return FormActionResult.Fail("Your account is not linked to an employee.");
-        var sys = UserContext.System(ctx.Doc.TenantId);
-        var m = new Masters(ctx.Services.GetRequiredService<IDocumentStore>(), ctx.Doc.TenantId);
-        for (var attempt = 0; attempt < 3; attempt++)
-        {
-            var current = await ctx.Docs.GetAsync(sys, "Announcement", ctx.Doc.Name, ct);
-            if (Announcements.Acknowledged(current, empId)) return FormActionResult.Ok("Already acknowledged.");
-            var rows = current.Data.Rows("acknowledgments").Select(r => new Dictionary<string, object?>(r)).ToList();
-            rows.Add(new Dictionary<string, object?>
-            {
-                ["employee"] = empId,
-                ["employee_name"] = await m.StrAsync("Employee", empId, "full_name", ct),
-                ["acknowledged_at"] = clock.GetUtcNow().ToString(DatetimeFieldType.Format, CultureInfo.InvariantCulture),
-            });
-            try
-            {
-                await ctx.Docs.UpdateAsync(sys, "Announcement", current.Name, current.Version,
-                    new Dictionary<string, object?> { ["acknowledgments"] = rows }, ct);
-                return FormActionResult.Ok("Thank you, your acknowledgment was recorded.");
-            }
-            catch (ConcurrencyException) { /* someone else acknowledged at the same moment: read again */ }
-        }
-        return FormActionResult.Fail("Please try again.");
+        return await Announcements.AcknowledgeAsync(ctx.Docs, ctx.Services.GetRequiredService<IDocumentStore>(), clock, ctx.Doc.TenantId, ctx.Doc.Name, empId, ct)
+            ? FormActionResult.Ok("Thank you, your acknowledgment was recorded.")
+            : FormActionResult.Fail("Please try again.");
     }
 }
