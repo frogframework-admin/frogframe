@@ -8,9 +8,9 @@ Mobile attendance service: evaluates punches against cached profile, location, a
 
 ## Validasi (dokumen ditolak)
 
-- `id`: "id (UUID from mobile app) is required" — terjadi bila `req.Id == Guid.Empty` (EssAttendanceService, EssAttendanceService.cs:150)
-- `type`: "type must be 'in' or 'out'" — terjadi bila `!(req.Id == Guid.Empty) && type is not ("in" or "out")` (EssAttendanceService, EssAttendanceService.cs:151)
-- `id`: "This punch ID is already in use" — terjadi bila `!(req.Id == Guid.Empty) && !(type is not ("in" or "out")) && await punches.GetAsync(user.TenantId, req.Id, ct) is { } existing` (EssAttendanceService, EssAttendanceService.cs:157)
-- `id`: "This punch ID is already in use" — terjadi bila `!(req.Id == Guid.Empty) && !(type is not ("in" or "out")) && !(await punches.GetAsync(user.TenantId, req.Id, ct) is { } existing) && saved.TenantId != user.TenantId || saved.Employee != employee` (EssAttendanceService, EssAttendanceService.cs:177)
-- `photo`: "Photo size cannot exceed 1 MB" — terjadi bila `ms.Length > MaxPhotoBytes` (EssAttendanceService, EssAttendanceService.cs:220)
-- `photo`: "Photo format must be JPEG, PNG, or WebP" — terjadi bila `!(punch is null || punch.Employee != employee) && !(punch.PhotoFileId is { } already) && !(ms.Length > MaxPhotoBytes)` (EssAttendanceService, EssAttendanceService.cs:224)
+- `id`: "id (UUID from mobile app) is required" — terjadi bila `req.Id == Guid.Empty` (EssAttendanceService, EssAttendanceService.cs:151)
+- `type`: "type must be 'in' or 'out'" — terjadi bila `!(req.Id == Guid.Empty) && type is not ("in" or "out")` (EssAttendanceService, EssAttendanceService.cs:152)
+- `id`: "This punch ID is already in use" — terjadi bila `!(req.Id == Guid.Empty) && !(type is not ("in" or "out")) && await punches.GetAsync(user.TenantId, req.Id, ct) is { } existing` (EssAttendanceService, EssAttendanceService.cs:158)
+- `id`: "This punch ID is already in use" — terjadi bila `!(req.Id == Guid.Empty) && !(type is not ("in" or "out")) && !(await punches.GetAsync(user.TenantId, req.Id, ct) is { } existing) && saved.TenantId != user.TenantId || saved.Employee != employee` (EssAttendanceService, EssAttendanceService.cs:178)
+- `photo`: "Photo size cannot exceed 1 MB" — terjadi bila `ms.Length > MaxPhotoBytes` (EssAttendanceService, EssAttendanceService.cs:221)
+- `photo`: "Photo format must be JPEG, PNG, or WebP" — terjadi bila `!(punch is null || punch.Employee != employee) && !(punch.PhotoFileId is { } already) && !(ms.Length > MaxPhotoBytes)` (EssAttendanceService, EssAttendanceService.cs:225)
