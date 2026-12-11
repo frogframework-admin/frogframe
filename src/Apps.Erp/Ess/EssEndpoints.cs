@@ -37,6 +37,7 @@ public static class EssEndpoints
             {
                 employee = p.Employee, fullName = p.FullName, jobTitle = p.JobTitle, position = p.Position, organizationUnit = p.OrganizationUnit,
                 company = p.Company, reportsTo = p.ReportsTo, location = p.LocationCode, status = p.Status,
+                photoUrl = string.IsNullOrWhiteSpace(p.Photo) ? null : p.Photo.StartsWith('/') || p.Photo.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? p.Photo : $"/files/{Uri.EscapeDataString(p.Photo)}",
                 shift = new { name = p.ShiftType, start = p.ShiftStart, end = p.ShiftEnd },
                 attendance = new
                 {

@@ -68,6 +68,7 @@ public sealed class EssAttendanceService(IEssPunchStore punches, IDocumentStore 
             Position = d.Str("position"),
             JobTitle = position?.Data.Str("position_title") ?? d.Str("job_profile"),
             ReportsTo = d.Str("reports_to"),
+            Photo = d.Str("photo"),
             FaceRegistration = (await m.QueryAsync("FaceRegistration", [new("employee", "=", emp.Name)], ct, take: 20))
                 .FirstOrDefault(f => f.WorkflowState == "Active")?.Name,
         };

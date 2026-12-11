@@ -54,6 +54,7 @@ public sealed record EssEmployeeProfile
     public string? Position { get; init; }
     public string? JobTitle { get; init; }
     public string? ReportsTo { get; init; }
+    public string? Photo { get; init; }
     /// <summary>Name of the employee's active (verified) Face Registration.</summary>
     public string? FaceRegistration { get; init; }
 }
