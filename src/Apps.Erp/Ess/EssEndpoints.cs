@@ -203,25 +203,109 @@ public static class EssEndpoints
         g.MapGet("/attendance", (HttpContext http, string? from, string? to) => Ess(http, async (user, emp, sp, ct) =>
         {
             var svc = sp.GetRequiredService<EssAttendanceService>();
+            var store = sp.GetRequiredService<IDocumentStore>();
+            var m = new Masters(store, user.TenantId);
             var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(Now(sp), svc.TimeZone).DateTime);
             var start = ParseDate(from, "from") ?? new DateOnly(today.Year, today.Month, 1);
             var end = ParseDate(to, "to") ?? today;
             if (end < start || end.DayNumber - start.DayNumber > 62)
                 throw new ValidationFailedException([new FieldError("to", "Date range cannot exceed 62 days and 'to' cannot be earlier than 'from'")]);
-            var punches = await sp.GetRequiredService<IEssPunchStore>().ListAsync(user.TenantId, emp, start, end, ct);
-            var docs = (await new Masters(sp.GetRequiredService<IDocumentStore>(), user.TenantId).QueryAsync("Attendance",
-                    [new("employee", "=", emp), new("attendance_date", ">=", D.Iso(start)), new("attendance_date", "<=", D.Iso(end))], ct, take: 100))
-                .ToDictionary(d => d.Data.Str("attendance_date") ?? "", d => d);
+
+            var punchesTask = sp.GetRequiredService<IEssPunchStore>().ListAsync(user.TenantId, emp, start, end, ct);
+            var docsTask = m.QueryAsync("Attendance",
+                [new("employee", "=", emp), new("attendance_date", ">=", D.Iso(start)), new("attendance_date", "<=", D.Iso(end))], ct, take: 100);
+            var schedsTask = m.QueryAsync("EmployeeDailySchedule",
+                [new("employee", "=", emp), new("work_date", ">=", D.Iso(start)), new("work_date", "<=", D.Iso(end))], ct, take: 100);
+            var leavesTask = m.QueryAsync("LeaveApplication",
+                [new("employee", "=", emp), new("from_date", "<=", D.Iso(end)), new("to_date", ">=", D.Iso(start))], ct, take: 100);
+            var empDocTask = m.GetAsync("Employee", emp, ct);
+
+            await Task.WhenAll(punchesTask, docsTask, schedsTask, leavesTask, empDocTask);
+
+            var punches = punchesTask.Result;
+            var docs = docsTask.Result.ToDictionary(d => d.Data.Str("attendance_date") ?? "", d => d);
+            var scheds = schedsTask.Result.ToDictionary(d => d.Data.Str("work_date") ?? "", d => d);
+            var leaves = leavesTask.Result
+                .Where(l => l.DocStatus == DocStatus.Submitted || string.Equals(l.WorkflowState, "Approved", StringComparison.OrdinalIgnoreCase))
+                .Select(l => (
+                    From: D.ToDate(l.Data.GetValueOrDefault("from_date")),
+                    To: D.ToDate(l.Data.GetValueOrDefault("to_date")),
+                    Type: l.Data.Str("leave_type")))
+                .Where(l => l.From is not null && l.To is not null)
+                .ToList();
+
+            var holidayDates = new Dictionary<DateOnly, (bool IsWeeklyOff, string? Desc)>();
+            var listName = empDocTask.Result?.Data.Str("holiday_list");
+            if (string.IsNullOrWhiteSpace(listName))
+            {
+                var companyName = empDocTask.Result?.Data.Str("company");
+                var company = string.IsNullOrWhiteSpace(companyName)
+                    ? (await m.QueryAsync("Company", [], ct, take: 1)).FirstOrDefault()
+                    : await m.GetAsync("Company", companyName, ct);
+                listName = company?.Data.Str("default_holiday_list");
+            }
+            if (!string.IsNullOrWhiteSpace(listName) && await m.GetAsync("HolidayList", listName, ct) is { } hl)
+            {
+                foreach (var row in hl.Data.Rows("holidays"))
+                {
+                    if (D.ToDate(row.GetValueOrDefault("holiday_date")) is { } hd && hd >= start && hd <= end)
+                        holidayDates[hd] = (row.Bool("weekly_off"), row.Str("description"));
+                }
+            }
+
             var days = new List<object>();
             for (var day = end; day >= start; day = day.AddDays(-1))
             {
                 var key = D.Iso(day);
                 var dayPunches = punches.Where(p => p.WorkDate == day).ToList();
-                if (dayPunches.Count == 0 && !docs.ContainsKey(key)) continue;
+                docs.TryGetValue(key, out var doc);
+                scheds.TryGetValue(key, out var sched);
+
+                string? dayType = null;
+                string? dayLabel = null;
+
+                var leave = leaves.FirstOrDefault(l => day >= l.From!.Value && day <= l.To!.Value);
+                if (leave.From is not null || string.Equals(doc?.Data.Str("status"), "On Leave", StringComparison.OrdinalIgnoreCase)
+                    || !string.IsNullOrWhiteSpace(doc?.Data.Str("leave_application")))
+                {
+                    dayType = "Timeoff";
+                    dayLabel = leave.Type;
+                }
+                else if (sched?.Data.Bool("is_public_holiday") == true
+                         || (sched?.Data.Str("day_category")?.Contains("Holiday", StringComparison.OrdinalIgnoreCase) == true)
+                         || (holidayDates.TryGetValue(day, out var hInfo) && !hInfo.IsWeeklyOff))
+                {
+                    dayType = "Holiday";
+                    dayLabel = holidayDates.TryGetValue(day, out var hd) ? hd.Desc : null;
+                }
+                else if (sched?.Data.Bool("is_rest_day") == true
+                         || (sched?.Data.Str("day_category")?.Contains("Rest", StringComparison.OrdinalIgnoreCase) == true)
+                         || (sched?.Data.Str("day_category")?.Contains("Off", StringComparison.OrdinalIgnoreCase) == true)
+                         || string.Equals(sched?.Data.Str("schedule_type"), "Off", StringComparison.OrdinalIgnoreCase)
+                         || (holidayDates.TryGetValue(day, out var wInfo) && wInfo.IsWeeklyOff)
+                         || (sched is null && holidayDates.Count == 0 && day.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday))
+                {
+                    dayType = "Dayoff";
+                }
+
+                var shiftName = sched?.Data.Str("shift_type");
+                if (string.IsNullOrWhiteSpace(shiftName)) shiftName = doc?.Data.Str("shift_type");
+                string? FormatShiftTime(object? val) =>
+                    DatetimeFieldType.ToZone(val) is { } dt
+                        ? TimeZoneInfo.ConvertTime(dt, svc.TimeZone).ToString("HH:mm", CultureInfo.InvariantCulture)
+                        : null;
+                var shiftStart = FormatShiftTime(sched?.Data.GetValueOrDefault("scheduled_start_datetime"));
+                var shiftEnd = FormatShiftTime(sched?.Data.GetValueOrDefault("scheduled_end_datetime"));
+
                 days.Add(new
                 {
                     date = key,
-                    attendance = docs.TryGetValue(key, out var doc) ? AttendanceDto(doc) : null,
+                    dayType,
+                    dayLabel,
+                    shift = shiftName,
+                    shiftStart,
+                    shiftEnd,
+                    attendance = doc is not null ? AttendanceDto(doc) : null,
                     punches = dayPunches.Select(p => PunchDto(p, svc.TimeZone)),
                 });
             }
