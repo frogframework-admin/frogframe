@@ -150,6 +150,40 @@ Summary payload for the dashboard home screen.
 - `lastPunchType`: `in` → display **Clock Out** button; `out` or `null` → display **Clock In** button.
 - `today.attendance`: Populated once the server aggregation job has processed the punch (max ~5 minutes); prior to aggregation, display status derived from `today.punches`.
 
+### 3.3 `GET /api/ess/v1/subordinates`
+Returns direct reports (employees whose `reports_to` matches the signed-in employee), ordered by `fullName`, paginated.
+- Optional query parameters:
+  - `includeInactive` (`true`/`false`, default `false`): when `false`, excludes employees with status `Left`.
+  - `search` (string): case-insensitive filter on `employee`, `fullName`, `jobTitle`, or `organizationUnit`.
+  - `skip` (int, default `0`): number of records to skip.
+  - `take` (int, default `10`, range `1..100`): page size.
+
+```json
+{
+  "total": 1,
+  "skip": 0,
+  "take": 10,
+  "hasMore": false,
+  "items": [
+    {
+      "employee": "EMP-0002",
+      "fullName": "Budi Santoso",
+      "preferredName": "Budi",
+      "jobTitle": "IT Staff",
+      "position": "POS-000002",
+      "organizationUnit": "DEPT-IT",
+      "company": "ACME",
+      "location": "JKT-HQ",
+      "status": "Active",
+      "workEmail": "budi.santoso@acme.co.id",
+      "mobile": "+6281234567890",
+      "reportsTo": "EMP-0001",
+      "photoUrl": "/files/emp-0002.jpg"
+    }
+  ]
+}
+```
+
 ## 4. Attendance
 
 ### 4.1 Mobile Client Workflow

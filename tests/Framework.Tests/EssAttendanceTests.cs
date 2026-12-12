@@ -336,4 +336,76 @@ sealed partial class Tests
         var fileInfo = await files.GetInfoAsync("acme", photoId);
         Assert.Equal(attDoc.Name, fileInfo?.DocName, "file record linked to materialized Attendance document");
     }
+
+    [Test]
+    public async Task Ess_subordinates_lists_direct_reports_with_filters()
+    {
+        await using var sp = BuildEssRequestProvider();
+        var (docs, _, _) = await MatrixSetupAsync(sp);
+        var sys = UserContext.System("acme");
+        var ess = sp.GetRequiredService<EssAttendanceService>();
+
+        var pos = await docs.InsertAsync(sys, "Position", new Dictionary<string, object?>
+        {
+            ["position_title"] = "Backend Engineer",
+            ["organization_unit"] = "DEPT-A",
+            ["job_profile"] = "JOB-STD",
+        });
+
+        await docs.InsertAsync(sys, "Employee", new Dictionary<string, object?>
+        {
+            ["employee_number"] = "SUB-001",
+            ["full_name"] = "Zara Pratama",
+            ["gender"] = "Female",
+            ["date_of_birth"] = "1995-04-12",
+            ["hire_date"] = "2023-01-10",
+            ["company"] = "ACME",
+            ["organization_unit"] = "DEPT-A",
+            ["position"] = pos.Name,
+            ["job_profile"] = "JOB-STD",
+            ["work_email"] = "zara@acme.co.id",
+            ["reports_to"] = "MGR-A",
+            ["status"] = "Active",
+        });
+
+        await docs.InsertAsync(sys, "Employee", new Dictionary<string, object?>
+        {
+            ["employee_number"] = "SUB-002",
+            ["full_name"] = "Andi Wijaya",
+            ["gender"] = "Male",
+            ["date_of_birth"] = "1993-08-20",
+            ["hire_date"] = "2022-05-01",
+            ["company"] = "ACME",
+            ["organization_unit"] = "DEPT-A",
+            ["job_profile"] = "JOB-STD",
+            ["work_email"] = "andi@acme.co.id",
+            ["reports_to"] = "MGR-A",
+            ["status"] = "Left",
+        });
+
+        var active = await ess.GetSubordinatesAsync("acme", "MGR-A", includeInactive: false, search: null, skip: 0, take: 10, CancellationToken.None);
+        Assert.Equal(2, active.Total, "active direct reports include STAFF-A (from MatrixSetup) and SUB-001, excluding Left SUB-002");
+        Assert.True(!active.HasMore, "all 2 fit on first page of 10");
+        Assert.Equal("Zara Pratama", active.Items[1].FullName, "sorted alphabetically by full_name");
+        Assert.Equal("Backend Engineer", active.Items[1].JobTitle, "position_title resolved for jobTitle");
+
+        var page1 = await ess.GetSubordinatesAsync("acme", "MGR-A", includeInactive: false, search: null, skip: 0, take: 1, CancellationToken.None);
+        Assert.Equal(2, page1.Total, "total stays 2 when take=1");
+        Assert.Equal(1, page1.Items.Count, "first page has 1 item");
+        Assert.True(page1.HasMore, "hasMore is true when more items remain");
+
+        var page2 = await ess.GetSubordinatesAsync("acme", "MGR-A", includeInactive: false, search: null, skip: 1, take: 1, CancellationToken.None);
+        Assert.Equal(1, page2.Items.Count, "second page has 1 item");
+        Assert.True(!page2.HasMore, "hasMore is false on last page");
+
+        var all = await ess.GetSubordinatesAsync("acme", "MGR-A", includeInactive: true, search: null, skip: 0, take: 10, CancellationToken.None);
+        Assert.Equal(3, all.Total, "includeInactive includes Left employees");
+
+        var filtered = await ess.GetSubordinatesAsync("acme", "MGR-A", includeInactive: false, search: "backend", skip: 0, take: 10, CancellationToken.None);
+        Assert.Equal(1, filtered.Total, "search filters by jobTitle");
+        Assert.Equal("SUB-001", filtered.Items[0].Employee, "matched expected subordinate");
+
+        var none = await ess.GetSubordinatesAsync("acme", "STAFF-A", includeInactive: false, search: null, skip: 0, take: 10, CancellationToken.None);
+        Assert.Equal(0, none.Total, "non-manager has no subordinates");
+    }
 }

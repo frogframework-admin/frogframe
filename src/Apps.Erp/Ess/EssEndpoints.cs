@@ -37,7 +37,7 @@ public static class EssEndpoints
             {
                 employee = p.Employee, fullName = p.FullName, jobTitle = p.JobTitle, position = p.Position, organizationUnit = p.OrganizationUnit,
                 company = p.Company, reportsTo = p.ReportsTo, location = p.LocationCode, status = p.Status,
-                photoUrl = string.IsNullOrWhiteSpace(p.Photo) ? null : p.Photo.StartsWith('/') || p.Photo.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? p.Photo : $"/files/{Uri.EscapeDataString(p.Photo)}",
+                photoUrl = PhotoUrl(p.Photo),
                 shift = new { name = p.ShiftType, start = p.ShiftStart, end = p.ShiftEnd },
                 attendance = new
                 {
@@ -91,6 +91,13 @@ public static class EssEndpoints
                 myPendingRequests = myPending,
             });
         })));
+
+        g.MapGet("/subordinates", (HttpContext http, bool? includeInactive, string? search, int? skip, int? take) => Ess(http, async (user, emp, sp, ct) =>
+        {
+            var page = await sp.GetRequiredService<EssAttendanceService>()
+                .GetSubordinatesAsync(user.TenantId, emp, includeInactive == true, search, skip ?? 0, take ?? 10, ct);
+            return Results.Ok(page);
+        }));
 
         // ---------------- Roster & Shift Swaps ----------------
         g.MapGet("/schedules", (HttpContext http, string? from, string? to, string? month) => Ess(http, async (user, emp, sp, ct) =>
@@ -584,6 +591,11 @@ public static class EssEndpoints
     }
 
     // ------------------------------------------------------------------ helpers
+
+    internal static string? PhotoUrl(string? photo) =>
+        string.IsNullOrWhiteSpace(photo) ? null
+        : photo.StartsWith('/') || photo.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? photo
+        : $"/files/{Uri.EscapeDataString(photo)}";
 
     internal static Task<IResult> Ess(HttpContext http, Func<UserContext, string, IServiceProvider, CancellationToken, Task<IResult>> action) =>
         DocApi.RunAuthenticated(http, async (user, sp) =>

@@ -16,6 +16,25 @@ namespace Apps.Erp.Ess;
 /// <summary>Attendance punch evaluation and persistence outcome returned to the mobile application.</summary>
 public sealed record EssPunchResult(EssPunch Punch, bool Duplicate, EssSite? Site);
 
+/// <summary>Direct report summary returned by <c>GET /api/ess/v1/subordinates</c>.</summary>
+public sealed record EssSubordinate(
+    string Employee,
+    string FullName,
+    string? PreferredName,
+    string? JobTitle,
+    string? Position,
+    string? OrganizationUnit,
+    string? Company,
+    string? Location,
+    string Status,
+    string? WorkEmail,
+    string? Mobile,
+    string? ReportsTo,
+    string? PhotoUrl);
+
+/// <summary>Paginated direct reports response returned by <c>GET /api/ess/v1/subordinates</c>.</summary>
+public sealed record EssSubordinatesPage(int Total, int Skip, int Take, bool HasMore, IReadOnlyList<EssSubordinate> Items);
+
 /// <summary>
 /// Mobile attendance service: evaluates punches against cached profile, location, and policy data, then executes a single INSERT
 /// into <see cref="IEssPunchStore"/>. Avoids heavy document creation during peak rush hours; <see cref="EssAttendanceAggregationJob"/>
@@ -84,6 +103,67 @@ public sealed class EssAttendanceService(IEssPunchStore punches, IDocumentStore 
     public void InvalidateSites(string tenantId) => cache.Remove(("ess-sites", tenantId));
 
     public void InvalidatePolicy(string tenantId) => cache.Remove(("ess-policy", tenantId));
+
+    /// <summary>Paginated direct reports of <paramref name="managerEmployee"/>, ordered by full name.</summary>
+    public async Task<EssSubordinatesPage> GetSubordinatesAsync(
+        string tenantId, string managerEmployee, bool includeInactive = false, string? search = null,
+        int skip = 0, int take = 10, CancellationToken ct = default)
+    {
+        skip = Math.Max(0, skip);
+        take = Math.Clamp(take, 1, 100);
+
+        var m = new Masters(store, tenantId);
+        var employees = await m.QueryAsync("Employee", [new FilterClause("reports_to", "=", managerEmployee)], ct, "full_name", "asc", 1000);
+        var positionTitles = new Dictionary<string, string?>(StringComparer.Ordinal);
+        var q = search?.Trim();
+        var filtered = new List<EssSubordinate>();
+
+        foreach (var emp in employees)
+        {
+            if (emp.Name == managerEmployee) continue;
+            var d = emp.Data;
+            var status = d.Str("status") ?? "Active";
+            if (!includeInactive && status == Hr.Left) continue;
+
+            var pos = d.Str("position");
+            string? posTitle = null;
+            if (!string.IsNullOrWhiteSpace(pos) && !positionTitles.TryGetValue(pos, out posTitle))
+            {
+                posTitle = (await m.GetAsync("Position", pos, ct))?.Data.Str("position_title");
+                positionTitles[pos] = posTitle;
+            }
+
+            var fullName = d.Str("full_name") ?? emp.Name;
+            var jobTitle = posTitle ?? d.Str("job_profile");
+            var orgUnit = d.Str("organization_unit");
+
+            if (!string.IsNullOrEmpty(q) &&
+                !emp.Name.Contains(q, StringComparison.OrdinalIgnoreCase) &&
+                !fullName.Contains(q, StringComparison.OrdinalIgnoreCase) &&
+                !(jobTitle?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false) &&
+                !(orgUnit?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false))
+                continue;
+
+            filtered.Add(new EssSubordinate(
+                Employee: emp.Name,
+                FullName: fullName,
+                PreferredName: d.Str("preferred_name"),
+                JobTitle: jobTitle,
+                Position: pos,
+                OrganizationUnit: orgUnit,
+                Company: d.Str("company"),
+                Location: d.Str("location"),
+                Status: status,
+                WorkEmail: d.Str("work_email"),
+                Mobile: d.Str("mobile"),
+                ReportsTo: d.Str("reports_to"),
+                PhotoUrl: EssEndpoints.PhotoUrl(d.Str("photo"))));
+        }
+
+        var items = filtered.Skip(skip).Take(take).ToList();
+        var hasMore = skip + items.Count < filtered.Count;
+        return new EssSubordinatesPage(filtered.Count, skip, take, hasMore, items);
+    }
 
     public async Task<IReadOnlyList<EssSite>> GetSitesAsync(string tenantId, CancellationToken ct)
     {
