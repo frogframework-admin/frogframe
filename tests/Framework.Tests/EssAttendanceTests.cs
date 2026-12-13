@@ -2,6 +2,7 @@ using Apps.Erp;
 using Apps.Erp.Ess;
 using Apps.Erp.Hooks;
 using Framework.Documents;
+using Framework.Persistence;
 using Framework.Files;
 using Framework.Jobs;
 using Framework.Metadata;
@@ -407,5 +408,122 @@ sealed partial class Tests
 
         var none = await ess.GetSubordinatesAsync("acme", "STAFF-A", includeInactive: false, search: null, skip: 0, take: 10, CancellationToken.None);
         Assert.Equal(0, none.Total, "non-manager has no subordinates");
+    }
+
+    [Test]
+    public Task Ess_shift3_overnight_cutoff_uses_scheduled_end_and_approved_overtime()
+    {
+        var policy = new EssAttendancePolicy { OvernightWindowHours = 16, FinalizeAfterHours = 4 };
+        var day1 = new DateOnly(2026, 12, 13);
+        var day2 = day1.AddDays(1);
+        DateTimeOffset Local(DateOnly d, int h, int m = 0) => new(d.ToDateTime(new TimeOnly(h, m)), TimeSpan.FromHours(7));
+
+        var checkInAt = Local(day1, 22, 0);
+        var schedEnd = Local(day2, 7, 0);
+        var openIn = new EssPunch
+        {
+            Id = Guid.NewGuid(), TenantId = "acme", Employee = "EMP-0001", UserId = "u1",
+            PunchType = "in", Status = EssPunchStatus.Accepted,
+            ServerTime = checkInAt, PunchTime = checkInAt, WorkDate = day1,
+        };
+
+        // 1. Normal clock-out at 07:05 -> inherits day1 work date.
+        var normalOut = EssAttendanceRules.Evaluate(EssReq("out"), "out", EssEmp, [EssHq], policy, openIn, Local(day2, 7, 5), EssZone, schedEnd, 0);
+        Assert.Equal(EssPunchStatus.Accepted, normalOut.Status, "Shift 3 clock-out at 07:05 accepted");
+        Assert.Equal(day1, normalOut.WorkDate, "Shift 3 clock-out inherits day1 WorkDate");
+
+        // 2. Missed clock-out at 07:00; attempting clock-out at 13:00 (past 07:00 + 4h = 11:00 cutoff, no OT) -> flagged OutWithoutIn.
+        var lateOutNoOt = EssAttendanceRules.Evaluate(EssReq("out"), "out", EssEmp, [EssHq], policy, openIn, Local(day2, 13, 0), EssZone, schedEnd, 0);
+        Assert.Equal(EssPunchStatus.Flagged, lateOutNoOt.Status, "13:00 clock-out past 11:00 cutoff is flagged");
+        Assert.True(lateOutNoOt.Reasons.Contains(EssReason.OutWithoutIn), "flagged as OutWithoutIn instead of attaching 15h shift to day1");
+        Assert.Equal(day2, lateOutNoOt.WorkDate, "does not attach to day1 after cutoff");
+
+        // 3. Same 13:00 clock-out WITH 3h approved overtime (07:00 + 3h + 4h = 14:00 cutoff) -> accepted on day1.
+        var lateOutWithOt = EssAttendanceRules.Evaluate(EssReq("out"), "out", EssEmp, [EssHq], policy, openIn, Local(day2, 13, 0), EssZone, schedEnd, openShiftApprovedOvertimeHours: 3m);
+        Assert.Equal(EssPunchStatus.Accepted, lateOutWithOt.Status, "13:00 clock-out with 3h approved overtime accepted");
+        Assert.Equal(day1, lateOutWithOt.WorkDate, "inherits day1 WorkDate when within overtime-extended cutoff");
+
+        // 4. Missed clock-out on day1, then clocking in again for Shift 3 on day2 at 22:00 -> accepted for day2.
+        var nextIn = EssAttendanceRules.Evaluate(EssReq("in"), "in", EssEmp, [EssHq], policy, openIn, Local(day2, 22, 0), EssZone, schedEnd, 0);
+        Assert.Equal(EssPunchStatus.Accepted, nextIn.Status, "next night Shift 3 clock-in accepted");
+        Assert.Equal(day2, nextIn.WorkDate, "next night Shift 3 clock-in starts day2");
+
+        // 5. Without scheduledEnd, falls back to OvernightWindowHours (16h -> 14:00).
+        Assert.Equal(Local(day2, 14, 0), EssAttendanceRules.OvernightCutoff(checkInAt, policy), "fallback uses OvernightWindowHours");
+        Assert.Equal(Local(day2, 11, 0), EssAttendanceRules.OvernightCutoff(checkInAt, policy, schedEnd, 0), "scheduled cutoff is 07:00 + 4h");
+        return Task.CompletedTask;
+    }
+
+    private sealed class MutableClock(DateTimeOffset now) : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = now;
+        public override DateTimeOffset GetUtcNow() => Now.ToUniversalTime();
+    }
+
+    [Test]
+    public async Task Ess_clockout_reminder_and_ncout_alert_are_idempotent_for_shift3()
+    {
+        await using var provider = BuildErpProvider();
+        var (docs, store, _) = await MatrixSetupAsync(provider);
+        var users = new SocialUsers(new UserContext("u-staff-a", "Staff A", "acme", new HashSet<string> { "Employee" },
+            new Dictionary<string, string> { ["employee"] = "STAFF-A" }));
+        var inbox = provider.GetRequiredService<INotificationStore>();
+        var sys = UserContext.System("acme");
+
+        await docs.InsertAsync(sys, "ShiftType", new Dictionary<string, object?>
+        {
+            ["shift_name"] = "Shift 3 22-07", ["start_time"] = "22:00:00", ["end_time"] = "07:00:00",
+            ["break_minutes"] = 60, ["working_hours_per_day"] = 8, ["working_days_per_week"] = "5",
+            ["late_grace_minutes"] = 5, ["early_out_grace_minutes"] = 5, ["is_night_shift"] = true,
+        });
+        var empA = await docs.GetAsync(sys, "Employee", "STAFF-A");
+        await docs.UpdateAsync(sys, "Employee", "STAFF-A", empA.Version, new Dictionary<string, object?> { ["shift_type"] = "Shift 3 22-07" });
+
+        var day1 = new DateOnly(2026, 12, 14); // Monday
+        var day2 = day1.AddDays(1);
+        var zone = FieldTypeSettings.DefaultTimeZone;
+        DateTimeOffset Local(DateOnly d, int h, int min = 0)
+        {
+            var local = d.ToDateTime(new TimeOnly(h, min));
+            return new DateTimeOffset(local, zone.GetUtcOffset(local));
+        }
+
+        // STAFF-A clocks in for Shift 3 on day1 at 22:00 and forgets to clock out at 07:00.
+        await docs.InsertAsync(sys, "Attendance", new Dictionary<string, object?>
+        {
+            ["employee"] = "STAFF-A",
+            ["attendance_date"] = D.Iso(day1),
+            ["shift_type"] = "Shift 3 22-07",
+            ["source"] = "Mobile app",
+            ["check_in"] = Local(day1, 22, 0).ToUniversalTime().ToString(DatetimeFieldType.Format, System.Globalization.CultureInfo.InvariantCulture),
+        });
+
+        var clock = new MutableClock(Local(day2, 7, 10)); // 10 min after 07:00 -> too early (< 15 min)
+        var r0 = await EssClockOutReminderJob.RunAsync(store, users, inbox, "acme", clock);
+        Assert.Equal(0, r0.RemindersSent, "no reminder before 15 minutes after scheduled end");
+        Assert.Equal(0, r0.NcoutAlertsSent, "no NCOUT alert before deadline");
+
+        clock.Now = Local(day2, 7, 20); // 20 min after 07:00 -> reminder sent once
+        var r1 = await EssClockOutReminderJob.RunAsync(store, users, inbox, "acme", clock);
+        Assert.Equal(1, r1.RemindersSent, "one clock-out reminder sent at 07:20");
+        Assert.Equal(0, r1.NcoutAlertsSent, "no NCOUT alert yet");
+
+        clock.Now = Local(day2, 7, 35); // next 15-minute tick -> idempotent, no duplicate
+        var r2 = await EssClockOutReminderJob.RunAsync(store, users, inbox, "acme", clock);
+        Assert.Equal(0, r2.RemindersSent, "reminder is not duplicated on subsequent runs");
+
+        clock.Now = Local(day2, 11, 5); // past 07:00 + 4h = 11:00 deadline -> NCOUT alert sent once
+        var r3 = await EssClockOutReminderJob.RunAsync(store, users, inbox, "acme", clock);
+        Assert.Equal(0, r3.RemindersSent, "reminder window closed after deadline");
+        Assert.Equal(1, r3.NcoutAlertsSent, "one NCOUT alert sent after deadline");
+
+        clock.Now = Local(day2, 11, 20); // next tick -> idempotent, no duplicate
+        var r4 = await EssClockOutReminderJob.RunAsync(store, users, inbox, "acme", clock);
+        Assert.Equal(0, r4.NcoutAlertsSent, "NCOUT alert is not duplicated on subsequent runs");
+
+        var notifications = inbox.ForUser("acme", "u-staff-a").ToList();
+        Assert.Equal(2, notifications.Count, "user inbox has exactly 1 reminder + 1 NCOUT alert");
+        Assert.True(notifications.Any(n => n.DocType == "Attendance"), "reminder links to Attendance");
+        Assert.True(notifications.Any(n => n.DocType == "AttendanceCorrection"), "NCOUT alert links to AttendanceCorrection");
     }
 }

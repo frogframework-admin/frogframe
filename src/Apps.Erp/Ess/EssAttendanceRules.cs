@@ -23,6 +23,8 @@ public sealed record EssAttendancePolicy
     public bool RequirePhoto { get; init; }
     /// <summary>Clock-out within N hours after the last clock-in inherits the clock-in work date (overnight shift crossing midnight).</summary>
     public int OvernightWindowHours { get; init; } = 16;
+    /// <summary>Hours after the scheduled shift end before an open overnight shift is closed for automatic clock-out (matches HR Settings).</summary>
+    public int FinalizeAfterHours { get; init; } = 4;
     /// <summary>Clock skew between device and server (online punch) exceeding this threshold flags the punch.</summary>
     public int MaxClockSkewMinutes { get; init; } = 5;
     /// <summary>Every punch must carry a face match against the employee's verified Face Registration.</summary>
@@ -205,8 +207,32 @@ public static class EssAttendanceRules
             ? allSites.Where(s => s.Code == code).ToList() is { Count: > 0 } own ? own : allSites
             : allSites;
 
+    /// <summary>
+    /// Computes the deadline until which a clock-out still belongs to an open clock-in's <see cref="EssPunch.WorkDate"/>.
+    /// When the shift's scheduled end is known, uses <c>scheduledEnd + approvedOvertimeHours + FinalizeAfterHours</c>
+    /// (capped by <see cref="EssAttendancePolicy.OvernightWindowHours"/> when no overtime is approved, or 20 h with approved overtime).
+    /// Falls back to <c>openCheckInTime + OvernightWindowHours</c> when no schedule end is available.
+    /// </summary>
+    public static DateTimeOffset OvernightCutoff(
+        DateTimeOffset openCheckInTime,
+        EssAttendancePolicy policy,
+        DateTimeOffset? openShiftScheduledEnd = null,
+        decimal approvedOvertimeHours = 0)
+    {
+        var baseCeiling = openCheckInTime.AddHours(Math.Max(1, policy.OvernightWindowHours));
+        if (openShiftScheduledEnd is not { } schedEnd) return baseCeiling;
+
+        var otHours = Math.Max(0m, approvedOvertimeHours);
+        var schedDeadline = schedEnd.AddHours((double)otHours + Math.Max(0, policy.FinalizeAfterHours));
+        var ceiling = otHours > 0
+            ? openCheckInTime.AddHours(Math.Max(policy.OvernightWindowHours, 20))
+            : baseCeiling;
+        return schedDeadline < ceiling ? schedDeadline : ceiling;
+    }
+
     public static EssPunchEvaluation Evaluate(EssPunchRequest req, string punchType, EssEmployeeProfile emp, IReadOnlyList<EssSite> sites,
-        EssAttendancePolicy policy, EssPunch? lastCounted, DateTimeOffset serverTime, TimeZoneInfo timeZone)
+        EssAttendancePolicy policy, EssPunch? lastCounted, DateTimeOffset serverTime, TimeZoneInfo timeZone,
+        DateTimeOffset? openShiftScheduledEnd = null, decimal openShiftApprovedOvertimeHours = 0)
     {
         var reasons = new List<string>();
         var bindDevice = false;
@@ -273,8 +299,8 @@ public static class EssAttendanceRules
         var workDate = localDate;
         if (punchType == "out")
         {
-            if (lastCounted is { PunchType: "in" } open && punchTime - open.PunchTime <= TimeSpan.FromHours(policy.OvernightWindowHours)
-                && punchTime >= open.PunchTime)
+            if (lastCounted is { PunchType: "in" } open && punchTime >= open.PunchTime
+                && punchTime <= OvernightCutoff(open.PunchTime, policy, openShiftScheduledEnd, openShiftApprovedOvertimeHours))
                 workDate = open.WorkDate;
             else if (lastCounted is null || lastCounted.PunchType == "out" || lastCounted.WorkDate != localDate)
                 reasons.Add(EssReason.OutWithoutIn);

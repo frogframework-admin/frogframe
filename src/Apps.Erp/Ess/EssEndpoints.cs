@@ -64,8 +64,41 @@ public static class EssEndpoints
             var m = new Masters(store, user.TenantId);
             var now = Now(sp);
             var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, svc.TimeZone).DateTime);
-            var punches = await sp.GetRequiredService<IEssPunchStore>().ListAsync(user.TenantId, emp, today.AddDays(-1), today, ct);
-            var todayPunches = punches.Where(p => p.WorkDate == today || (p.WorkDate == today.AddDays(-1) && p.PunchTime > now.AddHours(-16))).ToList();
+            var yesterday = today.AddDays(-1);
+            var policy = await svc.GetPolicyAsync(user.TenantId, ct);
+            var profile = await svc.GetProfileAsync(user.TenantId, emp, ct);
+            var punches = await sp.GetRequiredService<IEssPunchStore>().ListAsync(user.TenantId, emp, yesterday, today, ct);
+
+            // Overnight shift session check: keep yesterday's open clock-in active only until scheduled end + approved OT + finalize grace.
+            var prevCounted = punches.Where(p => p.WorkDate == yesterday && p.Counts).OrderBy(p => p.PunchTime).ToList();
+            var openPrev = prevCounted.LastOrDefault() is { PunchType: "in" } openIn ? openIn : null;
+            bool prevSessionOpen = false;
+            object? unclosedShift = null;
+            if (openPrev is not null)
+            {
+                var (prevSchedEnd, prevOtHours) = await svc.ResolveShiftCutoffAsync(user.TenantId, emp, yesterday, profile, ct);
+                var cutoff = EssAttendanceRules.OvernightCutoff(openPrev.PunchTime, policy, prevSchedEnd, prevOtHours);
+                if (now <= cutoff)
+                {
+                    prevSessionOpen = true;
+                }
+                else
+                {
+                    var prevAtt = (await m.QueryAsync("Attendance", [new("employee", "=", emp), new("attendance_date", "=", D.Iso(yesterday))], ct, take: 1)).FirstOrDefault();
+                    unclosedShift = new
+                    {
+                        workDate = D.Iso(yesterday),
+                        checkIn = TimeZoneInfo.ConvertTime(openPrev.PunchTime, svc.TimeZone),
+                        scheduledEnd = prevSchedEnd is { } se ? TimeZoneInfo.ConvertTime(se, svc.TimeZone) : (DateTimeOffset?)null,
+                        deadline = TimeZoneInfo.ConvertTime(cutoff, svc.TimeZone),
+                        code = prevAtt?.Data.Str("attendance_code") ?? AttendanceCodes.NoClockOut,
+                        canRequestCorrection = true,
+                        message = "Previous shift has no clock-out. Please submit an Attendance Correction.",
+                    };
+                }
+            }
+
+            var todayPunches = punches.Where(p => p.WorkDate == today || (prevSessionOpen && p.WorkDate == yesterday)).ToList();
             var attendance = (await m.QueryAsync("Attendance", [new("employee", "=", emp), new("attendance_date", "=", D.Iso(today))], ct, take: 1)).FirstOrDefault();
             var todaySched = (await m.QueryAsync("EmployeeDailySchedule", [new("employee", "=", emp), new("work_date", "=", D.Iso(today))], ct, take: 1)).FirstOrDefault();
             var payslip = (await m.QueryAsync("Payslip", [new("employee", "=", emp)], ct, take: 200))
@@ -84,6 +117,7 @@ public static class EssEndpoints
                     punches = todayPunches.Select(p => PunchDto(p, svc.TimeZone)),
                     attendance = attendance is null ? null : AttendanceDto(attendance),
                     schedule = todaySched is null ? null : ScheduleDto(todaySched),
+                    unclosedShift,
                 },
                 leave = await LeaveTypesAsync(m, emp, today, ct),
                 latestPayslip = payslip is null ? null : PayslipSummary(payslip),

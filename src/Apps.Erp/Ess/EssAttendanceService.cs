@@ -208,6 +208,7 @@ public sealed class EssAttendanceService(IEssPunchStore punches, IDocumentStore 
             MinPunchIntervalMinutes = Num("ess_min_punch_interval_minutes", defaults.MinPunchIntervalMinutes),
             RequirePhoto = Flag("ess_require_photo", defaults.RequirePhoto),
             OvernightWindowHours = Num("ess_overnight_window_hours", defaults.OvernightWindowHours),
+            FinalizeAfterHours = hs.TryGetValue("attendance_finalize_hours", out var fh) && fh is not null && D.ToDec(fh) is var fhn && fhn >= 0 ? (int)fhn : defaults.FinalizeAfterHours,
             RequireFace = Flag("ess_require_face", defaults.RequireFace),
             MinFaceScore = hs.TryGetValue("ess_min_face_score", out var fs) && fs is not null && D.ToDec(fs) is var score && score is > 0 and <= 1 ? score : defaults.MinFaceScore,
             RejectFaceMismatch = Flag("ess_reject_face_mismatch", defaults.RejectFaceMismatch),
@@ -244,7 +245,11 @@ public sealed class EssAttendanceService(IEssPunchStore punches, IDocumentStore 
         var sites = await GetSitesAsync(user.TenantId, ct);
         var now = clock.GetUtcNow();
         var last = await punches.LastCountedAsync(user.TenantId, employee, req.IsOffline && req.DeviceTime is { } dt && dt < now ? dt : now, ct);
-        var eval = EssAttendanceRules.Evaluate(req, type, profile, sites, policy, last, now, TimeZone);
+        DateTimeOffset? openShiftScheduledEnd = null;
+        decimal openShiftOvertimeHours = 0;
+        if (type == "out" && last is { PunchType: "in" } openIn)
+            (openShiftScheduledEnd, openShiftOvertimeHours) = await ResolveShiftCutoffAsync(user.TenantId, employee, openIn.WorkDate, profile, ct);
+        var eval = EssAttendanceRules.Evaluate(req, type, profile, sites, policy, last, now, TimeZone, openShiftScheduledEnd, openShiftOvertimeHours);
 
         var punch = new EssPunch
         {
@@ -264,6 +269,43 @@ public sealed class EssAttendanceService(IEssPunchStore punches, IDocumentStore 
 
     private async Task<EssSite?> SiteAsync(string tenantId, string? code, CancellationToken ct) =>
         code is null ? null : (await GetSitesAsync(tenantId, ct)).FirstOrDefault(s => s.Code == code);
+
+    /// <summary>
+    /// Resolves the scheduled shift end (UTC/offset) and total approved overtime hours for <paramref name="employee"/>
+    /// on <paramref name="workDate"/>, used to bound overnight clock-out sessions accurately (e.g. Shift 3).
+    /// </summary>
+    public async Task<(DateTimeOffset? ScheduledEnd, decimal ApprovedOvertimeHours)> ResolveShiftCutoffAsync(
+        string tenantId, string employee, DateOnly workDate, EssEmployeeProfile? profile, CancellationToken ct)
+    {
+        var m = new Masters(store, tenantId);
+        DateTimeOffset? scheduledEnd = null;
+
+        var sched = (await m.QueryAsync("EmployeeDailySchedule",
+            [new FilterClause("employee", "=", employee), new FilterClause("work_date", "=", D.Iso(workDate))], ct, take: 1)).FirstOrDefault();
+        if (sched is not null)
+        {
+            scheduledEnd = DatetimeFieldType.ToZone(sched.Data.GetValueOrDefault("scheduled_end_datetime"));
+        }
+
+        if (scheduledEnd is null)
+        {
+            var shiftName = sched?.Data.Str("shift_type")
+                ?? profile?.ShiftType
+                ?? (await m.SingleAsync("HRSettings", ct)).Str("default_shift_type");
+            if (await m.GetAsync("ShiftType", shiftName, ct) is { } shift)
+            {
+                var (_, winEnd, _) = WsmTime.ComputeWindow(workDate, shift);
+                scheduledEnd = DatetimeFieldType.ToZone(winEnd);
+            }
+        }
+
+        var approvedOt = (await m.QueryAsync("OvertimeRequest",
+                [new FilterClause("employee", "=", employee), new FilterClause("overtime_date", "=", D.Iso(workDate))], ct, take: 10))
+            .Where(o => o.WorkflowState == Approval.Approved)
+            .Sum(o => o.Data.Dec("hours"));
+
+        return (scheduledEnd, approvedOt);
+    }
 
     /// <summary>Binds the first device used by the employee to Employee.ess_device_id. Failure to bind does not fail the punch.</summary>
     private async Task BindDeviceAsync(string tenantId, string employee, string deviceId, CancellationToken ct)

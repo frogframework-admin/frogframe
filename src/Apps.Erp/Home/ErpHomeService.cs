@@ -33,7 +33,8 @@ public sealed record EmployeeToday(
     IReadOnlyList<EssLeaveBalance> LeaveBalances,
     string? PayslipName,
     string? PayslipPeriod,
-    string? PayslipNetPay);
+    string? PayslipNetPay,
+    DateOnly? UnclosedShiftDate = null);
 
 /// <summary>One of the employee's own requests (leave, overtime, expense claim, advance, shift swap).</summary>
 public sealed record MyRequest(string DocType, string DocTypeTitle, string Name, string Summary, string? WorkflowState, int DocStatus, string Tone, DateTimeOffset Modified, string? WaitingOn = null);
@@ -73,12 +74,14 @@ public sealed class ErpHomeService(IDocumentStore store, IMetadataProvider metad
         if (profile is null) return null;
         var m = new Masters(store, user.TenantId);
         var today = Today;
+        var yesterday = today.AddDays(-1);
+        var now = clock.GetUtcNow();
 
         var schedTask = m.QueryAsync("EmployeeDailySchedule", [new("employee", "=", emp), new("work_date", "=", D.Iso(today))], ct, take: 1);
         var punchStore = services.GetService<IEssPunchStore>();
         var punchesTask = punchStore is null
             ? Task.FromResult<IReadOnlyList<EssPunch>>([])
-            : punchStore.ListAsync(user.TenantId, emp, today, today, ct);
+            : punchStore.ListAsync(user.TenantId, emp, yesterday, today, ct);
         var attendanceTask = m.QueryAsync("Attendance", [new("employee", "=", emp), new("attendance_date", "=", D.Iso(today))], ct, take: 1);
         var policyTask = ess.GetPolicyAsync(user.TenantId, ct);
         var balancesTask = EssLeave.BalancesAsync(m, emp, today, ct);
@@ -99,12 +102,25 @@ public sealed class ErpHomeService(IDocumentStore store, IMetadataProvider metad
             holiday = sched.Data.Bool("is_public_holiday");
         }
 
-        var punches = (await punchesTask).Where(p => p.Counts).OrderBy(p => p.PunchTime).ToList();
+        var policy = await policyTask;
+        var allPunches = (await punchesTask).Where(p => p.Counts).OrderBy(p => p.PunchTime).ToList();
+        var prevOpen = allPunches.Where(p => p.WorkDate == yesterday).LastOrDefault() is { PunchType: "in" } openIn ? openIn : null;
+        bool prevSessionOpen = false;
+        DateOnly? unclosedShiftDate = null;
+        if (prevOpen is not null)
+        {
+            var (prevSchedEnd, prevOtHours) = await ess.ResolveShiftCutoffAsync(user.TenantId, emp, yesterday, profile, ct);
+            var cutoff = EssAttendanceRules.OvernightCutoff(prevOpen.PunchTime, policy, prevSchedEnd, prevOtHours);
+            if (now <= cutoff) prevSessionOpen = true;
+            else unclosedShiftDate = yesterday;
+        }
+
+        var punches = allPunches.Where(p => p.WorkDate == today || (prevSessionOpen && p.WorkDate == yesterday)).ToList();
         var firstIn = punches.FirstOrDefault(p => p.PunchType == "in");
         var lastOut = punches.LastOrDefault(p => p.PunchType == "out");
         var attendance = (await attendanceTask).FirstOrDefault();
 
-        var (canPunch, note) = WebPunchAllowed(profile, await policyTask);
+        var (canPunch, note) = WebPunchAllowed(profile, policy);
 
         var balances = (await balancesTask).Where(b => b.IsAnnualQuota && b.Allocated is not null).ToList();
 
@@ -117,7 +133,7 @@ public sealed class ErpHomeService(IDocumentStore store, IMetadataProvider metad
             firstIn is null ? null : TimeZoneInfo.ConvertTime(firstIn.PunchTime, Zone).ToString("HH:mm", CultureInfo.InvariantCulture),
             lastOut is null ? null : TimeZoneInfo.ConvertTime(lastOut.PunchTime, Zone).ToString("HH:mm", CultureInfo.InvariantCulture),
             punches.LastOrDefault()?.PunchType, attendance?.Data.Str("status"), canPunch, note, balances,
-            payslip?.Name, payslip?.Data.Str("period"), net);
+            payslip?.Name, payslip?.Data.Str("period"), net, unclosedShiftDate);
     }
 
     /// <summary>

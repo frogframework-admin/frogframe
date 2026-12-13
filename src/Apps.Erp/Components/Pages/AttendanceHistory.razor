@@ -242,11 +242,14 @@ else
                 </div>
             }
 
-            @if (topTags.Count > 0)
+            @{
+                var visibleTags = VisibleTagBar;
+            }
+            @if (visibleTags.Count > 0)
             {
                 <div class="list-tag-bar" role="group" aria-label="@T["Filter by tag"]">
                     <LucideIcon Name="tags" Size="14" />
-                    @foreach (var u in topTags)
+                    @foreach (var u in visibleTags)
                     {
                         var t = u.Tag;
                         var on = IsTagFiltered(t);
@@ -622,7 +625,6 @@ else
     private List<string> units = [];
     private IReadOnlyList<AttendanceHistoryRow> rows = [];
     private IReadOnlyList<TagUsage> tagSuggestions = [];
-    private IReadOnlyList<TagUsage> topTags = [];
     private readonly List<string> activeTags = [];
 
     private IReadOnlyList<CompiledField> bulkEditableFields = [];
@@ -675,9 +677,18 @@ else
         || !string.IsNullOrWhiteSpace(statusCode)
         || activeTags.Count > 0;
 
+    private IReadOnlyList<TagUsage> VisibleTagBar =>
+        rows.SelectMany(r => r.Tags)
+            .GroupBy(t => t, StringComparer.OrdinalIgnoreCase)
+            .Select(g => new TagUsage(g.First(), g.Count()))
+            .OrderByDescending(u => u.Count)
+            .ThenBy(u => u.Tag, StringComparer.CurrentCultureIgnoreCase)
+            .Take(MaxTagsInBar)
+            .ToList();
+
     private bool IsColumnVisible(string colId)
     {
-        var defaultVisible = colId != TagsColumnId || tagSuggestions.Count > 0 || rows.Any(r => r.Tags.Count > 0);
+        var defaultVisible = colId != TagsColumnId || rows.Any(r => r.Tags.Count > 0);
         return gridMgr.IsVisible(colId, defaultVisible);
     }
 
@@ -773,7 +784,6 @@ else
         {
             tagSuggestions = [];
         }
-        topTags = tagSuggestions.Take(MaxTagsInBar).ToList();
     }
 
     private async Task LoadAsync()

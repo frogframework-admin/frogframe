@@ -43,6 +43,7 @@ public static class ErpRegistration
         services.AddDocHook<Ess.ShiftType, Ess.EssCacheInvalidationHook>();
         services.AddDocHook<Ess.HRSettings, Ess.EssCacheInvalidationHook>();
         services.AddScheduledJob<Ess.EssAttendanceAggregationJob>();
+        services.AddScheduledJob<Ess.EssClockOutReminderJob>();
         return services;
     }
 

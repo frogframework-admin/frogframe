@@ -48,6 +48,12 @@
                 {
                     <span class="muted small">@T[note]</span>
                 }
+                @if (d.UnclosedShiftDate is { } missed)
+                {
+                    <a class="desk-act-btn outline" style="margin-top:.35rem;color:var(--alert-danger,#dc2626);border-color:color-mix(in srgb,var(--alert-danger,#dc2626) 40%,transparent)" href="/app/AttendanceCorrection/new">
+                        @T.Format("Missing clock-out ({0}) · Request correction", missed.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture))
+                    </a>
+                }
             </div>
 
             <a class="home-tile" href="/app/LeaveApplication" style="text-decoration:none">
