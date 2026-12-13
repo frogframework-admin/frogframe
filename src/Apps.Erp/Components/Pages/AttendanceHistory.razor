@@ -1,0 +1,1079 @@
+@page "/app/Attendance"
+@using System.Globalization
+@using Apps.Erp.Hooks
+@using BlazorBlueprint.Primitives
+@using Framework.Imports
+@using Framework.Localization
+@using Framework.Metadata
+@using Framework.Persistence
+@using Framework.Preferences
+@using Framework.Reports
+@using Framework.Security
+@using Framework.Social
+@using Framework.Web.Services
+@using Microsoft.JSInterop
+@inject DocumentService Docs
+@inject IDocumentStore Store
+@inject IDocSocialStore SocialStore
+@inject DocSocialService Social
+@inject CurrentUser Current
+@inject IPermissionService Perms
+@inject IMetadataProvider Metadata
+@inject DataImportService Importer
+@inject ReportDownloads Downloads
+@inject IUserPreferenceStore UserPrefs
+@inject DialogService Dialogs
+@inject ToastService Toasts
+@inject TimeProvider Clock
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+@inject UiText T
+@implements IDisposable
+
+<PageTitle>@T["Attendance"] · FrogFrame</PageTitle>
+
+@if (!CanView)
+{
+    <ErrorState StatusCode="403" Description="@T["You do not have permission to view attendance records."]" />
+}
+else
+{
+    <header class="page-head list-header-custom">
+        <div class="list-title-box">
+            <div>
+                <h1 class="list-page-title">@T["Attendance"]</h1>
+                <p class="list-page-sub">@T["Per-employee attendance history, ordered by the latest check-in or check-out. Defaults to today; date ranges up to 90 days are supported."]</p>
+            </div>
+        </div>
+        @if (HasAnyHeaderAction)
+        {
+            <div class="row list-action-buttons" style="flex-wrap:wrap">
+                @if (CanBulkEdit)
+                {
+                    <BbButton Variant="ButtonVariant.Outline"
+                              Class="btn-action-bulk-edit"
+                              Disabled="@(gridMgr.SelectedCount == 0 || busy)"
+                              OnClick="OpenBulkEdit">
+                        <LucideIcon Name="pencil" Size="16" /> @T["Bulk Edit"] @(gridMgr.SelectedCount > 0 ? $"({gridMgr.SelectedCount})" : "")
+                    </BbButton>
+                }
+                @if (CanBulkTag)
+                {
+                    <BbButton Variant="ButtonVariant.Outline"
+                              Class="btn-action-bulk-tag"
+                              Disabled="@(gridMgr.SelectedCount == 0 || busy)"
+                              OnClick="OpenBulkTag">
+                        <LucideIcon Name="tags" Size="16" /> @T["Tag"] @(gridMgr.SelectedCount > 0 ? $"({gridMgr.SelectedCount})" : "")
+                    </BbButton>
+                }
+                @if (CanBulkDelete)
+                {
+                    <BbButton Variant="ButtonVariant.Destructive"
+                              Class="btn-action-delete"
+                              Disabled="@(gridMgr.SelectedCount == 0 || busy)"
+                              OnClick="DeleteSelectedAsync">
+                        <LucideIcon Name="trash-2" Size="16" /> @T["Delete"] @(gridMgr.SelectedCount > 0 ? $"({gridMgr.SelectedCount})" : "")
+                    </BbButton>
+                }
+                @if (CanImport)
+                {
+                    <BbButton Variant="ButtonVariant.Outline" Class="btn-action-import" Href="/app/Attendance/import">
+                        <LucideIcon Name="file-up" Size="16" /> @T["Import"]
+                    </BbButton>
+                }
+                @if (CanCreate)
+                {
+                    <BbButton Class="btn-action-new" Href="/app/Attendance/new">
+                        <LucideIcon Name="plus" Size="16" /> @T["New attendance"]
+                    </BbButton>
+                }
+            </div>
+        }
+    </header>
+
+    @if (rangeError is not null)
+    {
+        <BbAlert Variant="AlertVariant.Danger" Class="props-block">
+            <BbAlertDescription>@T[rangeError]</BbAlertDescription>
+        </BbAlert>
+    }
+
+    @if (loading)
+    {
+        <div class="stack"><BbSkeleton Height="3rem" /><BbSkeleton Height="3rem" /><BbSkeleton Height="3rem" /></div>
+    }
+    else
+    {
+        var searchRows = SearchAndTagFilteredRows(includeStatusFilter: false);
+        var summaryCounts = BuildSummaryCounts(searchRows);
+        var filtered = FilteredRows;
+
+        <div class="list-toolbar" style="width:100%">
+            <div class="filters" role="search" style="margin-bottom:.75rem;width:100%;align-items:flex-end">
+                <label class="att-filter-field">
+                    <span>@T["From"]</span>
+                    <input type="date" class="auth-input" style="width:auto" value="@fromText" @onchange="OnFromChangedAsync" aria-label="@T["From date"]" />
+                </label>
+                <label class="att-filter-field">
+                    <span>@T["To"]</span>
+                    <input type="date" class="auth-input" style="width:auto" value="@toText" @onchange="OnToChangedAsync" aria-label="@T["To date"]" />
+                </label>
+                <div class="row" style="gap:.3rem;align-items:center;align-self:flex-end">
+                    <BbButton Variant="@(IsTodayOnly ? ButtonVariant.Secondary : ButtonVariant.Outline)" Size="ButtonSize.Small" OnClick="@(() => ApplyQuickRangeAsync(0))">@T["Today"]</BbButton>
+                    <BbButton Variant="@(IsLastDays(7) ? ButtonVariant.Secondary : ButtonVariant.Outline)" Size="ButtonSize.Small" OnClick="@(() => ApplyQuickRangeAsync(6))">@T["7 days"]</BbButton>
+                    <BbButton Variant="@(IsLastDays(30) ? ButtonVariant.Secondary : ButtonVariant.Outline)" Size="ButtonSize.Small" OnClick="@(() => ApplyQuickRangeAsync(29))">@T["30 days"]</BbButton>
+                </div>
+                <div class="filter search" style="min-width:11rem">
+                    <span>@T["Search"]</span>
+                    <input type="search" class="auth-input" style="width:100%" value="@search" @oninput="OnSearchInput" placeholder="@T["Code, employee, position, shift, tag..."]" aria-label="@T["Search"]" />
+                </div>
+                <label class="att-filter-field">
+                    <span>@T["Status"]</span>
+                    <select class="auth-input" style="width:auto" value="@statusCode" @onchange="OnStatusChanged" aria-label="@T["Attendance status"]">
+                        <option value="">@T["All statuses"]</option>
+                        @foreach (var c in AttendanceCodes.All)
+                        {
+                            <option value="@c">@c — @T[CodeTitle(c)]</option>
+                        }
+                        <option value="OPEN">@T["Open (unclassified)"]</option>
+                    </select>
+                </label>
+                @if (ShowUnitFilter && units.Count > 0)
+                {
+                    <label class="att-filter-field">
+                        <span>@T["Unit"]</span>
+                        <select class="auth-input" style="width:auto" value="@unit" @onchange="OnUnitChangedAsync" aria-label="@T["Unit"]">
+                            <option value="">@T["All units"]</option>
+                            @foreach (var u in units)
+                            {
+                                <option value="@u">@u</option>
+                            }
+                        </select>
+                    </label>
+                }
+
+                <div style="margin-left:auto;align-self:flex-end;display:flex;align-items:center;gap:.5rem;flex-wrap:wrap">
+                    @if (CanExport)
+                    {
+                        <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" Disabled="@(busy || filtered.Count == 0)"
+                                  OnClick="@(() => ExportAsync("xlsx"))"
+                                  Title="@T["Export list to Excel (.xlsx)"]">
+                            <LucideIcon Name="file-spreadsheet" Size="14" />
+                            <span>@T["Export Excel"]@(gridMgr.SelectedCount > 0 ? $" ({gridMgr.SelectedCount})" : "")</span>
+                        </BbButton>
+                        <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" Disabled="@(busy || filtered.Count == 0)"
+                                  OnClick="@(() => ExportAsync("csv"))"
+                                  Title="@T["Export list to CSV (.csv)"]">
+                            <LucideIcon Name="file-down" Size="14" />
+                            <span>@T["Export CSV"]@(gridMgr.SelectedCount > 0 ? $" ({gridMgr.SelectedCount})" : "")</span>
+                        </BbButton>
+                    }
+                    @if (gridMgr.HasCustomLayout)
+                    {
+                        <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="ResetColumnsLayoutAsync" Title="@T["Reset column layout to default"]">
+                            <LucideIcon Name="rotate-ccw" Size="14" />
+                            <span>@T["Reset Columns"]</span>
+                        </BbButton>
+                    }
+                    <div class="att-col-menu">
+                        <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="ToggleColumnsMenu" aria-expanded="@columnsMenuOpen" Title="@T["Show or hide columns"]">
+                            <LucideIcon Name="columns-3" Size="14" />
+                            <span>@T["Columns"]</span>
+                        </BbButton>
+                        @if (columnsMenuOpen)
+                        {
+                            <div class="att-col-backdrop" @onclick="CloseColumnsMenu"></div>
+                            <div class="att-col-popover" role="menu" aria-label="@T["Toggle columns"]">
+                                @foreach (var col in AllColumns)
+                                {
+                                    var colId = col.Id;
+                                    var isVis = IsColumnVisible(colId);
+                                    <label class="att-col-option">
+                                        <BbCheckbox Checked="@isVis" CheckedChanged="@(v => SetColumnVisible(colId, v))" />
+                                        <span>@T[col.Title]</span>
+                                    </label>
+                                }
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            @if (HasActiveChips)
+            {
+                <div class="active-filter-strip">
+                    @if (!string.IsNullOrWhiteSpace(search))
+                    {
+                        <span class="filter-chip">
+                            <span class="chip-label">@T["Search"]:</span>
+                            <span class="chip-val">"@search"</span>
+                            <button type="button" class="chip-close" @onclick="ClearSearch" title="@T["Clear search"]">✕</button>
+                        </span>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(employeeFilter))
+                    {
+                        <span class="filter-chip">
+                            <span class="chip-label">@T["Employee"]:</span>
+                            <span class="chip-val">@employeeFilter</span>
+                            <button type="button" class="chip-close" @onclick="ClearEmployeeFilterAsync" title="@T["Clear employee filter"]">✕</button>
+                        </span>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(statusCode))
+                    {
+                        <span class="filter-chip">
+                            <span class="chip-label">@T["Status"]:</span>
+                            <span class="chip-val">@(statusCode == "OPEN" ? T["Open"] : statusCode)</span>
+                            <button type="button" class="chip-close" @onclick="@(() => ToggleCodeFilter(""))" title="@T["Clear status filter"]">✕</button>
+                        </span>
+                    }
+                    @foreach (var tag in activeTags)
+                    {
+                        var t = tag;
+                        <span class="filter-chip">
+                            <span class="chip-label">@T["Tag"]:</span>
+                            <span class="chip-val">@t</span>
+                            <button type="button" class="chip-close" @onclick="() => ToggleTagFilter(t)" title="@T["Remove tag filter"]">✕</button>
+                        </span>
+                    }
+                    <button type="button" class="btn-clear-all-chips" @onclick="ClearAllChipsAsync">
+                        <LucideIcon Name="x" Size="12" />
+                        <span>@T["Clear All"]</span>
+                    </button>
+                </div>
+            }
+
+            @if (topTags.Count > 0)
+            {
+                <div class="list-tag-bar" role="group" aria-label="@T["Filter by tag"]">
+                    <LucideIcon Name="tags" Size="14" />
+                    @foreach (var u in topTags)
+                    {
+                        var t = u.Tag;
+                        var on = IsTagFiltered(t);
+                        <button type="button" class="list-tag tag-color @(on ? "active" : "")" aria-pressed="@(on ? "true" : "false")"
+                                style="--tag-hue:@DocTags.Hue(t)"
+                                title="@T.Format(on ? "Stop filtering by {0}" : "Show documents tagged {0}", t)"
+                                @onclick="() => ToggleTagFilter(t)">
+                            @t <span class="list-tag-count">@u.Count</span>
+                        </button>
+                    }
+                </div>
+            }
+        </div>
+
+        <div class="att-history-layout">
+            <div class="att-history-main">
+                <BbDataGrid @key="gridMgr.RenderKey"
+                            TData="AttendanceHistoryRow"
+                            Items="@filtered"
+                            ItemKey="@(r => r.Name)"
+                            OnRowClick="@(r => Nav.NavigateTo($"/app/Attendance/{Uri.EscapeDataString(r.Name)}"))"
+                            RowClass="@(r => gridMgr.IsSelected(r) ? "clickable selected" : "clickable")"
+                            Resizable="true"
+                            Reorderable="true"
+                            OnColumnResize="gridMgr.HandleResize"
+                            StateChanged="gridMgr.HandleStateChanged"
+                            ShowPagination="true"
+                            InitialPageSize="25"
+                            PageSizes="@([25, 50, 100])"
+                            TableContainerClass="table-wrap">
+                    <EmptyTemplate>
+                        <div style="padding:2.5rem 1rem">
+                            <BbEmpty Title="@T["No attendance records found"]"
+                                     Description="@T.Format("No attendance records found for {0} to {1}.", fromDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), toDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))">
+                                <Icon><LucideIcon Name="clock" Size="28" /></Icon>
+                            </BbEmpty>
+                        </div>
+                    </EmptyTemplate>
+                    <Columns>
+                        <AdminGridSelectColumn TData="AttendanceHistoryRow" Grid="gridMgr" Items="@filtered" Title="" />
+
+                        <BbDataGridPropertyColumn TData="AttendanceHistoryRow" TProp="DateOnly"
+                                                  Id="date" Title="@T["Date"]"
+                                                  Property="r => r.Date"
+                                                  Width="@gridMgr.GetWidth("date", "7rem")"
+                                                  Visible="@IsColumnVisible("date")"
+                                                  Resizable="true" Sortable="true">
+                            <CellTemplate Context="r">
+                                <a class="doc-link nowrap" href="/app/Attendance/@Uri.EscapeDataString(r.Name)" @onclick:stopPropagation="true">
+                                    @r.Date.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture)
+                                </a>
+                            </CellTemplate>
+                        </BbDataGridPropertyColumn>
+
+                        <BbDataGridPropertyColumn TData="AttendanceHistoryRow" TProp="string"
+                                                  Id="code" Title="@T["Code"]"
+                                                  Property="r => r.EmployeeCode"
+                                                  Width="@gridMgr.GetWidth("code", "6.5rem")"
+                                                  Visible="@IsColumnVisible("code")"
+                                                  Resizable="true" Sortable="true">
+                            <CellTemplate Context="r">
+                                <span class="att-emp-code nowrap">@r.EmployeeCode</span>
+                            </CellTemplate>
+                        </BbDataGridPropertyColumn>
+
+                        <BbDataGridPropertyColumn TData="AttendanceHistoryRow" TProp="string"
+                                                  Id="employee_name" Title="@T["Employee Name"]"
+                                                  Property="r => r.EmployeeName"
+                                                  Width="@gridMgr.GetWidth("employee_name", "13rem")"
+                                                  Visible="@IsColumnVisible("employee_name")"
+                                                  Resizable="true" Sortable="true">
+                            <CellTemplate Context="r">
+                                <a href="/app/Attendance/@Uri.EscapeDataString(r.Name)" class="att-emp-link" @onclick:stopPropagation="true">@r.EmployeeName</a>
+                                @if (!string.IsNullOrWhiteSpace(r.OrganizationUnit))
+                                {
+                                    <div class="muted small">@r.OrganizationUnit</div>
+                                }
+                            </CellTemplate>
+                        </BbDataGridPropertyColumn>
+
+                        <BbDataGridPropertyColumn TData="AttendanceHistoryRow" TProp="string"
+                                                  Id="position" Title="@T["Position"]"
+                                                  Property="@(r => r.PositionTitle ?? "")"
+                                                  Width="@gridMgr.GetWidth("position", "11rem")"
+                                                  Visible="@IsColumnVisible("position")"
+                                                  Resizable="true" Sortable="true">
+                            <CellTemplate Context="r">
+                                @if (!string.IsNullOrWhiteSpace(r.PositionTitle))
+                                {
+                                    <span>@r.PositionTitle</span>
+                                }
+                                else
+                                {
+                                    <span class="muted">—</span>
+                                }
+                            </CellTemplate>
+                        </BbDataGridPropertyColumn>
+
+                        <BbDataGridPropertyColumn TData="AttendanceHistoryRow" TProp="string"
+                                                  Id="@TagsColumnId" Title="@T["Tags"]"
+                                                  Property="@(r => string.Join(", ", r.Tags))"
+                                                  Width="@gridMgr.GetWidth(TagsColumnId, "10rem")"
+                                                  Visible="@IsColumnVisible(TagsColumnId)"
+                                                  Resizable="true" Sortable="false">
+                            <CellTemplate Context="r">
+                                @if (r.Tags.Count > 0)
+                                {
+                                    <span class="list-tags" @onclick:stopPropagation="true">
+                                        @foreach (var rt in r.Tags.Take(MaxTagsInCell))
+                                        {
+                                            var t = rt;
+                                            <button type="button" class="list-tag tag-color @(IsTagFiltered(t) ? "active" : "")"
+                                                    style="--tag-hue:@DocTags.Hue(t)"
+                                                    title="@T.Format("Show documents tagged {0}", t)"
+                                                    @onclick="() => ToggleTagFilter(t)">@t</button>
+                                        }
+                                        @if (r.Tags.Count > MaxTagsInCell)
+                                        {
+                                            <span class="list-tag list-tag-more" title="@string.Join(", ", r.Tags.Skip(MaxTagsInCell))">+@(r.Tags.Count - MaxTagsInCell)</span>
+                                        }
+                                    </span>
+                                }
+                            </CellTemplate>
+                        </BbDataGridPropertyColumn>
+
+                        <BbDataGridPropertyColumn TData="AttendanceHistoryRow" TProp="string"
+                                                  Id="shift" Title="@T["Shift"]"
+                                                  Property="@(r => r.AttendanceCode == "DO" || r.Status == "Day off" || r.ScheduleType == "REST" || r.ScheduleType == "HOLIDAY" ? "Day off" : (r.ShiftType ?? ""))"
+                                                  Width="@gridMgr.GetWidth("shift", "10rem")"
+                                                  Visible="@IsColumnVisible("shift")"
+                                                  Resizable="true" Sortable="true">
+                            <CellTemplate Context="r">
+                                @if (r.IsDayOff)
+                                {
+                                    <span class="muted">@T["Day off"]</span>
+                                }
+                                else if (!string.IsNullOrWhiteSpace(r.ShiftType))
+                                {
+                                    <div>@r.ShiftType</div>
+                                    @if (r.ScheduledStart is { } ss && r.ScheduledEnd is { } se)
+                                    {
+                                        <div class="muted small nowrap">@ss.ToString("HH:mm", CultureInfo.InvariantCulture)–@se.ToString("HH:mm", CultureInfo.InvariantCulture)</div>
+                                    }
+                                }
+                                else
+                                {
+                                    <span class="muted">—</span>
+                                }
+                            </CellTemplate>
+                        </BbDataGridPropertyColumn>
+
+                        <BbDataGridPropertyColumn TData="AttendanceHistoryRow" TProp="DateTime?"
+                                                  Id="check_in" Title="@T["Clock-In"]"
+                                                  Property="r => r.CheckIn"
+                                                  Width="@gridMgr.GetWidth("check_in", "7.5rem")"
+                                                  Visible="@IsColumnVisible("check_in")"
+                                                  Resizable="true" Sortable="true">
+                            <CellTemplate Context="r">
+                                <span class="nowrap @(r.IsLate ? "att-time-alert" : "")" title="@(r.IsLate ? T.Format("Late by {0} minutes", r.LateMinutes) : "")">
+                                    @if (r.CheckIn is { } ci)
+                                    {
+                                        @FormatPunchTime(ci, r.Date)
+                                        @if (r.IsLate && r.LateMinutes > 0)
+                                        {
+                                            <span class="att-time-delta">+@(r.LateMinutes)m</span>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <span class="muted">—</span>
+                                    }
+                                </span>
+                            </CellTemplate>
+                        </BbDataGridPropertyColumn>
+
+                        <BbDataGridPropertyColumn TData="AttendanceHistoryRow" TProp="DateTime?"
+                                                  Id="check_out" Title="@T["Clock-Out"]"
+                                                  Property="r => r.CheckOut"
+                                                  Width="@gridMgr.GetWidth("check_out", "7.5rem")"
+                                                  Visible="@IsColumnVisible("check_out")"
+                                                  Resizable="true" Sortable="true">
+                            <CellTemplate Context="r">
+                                <span class="nowrap @(r.IsEarlyOut ? "att-time-alert" : "")" title="@(r.IsEarlyOut ? T.Format("Left early by {0} minutes", r.EarlyOutMinutes) : "")">
+                                    @if (r.CheckOut is { } co)
+                                    {
+                                        @FormatPunchTime(co, r.Date)
+                                        @if (r.IsEarlyOut && r.EarlyOutMinutes > 0)
+                                        {
+                                            <span class="att-time-delta">-@(r.EarlyOutMinutes)m</span>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <span class="muted">—</span>
+                                    }
+                                </span>
+                            </CellTemplate>
+                        </BbDataGridPropertyColumn>
+
+                        <BbDataGridPropertyColumn TData="AttendanceHistoryRow" TProp="string"
+                                                  Id="status" Title="@T["Status"]"
+                                                  Property="@(r => r.AttendanceCode ?? "OPEN")"
+                                                  Width="@gridMgr.GetWidth("status", "6rem")"
+                                                  Visible="@IsColumnVisible("status")"
+                                                  Resizable="true" Sortable="true">
+                            <CellTemplate Context="r">
+                                @{
+                                    var badgeTitle = r.AttendanceCode is { } ac
+                                        ? (string.IsNullOrWhiteSpace(r.CodeReason) ? T[CodeTitle(ac)] : $"{T[CodeTitle(ac)]} — {r.CodeReason}")
+                                        : (string.IsNullOrWhiteSpace(r.CodeReason) ? T["Shift in progress or waiting for punches"] : r.CodeReason);
+                                }
+                                <span class="att-code-badge @CodeCssClass(r.AttendanceCode)" title="@badgeTitle">
+                                    @(r.AttendanceCode ?? T["Open"])
+                                </span>
+                            </CellTemplate>
+                        </BbDataGridPropertyColumn>
+                    </Columns>
+                </BbDataGrid>
+            </div>
+
+            <aside class="att-summary-card" aria-label="@T["Summary by code"]">
+                <div class="att-summary-head">
+                    <div>
+                        <h2>@T["Summary"]</h2>
+                        <span class="muted small">@T.Format("{0} records", searchRows.Count)</span>
+                    </div>
+                    @if (!string.IsNullOrEmpty(statusCode))
+                    {
+                        <button type="button" class="btn-clear-all-chips" @onclick="@(() => ToggleCodeFilter(""))">@T["Show all"]</button>
+                    }
+                </div>
+                <div class="att-summary-list">
+                    @foreach (var c in SummaryCodes)
+                    {
+                        var count = summaryCounts.GetValueOrDefault(c);
+                        var active = string.Equals(statusCode, c, StringComparison.OrdinalIgnoreCase);
+                        var isOpen = c == "OPEN";
+                        <button type="button"
+                                class="att-summary-item @(active ? "active" : "") @(count == 0 ? "is-zero" : "")"
+                                @onclick="@(() => ToggleCodeFilter(c))">
+                            <span class="att-code-badge @CodeCssClass(isOpen ? null : c)">@(isOpen ? T["Open"] : c)</span>
+                            <span class="att-summary-label">@T[isOpen ? "Open" : CodeTitle(c)]</span>
+                            <span class="att-summary-count">@count</span>
+                        </button>
+                    }
+                </div>
+            </aside>
+        </div>
+        <p class="muted small" style="margin-top:.5rem">@T["ONT on time · LI late in · EO early out · LI/EO both · NCIN no clock-in · NCOUT no clock-out · ABS absent · TO-ND time off (paid) · TO-D time off (deducted) · DO day off · INV invalid"]</p>
+
+        @if (AttendanceMeta is { } attMeta)
+        {
+            <AdminDrawer Open="@bulkEditOpen"
+                         OpenChanged="v => bulkEditOpen = v"
+                         Title="@T.Format("Bulk Edit {0}", T.Title(attMeta))"
+                         Description="@T.Format("Update a field across {0} selected document(s).", gridMgr.SelectedCount)">
+                <ChildContent>
+                    <BbField>
+                        <BbFieldLabel For="att-bulk-edit-field">@T["Field to update"]</BbFieldLabel>
+                        <BbSelect TValue="string"
+                                  Value="@(selectedBulkField?.Name ?? "")"
+                                  ValueChanged="OnBulkFieldChanged"
+                                  Placeholder="@T["Select field…"]"
+                                  AriaLabel="@T["Field to update"]"
+                                  Options="@(bulkEditableFields.Select(f => new SelectOption<string>(f.Name, T.Label(f))))" />
+                    </BbField>
+
+                    @if (selectedBulkField is not null)
+                    {
+                        <BbField>
+                            <BbFieldLabel For="att-bulk-edit-val">@T.Label(selectedBulkField)</BbFieldLabel>
+                            <FieldInput @key="selectedBulkField.Name"
+                                        Id="att-bulk-edit-val"
+                                        Field="@T.Field(selectedBulkField)"
+                                        DocType="Attendance"
+                                        Value="@bulkEditValue"
+                                        ValueChanged="v => bulkEditValue = v" />
+                        </BbField>
+                    }
+
+                    <p class="muted small" style="margin:0">
+                        @T["Only draft documents within your write scope will be modified. All validation rules and hooks will run for each document."]
+                    </p>
+                </ChildContent>
+                <FooterContent>
+                    <BbButton Variant="ButtonVariant.Outline" Disabled="@busy" OnClick="() => bulkEditOpen = false">@T["Cancel"]</BbButton>
+                    <BbButton Disabled="@(busy || selectedBulkField is null || gridMgr.SelectedCount == 0)"
+                              Loading="@busy"
+                              LoadingText="@T["Updating…"]"
+                              OnClick="ExecuteBulkEditAsync">
+                        <LucideIcon Name="check" Size="16" /> @T.Format("Apply to {0} document(s)", gridMgr.SelectedCount)
+                    </BbButton>
+                </FooterContent>
+            </AdminDrawer>
+
+            <datalist id="@TagSuggestListId">
+                @foreach (var u in tagSuggestions)
+                {
+                    <option value="@u.Tag">@u.Count</option>
+                }
+            </datalist>
+
+            <AdminDrawer Open="@bulkTagOpen"
+                         OpenChanged="v => bulkTagOpen = v"
+                         Title="@T.Format("Tag {0}", T.Title(attMeta))"
+                         Description="@T.Format("Add or remove a tag on {0} selected document(s).", gridMgr.SelectedCount)">
+                <ChildContent>
+                    <BbField>
+                        <BbFieldLabel For="att-bulk-tag-input">@T["Tag"]</BbFieldLabel>
+                        <input id="att-bulk-tag-input" class="list-tag-filter-input" list="@TagSuggestListId"
+                               maxlength="@DocSocialLimits.MaxTagLength" placeholder="@T["Tag…"]"
+                               value="@bulkTagValue" @oninput='e => bulkTagValue = e.Value?.ToString() ?? ""' disabled="@busy" />
+                    </BbField>
+                    <p class="muted small" style="margin:0">
+                        @T["Only documents you can edit are changed. Each change is recorded in the document history."]
+                    </p>
+                </ChildContent>
+                <FooterContent>
+                    <BbButton Variant="ButtonVariant.Outline" Disabled="@busy" OnClick="() => bulkTagOpen = false">@T["Cancel"]</BbButton>
+                    <BbButton Variant="ButtonVariant.Outline"
+                              Disabled="@(busy || string.IsNullOrWhiteSpace(bulkTagValue) || gridMgr.SelectedCount == 0)"
+                              OnClick="() => ExecuteBulkTagAsync(add: false)">
+                        <LucideIcon Name="minus" Size="16" /> @T["Remove tag"]
+                    </BbButton>
+                    <BbButton Disabled="@(busy || string.IsNullOrWhiteSpace(bulkTagValue) || gridMgr.SelectedCount == 0)"
+                              Loading="@busy"
+                              LoadingText="@T["Updating…"]"
+                              OnClick="() => ExecuteBulkTagAsync(add: true)">
+                        <LucideIcon Name="plus" Size="16" /> @T.Format("Add to {0} document(s)", gridMgr.SelectedCount)
+                    </BbButton>
+                </FooterContent>
+            </AdminDrawer>
+        }
+    }
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "employee")] public string? EmployeeQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "from")] public string? FromQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "to")] public string? ToQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "code")] public string? CodeQuery { get; set; }
+
+    private const string TagsColumnId = "_tags";
+    private const string TagSuggestListId = "att-tag-suggestions";
+    private const int MaxTagsInCell = 3;
+    private const int MaxTagsInBar = 12;
+
+    private static readonly string[] SummaryCodes = [.. AttendanceCodes.All, "OPEN"];
+    private static readonly (string Id, string Title)[] AllColumns =
+    [
+        ("date", "Date"),
+        ("code", "Code"),
+        ("employee_name", "Employee Name"),
+        ("position", "Position"),
+        (TagsColumnId, "Tags"),
+        ("shift", "Shift"),
+        ("check_in", "Clock-In"),
+        ("check_out", "Clock-Out"),
+        ("status", "Status"),
+    ];
+
+    private DataGridPreferenceManager<AttendanceHistoryRow> gridMgr = default!;
+    private DateOnly fromDate;
+    private DateOnly toDate;
+    private string fromText = "";
+    private string toText = "";
+    private string search = "";
+    private string statusCode = "";
+    private string unit = "";
+    private string? employeeFilter;
+    private string? rangeError;
+
+    private List<string> units = [];
+    private IReadOnlyList<AttendanceHistoryRow> rows = [];
+    private IReadOnlyList<TagUsage> tagSuggestions = [];
+    private IReadOnlyList<TagUsage> topTags = [];
+    private readonly List<string> activeTags = [];
+
+    private IReadOnlyList<CompiledField> bulkEditableFields = [];
+    private bool bulkEditOpen;
+    private CompiledField? selectedBulkField;
+    private object? bulkEditValue;
+    private bool bulkTagOpen;
+    private string bulkTagValue = "";
+    private bool columnsMenuOpen;
+    private bool loading = true;
+    private bool busy;
+    private bool initialized;
+
+    private static readonly IReadOnlyList<GridExportColumn<AttendanceHistoryRow>> ExportColumns =
+    [
+        new("date", "Date", r => r.Date),
+        new("code", "Code", r => r.EmployeeCode),
+        new("employee_name", "Employee Name", r => r.EmployeeName),
+        new("employee_name", "Unit", r => r.OrganizationUnit),
+        new("position", "Position", r => r.PositionTitle),
+        new(TagsColumnId, "Tags", r => r.Tags),
+        new("shift", "Shift", r => r.IsDayOff ? "Day off" : (r.ShiftType ?? "")),
+        new("check_in", "Clock-In", r => r.CheckIn),
+        new("check_out", "Clock-Out", r => r.CheckOut),
+        new("status", "Status", r => r.AttendanceCode ?? "Open"),
+        new("check_in", "Late (min)", r => r.LateMinutes),
+        new("check_out", "Early Out (min)", r => r.EarlyOutMinutes),
+    ];
+
+    private CompiledDocType? AttendanceMeta => Metadata.Current.TryGet("Attendance", out var m) ? m : null;
+    private bool CanView => Current.User is { } u && AttendanceMeta is { } m && Perms.Can(u, m, DocActions.Read);
+    private bool CanCreate => CanView && Perms.Can(Current.Required, AttendanceMeta!, DocActions.Create);
+    private bool CanExport => CanView && Perms.Can(Current.Required, AttendanceMeta!, DocActions.Export);
+    private bool CanImport => CanView && Importer.CanImport(Current.Required, "Attendance");
+    private bool CanBulkEdit => bulkEditableFields.Count > 0;
+    private bool CanBulkTag => CanView && Social.CanTagAny(Current.Required, "Attendance");
+    private bool CanBulkDelete => CanView && AttendanceMeta!.Def.Document.AllowDelete && Perms.Can(Current.Required, AttendanceMeta!, DocActions.Delete);
+    private bool HasAnyHeaderAction => CanBulkEdit || CanBulkTag || CanBulkDelete || CanImport || CanCreate;
+    private bool ShowUnitFilter => CanView && Perms.ScopeFor(Current.Required, AttendanceMeta!, DocActions.Read) is RowScope.AllRows;
+
+    private DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(Clock.GetUtcNow(), FieldTypeSettings.DefaultTimeZone).DateTime);
+    private bool IsTodayOnly => fromDate == Today && toDate == Today;
+    private bool IsLastDays(int days) => toDate == Today && fromDate == Today.AddDays(-(days - 1));
+    private string ExportFileName => fromDate == toDate
+        ? $"attendance-{fromDate:yyyy-MM-dd}"
+        : $"attendance-{fromDate:yyyy-MM-dd}-to-{toDate:yyyy-MM-dd}";
+    private bool HasActiveChips =>
+        !string.IsNullOrWhiteSpace(search)
+        || !string.IsNullOrWhiteSpace(employeeFilter)
+        || !string.IsNullOrWhiteSpace(statusCode)
+        || activeTags.Count > 0;
+
+    private bool IsColumnVisible(string colId)
+    {
+        var defaultVisible = colId != TagsColumnId || tagSuggestions.Count > 0 || rows.Any(r => r.Tags.Count > 0);
+        return gridMgr.IsVisible(colId, defaultVisible);
+    }
+
+    private IReadOnlyList<AttendanceHistoryRow> SearchAndTagFilteredRows(bool includeStatusFilter)
+    {
+        IEnumerable<AttendanceHistoryRow> query = rows;
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var q = search.Trim();
+            query = query.Where(r =>
+                r.EmployeeCode.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || r.EmployeeName.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || (r.PositionTitle?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false)
+                || (r.ShiftType?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false)
+                || (r.OrganizationUnit?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false)
+                || r.Tags.Any(t => t.Contains(q, StringComparison.OrdinalIgnoreCase)));
+        }
+
+        if (activeTags.Count > 0)
+        {
+            query = query.Where(r => activeTags.All(req => r.Tags.Any(t => string.Equals(t, req, StringComparison.OrdinalIgnoreCase))));
+        }
+
+        if (includeStatusFilter && !string.IsNullOrWhiteSpace(statusCode))
+        {
+            if (statusCode == "OPEN")
+                query = query.Where(r => r.AttendanceCode is null);
+            else
+                query = query.Where(r => string.Equals(r.AttendanceCode, statusCode, StringComparison.OrdinalIgnoreCase));
+        }
+
+        return query as IReadOnlyList<AttendanceHistoryRow> ?? query.ToList();
+    }
+
+    private IReadOnlyList<AttendanceHistoryRow> FilteredRows => SearchAndTagFilteredRows(includeStatusFilter: true);
+
+    private static Dictionary<string, int> BuildSummaryCounts(IReadOnlyList<AttendanceHistoryRow> source)
+    {
+        var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var r in source)
+        {
+            var key = r.AttendanceCode ?? "OPEN";
+            counts[key] = counts.GetValueOrDefault(key) + 1;
+        }
+        return counts;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        gridMgr = new(UserPrefs, Current, "grid:app:Attendance", StateHasChanged, r => r.Name);
+        if (!CanView || AttendanceMeta is not { } attMeta) return;
+
+        await gridMgr.InitializeAsync();
+        bulkEditableFields = Docs.BulkEditableFields(Current.Required, attMeta);
+        selectedBulkField = bulkEditableFields.FirstOrDefault();
+        bulkEditValue = selectedBulkField?.StaticDefault;
+
+        var today = Today;
+        fromDate = ParseIsoDate(FromQuery) ?? today;
+        toDate = ParseIsoDate(ToQuery) ?? fromDate;
+        if (AttendanceDays.ValidateHistoryRange(fromDate, toDate) is not null)
+        {
+            fromDate = today;
+            toDate = today;
+        }
+        fromText = fromDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        toText = toDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        employeeFilter = string.IsNullOrWhiteSpace(EmployeeQuery) ? null : EmployeeQuery.Trim();
+        statusCode = string.IsNullOrWhiteSpace(CodeQuery) ? "" : CodeQuery.Trim();
+
+        if (ShowUnitFilter)
+        {
+            units = (await new Masters(Store, Current.Required.TenantId).QueryAsync("Employee", [], default, take: 20000))
+                .Select(e => e.Data.Str("organization_unit")).OfType<string>()
+                .Distinct(StringComparer.CurrentCultureIgnoreCase)
+                .Order(StringComparer.CurrentCultureIgnoreCase)
+                .ToList();
+        }
+
+        await LoadTagUsageAsync();
+        initialized = true;
+        await LoadAsync();
+    }
+
+    private async Task LoadTagUsageAsync()
+    {
+        try
+        {
+            tagSuggestions = await Social.TagSuggestionsAsync(Current.Required, "Attendance", null, 100);
+        }
+        catch (Exception ex) when (ex is PermissionDeniedException or DocumentNotFoundException)
+        {
+            tagSuggestions = [];
+        }
+        topTags = tagSuggestions.Take(MaxTagsInBar).ToList();
+    }
+
+    private async Task LoadAsync()
+    {
+        if (!initialized || !CanView) return;
+        rangeError = AttendanceDays.ValidateHistoryRange(fromDate, toDate);
+        if (rangeError is not null)
+        {
+            loading = false;
+            return;
+        }
+
+        loading = true;
+        try
+        {
+            var scope = Perms.ScopeFor(Current.Required, AttendanceMeta!, DocActions.Read);
+            rows = await AttendanceDays.HistoryAsync(
+                Store,
+                Current.Required.TenantId,
+                scope,
+                fromDate,
+                toDate,
+                default,
+                employee: employeeFilter,
+                organizationUnit: string.IsNullOrEmpty(unit) ? null : unit,
+                social: SocialStore);
+            gridMgr.RetainSelection(rows);
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private async Task ExportAsync(string format)
+    {
+        if (!CanExport || busy) return;
+        busy = true;
+        try
+        {
+            var output = gridMgr.BuildExport(format, ExportFileName, FilteredRows, ExportColumns);
+            var token = Downloads.Put(Current.Required.TenantId, Current.Required.Id, output);
+            await JS.InvokeVoidAsync("frogframe.downloadUrl", $"/report-downloads/{token}", output.FileName);
+            Toasts.Success(T.Format("Exported {0} row(s) to {1}.", output.Rows, output.FileName), T["Export Complete"]);
+        }
+        catch (Exception ex)
+        {
+            Toasts.Error(T.Message(ex.Message), T["Export Failed"]);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task ResetColumnsLayoutAsync()
+    {
+        columnsMenuOpen = false;
+        await gridMgr.ResetAsync();
+        Toasts.Success(T["Column layout has been reset to default."], T["Reset Columns"]);
+    }
+
+    private void ToggleColumnsMenu() => columnsMenuOpen = !columnsMenuOpen;
+    private void CloseColumnsMenu() => columnsMenuOpen = false;
+
+    private void SetColumnVisible(string colId, bool visible)
+    {
+        gridMgr.SetVisible(colId, visible);
+    }
+
+    private bool IsTagFiltered(string tag) =>
+        activeTags.Any(t => string.Equals(t, tag, StringComparison.OrdinalIgnoreCase));
+
+    private void ToggleTagFilter(string tag)
+    {
+        var existing = activeTags.FirstOrDefault(t => string.Equals(t, tag, StringComparison.OrdinalIgnoreCase));
+        if (existing is not null) activeTags.Remove(existing);
+        else activeTags.Add(tag);
+    }
+
+    private void ClearSearch() => search = "";
+
+    private async Task ClearAllChipsAsync()
+    {
+        search = "";
+        statusCode = "";
+        activeTags.Clear();
+        if (employeeFilter is not null)
+        {
+            employeeFilter = null;
+            Nav.NavigateTo("/app/Attendance", replace: true);
+            await LoadAsync();
+        }
+    }
+
+    private void OpenBulkEdit()
+    {
+        if (gridMgr.SelectedCount == 0 || busy || bulkEditableFields.Count == 0) return;
+        selectedBulkField ??= bulkEditableFields[0];
+        bulkEditValue = selectedBulkField.StaticDefault;
+        bulkEditOpen = true;
+    }
+
+    private void OnBulkFieldChanged(string? fieldName)
+    {
+        selectedBulkField = bulkEditableFields.FirstOrDefault(f => f.Name == fieldName);
+        bulkEditValue = selectedBulkField?.StaticDefault;
+    }
+
+    private async Task ExecuteBulkEditAsync()
+    {
+        if (gridMgr.SelectedCount == 0 || selectedBulkField is null || busy || AttendanceMeta is not { } attMeta) return;
+        busy = true;
+        try
+        {
+            var res = await Docs.BulkEditAsync(Current.Required, "Attendance", gridMgr.SelectedIds.ToList(), selectedBulkField.Name, bulkEditValue);
+            bulkEditOpen = false;
+            await HandleBulkOutcomeAsync(
+                res,
+                T.Format("{0} {1} document(s) updated successfully.", res.Succeeded.Count, T.Title(attMeta).ToLower()),
+                T["Bulk Edit Complete"],
+                T["Failed to Update Some Documents"]);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private void OpenBulkTag()
+    {
+        if (gridMgr.SelectedCount == 0 || busy || !CanBulkTag) return;
+        bulkTagValue = "";
+        bulkTagOpen = true;
+    }
+
+    private async Task ExecuteBulkTagAsync(bool add)
+    {
+        if (gridMgr.SelectedCount == 0 || busy || string.IsNullOrWhiteSpace(bulkTagValue)) return;
+        var tag = bulkTagValue.Trim();
+        busy = true;
+        try
+        {
+            var names = gridMgr.SelectedIds.ToList();
+            var res = add
+                ? await Social.BulkAddTagAsync(Current.Required, "Attendance", names, tag)
+                : await Social.BulkRemoveTagAsync(Current.Required, "Attendance", names, tag);
+            bulkTagOpen = false;
+            await LoadTagUsageAsync();
+            await HandleBulkOutcomeAsync(
+                res,
+                T.Format(add ? "Tag '{0}' added to {1} document(s)." : "Tag '{0}' removed from {1} document(s).", tag, res.Succeeded.Count),
+                T[add ? "Tag Added" : "Tag Removed"],
+                T["Failed to Tag Some Documents"]);
+        }
+        catch (Exception ex) when (ex is InvalidPayloadException or PermissionDeniedException or DocumentNotFoundException)
+        {
+            Toasts.Error(T.Message(ex.Message), T["Tag failed"]);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task DeleteSelectedAsync()
+    {
+        if (gridMgr.SelectedCount == 0 || busy || AttendanceMeta is not { } attMeta) return;
+        var count = gridMgr.SelectedCount;
+        var confirm = await Dialogs.ConfirmAsync(
+            T.Format("Move {0} {1} document(s) to Trash?", count, T.Title(attMeta).ToLower()),
+            T["Selected draft documents will be moved to Trash. You can restore them from Trash later."],
+            new ConfirmDialogOptions { Destructive = true, ConfirmText = $"{T["Delete"]} ({count})", CancelText = T["Cancel"] });
+        if (!confirm.Confirmed) return;
+
+        busy = true;
+        try
+        {
+            var res = await Docs.BulkDeleteAsync(Current.Required, "Attendance", gridMgr.SelectedIds.ToList());
+            await HandleBulkOutcomeAsync(
+                res,
+                T.Format("{0} {1} document(s) deleted successfully.", res.Succeeded.Count, T.Title(attMeta).ToLower()),
+                T["Deleted"],
+                T["Failed to Delete Some Documents"]);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task HandleBulkOutcomeAsync(BulkActionResult res, string successMsg, string successTitle, string errorTitle)
+    {
+        if (res.Succeeded.Count > 0)
+            Toasts.Success(successMsg, successTitle);
+        if (res.Failed.Count > 0)
+            Toasts.Error(string.Join("; ", res.Failed.Select(f => $"{f.Name}: {T.Message(f.Error)}")), errorTitle);
+
+        var keepSelected = res.Failed.Select(f => f.Name).ToHashSet(StringComparer.Ordinal);
+        gridMgr.ClearSelection();
+        await LoadAsync();
+        foreach (var failedName in keepSelected)
+            gridMgr.SelectedIds.Add(failedName);
+    }
+
+    private async Task OnFromChangedAsync(ChangeEventArgs e)
+    {
+        var raw = e.Value?.ToString() ?? "";
+        fromText = raw;
+        if (ParseIsoDate(raw) is not { } d) return;
+        fromDate = d;
+        if (toDate < fromDate)
+        {
+            toDate = fromDate;
+            toText = toDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        }
+        await LoadAsync();
+    }
+
+    private async Task OnToChangedAsync(ChangeEventArgs e)
+    {
+        var raw = e.Value?.ToString() ?? "";
+        toText = raw;
+        if (ParseIsoDate(raw) is not { } d) return;
+        toDate = d;
+        await LoadAsync();
+    }
+
+    private async Task ApplyQuickRangeAsync(int daysBack)
+    {
+        toDate = Today;
+        fromDate = Today.AddDays(-daysBack);
+        fromText = fromDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        toText = toDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        await LoadAsync();
+    }
+
+    private void OnStatusChanged(ChangeEventArgs e)
+    {
+        statusCode = e.Value?.ToString() ?? "";
+    }
+
+    private void ToggleCodeFilter(string code)
+    {
+        statusCode = string.Equals(statusCode, code, StringComparison.OrdinalIgnoreCase) ? "" : code;
+    }
+
+    private async Task OnUnitChangedAsync(ChangeEventArgs e)
+    {
+        unit = e.Value?.ToString() ?? "";
+        await LoadAsync();
+    }
+
+    private async Task ClearEmployeeFilterAsync()
+    {
+        employeeFilter = null;
+        Nav.NavigateTo("/app/Attendance", replace: true);
+        await LoadAsync();
+    }
+
+    private void OnSearchInput(ChangeEventArgs e)
+    {
+        search = e.Value?.ToString() ?? "";
+    }
+
+    public void Dispose()
+    {
+        gridMgr?.Dispose();
+    }
+
+    private static DateOnly? ParseIsoDate(string? s) =>
+        DateOnly.TryParseExact(s, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
+
+    private static string FormatPunchTime(DateTime punch, DateOnly workDate) =>
+        DateOnly.FromDateTime(punch) == workDate
+            ? punch.ToString("HH:mm", CultureInfo.InvariantCulture)
+            : punch.ToString("dd/MM HH:mm", CultureInfo.InvariantCulture);
+
+    private static string CodeTitle(string code) => code switch
+    {
+        AttendanceCodes.OnTime => "On time",
+        AttendanceCodes.LateIn => "Late in",
+        AttendanceCodes.EarlyOut => "Early out",
+        AttendanceCodes.LateInEarlyOut => "Late in and early out",
+        AttendanceCodes.NoClockIn => "No clock-in",
+        AttendanceCodes.NoClockOut => "No clock-out",
+        AttendanceCodes.Absent => "Absent",
+        AttendanceCodes.TimeOffPaid => "Time off (paid)",
+        AttendanceCodes.TimeOffDeduction => "Time off (deducted)",
+        AttendanceCodes.DayOff => "Day off",
+        _ => "Invalid",
+    };
+
+    private static string CodeCssClass(string? code) => code switch
+    {
+        AttendanceCodes.OnTime => "att-code-ok",
+        AttendanceCodes.LateIn or AttendanceCodes.EarlyOut or AttendanceCodes.LateInEarlyOut => "att-code-warn",
+        AttendanceCodes.NoClockIn or AttendanceCodes.NoClockOut or AttendanceCodes.Absent or AttendanceCodes.Invalid => "att-code-danger",
+        AttendanceCodes.TimeOffPaid or AttendanceCodes.TimeOffDeduction => "att-code-info",
+        AttendanceCodes.DayOff => "att-code-muted",
+        _ => "att-code-muted",
+    };
+}

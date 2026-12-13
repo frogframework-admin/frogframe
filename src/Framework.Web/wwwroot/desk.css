@@ -8138,6 +8138,248 @@ table.review-rows tr.row-removed td.review-row-kind { text-decoration: none; }
   border-bottom: 0;
 }
 
+/* ---------- Attendance History (/app/Attendance) ---------- */
+.att-filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: .2rem;
+}
+
+.table-wrap table.attendance-history {
+  width: 100%;
+  min-width: 0;
+}
+
+.table-wrap table.attendance-history th.num,
+.table-wrap table.attendance-history td.num {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.att-emp-code {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: .8125rem;
+  color: var(--muted-foreground);
+}
+
+.att-emp-link {
+  font-weight: 500;
+  color: var(--foreground);
+  text-decoration: none;
+}
+
+.att-emp-link:hover {
+  text-decoration: underline;
+}
+
+.att-time-alert {
+  color: var(--alert-danger, #dc2626);
+  font-weight: 600;
+}
+
+.att-time-delta {
+  display: inline-block;
+  margin-left: .35rem;
+  font-size: .72rem;
+  font-weight: 600;
+  color: var(--alert-danger, #dc2626);
+  opacity: .9;
+}
+
+.att-code-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: .15rem .5rem;
+  border-radius: 999px;
+  font-size: .75rem;
+  font-weight: 600;
+  letter-spacing: .02em;
+  border: 1px solid transparent;
+}
+
+.att-code-ok {
+  background: color-mix(in srgb, #16a34a 14%, transparent);
+  color: #15803d;
+  border-color: color-mix(in srgb, #16a34a 30%, transparent);
+}
+
+.dark .att-code-ok {
+  color: #86efac;
+}
+
+.att-code-warn {
+  background: color-mix(in srgb, #d97706 14%, transparent);
+  color: #b45309;
+  border-color: color-mix(in srgb, #d97706 32%, transparent);
+}
+
+.dark .att-code-warn {
+  color: #fcd34d;
+}
+
+.att-code-danger {
+  background: color-mix(in srgb, #dc2626 14%, transparent);
+  color: #b91c1c;
+  border-color: color-mix(in srgb, #dc2626 35%, transparent);
+}
+
+.dark .att-code-danger {
+  background: color-mix(in srgb, #ef4444 18%, transparent);
+  color: #fca5a5;
+  border-color: color-mix(in srgb, #ef4444 40%, transparent);
+}
+
+.att-code-info {
+  background: color-mix(in srgb, #2563eb 14%, transparent);
+  color: #1d4ed8;
+  border-color: color-mix(in srgb, #2563eb 30%, transparent);
+}
+
+.dark .att-code-info {
+  color: #93c5fd;
+}
+
+.att-code-muted {
+  background: var(--muted);
+  color: var(--muted-foreground);
+  border-color: var(--border);
+}
+
+.att-history-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 17.5rem;
+  gap: 1rem;
+  align-items: start;
+}
+
+.att-history-main {
+  min-width: 0;
+}
+
+.att-summary-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius, .5rem);
+  padding: .85rem;
+  box-shadow: var(--shadow-sm);
+  margin-top: 0;
+}
+
+.att-col-menu {
+  position: relative;
+  display: inline-block;
+}
+
+.att-col-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+
+.att-col-popover {
+  position: absolute;
+  right: 0;
+  top: calc(100% + .35rem);
+  z-index: 41;
+  min-width: 11.5rem;
+  padding: .45rem .55rem;
+  background: var(--popover, var(--card));
+  color: var(--popover-foreground, var(--foreground));
+  border: 1px solid var(--border);
+  border-radius: var(--radius, .5rem);
+  box-shadow: var(--shadow-md);
+  display: flex;
+  flex-direction: column;
+  gap: .3rem;
+}
+
+.att-col-option {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  padding: .2rem .25rem;
+  border-radius: .25rem;
+  cursor: pointer;
+  font-size: .8125rem;
+  user-select: none;
+}
+
+.att-col-option:hover {
+  background: var(--muted);
+}
+
+.att-summary-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .5rem;
+  margin-bottom: .65rem;
+}
+
+.att-summary-head h2 {
+  font-size: .95rem;
+  font-weight: 600;
+  margin: 0;
+  color: var(--foreground);
+}
+
+.att-summary-list {
+  display: flex;
+  flex-direction: column;
+  gap: .25rem;
+}
+
+.att-summary-item {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: .5rem;
+  width: 100%;
+  padding: .35rem .45rem;
+  border-radius: .375rem;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--foreground);
+  text-align: left;
+  cursor: pointer;
+  font-size: .8125rem;
+  transition: background-color .12s ease, border-color .12s ease;
+}
+
+.att-summary-item:hover {
+  background: var(--muted);
+}
+
+.att-summary-item.active {
+  background: var(--accent);
+  border-color: var(--primary);
+}
+
+.att-summary-item.is-zero {
+  opacity: .6;
+}
+
+.att-summary-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.att-summary-count {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 1100px) {
+  .att-history-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .att-summary-card {
+    margin-top: 0;
+  }
+}
+
 /* ---------- Process designer (ProcessModel, BPMN subset) ---------- */
 .pm-diagram svg { font-family: var(--font-sans); }
 .pm-lane-body { fill: transparent; stroke: var(--border); stroke-width: 1; }

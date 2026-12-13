@@ -288,8 +288,30 @@ public sealed class DataGridPreferenceManager<TData> : IDisposable where TData :
             : defaultWidth;
     }
 
-    public bool IsVisible(string colId) =>
-        !Preference.Columns.TryGetValue(colId, out var pref) || pref.Visible;
+    public bool IsVisible(string colId, bool defaultVisible = true) =>
+        Preference.Columns.TryGetValue(colId, out var pref) ? pref.Visible : defaultVisible;
+
+    public void SetVisible(string colId, bool visible)
+    {
+        if (string.IsNullOrWhiteSpace(colId) || colId is "actions" or "action" or "_select") return;
+        if (!Preference.Columns.TryGetValue(colId, out var pref))
+        {
+            pref = new GridColumnPreference { Visible = visible };
+        }
+        else if (pref.Visible == visible)
+        {
+            return;
+        }
+        else
+        {
+            pref = pref with { Visible = visible };
+        }
+        Preference.Columns[colId] = pref;
+        HasCustomLayout = true;
+        RenderKey++;
+        ScheduleSave();
+        _stateHasChanged();
+    }
 
     public void HandleResize((string ColumnId, string Width) args)
     {

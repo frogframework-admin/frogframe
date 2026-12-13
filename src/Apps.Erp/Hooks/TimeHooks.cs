@@ -121,10 +121,14 @@ public sealed class AttendanceHook(IDocumentStore store, TimeProvider? clock = n
                 messages?.Add($"Scheduled {schedule.Data.Str("day_category")?.ToLowerInvariant() ?? "rest/holiday day"} on {D.Iso(date)}; attendance qualifies for rest-day or holiday overtime.");
         }
 
-        if (schedule is null || schedule.Data.Str("schedule_type") == "WORK")
-            d.SetIfEmpty("shift_type", emp.Data.Str("shift_type") ?? (await m.SingleAsync("HRSettings", ct)).Str("default_shift_type"));
+        var settings = await m.SingleAsync("HRSettings", ct);
+        var isDayOff = schedule is null && await IsDayOffWithoutScheduleAsync(m, emp, settings, date, ct);
+        var dayOffOrHoliday = schedule?.Data.Str("schedule_type") is "REST" or "HOLIDAY" || schedule?.Data.Bool("is_public_holiday") == true || isDayOff;
 
-        var shift = await m.GetAsync("ShiftType", d.Str("shift_type"), ct);
+        if (!dayOffOrHoliday && (schedule is null || schedule.Data.Str("schedule_type") == "WORK"))
+            d.SetIfEmpty("shift_type", emp.Data.Str("shift_type") ?? settings.Str("default_shift_type"));
+
+        var shift = dayOffOrHoliday ? null : await m.GetAsync("ShiftType", d.Str("shift_type"), ct);
         if (shift is not null && d.GetValueOrDefault("scheduled_start_datetime") is null)
         {
             var (winStart, winEnd, _) = WsmTime.ComputeWindow(date, shift);
@@ -143,9 +147,6 @@ public sealed class AttendanceHook(IDocumentStore store, TimeProvider? clock = n
         d["leave_application"] = leave?.Name;
         var leaveType = leave is null ? null : await m.GetAsync("LeaveType", leave.Data.Str("leave_type"), ct);
 
-        var settings = await m.SingleAsync("HRSettings", ct);
-        var isDayOff = schedule is null && await IsDayOffWithoutScheduleAsync(m, emp, settings, date, ct);
-        var dayOffOrHoliday = schedule?.Data.Str("schedule_type") is "REST" or "HOLIDAY" || schedule?.Data.Bool("is_public_holiday") == true || isDayOff;
         var overtime = dayOffOrHoliday && (inAt is not null || outAt is not null)
             && (await m.QueryAsync("OvertimeRequest", [new FilterClause("employee", "=", emp.Name), new FilterClause("overtime_date", "=", D.Iso(date))], ct, take: 5))
                 .Any(o => o.WorkflowState == Approval.Approved);

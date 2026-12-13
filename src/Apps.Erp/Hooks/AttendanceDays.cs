@@ -2,10 +2,40 @@ using Framework.Documents;
 using Framework.Jobs;
 using Framework.Metadata;
 using Framework.Persistence;
+using Framework.Security;
+using Framework.Social;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Apps.Erp.Hooks;
+
+/// <summary>Per-employee daily attendance history row displayed on /app/Attendance.</summary>
+public sealed record AttendanceHistoryRow(
+    string Name,
+    DateOnly Date,
+    string EmployeeCode,
+    string EmployeeName,
+    string? OrganizationUnit,
+    string? PositionTitle,
+    string? ShiftType,
+    string? ScheduleType,
+    DateTime? ScheduledStart,
+    DateTime? ScheduledEnd,
+    DateTime? CheckIn,
+    DateTime? CheckOut,
+    DateTime? LatestPunch,
+    string? AttendanceCode,
+    string? Status,
+    string? CodeReason,
+    bool CodeFinal,
+    int LateMinutes,
+    int EarlyOutMinutes,
+    IReadOnlyList<string> Tags)
+{
+    public bool IsLate => LateMinutes > 0 || AttendanceCodes.IsLate(AttendanceCode);
+    public bool IsEarlyOut => EarlyOutMinutes > 0 || AttendanceCodes.IsEarlyOut(AttendanceCode);
+    public bool IsDayOff => AttendanceCode == AttendanceCodes.DayOff || Status == "Day off" || ScheduleType is "REST" or "HOLIDAY";
+}
 
 /// <summary>Monthly attendance recap of one employee (docs/guides/attendance-codes.md).</summary>
 public sealed record AttendanceRecapRow(
@@ -179,6 +209,144 @@ public static class AttendanceDays
         var from = new DateOnly(fromMonth.Year, fromMonth.Month, Math.Min(s, DateTime.DaysInMonth(fromMonth.Year, fromMonth.Month)));
         var to = new DateOnly(selected.Year, selected.Month, Math.Min(e, DateTime.DaysInMonth(selected.Year, selected.Month)));
         return (from, to);
+    }
+
+    /// <summary>Maximum inclusive day span allowed when querying per-person attendance history.</summary>
+    public const int MaxHistoryDays = 90;
+
+    /// <summary>Validates a date range for attendance history queries (inclusive, at most <see cref="MaxHistoryDays"/> days).</summary>
+    public static string? ValidateHistoryRange(DateOnly from, DateOnly to)
+    {
+        if (to < from) return "End date cannot be earlier than start date.";
+        if (to.DayNumber - from.DayNumber + 1 > MaxHistoryDays)
+            return $"Date range cannot exceed {MaxHistoryDays} days.";
+        return null;
+    }
+
+    /// <summary>Normalizes legacy attendance codes (LO → EO, LI/LO → LI/EO).</summary>
+    public static string? NormalizeCode(string? code) => code switch
+    {
+        "LO" => AttendanceCodes.EarlyOut,
+        "LI/LO" => AttendanceCodes.LateInEarlyOut,
+        "" => null,
+        _ => code,
+    };
+
+    /// <summary>
+    /// Queries per-person attendance history for [from, to] within the caller's <see cref="RowScope"/>,
+    /// ordered by the most recent check-in/check-out timestamp descending (unpunched rows last, then date descending).
+    /// </summary>
+    internal static async Task<IReadOnlyList<AttendanceHistoryRow>> HistoryAsync(
+        IDocumentStore store,
+        string tenant,
+        RowScope scope,
+        DateOnly from,
+        DateOnly to,
+        CancellationToken ct,
+        string? employee = null,
+        string? organizationUnit = null,
+        string? attendanceCode = null,
+        int take = 50_000,
+        IDocSocialStore? social = null)
+    {
+        if (ValidateHistoryRange(from, to) is { } err)
+            throw new ArgumentOutOfRangeException(nameof(to), err);
+
+        var filters = new List<FilterClause>
+        {
+            new("attendance_date", ">=", D.Iso(from)),
+            new("attendance_date", "<=", D.Iso(to)),
+        };
+        if (!string.IsNullOrWhiteSpace(employee))
+            filters.Add(new FilterClause("employee", "=", employee.Trim()));
+        if (!string.IsNullOrWhiteSpace(organizationUnit))
+            filters.Add(new FilterClause("organization_unit", "=", organizationUnit.Trim()));
+
+        var res = await store.QueryAsync(new StoreQuery(
+            tenant,
+            "Attendance",
+            scope,
+            filters,
+            null,
+            [],
+            [new SortDef { Field = "attendance_date", Direction = "desc" }],
+            0,
+            Math.Clamp(take, 1, 100_000)), ct);
+
+        var wantCode = string.IsNullOrWhiteSpace(attendanceCode) ? null : attendanceCode.Trim();
+        var m = new Masters(store, tenant);
+        var positions = (await m.QueryAsync("Position", [], ct, take: 20000))
+            .ToDictionary(p => p.Name, p => p.Data.Str("position_title") ?? p.Name, StringComparer.OrdinalIgnoreCase);
+        var employees = (await m.QueryAsync("Employee",
+                string.IsNullOrWhiteSpace(employee) ? [] : [new FilterClause(StandardFields.Name, "=", employee.Trim())],
+                ct, take: 20000))
+            .ToDictionary(e => e.Name, e =>
+            {
+                var posId = e.Data.Str("position");
+                return posId is not null && positions.TryGetValue(posId, out var pt) ? pt : (posId ?? e.Data.Str("job_profile"));
+            }, StringComparer.OrdinalIgnoreCase);
+
+        var tagsByName = social is not null && res.Items.Count > 0
+            ? await social.TagsForAsync(tenant, "Attendance", res.Items.Select(d => d.Name).ToList(), ct)
+            : null;
+
+        var rows = new List<AttendanceHistoryRow>(res.Items.Count);
+        foreach (var doc in res.Items)
+        {
+            var code = NormalizeCode(doc.Data.Str("attendance_code"));
+            if (wantCode is not null)
+            {
+                if (wantCode == "OPEN")
+                {
+                    if (code is not null) continue;
+                }
+                else if (!string.Equals(code, wantCode, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+            }
+
+            var checkIn = AttendanceHook.LocalTime(doc.Data.GetValueOrDefault("check_in"));
+            var checkOut = AttendanceHook.LocalTime(doc.Data.GetValueOrDefault("check_out"));
+            DateTime? latest = (checkIn, checkOut) switch
+            {
+                ({ } ci, { } co) => co >= ci ? co : ci,
+                ({ } ci, null) => ci,
+                (null, { } co) => co,
+                _ => null,
+            };
+            var empCode = doc.Data.Str("employee") ?? "";
+
+            rows.Add(new AttendanceHistoryRow(
+                Name: doc.Name,
+                Date: doc.Data.Date("attendance_date") ?? from,
+                EmployeeCode: empCode,
+                EmployeeName: doc.Data.Str("employee_name") ?? doc.Data.Str("employee") ?? "",
+                OrganizationUnit: doc.Data.Str("organization_unit"),
+                PositionTitle: employees.GetValueOrDefault(empCode),
+                ShiftType: doc.Data.Str("shift_type"),
+                ScheduleType: doc.Data.Str("schedule_type"),
+                ScheduledStart: AttendanceHook.LocalTime(doc.Data.GetValueOrDefault("scheduled_start_datetime")),
+                ScheduledEnd: AttendanceHook.LocalTime(doc.Data.GetValueOrDefault("scheduled_end_datetime")),
+                CheckIn: checkIn,
+                CheckOut: checkOut,
+                LatestPunch: latest,
+                AttendanceCode: code,
+                Status: doc.Data.Str("status"),
+                CodeReason: doc.Data.Str("code_reason"),
+                CodeFinal: doc.Data.Bool("code_final"),
+                LateMinutes: (int)doc.Data.Dec("late_minutes"),
+                EarlyOutMinutes: (int)doc.Data.Dec("early_out_minutes"),
+                Tags: tagsByName is not null && tagsByName.TryGetValue(doc.Name, out var docTags) ? docTags : []));
+        }
+
+        return rows
+            .OrderByDescending(r => r.LatestPunch.HasValue)
+            .ThenByDescending(r => r.LatestPunch)
+            .ThenByDescending(r => r.Date)
+            .ThenBy(r => r.EmployeeName, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(r => r.EmployeeCode, StringComparer.OrdinalIgnoreCase)
+            .ToList();
     }
 }
 

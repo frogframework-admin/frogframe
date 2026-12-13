@@ -16,8 +16,8 @@ an **attendance code**. The codes of a month are counted per employee for payrol
 | **ABS** | Absent | Working day (not a public holiday), no approved leave, no punches, once the deadline has passed. |
 | **TO-ND** | Time off, no deduction | Approved leave of a leave type marked **Paid**. |
 | **TO-D** | Time off, salary deducted | Approved leave of a leave type **not** marked Paid (master *Leave Type*). |
-| **DO** | Day off | Scheduled rest day, holiday or public holiday without punches; or worked with an approved overtime request. |
-| **INV** | Invalid | A clock-in more than *N* hours before the shift start, a clock-in after the shift end, or a clock-out before the start; a mobile punch flagged for review (outside the location radius, mock location, other phone…); punches on a day off without approved overtime. |
+| **DO** | Day off | Scheduled rest day, holiday or public holiday (even if clock-in/out punches exist). |
+| **INV** | Invalid | A clock-in more than *N* hours before the shift start, a clock-in after the shift end, or a clock-out before the start; a mobile punch flagged for review (outside the location radius, mock location, other phone…). |
 
 ONT is used for "on time" so it is not read as overtime in payroll reports.
 
@@ -27,7 +27,7 @@ The first matching rule decides:
 
 1. approved full-day leave → TO-ND or TO-D (also when the employee clocked in);
 2. day off (schedule REST/HOLIDAY or public holiday; without a daily schedule: the shift's weekly off or the holiday
-   list) → DO, or INV when there are punches but no approved overtime;
+   list) → DO (even when clock-in/out punches exist);
 3. no shift → no code;
 4. flagged mobile punch, or punch outside the shift window → INV;
 5. no punches → ABS after the deadline (half-day leave: TO-ND/TO-D);

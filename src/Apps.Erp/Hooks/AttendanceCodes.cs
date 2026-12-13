@@ -74,8 +74,8 @@ public static class AttendanceClassifier
     /// Order of the rules (first match wins):
     /// <list type="number">
     /// <item>approved full-day leave → TO-ND (paid leave type) or TO-D (leave type not "Paid");</item>
-    /// <item>day off (schedule REST or HOLIDAY, or public holiday): no punches → DO; punches with approved overtime → DO;
-    /// punches without approved overtime → INV;</item>
+    /// <item>day off (schedule REST or HOLIDAY, public holiday, or status "Day off" without a WORK schedule) → DO
+    /// (even if clock-in or clock-out punches are recorded);</item>
     /// <item>no shift → no code (nothing to compare with);</item>
     /// <item>flagged ESS punches → INV; punches outside the shift window → INV;</item>
     /// <item>no punches → ABS once final (scheduled end + <see cref="AttendanceDayInput.FinalizeAfterHours"/>), or TO-x
@@ -97,14 +97,17 @@ public static class AttendanceClassifier
             return new(paid ? AttendanceCodes.TimeOffPaid : AttendanceCodes.TimeOffDeduction, 0, 0, true,
                 $"Approved leave{(d.LeaveType is null ? "" : $" ({d.LeaveType})")}{(paid ? "" : ", salary deducted")}");
 
-        var dayOff = d.ScheduleType is "REST" or "HOLIDAY" || d.IsPublicHoliday;
+        var dayOff = d.ScheduleType is "REST" or "HOLIDAY" || d.IsPublicHoliday
+            || (d.ScheduleType != "WORK" && d.CurrentStatus == "Day off");
         if (dayOff)
         {
             var what = d.IsPublicHoliday || d.ScheduleType == "HOLIDAY" ? "holiday" : "scheduled rest day";
-            if (!punched) return new(AttendanceCodes.DayOff, 0, 0, true, $"Day off ({what})");
-            return d.HasApprovedOvertime
-                ? new(AttendanceCodes.DayOff, 0, 0, true, $"Worked on a {what} with approved overtime")
-                : new(AttendanceCodes.Invalid, 0, 0, true, $"Clocked on a {what} without approved overtime");
+            var dayOffReason = !punched
+                ? $"Day off ({what})"
+                : d.HasApprovedOvertime
+                    ? $"Worked on a {what} with approved overtime"
+                    : $"Day off ({what})";
+            return new(AttendanceCodes.DayOff, 0, 0, true, dayOffReason);
         }
 
         if (d.ScheduleType == "LEAVE" && !punched)
