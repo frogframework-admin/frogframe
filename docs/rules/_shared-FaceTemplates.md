@@ -2,7 +2,7 @@
 
 # Aturan bersama FaceTemplates
 
-Dipakai oleh: FaceRegistration.
+Dipakai oleh: Employee, FaceRegistration, HRSettings, Location, ShiftType.
 
 Face templates (embeddings) produced by the ESS app's face model. Stored encrypted with ASP.NET Data Protection (purpose Purpose), so a copy of the file store or database alone does not reveal biometric data. The plain template is only returned to the employee's own app through the ESS API.
 

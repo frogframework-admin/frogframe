@@ -8,4 +8,4 @@ PostgreSQL store: executes a single lean INSERT ... ON CONFLICT DO NOTHING per p
 
 ## Validasi (dokumen ditolak)
 
-- "Punch conflict could not be resolved" — terjadi bila `!(await cmd.ExecuteNonQueryAsync(ct) == 1)` (PostgresEssPunchStore, EssPunches.cs:157)
+- "Punch conflict could not be resolved" — terjadi bila `!(await cmd.ExecuteNonQueryAsync(ct) == 1)` (PostgresEssPunchStore, EssPunches.cs:178)

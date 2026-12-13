@@ -2,7 +2,7 @@
 
 # Aturan bersama EssRequestService
 
-Dipakai oleh: beberapa proses (job/event).
+Dipakai oleh: Employee, HRSettings, Location, ShiftType.
 
 Self-service requests of the ESS app: face registration, overtime, attendance correction and biodata change. Every document is created and submitted as the employee, so permissions, workflow conditions and hooks apply as on the desk.
 
@@ -10,7 +10,8 @@ Self-service requests of the ESS app: face registration, overtime, attendance co
 
 - `consent`: "The employee's consent is required to register a face" — terjadi bila `!input.Consent` (EssRequestService, EssRequests.cs:65)
 - `photos`: "Send 1–{MaxFacePhotos} face photos" — terjadi bila `!(!input.Consent) && input.Photos.Count is < 1 or > MaxFacePhotos` (EssRequestService, EssRequests.cs:67)
-- `{field}`: "Use yyyy-MM-ddTHH:mm" — terjadi bila `!(string.IsNullOrWhiteSpace(value)) && value.EndsWith('Z') || value.Length > 19 && (value[^6] is '+' or '-')` (EssRequestService, EssRequests.cs:149)
-- `{field}`: "Use yyyy-MM-ddTHH:mm" — terjadi bila `!(string.IsNullOrWhiteSpace(value)) && !(value.EndsWith('Z') || value.Length > 19 && (value[^6] is '+' or '-')) && !DateTime.TryParse(value, CultureInfo.InvariantCulture, styles, out var local)` (EssRequestService, EssRequests.cs:151)
-- `decision`: "decision must be 'approve' or 'reject'" (EssRequestService, EssRequests.cs:248)
-- `comment`: "A comment is required for '{chosen.Action}'" — terjadi bila `!(!ApprovalDocTypes.Contains(docType)) && chosen.RequireComment && string.IsNullOrWhiteSpace(comment)` (EssRequestService, EssRequests.cs:262)
+- `template`: "The face template does not match the photos. Please register again." — terjadi bila `Face.FaceEngine.Cosine(input.Template.Select(v => (float)v).ToArray(), serverTemplate) < Face.FaceEngine.CosineThreshold` (EssRequestService, EssRequests.cs:76)
+- `{field}`: "Use yyyy-MM-ddTHH:mm" — terjadi bila `!(string.IsNullOrWhiteSpace(value)) && value.EndsWith('Z') || value.Length > 19 && (value[^6] is '+' or '-')` (EssRequestService, EssRequests.cs:159)
+- `{field}`: "Use yyyy-MM-ddTHH:mm" — terjadi bila `!(string.IsNullOrWhiteSpace(value)) && !(value.EndsWith('Z') || value.Length > 19 && (value[^6] is '+' or '-')) && !DateTime.TryParse(value, CultureInfo.InvariantCulture, styles, out var local)` (EssRequestService, EssRequests.cs:161)
+- `decision`: "decision must be 'approve' or 'reject'" (EssRequestService, EssRequests.cs:258)
+- `comment`: "A comment is required for '{chosen.Action}'" — terjadi bila `!(!ApprovalDocTypes.Contains(docType)) && chosen.RequireComment && string.IsNullOrWhiteSpace(comment)` (EssRequestService, EssRequests.cs:272)

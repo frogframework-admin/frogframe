@@ -2,7 +2,7 @@
 
 # Aturan bersama EssClaimService
 
-Dipakai oleh: beberapa proses (job/event).
+Dipakai oleh: Employee, HRSettings, Location, ShiftType.
 
 Expense claims of the ESS app. Claims are created and submitted as the employee, so the workflow (project approver → line manager → Finance), the ExpenseClaim hook validation and row permissions apply exactly as on the desk.
 

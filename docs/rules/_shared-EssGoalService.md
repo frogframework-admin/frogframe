@@ -2,7 +2,7 @@
 
 # Aturan bersama EssGoalService
 
-Dipakai oleh: beberapa proses (job/event).
+Dipakai oleh: Employee, HRSettings, Location, ShiftType.
 
 ESS: goals (OKR) of the signed-in employee, of their direct reports and of the company, and the check-in on a key result (docs/guides/ess-mobile-api.md section 22). Reads and writes run with the employee's own permissions; progress is recomputed by OkrObjectiveHook, so the app never calculates it.
 

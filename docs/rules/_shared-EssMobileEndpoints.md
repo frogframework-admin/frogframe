@@ -2,7 +2,7 @@
 
 # Aturan bersama EssMobileEndpoints
 
-Dipakai oleh: beberapa proses (job/event).
+Dipakai oleh: Employee, HRSettings, Location, ShiftType.
 
 ESS endpoints for the in-app notification inbox, push devices and expense claims (/api/ess/v1, same group, authentication and rate limits as EssEndpoints). Documentation: docs/guides/ess-mobile-api.md sections 14–16.
 

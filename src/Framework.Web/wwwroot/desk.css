@@ -6629,7 +6629,10 @@ aside[data-state="collapsed"] .sidebar-user-chevron {
 
 /* ---------------- List: board (Kanban) view ---------------- */
 .list-toolbar {
-  display: contents;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  flex: 1 0 100%;
 }
 
 .view-toggle {
@@ -7649,8 +7652,21 @@ aside[data-state="collapsed"] .sidebar-user-chevron {
 .doc-tag-input { width: 9rem; border: 1px dashed var(--border); border-radius: 4px; background: transparent; padding: 0.15rem 0.4rem;
   font-size: 0.785rem; color: var(--foreground); }
 .doc-tag-input:focus { outline: none; border-style: solid; border-color: var(--ring, var(--primary)); }
-.list-tags { display: inline-flex; flex-wrap: wrap; gap: 0.25rem; margin-left: 0.4rem; vertical-align: middle; }
-.list-tags .list-tag { font-size: 0.7rem; padding: 0 0.35rem; border: 1px solid var(--border); border-radius: 999px; color: var(--muted-foreground); }
+.list-tags { display: inline-flex; flex-wrap: wrap; gap: 0.25rem; vertical-align: middle; }
+.list-tag { font: inherit; font-size: 0.75rem; line-height: 1.4; padding: 0.05rem 0.45rem; border: 1px solid var(--border); border-radius: 999px;
+  color: var(--muted-foreground); background: transparent; white-space: nowrap; }
+button.list-tag { cursor: pointer; }
+button.list-tag:hover { filter: brightness(0.96); }
+button.list-tag:focus-visible { outline: 2px solid var(--ring, var(--primary)); outline-offset: 1px; }
+.list-tag.active { box-shadow: 0 0 0 1.5px hsl(var(--tag-hue, 220) 55% 45%); font-weight: 600; }
+.list-tag-more { border-style: dashed; cursor: default; }
+/* Most used tags of the DocType, above the list (click = filter) */
+.list-tag-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; margin: 0 0 0.75rem; width: 100%; color: var(--muted-foreground); }
+.list-tag-bar .list-tag-count { opacity: 0.65; margin-left: 0.15rem; font-size: 0.7rem; }
+/* Tag input in the filter drawer and the bulk "Tag" drawer (suggestions from a datalist) */
+.list-tag-filter-input { width: 100%; min-height: 2.25rem; border: 1px solid var(--input, var(--border)); border-radius: var(--radius, 6px);
+  background: var(--background); color: var(--foreground); padding: 0.35rem 0.6rem; font-size: 0.875rem; }
+.list-tag-filter-input:focus { outline: none; border-color: var(--ring, var(--primary)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ring, var(--primary)) 25%, transparent); }
 .saved-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; }
 .saved-list li { display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: wrap; padding: 0.25rem 0.4rem; margin: 0 -0.4rem; border-radius: 6px; }
 .saved-list li:hover { background: var(--brand-softer, var(--accent)); }

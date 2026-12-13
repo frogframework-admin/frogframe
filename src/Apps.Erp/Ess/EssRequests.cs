@@ -45,7 +45,7 @@ public sealed record EssBiodataRequest(string? Category, Dictionary<string, Syst
 /// </summary>
 public sealed class EssRequestService(
     DocumentService docs, IDocumentStore store, IFileStore files, FileService fileService, IDataProtectionProvider dataProtection,
-    IMetadataProvider metadata, TimeProvider clock)
+    IMetadataProvider metadata, TimeProvider clock, Face.EssFaceVerifier? faceVerifier = null)
 {
     public const int MaxFacePhotos = 3;
 
@@ -66,6 +66,16 @@ public sealed class EssRequestService(
         if (input.Photos.Count is < 1 or > MaxFacePhotos)
             throw new ValidationFailedException([new FieldError("photos", $"Send 1–{MaxFacePhotos} face photos")]);
         var canonical = FaceTemplates.Canonical(input.Template);
+
+        // With the face models on the server, the stored template is computed here from the photos HR verifies, so a
+        // modified app cannot register someone else's template next to the employee's own photos.
+        if (faceVerifier is not null && faceVerifier.Supports(input.ModelVersion))
+        {
+            var serverTemplate = await faceVerifier.TemplateFromPhotosAsync(input.Photos.Select(p => p.Content).ToList(), ct);
+            if (Face.FaceEngine.Cosine(input.Template.Select(v => (float)v).ToArray(), serverTemplate) < Face.FaceEngine.CosineThreshold)
+                throw new ValidationFailedException([new FieldError("template", "The face template does not match the photos. Please register again.")]);
+            canonical = FaceTemplates.Canonical(serverTemplate);
+        }
 
         var payload = new Dictionary<string, object?>
         {

@@ -17,5 +17,13 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Google.OrTools" Version="9.15.6755" />
+    <!-- ESS face verification on the server (same models and code as the ESS app): ONNX Runtime (MIT), SkiaSharp (MIT). -->
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.23.0" />
+    <PackageReference Include="SkiaSharp" Version="2.88.9" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="2.88.9" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Optional face models (see models/face/README.md); without them the server trusts the app's face score only. -->
+    <None Include="models\face\*.onnx" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

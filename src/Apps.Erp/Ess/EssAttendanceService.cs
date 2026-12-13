@@ -41,7 +41,8 @@ public sealed record EssSubordinatesPage(int Total, int Skip, int Take, bool Has
 /// subsequently materializes daily Attendance documents through <see cref="DocumentService"/>.
 /// </summary>
 public sealed class EssAttendanceService(IEssPunchStore punches, IDocumentStore store, DocumentService docs, IFileStore files,
-    IMemoryCache cache, TimeProvider clock, IConfiguration config, ILogger<EssAttendanceService> log)
+    IMemoryCache cache, TimeProvider clock, IConfiguration config, ILogger<EssAttendanceService> log,
+    Face.EssFaceVerifier? faceVerifier = null, EssRequestService? requests = null)
 {
     private static readonly TimeSpan ProfileTtl = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan SitesTtl = TimeSpan.FromMinutes(5);
@@ -311,7 +312,37 @@ public sealed class EssAttendanceService(IEssPunchStore punches, IDocumentStore 
         };
         await files.SaveAsync(record, bytes, ct);
         await punches.SetPhotoAsync(user.TenantId, punchId, employee, record.Id, ct);
+        await VerifyPunchFaceAsync(user, employee, punch, bytes, ct);
         return record.Id;
+    }
+
+    /// <summary>
+    /// Server check of the attendance photo against the verified face template (only when HR requires faces and the face
+    /// models are installed). A punch is already stored when its photo arrives, so a mismatch flags it for HR review
+    /// instead of rejecting it. Never fails the upload.
+    /// </summary>
+    private async Task VerifyPunchFaceAsync(UserContext user, string employee, EssPunch punch, byte[] photo, CancellationToken ct)
+    {
+        if (faceVerifier is not { IsAvailable: true } || requests is null || !punch.Counts) return;
+        try
+        {
+            var policy = await GetPolicyAsync(user.TenantId, ct);
+            if (!policy.RequireFace) return;
+            if (await requests.ActiveTemplateAsync(user, employee, ct) is not { } active) return; // already flagged face_not_registered
+            if (!faceVerifier.Supports(active.Registration.Data.Str("model_version"))) return;
+
+            var check = await faceVerifier.CheckAsync(photo, active.Template, ct);
+            var reason = check.Score is null ? EssReason.FaceServerNoFace
+                : check.Score < policy.MinFaceScore ? EssReason.FaceServerMismatch
+                : null;
+            log.LogInformation("ESS face check for punch {Punch} of {Employee}: score {Score} ({Problem})",
+                punch.Id, employee, check.Score, check.Problem);
+            if (reason is not null) await punches.AddReasonAsync(user.TenantId, punch.Id, employee, reason, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            log.LogWarning(ex, "ESS face check failed for punch {Punch} of {Employee}", punch.Id, employee);
+        }
     }
 
     private static string? Trim(string? value, int max) =>

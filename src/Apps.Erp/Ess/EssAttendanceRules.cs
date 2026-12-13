@@ -116,6 +116,12 @@ public static class EssReason
     public const string FaceMissing = "face_missing";
     public const string FaceMismatch = "face_mismatch";
     public const string FaceTemplateOutdated = "face_template_outdated";
+    /// <summary>The server's own match of the attendance photo is below the minimum score (set after the photo upload).</summary>
+    public const string FaceServerMismatch = "face_server_mismatch";
+    /// <summary>The server found no usable face on the attendance photo (set after the photo upload).</summary>
+    public const string FaceServerNoFace = "face_server_no_face";
+    /// <summary>Required attendance photo was never uploaded within the grace period (set by the aggregation job).</summary>
+    public const string PhotoMissing = "photo_missing";
 
     /// <summary>Reasons that unconditionally reject a punch (others flag the punch for review).</summary>
     public static readonly IReadOnlySet<string> Blocking = new HashSet<string>
@@ -146,6 +152,9 @@ public static class EssReason
         FaceMissing => "Face verification was not performed. Punch recorded for HR review.",
         FaceMismatch => "The face did not match your registered face.",
         FaceTemplateOutdated => "Your face template on this phone is outdated. Open the app online to refresh it.",
+        FaceServerMismatch => "The attendance photo did not match your registered face on the server check. Punch recorded for HR review.",
+        FaceServerNoFace => "No clear face was found on the attendance photo. Punch recorded for HR review.",
+        PhotoMissing => "No attendance photo was uploaded. Punch recorded for HR review.",
         _ => code,
     };
 }

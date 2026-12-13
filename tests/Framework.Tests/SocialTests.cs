@@ -178,6 +178,42 @@ sealed partial class Tests
     }
 
     [Test]
+    public async Task Social_bulk_tag_from_the_list_checks_each_document()
+    {
+        await using var sp = BuildSocialProvider();
+        var docs = sp.GetRequiredService<DocumentService>();
+        var social = sp.GetRequiredService<DocSocialService>();
+
+        var a1 = await docs.InsertAsync(SocAna, "SocTask", new Dictionary<string, object?> { ["subject"] = "A1" });
+        var a2 = await docs.InsertAsync(SocAna, "SocTask", new Dictionary<string, object?> { ["subject"] = "A2" });
+        var b1 = await docs.InsertAsync(SocBudi, "SocTask", new Dictionary<string, object?> { ["subject"] = "B1" });
+
+        Assert.True(social.CanTagAny(SocAna, "SocTask"), "Staff can write (own) tasks, so the bulk action is offered");
+        Assert.True(!social.CanTagAny(SocCarol, "SocTask"), "Guest cannot write: no bulk action");
+        Assert.True(!social.CanTagAny(SocAna, "NoSuchDocType"), "unknown DocType");
+
+        // Ana selects her two tasks and Budi's: Budi's task is not hers to edit, so only that row fails.
+        var res = await social.BulkAddTagAsync(SocAna, "SocTask", [a1.Name, a2.Name, b1.Name, a1.Name], " Urgent ");
+        Assert.Equal($"{a1.Name},{a2.Name}", string.Join(",", res.Succeeded), "own tasks tagged, duplicates ignored");
+        Assert.Equal(b1.Name, res.Failed.Single().Name, "other user's task fails on its own");
+        var urgent = await docs.ListAsync(SocAna, "SocTask", new ListRequest([new FilterClause(DocTags.FilterField, "=", "urgent")]));
+        Assert.Equal(2, urgent.Total, "list filter finds the bulk-tagged documents");
+
+        var again = await social.BulkAddTagAsync(SocAna, "SocTask", [a1.Name], "URGENT");
+        Assert.True(again.Succeeded.Count == 1 && again.Failed.Count == 0, "already tagged counts as succeeded");
+        Assert.Equal("Urgent", string.Join(",", (await social.StateAsync(SocAna, "SocTask", a1.Name)).Tags), "not added twice");
+
+        await Assert.Throws<InvalidPayloadException>(() => social.BulkAddTagAsync(SocAna, "SocTask", [a1.Name], "bad,tag"), "invalid tag fails the whole call");
+        await Assert.Throws<PermissionDeniedException>(() => social.BulkAddTagAsync(SocCarol, "SocTask", [a1.Name], "x"), "no write permission at all");
+
+        var removed = await social.BulkRemoveTagAsync(SocAna, "SocTask", [a1.Name, a2.Name], "urgent");
+        Assert.Equal(2, removed.Succeeded.Count, "removed from both");
+        Assert.Equal(0, (await docs.ListAsync(SocAna, "SocTask", new ListRequest([new FilterClause(DocTags.FilterField, "=", "Urgent")]))).Total, "no more urgent tasks");
+        var history = await docs.GetAuditAsync(SocAna, "SocTask", a2.Name);
+        Assert.True(history.Count(a => a.Action is DocSocialService.AuditTagged or DocSocialService.AuditUntagged) == 2, "each bulk change is in the history");
+    }
+
+    [Test]
     public async Task Social_postgres_store_round_trip()
     {
         var pg = Environment.GetEnvironmentVariable("FROGFRAME_TEST_PG");

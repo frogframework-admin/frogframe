@@ -27,6 +27,7 @@ public static class ErpRegistration
         services.TryAddSingleton<Ess.IEssPunchStore>(sp => sp.GetService<NpgsqlDataSource>() is { } db
             ? new Ess.PostgresEssPunchStore(db)
             : new Ess.InMemoryEssPunchStore());
+        services.TryAddSingleton<Ess.Face.EssFaceVerifier>(); // loads models/face lazily; disabled when the files are missing
         services.TryAddSingleton<Ess.EssAttendanceService>();
         services.TryAddSingleton<Ess.EssRequestService>();
         services.TryAddSingleton<Ess.EssClaimService>();

@@ -15,6 +15,7 @@
 @inject ToastService Toasts
 @inject Framework.Preferences.IUserPreferenceStore UserPrefs
 @inject UiText T
+@inject Framework.Social.DocSocialService Social
 @implements IDisposable
 
 <PageTitle>@(meta is null ? DocType : T.Title(meta)) · FrogFrame</PageTitle>
@@ -42,6 +43,15 @@ else if (meta is not null)
                               Disabled="@(selectedItems.Count == 0 || busy)"
                               OnClick="OpenBulkEdit">
                         <LucideIcon Name="pencil" Size="16" /> @T["Bulk Edit"] @(selectedItems.Count > 0 ? $"({selectedItems.Count})" : "")
+                    </BbButton>
+                }
+                @if (CanBulkTag)
+                {
+                    <BbButton Variant="ButtonVariant.Outline"
+                              Class="btn-action-bulk-tag"
+                              Disabled="@(selectedItems.Count == 0 || busy)"
+                              OnClick="OpenBulkTag">
+                        <LucideIcon Name="tags" Size="16" /> @T["Tag"] @(selectedItems.Count > 0 ? $"({selectedItems.Count})" : "")
                     </BbButton>
                 }
                 @if (CanBulkSubmit)
@@ -238,6 +248,24 @@ else if (meta is not null)
                         </button>
                     </div>
                 }
+
+                @if (topTags.Count > 0)
+                {
+                    <div class="list-tag-bar" role="group" aria-label="@(T["Filter by tag"])">
+                        <LucideIcon Name="tags" Size="14" />
+                        @foreach (var u in topTags)
+                        {
+                            var t = u.Tag;
+                            var on = IsTagFiltered(t);
+                            <button type="button" class="list-tag tag-color @(on ? "active" : "")" aria-pressed="@(on ? "true" : "false")"
+                                    style="--tag-hue:@Framework.Social.DocTags.Hue(t)"
+                                    title="@(T.Format(on ? "Stop filtering by {0}" : "Show documents tagged {0}", t))"
+                                    @onclick="() => ToggleTagFilter(t)">
+                                @t <span class="list-tag-count">@u.Count</span>
+                            </button>
+                        }
+                    </div>
+                }
         </div>;
         if (CurrentLayout == "board")
         {
@@ -326,10 +354,32 @@ else if (meta is not null)
                                           Order="@GetColOrder("name")">
                     <CellTemplate Context="row">
                         <a class="doc-link" href="/app/@meta.Name/@((string)row["name"]!)">@((string)row["name"]!)</a>
+                    </CellTemplate>
+                </BbDataGridPropertyColumn>
+
+                @* Tags live in frogframe_doc_tags, not in the document table: shown and filtered, not sortable. *@
+                <BbDataGridPropertyColumn TData="Dictionary<string, object?>" TProp="object?"
+                                          Id="@TagsColumnId" Title="@(T["Tags"])" Resizable="true" Sortable="false" Filterable="false"
+                                          Property="@tagsAccessor"
+                                          Width="@GetColWidth(TagsColumnId)"
+                                          Visible="@IsColVisible(TagsColumnId)"
+                                          Order="@GetColOrder(TagsColumnId)">
+                    <CellTemplate Context="row">
                         @if (row.GetValueOrDefault(Framework.Social.DocTags.ListKey) is IReadOnlyList<string> { Count: > 0 } rowTags)
                         {
-                            <span class="list-tags">
-                                @foreach (var rt in rowTags) { <span class="list-tag tag-color" style="--tag-hue:@Framework.Social.DocTags.Hue(rt)">@rt</span> }
+                            <span class="list-tags" @onclick:stopPropagation="true">
+                                @foreach (var rt in rowTags.Take(MaxTagsInCell))
+                                {
+                                    var t = rt;
+                                    <button type="button" class="list-tag tag-color @(IsTagFiltered(t) ? "active" : "")"
+                                            style="--tag-hue:@Framework.Social.DocTags.Hue(t)"
+                                            title="@(T.Format("Show documents tagged {0}", t))"
+                                            @onclick="() => ToggleTagFilter(t)">@t</button>
+                                }
+                                @if (rowTags.Count > MaxTagsInCell)
+                                {
+                                    <span class="list-tag list-tag-more" title="@string.Join(", ", rowTags.Skip(MaxTagsInCell))">+@(rowTags.Count - MaxTagsInCell)</span>
+                                }
                             </span>
                         }
                     </CellTemplate>
@@ -452,6 +502,45 @@ else if (meta is not null)
             </FooterContent>
         </AdminDrawer>
 
+        @* Tag suggestions (most used first) for the tag filter and the bulk tag drawer. *@
+        <datalist id="@TagSuggestListId">
+            @foreach (var u in tagSuggestions)
+            {
+                <option value="@u.Tag">@u.Count</option>
+            }
+        </datalist>
+
+        <AdminDrawer Open="@bulkTagOpen"
+                     OpenChanged="v => bulkTagOpen = v"
+                     Title="@(T.Format("Tag {0}", T.Title(meta)))"
+                     Description="@(T.Format("Add or remove a tag on {0} selected document(s).", selectedItems.Count))">
+            <ChildContent>
+                <BbField>
+                    <BbFieldLabel For="bulk-tag-input">@T["Tag"]</BbFieldLabel>
+                    <input id="bulk-tag-input" class="list-tag-filter-input" list="@TagSuggestListId"
+                           maxlength="@Framework.Social.DocSocialLimits.MaxTagLength" placeholder="@(T["Tag…"])"
+                           value="@bulkTagValue" @oninput='e => bulkTagValue = e.Value?.ToString() ?? ""' disabled="@busy" />
+                </BbField>
+                <p class="muted small" style="margin:0">
+                    @T["Only documents you can edit are changed. Each change is recorded in the document history."]
+                </p>
+            </ChildContent>
+            <FooterContent>
+                <BbButton Variant="ButtonVariant.Outline" Disabled="@busy" OnClick="() => bulkTagOpen = false">@T["Cancel"]</BbButton>
+                <BbButton Variant="ButtonVariant.Outline"
+                          Disabled="@(busy || string.IsNullOrWhiteSpace(bulkTagValue) || selectedItems.Count == 0)"
+                          OnClick="() => ExecuteBulkTag(add: false)">
+                    <LucideIcon Name="minus" Size="16" /> @T["Remove tag"]
+                </BbButton>
+                <BbButton Disabled="@(busy || string.IsNullOrWhiteSpace(bulkTagValue) || selectedItems.Count == 0)"
+                          Loading="@busy"
+                          LoadingText="@(T["Updating…"])"
+                          OnClick="() => ExecuteBulkTag(add: true)">
+                    <LucideIcon Name="plus" Size="16" /> @T.Format("Add to {0} document(s)", selectedItems.Count)
+                </BbButton>
+            </FooterContent>
+        </AdminDrawer>
+
         <AdminDrawer Open="@filterDrawerOpen"
                      OpenChanged="v => filterDrawerOpen = v"
                      Title="@(T.Format("Filters & Views · {0}", T.Title(meta)))"
@@ -504,6 +593,12 @@ else if (meta is not null)
                                               Placeholder="@T["Select state…"]"
                                               Options="@(meta.Workflow.States.Keys.Select(s => new SelectOption<string>(s, T[s])))"
                                               AriaLabel="@T["Status"]" />
+                                }
+                                else if (row.Field == TagField)
+                                {
+                                    <input class="list-tag-filter-input" list="@TagSuggestListId" maxlength="@Framework.Social.DocSocialLimits.MaxTagLength"
+                                           value="@row.RawValue" @oninput='e => row.RawValue = e.Value?.ToString() ?? ""'
+                                           placeholder="@(T["Tag…"])" aria-label="@(T["Tag"])" />
                                 }
                                 else if (cf?.Type.Editor == "select" && cf.Def.Options is { Count: > 0 } opts)
                                 {
@@ -689,6 +784,21 @@ else if (meta is not null)
         public string RawValue { get; set; } = "";
     }
 
+    // Tags (frogframe_doc_tags): "Tags" column, tag bar above the list, tag filter and the bulk "Tag" action.
+    private const string TagField = Framework.Social.DocTags.FilterField;
+    private const string TagsColumnId = Framework.Social.DocTags.ListKey;
+    private const string TagSuggestListId = "list-tag-suggestions";
+    private const int MaxTagsInCell = 3;
+    private const int MaxTagsInBar = 12;
+    private static readonly System.Linq.Expressions.Expression<Func<Dictionary<string, object?>, object?>> tagsAccessor =
+        r => FormatRowTags(r);
+    private static string? FormatRowTags(Dictionary<string, object?> row) =>
+        row.GetValueOrDefault(Framework.Social.DocTags.ListKey) is IReadOnlyList<string> l ? string.Join(", ", l) : null;
+    private IReadOnlyList<Framework.Social.TagUsage> tagSuggestions = [];
+    private IReadOnlyList<Framework.Social.TagUsage> topTags = [];
+    private bool bulkTagOpen;
+    private string bulkTagValue = "";
+
     private IReadOnlyList<CompiledField> bulkEditableFields = [];
     private bool bulkEditOpen;
     private CompiledField? selectedBulkField;
@@ -699,8 +809,9 @@ else if (meta is not null)
     private bool CanBulkSubmit => meta is not null && Docs.CanBulkSubmit(Current.Required, meta);
     private bool CanBulkCancel => meta is not null && Docs.CanBulkCancel(Current.Required, meta);
     private bool CanBulkDelete => meta is not null && meta.Def.Document.AllowDelete && Perms.Can(Current.Required, meta, DocActions.Delete);
+    private bool CanBulkTag => meta is not null && Social.CanTagAny(Current.Required, meta.Name);
     private bool HasAnyHeaderAction => meta is not null && (
-        CanBulkEdit || CanBulkSubmit || CanBulkCancel || CanBulkDelete ||
+        CanBulkEdit || CanBulkTag || CanBulkSubmit || CanBulkCancel || CanBulkDelete ||
         Importer.CanImport(Current.Required, meta.Name) ||
         Perms.Can(Current.Required, meta, DocActions.Create));
 
@@ -748,6 +859,7 @@ else if (meta is not null)
             }
             list.Add(new(StandardFields.Owner, T["Owner / Created By"]));
             list.Add(new(StandardFields.Modified, T["Last Modified"]));
+            list.Add(new(TagField, T["Tag"]));
 
             foreach (var f in meta.Fields.Where(f => f.Def.Type != "Table" && meta.IsQueryable(f.Name) && !f.IsLayout && f.Def.Type != "Password" && Perms.CanReadField(Current.Required, meta, f)))
             {
@@ -761,7 +873,8 @@ else if (meta is not null)
     private IReadOnlyList<SelectOption<string>> GetOperatorOptions(string field)
     {
         var cf = meta?.ByName.GetValueOrDefault(field);
-        if (cf?.Type.Editor == "check")
+        // Tag filter: the server only supports "has tag" (several tag conditions = all of them).
+        if (cf?.Type.Editor == "check" || field == TagField)
         {
             return [new("=", "=")];
         }
@@ -953,6 +1066,9 @@ else if (meta is not null)
         bulkEditOpen = false;
         selectedBulkField = bulkEditableFields.FirstOrDefault();
         bulkEditValue = selectedBulkField?.StaticDefault;
+        bulkTagOpen = false;
+        bulkTagValue = "";
+        await LoadTagUsage();
 
         savedViewsPref = new();
         selectedViewId = "";
@@ -1459,6 +1575,72 @@ else if (meta is not null)
         }
     }
 
+    // ---------------------------------------------------------------- tags
+
+    /// <summary>Tags used on this DocType, most used first: suggestions (filter, bulk tag) and the tag bar.</summary>
+    private async Task LoadTagUsage()
+    {
+        try
+        {
+            tagSuggestions = await Social.TagSuggestionsAsync(Current.Required, DocType, null, 100);
+        }
+        catch (Exception ex) when (ex is PermissionDeniedException or DocumentNotFoundException)
+        {
+            tagSuggestions = []; // e.g. a user who only reaches this list through shares
+        }
+        topTags = tagSuggestions.Take(MaxTagsInBar).ToList();
+    }
+
+    private bool IsTagFiltered(string tag) =>
+        activeFilters.Any(f => f.Field == TagField && string.Equals(Convert.ToString(f.Value, CultureInfo.InvariantCulture), tag, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Click on a tag (column or tag bar): filter by it, or stop filtering by it. Several tags = documents with all of them.</summary>
+    private async Task ToggleTagFilter(string tag)
+    {
+        var existing = activeFilters.Where(f => f.Field == TagField &&
+            string.Equals(Convert.ToString(f.Value, CultureInfo.InvariantCulture), tag, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (existing.Count > 0) activeFilters.RemoveAll(existing.Contains);
+        else activeFilters.Add(new FilterClause(TagField, "=", tag));
+        if (SelectedView is not null && !IsMatchingView(SelectedView, activeFilters, search)) selectedViewId = "";
+        gridState.Pagination.Reset();
+        await Reload();
+    }
+
+    private void OpenBulkTag()
+    {
+        if (selectedItems.Count == 0 || busy || !CanBulkTag) return;
+        bulkTagValue = "";
+        bulkTagOpen = true;
+    }
+
+    private async Task ExecuteBulkTag(bool add)
+    {
+        if (selectedItems.Count == 0 || busy || meta is null || string.IsNullOrWhiteSpace(bulkTagValue)) return;
+        var tag = bulkTagValue.Trim();
+        busy = true;
+        try
+        {
+            var res = add
+                ? await Social.BulkAddTagAsync(Current.Required, DocType, selectedItems.ToList(), tag)
+                : await Social.BulkRemoveTagAsync(Current.Required, DocType, selectedItems.ToList(), tag);
+            bulkTagOpen = false;
+            await LoadTagUsage();
+            await HandleBulkOutcome(
+                res,
+                T.Format(add ? "Tag '{0}' added to {1} document(s)." : "Tag '{0}' removed from {1} document(s).", tag, res.Succeeded.Count),
+                T[add ? "Tag Added" : "Tag Removed"],
+                T["Failed to Tag Some Documents"]);
+        }
+        catch (Exception ex) when (ex is InvalidPayloadException or PermissionDeniedException or DocumentNotFoundException)
+        {
+            Toasts.Error(T.Message(ex.Message), T["Tag failed"]);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
     private async Task HandleBulkOutcome(BulkActionResult res, string successMsg, string successTitle, string errorTitle)
     {
         if (res.Succeeded.Count > 0)
@@ -1501,6 +1683,8 @@ else if (meta is not null)
     private bool GetDefaultColVisible(string colId)
     {
         if (string.Equals(colId, "modified", StringComparison.OrdinalIgnoreCase)) return false;
+        // Tags column: shown by default once documents of this DocType carry tags (the user can still hide/show it).
+        if (string.Equals(colId, TagsColumnId, StringComparison.Ordinal)) return tagSuggestions.Count > 0;
         if (string.Equals(colId, "status", StringComparison.OrdinalIgnoreCase) && HasStatus) return true;
         if (meta is not null && meta.ByName.TryGetValue(colId, out var cf))
         {

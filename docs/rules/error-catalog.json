@@ -137,7 +137,7 @@
    "shared": true
   },
   {
-   "id": "EssAttendanceService.cs:151",
+   "id": "EssAttendanceService.cs:232",
    "kind": "Error",
    "message": "id (UUID from mobile app) is required",
    "pattern": "id\\s+\\(UUID\\s+from\\s+mobile\\s+app\\)\\s+is\\s+required",
@@ -153,11 +153,11 @@
    "className": "EssAttendanceService",
    "method": "PunchAsync",
    "file": "src/Apps.Erp/Ess/EssAttendanceService.cs",
-   "line": 151,
+   "line": 232,
    "shared": true
   },
   {
-   "id": "EssAttendanceService.cs:152",
+   "id": "EssAttendanceService.cs:233",
    "kind": "Error",
    "message": "type must be 'in' or 'out'",
    "pattern": "type\\s+must\\s+be\\s+'in'\\s+or\\s+'out'",
@@ -173,11 +173,11 @@
    "className": "EssAttendanceService",
    "method": "PunchAsync",
    "file": "src/Apps.Erp/Ess/EssAttendanceService.cs",
-   "line": 152,
+   "line": 233,
    "shared": true
   },
   {
-   "id": "EssAttendanceService.cs:158",
+   "id": "EssAttendanceService.cs:239",
    "kind": "Error",
    "message": "This punch ID is already in use",
    "pattern": "This\\s+punch\\s+ID\\s+is\\s+already\\s+in\\s+use",
@@ -193,11 +193,11 @@
    "className": "EssAttendanceService",
    "method": "PunchAsync",
    "file": "src/Apps.Erp/Ess/EssAttendanceService.cs",
-   "line": 158,
+   "line": 239,
    "shared": true
   },
   {
-   "id": "EssAttendanceService.cs:178",
+   "id": "EssAttendanceService.cs:259",
    "kind": "Error",
    "message": "This punch ID is already in use",
    "pattern": "This\\s+punch\\s+ID\\s+is\\s+already\\s+in\\s+use",
@@ -213,11 +213,11 @@
    "className": "EssAttendanceService",
    "method": "PunchAsync",
    "file": "src/Apps.Erp/Ess/EssAttendanceService.cs",
-   "line": 178,
+   "line": 259,
    "shared": true
   },
   {
-   "id": "EssAttendanceService.cs:221",
+   "id": "EssAttendanceService.cs:302",
    "kind": "Error",
    "message": "Photo size cannot exceed 1 MB",
    "pattern": "Photo\\s+size\\s+cannot\\s+exceed\\s+1\\s+MB",
@@ -233,11 +233,11 @@
    "className": "EssAttendanceService",
    "method": "AttachPhotoAsync",
    "file": "src/Apps.Erp/Ess/EssAttendanceService.cs",
-   "line": 221,
+   "line": 302,
    "shared": true
   },
   {
-   "id": "EssAttendanceService.cs:225",
+   "id": "EssAttendanceService.cs:306",
    "kind": "Error",
    "message": "Photo format must be JPEG, PNG, or WebP",
    "pattern": "Photo\\s+format\\s+must\\s+be\\s+JPEG,\\s+PNG,\\s+or\\s+WebP",
@@ -253,7 +253,7 @@
    "className": "EssAttendanceService",
    "method": "AttachPhotoAsync",
    "file": "src/Apps.Erp/Ess/EssAttendanceService.cs",
-   "line": 225,
+   "line": 306,
    "shared": true
   },
   {
@@ -263,7 +263,12 @@
    "pattern": "Add\\s+at\\s+least\\s+one\\s+expense",
    "field": "items",
    "condition": "items.Count == 0",
-   "docTypes": [],
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
    "event": "Pemeriksaan CreateAsync",
    "className": "EssClaimService",
    "method": "CreateAsync",
@@ -278,7 +283,12 @@
    "pattern": "At\\s+most\\s+.+?\\s+expenses\\s+per\\s+claim",
    "field": "items",
    "condition": "!(items.Count == 0) && items.Count > MaxItems",
-   "docTypes": [],
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
    "event": "Pemeriksaan CreateAsync",
    "className": "EssClaimService",
    "method": "CreateAsync",
@@ -293,7 +303,12 @@
    "pattern": "Amount\\s+must\\s+be\\s+greater\\s+than\\s+zero",
    "field": "items[{i}].amount",
    "condition": "it.Amount is not > 0",
-   "docTypes": [],
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
    "event": "Pemeriksaan CreateAsync",
    "className": "EssClaimService",
    "method": "CreateAsync",
@@ -308,7 +323,12 @@
    "pattern": "Date\\s+format\\s+must\\s+be\\s+yyyy\\-MM\\-dd",
    "field": "items[{i}].expenseDate",
    "condition": "!DateOnly.TryParseExact(it.ExpenseDate, \"yyyy-MM-dd\", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)",
-   "docTypes": [],
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
    "event": "Pemeriksaan CreateAsync",
    "className": "EssClaimService",
    "method": "CreateAsync",
@@ -317,153 +337,203 @@
    "shared": true
   },
   {
-   "id": "EssEndpoints.cs:112",
+   "id": "EssEndpoints.cs:119",
    "kind": "Error",
    "message": "Date range cannot exceed 62 days and 'to' cannot be earlier than 'from'",
    "pattern": "Date\\s+range\\s+cannot\\s+exceed\\s+62\\s+days\\s+and\\s+'to'\\s+cannot\\s+be\\s+earlier\\s+than\\s+'from'",
    "field": "to",
    "condition": "end < start || end.DayNumber - start.DayNumber > 62",
-   "docTypes": [],
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
    "event": "Pemeriksaan MapEssApi",
    "className": "EssEndpoints",
    "method": "MapEssApi",
    "file": "src/Apps.Erp/Ess/EssEndpoints.cs",
-   "line": 112,
+   "line": 119,
    "shared": true
   },
   {
-   "id": "EssEndpoints.cs:192",
+   "id": "EssEndpoints.cs:199",
    "kind": "Error",
    "message": "Upload a photo in the 'photo' form field",
    "pattern": "Upload\\s+a\\s+photo\\s+in\\s+the\\s+'photo'\\s+form\\s+field",
    "field": "photo",
    "condition": "form.Files.GetFile(\"photo\") ?? form.Files.FirstOrDefault() tidak ditemukan/kosong",
-   "docTypes": [],
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
    "event": "Pemeriksaan MapEssApi",
    "className": "EssEndpoints",
    "method": "MapEssApi",
    "file": "src/Apps.Erp/Ess/EssEndpoints.cs",
-   "line": 192,
+   "line": 199,
    "shared": true
   },
   {
-   "id": "EssEndpoints.cs:210",
+   "id": "EssEndpoints.cs:219",
    "kind": "Error",
    "message": "Date range cannot exceed 62 days and 'to' cannot be earlier than 'from'",
    "pattern": "Date\\s+range\\s+cannot\\s+exceed\\s+62\\s+days\\s+and\\s+'to'\\s+cannot\\s+be\\s+earlier\\s+than\\s+'from'",
    "field": "to",
    "condition": "end < start || end.DayNumber - start.DayNumber > 62",
-   "docTypes": [],
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
    "event": "Pemeriksaan MapEssApi",
    "className": "EssEndpoints",
    "method": "MapEssApi",
    "file": "src/Apps.Erp/Ess/EssEndpoints.cs",
-   "line": 210,
+   "line": 219,
    "shared": true
   },
   {
-   "id": "EssEndpoints.cs:315",
+   "id": "EssEndpoints.cs:406",
    "kind": "Error",
    "message": "Use accept, decline or withdraw",
    "pattern": "Use\\s+accept,\\s+decline\\s+or\\s+withdraw",
    "field": "answer",
    "condition": null,
-   "docTypes": [],
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
    "event": "Pemeriksaan Lines",
    "className": "EssEndpoints",
    "method": "Lines",
    "file": "src/Apps.Erp/Ess/EssEndpoints.cs",
-   "line": 315,
+   "line": 406,
    "shared": true
   },
   {
-   "id": "EssEndpoints.cs:319",
+   "id": "EssEndpoints.cs:410",
    "kind": "Error",
    "message": "A reason is required to decline",
    "pattern": "A\\s+reason\\s+is\\s+required\\s+to\\s+decline",
    "field": "comment",
    "condition": "!(doc.Data.Str(field) != emp) && action == \"Decline swap\" && string.IsNullOrWhiteSpace(body?.Comment)",
-   "docTypes": [],
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
    "event": "Pemeriksaan Lines",
    "className": "EssEndpoints",
    "method": "Lines",
    "file": "src/Apps.Erp/Ess/EssEndpoints.cs",
-   "line": 319,
+   "line": 410,
    "shared": true
   },
   {
-   "id": "EssEndpoints.cs:360",
+   "id": "EssEndpoints.cs:451",
    "kind": "Error",
    "message": "Send multipart/form-data with photo files and a 'template' field",
    "pattern": "Send\\s+multipart/form\\-data\\s+with\\s+photo\\s+files\\s+and\\s+a\\s+'template'\\s+field",
    "field": "photos",
    "condition": "!http.Request.HasFormContentType",
-   "docTypes": [],
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
    "event": "Pemeriksaan Lines",
    "className": "EssEndpoints",
    "method": "Lines",
    "file": "src/Apps.Erp/Ess/EssEndpoints.cs",
-   "line": 360,
+   "line": 451,
    "shared": true
   },
   {
-   "id": "EssEndpoints.cs:366",
+   "id": "EssEndpoints.cs:457",
    "kind": "Error",
    "message": "Each photo can be at most 2 MB",
    "pattern": "Each\\s+photo\\s+can\\s+be\\s+at\\s+most\\s+2\\s+MB",
    "field": "{file.Name}",
    "condition": "file.Length > FileService.MaxImageBytes",
-   "docTypes": [],
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
    "event": "Pemeriksaan Lines",
    "className": "EssEndpoints",
    "method": "Lines",
    "file": "src/Apps.Erp/Ess/EssEndpoints.cs",
-   "line": 366,
+   "line": 457,
    "shared": true
   },
   {
-   "id": "EssEndpoints.cs:426",
+   "id": "EssEndpoints.cs:517",
    "kind": "Error",
    "message": "Send multipart/form-data with a 'file' field",
    "pattern": "Send\\s+multipart/form\\-data\\s+with\\s+a\\s+'file'\\s+field",
    "field": "file",
    "condition": "!http.Request.HasFormContentType",
-   "docTypes": [],
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
    "event": "Pemeriksaan Lines",
    "className": "EssEndpoints",
    "method": "Lines",
    "file": "src/Apps.Erp/Ess/EssEndpoints.cs",
-   "line": 426,
+   "line": 517,
    "shared": true
   },
   {
-   "id": "EssEndpoints.cs:429",
+   "id": "EssEndpoints.cs:520",
    "kind": "Error",
    "message": "Upload a file in the 'file' form field",
    "pattern": "Upload\\s+a\\s+file\\s+in\\s+the\\s+'file'\\s+form\\s+field",
    "field": "file",
    "condition": "!(!http.Request.HasFormContentType)",
-   "docTypes": [],
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
    "event": "Pemeriksaan Lines",
    "className": "EssEndpoints",
    "method": "Lines",
    "file": "src/Apps.Erp/Ess/EssEndpoints.cs",
-   "line": 429,
+   "line": 520,
    "shared": true
   },
   {
-   "id": "EssEndpoints.cs:516",
+   "id": "EssEndpoints.cs:612",
    "kind": "Error",
    "message": "Date format must be yyyy-MM-dd",
    "pattern": "Date\\s+format\\s+must\\s+be\\s+yyyy\\-MM\\-dd",
    "field": "{field}",
    "condition": "\"/api/ess/v1\"; public static IEndpointRouteBuilder MapEssApi(this IEndpointRouteBuilder app) { var g = app.MapGroup(Prefix).RequireRateLimiting(ServiceCollectionExtensions.ApiRateLimit); // ---------------- Profile & Home ---------------- g.MapGet(\"/me\", (Func<HttpContext, Task<IResult>>)(http => Ess(http, async (user, emp, sp, ct) => { var svc = sp.GetRequiredService<EssAttendanceService>(); var p = await svc.GetProfileAsync(user.TenantId, emp, ct) tidak ditemukan/kosong",
-   "docTypes": [],
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
    "event": "Pemeriksaan ParseDate",
    "className": "EssEndpoints",
    "method": "ParseDate",
    "file": "src/Apps.Erp/Ess/EssEndpoints.cs",
-   "line": 516,
+   "line": 612,
    "shared": true
   },
   {
@@ -473,7 +543,12 @@
    "pattern": "Question\\s+.+?\\s+does\\s+not\\s+exist",
    "field": "answers",
    "condition": "rows.FirstOrDefault(r => (int)r.Dec(\"question_no\") == a.QuestionNo) tidak ditemukan/kosong",
-   "docTypes": [],
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
    "event": "Pemeriksaan SaveAsync",
    "className": "EssFeedbackService",
    "method": "SaveAsync",
@@ -488,7 +563,12 @@
    "pattern": "Question\\s+.+?:\\s+score\\s+must\\s+be\\s+1\\s+to\\s+5",
    "field": "answers",
    "condition": "a.Score is { } s && (s < 1 || s > 5)",
-   "docTypes": [],
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
    "event": "Pemeriksaan SaveAsync",
    "className": "EssFeedbackService",
    "method": "SaveAsync",
@@ -503,7 +583,12 @@
    "pattern": "Use\\s+mine,\\s+team\\s+or\\s+company",
    "field": "scope",
    "condition": null,
-   "docTypes": [],
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
    "event": "Pemeriksaan ListAsync",
    "className": "EssGoalService",
    "method": "ListAsync",
@@ -518,7 +603,12 @@
    "pattern": "Key\\s+result\\s+.+?\\s+does\\s+not\\s+exist",
    "field": "index",
    "condition": "!(doc.Data.Str(\"employee\") != employee) && !(Closed.Contains(doc.Data.Str(\"status\"))) && index < 0 || index >= rows.Count",
-   "docTypes": [],
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
    "event": "Pemeriksaan CheckInAsync",
    "className": "EssGoalService",
    "method": "CheckInAsync",
@@ -533,7 +623,12 @@
    "pattern": "A\\s+milestone\\s+has\\s+no\\s+value;\\s+send\\s+isDone",
    "field": "currentValue",
    "condition": "direction == GoalMath.Milestone",
-   "docTypes": [],
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
    "event": "Pemeriksaan CheckInAsync",
    "className": "EssGoalService",
    "method": "CheckInAsync",
@@ -548,7 +643,12 @@
    "pattern": "Only\\s+a\\s+milestone\\s+is\\s+marked\\s+done;\\s+send\\s+currentValue",
    "field": "isDone",
    "condition": "direction != GoalMath.Milestone",
-   "docTypes": [],
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
    "event": "Pemeriksaan CheckInAsync",
    "className": "EssGoalService",
    "method": "CheckInAsync",
@@ -563,7 +663,12 @@
    "pattern": "Choose\\s+one\\s+of\\s+.+?",
    "field": "confidence",
    "condition": "!Confidence.Contains(confidence)",
-   "docTypes": [],
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
    "event": "Pemeriksaan CheckInAsync",
    "className": "EssGoalService",
    "method": "CheckInAsync",
@@ -578,7 +683,12 @@
    "pattern": "This\\s+announcement\\s+does\\s+not\\s+need\\s+acknowledgment",
    "field": "name",
    "condition": "!visible.Data.Bool(\"require_acknowledgment\")",
-   "docTypes": [],
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
    "event": "Pemeriksaan MapEssMobileApi",
    "className": "EssMobileEndpoints",
    "method": "MapEssMobileApi",
@@ -593,7 +703,12 @@
    "pattern": "token\\s+is\\s+required\\s+\\(max\\s+4096\\s+characters\\)",
    "field": "token",
    "condition": "string.IsNullOrEmpty(token) || token.Length > 4096",
-   "docTypes": [],
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
    "event": "Pemeriksaan MapEssMobileApi",
    "className": "EssMobileEndpoints",
    "method": "MapEssMobileApi",
@@ -608,7 +723,12 @@
    "pattern": "platform\\s+must\\s+be\\s+one\\s+of:\\s+.+?",
    "field": "platform",
    "condition": "!(string.IsNullOrEmpty(token) || token.Length > 4096) && platform is null || !Platforms.Contains(platform)",
-   "docTypes": [],
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
    "event": "Pemeriksaan MapEssMobileApi",
    "className": "EssMobileEndpoints",
    "method": "MapEssMobileApi",
@@ -623,7 +743,12 @@
    "pattern": "Send\\s+multipart/form\\-data\\s+with\\s+a\\s+'file'\\s+field",
    "field": "file",
    "condition": "!http.Request.HasFormContentType",
-   "docTypes": [],
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
    "event": "Pemeriksaan MapEssMobileApi",
    "className": "EssMobileEndpoints",
    "method": "MapEssMobileApi",
@@ -638,7 +763,12 @@
    "pattern": "Upload\\s+a\\s+file\\s+in\\s+the\\s+'file'\\s+form\\s+field",
    "field": "file",
    "condition": "!(!http.Request.HasFormContentType)",
-   "docTypes": [],
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
    "event": "Pemeriksaan MapEssMobileApi",
    "className": "EssMobileEndpoints",
    "method": "MapEssMobileApi",
@@ -647,7 +777,7 @@
    "shared": true
   },
   {
-   "id": "EssPunches.cs:157",
+   "id": "EssPunches.cs:178",
    "kind": "Error",
    "message": "Punch conflict could not be resolved",
    "pattern": "Punch\\s+conflict\\s+could\\s+not\\s+be\\s+resolved",
@@ -658,7 +788,7 @@
    "className": "PostgresEssPunchStore",
    "method": "InsertAsync",
    "file": "src/Apps.Erp/Ess/EssPunches.cs",
-   "line": 157,
+   "line": 178,
    "shared": true
   },
   {
@@ -683,7 +813,12 @@
    "pattern": "The\\s+employee's\\s+consent\\s+is\\s+required\\s+to\\s+register\\s+a\\s+face",
    "field": "consent",
    "condition": "!input.Consent",
-   "docTypes": [],
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
    "event": "Pemeriksaan RegisterFaceAsync",
    "className": "EssRequestService",
    "method": "RegisterFaceAsync",
@@ -698,7 +833,12 @@
    "pattern": "Send\\s+1–.+?\\s+face\\s+photos",
    "field": "photos",
    "condition": "!(!input.Consent) && input.Photos.Count is < 1 or > MaxFacePhotos",
-   "docTypes": [],
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
    "event": "Pemeriksaan RegisterFaceAsync",
    "className": "EssRequestService",
    "method": "RegisterFaceAsync",
@@ -707,63 +847,103 @@
    "shared": true
   },
   {
-   "id": "EssRequests.cs:149",
+   "id": "EssRequests.cs:76",
+   "kind": "Error",
+   "message": "The face template does not match the photos. Please register again.",
+   "pattern": "The\\s+face\\s+template\\s+does\\s+not\\s+match\\s+the\\s+photos\\.\\s+Please\\s+register\\s+again\\.",
+   "field": "template",
+   "condition": "Face.FaceEngine.Cosine(input.Template.Select(v => (float)v).ToArray(), serverTemplate) < Face.FaceEngine.CosineThreshold",
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
+   "event": "Pemeriksaan RegisterFaceAsync",
+   "className": "EssRequestService",
+   "method": "RegisterFaceAsync",
+   "file": "src/Apps.Erp/Ess/EssRequests.cs",
+   "line": 76,
+   "shared": true
+  },
+  {
+   "id": "EssRequests.cs:159",
    "kind": "Error",
    "message": "Use yyyy-MM-ddTHH:mm",
    "pattern": "Use\\s+yyyy\\-MM\\-ddTHH:mm",
    "field": "{field}",
    "condition": "!(string.IsNullOrWhiteSpace(value)) && value.EndsWith('Z') || value.Length > 19 && (value[^6] is '+' or '-')",
-   "docTypes": [],
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
    "event": "Pemeriksaan ToUtc",
    "className": "EssRequestService",
    "method": "ToUtc",
    "file": "src/Apps.Erp/Ess/EssRequests.cs",
-   "line": 149,
+   "line": 159,
    "shared": true
   },
   {
-   "id": "EssRequests.cs:151",
+   "id": "EssRequests.cs:161",
    "kind": "Error",
    "message": "Use yyyy-MM-ddTHH:mm",
    "pattern": "Use\\s+yyyy\\-MM\\-ddTHH:mm",
    "field": "{field}",
    "condition": "!(string.IsNullOrWhiteSpace(value)) && !(value.EndsWith('Z') || value.Length > 19 && (value[^6] is '+' or '-')) && !DateTime.TryParse(value, CultureInfo.InvariantCulture, styles, out var local)",
-   "docTypes": [],
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
    "event": "Pemeriksaan ToUtc",
    "className": "EssRequestService",
    "method": "ToUtc",
    "file": "src/Apps.Erp/Ess/EssRequests.cs",
-   "line": 151,
+   "line": 161,
    "shared": true
   },
   {
-   "id": "EssRequests.cs:248",
+   "id": "EssRequests.cs:258",
    "kind": "Error",
    "message": "decision must be 'approve' or 'reject'",
    "pattern": "decision\\s+must\\s+be\\s+'approve'\\s+or\\s+'reject'",
    "field": "decision",
    "condition": null,
-   "docTypes": [],
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
    "event": "Pemeriksaan DecideAsync",
    "className": "EssRequestService",
    "method": "DecideAsync",
    "file": "src/Apps.Erp/Ess/EssRequests.cs",
-   "line": 248,
+   "line": 258,
    "shared": true
   },
   {
-   "id": "EssRequests.cs:262",
+   "id": "EssRequests.cs:272",
    "kind": "Error",
    "message": "A comment is required for '{chosen.Action}'",
    "pattern": "A\\s+comment\\s+is\\s+required\\s+for\\s+'.+?'",
    "field": "comment",
    "condition": "!(!ApprovalDocTypes.Contains(docType)) && chosen.RequireComment && string.IsNullOrWhiteSpace(comment)",
-   "docTypes": [],
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
    "event": "Pemeriksaan DecideAsync",
    "className": "EssRequestService",
    "method": "DecideAsync",
    "file": "src/Apps.Erp/Ess/EssRequests.cs",
-   "line": 262,
+   "line": 272,
    "shared": true
   },
   {
@@ -774,7 +954,11 @@
    "field": "template",
    "condition": "vector is null || vector.Count is < MinDimensions or > MaxDimensions",
    "docTypes": [
-    "FaceRegistration"
+    "Employee",
+    "FaceRegistration",
+    "HRSettings",
+    "Location",
+    "ShiftType"
    ],
    "event": "Pemeriksaan Canonical",
    "className": "FaceTemplates",
@@ -791,7 +975,11 @@
    "field": "template",
    "condition": "vector.Any(v => double.IsNaN(v) || double.IsInfinity(v))",
    "docTypes": [
-    "FaceRegistration"
+    "Employee",
+    "FaceRegistration",
+    "HRSettings",
+    "Location",
+    "ShiftType"
    ],
    "event": "Pemeriksaan Canonical",
    "className": "FaceTemplates",
@@ -3049,10 +3237,12 @@
     "EmploymentContract",
     "ExpenseClaim",
     "FaceRegistration",
+    "HRSettings",
     "JobChange",
     "JobRequisition",
     "LeaveAllocation",
     "LeaveApplication",
+    "Location",
     "MultiRaterReview",
     "OrganizationUnit",
     "OrganizationUnitType",
@@ -3072,6 +3262,7 @@
     "ShiftPattern",
     "ShiftPreference",
     "ShiftSwapRequest",
+    "ShiftType",
     "SuccessionPlan",
     "TrainingEvent",
     "TrainingRequest"
@@ -9062,12 +9253,16 @@
    "docTypes": [
     "Attendance",
     "AttendanceCorrection",
+    "Employee",
     "EmployeeDailySchedule",
+    "HRSettings",
+    "Location",
     "OvertimeRequest",
     "Payslip",
     "ScheduleOptimization",
     "ShiftOverride",
-    "ShiftSwapRequest"
+    "ShiftSwapRequest",
+    "ShiftType"
    ],
    "event": "Pemeriksaan CheckNotPaidAsync",
    "className": "Overtime",

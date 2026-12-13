@@ -60,6 +60,11 @@ public interface IEssPunchStore
     Task<IReadOnlyList<EssPunch>> ListAsync(string tenantId, string employee, DateOnly from, DateOnly to, CancellationToken ct = default);
     /// <summary>Links a verification photo to an employee's punch and marks that work day for re-aggregation onto the Attendance document.</summary>
     Task<bool> SetPhotoAsync(string tenantId, Guid id, string employee, string fileId, CancellationToken ct = default);
+    /// <summary>
+    /// Adds a review reason found after the punch was stored (e.g. the server's face check of the photo): an accepted
+    /// punch becomes flagged, and the work day is re-aggregated. Adding a reason the punch already has changes nothing.
+    /// </summary>
+    Task<bool> AddReasonAsync(string tenantId, Guid id, string employee, string reason, CancellationToken ct = default);
     /// <summary>Returns (employee, workDate) pairs with unprocessed punches, ordered oldest first.</summary>
     Task<IReadOnlyList<(string Employee, DateOnly WorkDate)>> PendingDaysAsync(string tenantId, int take, CancellationToken ct = default);
     Task<IReadOnlyList<EssPunch>> ListDayAsync(string tenantId, string employee, DateOnly workDate, CancellationToken ct = default);
@@ -94,6 +99,22 @@ public sealed class InMemoryEssPunchStore : IEssPunchStore
     {
         while (_punches.TryGetValue(id, out var p) && p.TenantId == tenantId && p.Employee == employee)
             if (_punches.TryUpdate(id, p with { PhotoFileId = fileId, ProcessedAt = null }, p)) return Task.FromResult(true);
+        return Task.FromResult(false);
+    }
+
+    public Task<bool> AddReasonAsync(string tenantId, Guid id, string employee, string reason, CancellationToken ct = default)
+    {
+        while (_punches.TryGetValue(id, out var p) && p.TenantId == tenantId && p.Employee == employee)
+        {
+            if (p.Reasons.Contains(reason)) return Task.FromResult(false);
+            var updated = p with
+            {
+                Reasons = [.. p.Reasons, reason],
+                Status = p.Status == EssPunchStatus.Accepted ? EssPunchStatus.Flagged : p.Status,
+                ProcessedAt = null,
+            };
+            if (_punches.TryUpdate(id, updated, p)) return Task.FromResult(true);
+        }
         return Task.FromResult(false);
     }
 
@@ -199,6 +220,19 @@ public sealed class PostgresEssPunchStore(NpgsqlDataSource db) : IEssPunchStore
         cmd.Parameters.AddWithValue(tenantId);
         cmd.Parameters.AddWithValue(employee);
         cmd.Parameters.AddWithValue(fileId);
+        return await cmd.ExecuteNonQueryAsync(ct) == 1;
+    }
+
+    public async Task<bool> AddReasonAsync(string tenantId, Guid id, string employee, string reason, CancellationToken ct = default)
+    {
+        await using var cmd = db.CreateCommand(
+            "UPDATE ess_attendance_punches SET reasons = array_append(reasons, $4), " +
+            "status = CASE WHEN status = 'accepted' THEN 'flagged' ELSE status END, processed_at = NULL " +
+            "WHERE id = $1 AND tenant_id = $2 AND employee = $3 AND NOT ($4 = ANY(reasons))");
+        cmd.Parameters.AddWithValue(id);
+        cmd.Parameters.AddWithValue(tenantId);
+        cmd.Parameters.AddWithValue(employee);
+        cmd.Parameters.AddWithValue(reason);
         return await cmd.ExecuteNonQueryAsync(ct) == 1;
     }
 

@@ -103,6 +103,55 @@ public sealed class DocSocialService(
         return (await social.TagsAsync(user.TenantId, docType, name, ct)).Select(t => t.Tag).ToList();
     }
 
+    /// <summary>
+    /// True when the user may tag documents of the DocType at all (list "Tag" bulk action). Whether each document can be
+    /// tagged is still checked per document (row scope, write shares) by <see cref="BulkAddTagAsync"/>.
+    /// </summary>
+    public bool CanTagAny(UserContext user, string docType) =>
+        metadata.Current.TryGet(docType, out var m) && !m.Def.IsChild && !m.Def.IsSingle &&
+        (user.IsAdmin || permissions.Can(user, m, DocActions.Write));
+
+    /// <summary>
+    /// Adds a tag to several documents (list bulk action). Each document is checked and audited as in
+    /// <see cref="AddTagAsync"/>; documents that already have the tag count as succeeded.
+    /// </summary>
+    public Task<BulkActionResult> BulkAddTagAsync(UserContext user, string docType, IReadOnlyList<string> names, string tag, CancellationToken ct = default)
+    {
+        // Validate once, so an invalid tag fails the whole call instead of every row.
+        var clean = DocTags.Normalize(tag, out var error) ?? throw new InvalidPayloadException(error!, ["tag"]);
+        return BulkAsync(user, docType, names, (name, c) => AddTagAsync(user, docType, name, clean, c), ct);
+    }
+
+    /// <summary>Removes a tag from several documents (list bulk action); documents without the tag count as succeeded.</summary>
+    public Task<BulkActionResult> BulkRemoveTagAsync(UserContext user, string docType, IReadOnlyList<string> names, string tag, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(tag)) throw new InvalidPayloadException("Enter a tag.", ["tag"]);
+        return BulkAsync(user, docType, names, (name, c) => RemoveTagAsync(user, docType, name, tag, c), ct);
+    }
+
+    private async Task<BulkActionResult> BulkAsync(UserContext user, string docType, IReadOnlyList<string> names,
+        Func<string, CancellationToken, Task> action, CancellationToken ct)
+    {
+        var meta = TopLevel(docType);
+        if (!CanTagAny(user, docType))
+            throw new PermissionDeniedException($"You can only tag {meta.Title} documents you can edit.");
+        var succeeded = new List<string>();
+        var failed = new List<BulkActionFailure>();
+        foreach (var name in names.Where(n => !string.IsNullOrWhiteSpace(n)).Distinct(StringComparer.Ordinal))
+        {
+            try
+            {
+                await action(name, ct);
+                succeeded.Add(name);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                failed.Add(new BulkActionFailure(name, ex.Message));
+            }
+        }
+        return new BulkActionResult(succeeded, failed);
+    }
+
     /// <summary>Tags used on a DocType (most used first), for suggestions and the list filter.</summary>
     public Task<IReadOnlyList<TagUsage>> TagSuggestionsAsync(UserContext user, string docType, string? prefix, int max = 20, CancellationToken ct = default)
     {

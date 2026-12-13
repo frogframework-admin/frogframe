@@ -30,6 +30,10 @@ public sealed class EssAttendanceAggregationJob : IScheduledJob
         var batch = Math.Clamp(config?.GetValue("Ess:AggregationBatchSize", 1000) ?? 1000, 1, 20000);
         var sys = new SystemDocs(context.Docs, context.TenantId);
         var clock = context.Services.GetService<TimeProvider>() ?? TimeProvider.System;
+        var ess = context.Services.GetService<EssAttendanceService>();
+        var policy = ess is not null ? await ess.GetPolicyAsync(context.TenantId, ct) : new EssAttendancePolicy();
+        var requirePhoto = policy.RequirePhoto || policy.RequireFace;
+        var photoGrace = TimeSpan.FromMinutes(Math.Clamp(config?.GetValue("Ess:PhotoGraceMinutes", 5) ?? 5, 1, 60));
 
         var pending = await punches.PendingDaysAsync(context.TenantId, batch, ct);
         int created = 0, updated = 0, failed = 0;
@@ -37,14 +41,34 @@ public sealed class EssAttendanceAggregationJob : IScheduledJob
         {
             ct.ThrowIfCancellationRequested();
             var day = await punches.ListDayAsync(context.TenantId, employee, workDate, ct);
+            var now = clock.GetUtcNow();
+            var waitingPhoto = new HashSet<Guid>();
+            if (requirePhoto)
+            {
+                var flaggedAny = false;
+                foreach (var p in day.Where(p => p.Counts && string.IsNullOrWhiteSpace(p.PhotoFileId)))
+                {
+                    if (now - p.ServerTime >= photoGrace)
+                    {
+                        if (await punches.AddReasonAsync(context.TenantId, p.Id, employee, EssReason.PhotoMissing, ct))
+                            flaggedAny = true;
+                    }
+                    else
+                    {
+                        // Photo upload may still be in flight; keep unprocessed so the next cycle re-checks it.
+                        waitingPhoto.Add(p.Id);
+                    }
+                }
+                if (flaggedAny) day = await punches.ListDayAsync(context.TenantId, employee, workDate, ct);
+            }
             var counted = day.Where(p => p.Counts).OrderBy(p => p.PunchTime).ToList();
-            var ids = day.Where(p => p.ProcessedAt is null && p.Counts).Select(p => p.Id).ToList();
-            if (counted.Count == 0) { await punches.MarkProcessedAsync(context.TenantId, ids, null, null, clock.GetUtcNow(), ct); continue; }
+            var ids = day.Where(p => p.ProcessedAt is null && p.Counts && !waitingPhoto.Contains(p.Id)).Select(p => p.Id).ToList();
+            if (counted.Count == 0) { await punches.MarkProcessedAsync(context.TenantId, ids, null, null, now, ct); continue; }
             try
             {
                 var (name, isNew) = await UpsertAttendanceAsync(store, sys, context.TenantId, employee, workDate, counted, zone, ct);
                 if (isNew) created++; else updated++;
-                await punches.MarkProcessedAsync(context.TenantId, ids, name, null, clock.GetUtcNow(), ct);
+                await punches.MarkProcessedAsync(context.TenantId, ids, name, null, now, ct);
             }
             catch (ValidationFailedException ex)
             {
