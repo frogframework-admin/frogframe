@@ -212,6 +212,7 @@ public sealed class EssAttendanceService(IEssPunchStore punches, IDocumentStore 
             RequireFace = Flag("ess_require_face", defaults.RequireFace),
             MinFaceScore = hs.TryGetValue("ess_min_face_score", out var fs) && fs is not null && D.ToDec(fs) is var score && score is > 0 and <= 1 ? score : defaults.MinFaceScore,
             RejectFaceMismatch = Flag("ess_reject_face_mismatch", defaults.RejectFaceMismatch),
+            MinLivenessScore = hs.TryGetValue("ess_min_liveness_score", out var ls) && ls is not null && D.ToDec(ls) is var live && live is >= 0 and <= 1 ? live : defaults.MinLivenessScore,
         };
         cache.Set(key, policy, PolicyTtl);
         return policy;
@@ -377,9 +378,11 @@ public sealed class EssAttendanceService(IEssPunchStore punches, IDocumentStore 
             var reason = check.Score is null ? EssReason.FaceServerNoFace
                 : check.Score < policy.MinFaceScore ? EssReason.FaceServerMismatch
                 : null;
-            log.LogInformation("ESS face check for punch {Punch} of {Employee}: score {Score} ({Problem})",
-                punch.Id, employee, check.Score, check.Problem);
+            log.LogInformation("ESS face check for punch {Punch} of {Employee}: score {Score}, real {Real} ({Problem})",
+                punch.Id, employee, check.Score, check.RealProbability, check.Problem);
             if (reason is not null) await punches.AddReasonAsync(user.TenantId, punch.Id, employee, reason, ct);
+            if (policy.MinLivenessScore > 0 && check.RealProbability is { } real && (decimal)real < policy.MinLivenessScore)
+                await punches.AddReasonAsync(user.TenantId, punch.Id, employee, EssReason.FaceServerLivenessLow, ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

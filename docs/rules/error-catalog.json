@@ -137,7 +137,7 @@
    "shared": true
   },
   {
-   "id": "EssAttendanceService.cs:233",
+   "id": "EssAttendanceService.cs:234",
    "kind": "Error",
    "message": "id (UUID from mobile app) is required",
    "pattern": "id\\s+\\(UUID\\s+from\\s+mobile\\s+app\\)\\s+is\\s+required",
@@ -153,11 +153,11 @@
    "className": "EssAttendanceService",
    "method": "PunchAsync",
    "file": "src/Apps.Erp/Ess/EssAttendanceService.cs",
-   "line": 233,
+   "line": 234,
    "shared": true
   },
   {
-   "id": "EssAttendanceService.cs:234",
+   "id": "EssAttendanceService.cs:235",
    "kind": "Error",
    "message": "type must be 'in' or 'out'",
    "pattern": "type\\s+must\\s+be\\s+'in'\\s+or\\s+'out'",
@@ -173,11 +173,11 @@
    "className": "EssAttendanceService",
    "method": "PunchAsync",
    "file": "src/Apps.Erp/Ess/EssAttendanceService.cs",
-   "line": 234,
+   "line": 235,
    "shared": true
   },
   {
-   "id": "EssAttendanceService.cs:240",
+   "id": "EssAttendanceService.cs:241",
    "kind": "Error",
    "message": "This punch ID is already in use",
    "pattern": "This\\s+punch\\s+ID\\s+is\\s+already\\s+in\\s+use",
@@ -193,11 +193,11 @@
    "className": "EssAttendanceService",
    "method": "PunchAsync",
    "file": "src/Apps.Erp/Ess/EssAttendanceService.cs",
-   "line": 240,
+   "line": 241,
    "shared": true
   },
   {
-   "id": "EssAttendanceService.cs:264",
+   "id": "EssAttendanceService.cs:265",
    "kind": "Error",
    "message": "This punch ID is already in use",
    "pattern": "This\\s+punch\\s+ID\\s+is\\s+already\\s+in\\s+use",
@@ -213,11 +213,11 @@
    "className": "EssAttendanceService",
    "method": "PunchAsync",
    "file": "src/Apps.Erp/Ess/EssAttendanceService.cs",
-   "line": 264,
+   "line": 265,
    "shared": true
   },
   {
-   "id": "EssAttendanceService.cs:344",
+   "id": "EssAttendanceService.cs:345",
    "kind": "Error",
    "message": "Photo size cannot exceed 1 MB",
    "pattern": "Photo\\s+size\\s+cannot\\s+exceed\\s+1\\s+MB",
@@ -233,11 +233,11 @@
    "className": "EssAttendanceService",
    "method": "AttachPhotoAsync",
    "file": "src/Apps.Erp/Ess/EssAttendanceService.cs",
-   "line": 344,
+   "line": 345,
    "shared": true
   },
   {
-   "id": "EssAttendanceService.cs:348",
+   "id": "EssAttendanceService.cs:349",
    "kind": "Error",
    "message": "Photo format must be JPEG, PNG, or WebP",
    "pattern": "Photo\\s+format\\s+must\\s+be\\s+JPEG,\\s+PNG,\\s+or\\s+WebP",
@@ -253,7 +253,7 @@
    "className": "EssAttendanceService",
    "method": "AttachPhotoAsync",
    "file": "src/Apps.Erp/Ess/EssAttendanceService.cs",
-   "line": 348,
+   "line": 349,
    "shared": true
   },
   {

@@ -6,7 +6,8 @@ namespace Apps.Erp.Ess.Face;
 
 /// <summary>Result of checking an attendance photo on the server.</summary>
 /// <param name="Score">0–1 (same scale as the app, see <see cref="FaceEngine.ScoreFromCosine"/>); null when no face was found.</param>
-public sealed record EssServerFaceCheck(decimal? Score, FaceProblem Problem);
+/// <param name="RealProbability">Anti-spoof: probability the face is real (not a photo or screen); null without that model.</param>
+public sealed record EssServerFaceCheck(decimal? Score, FaceProblem Problem, double? RealProbability = null);
 
 /// <summary>
 /// Server-side face verification with the same models and code as the ESS app (<see cref="FaceEngine"/>), so a modified
@@ -34,6 +35,7 @@ public sealed class EssFaceVerifier(IConfiguration config, ILogger<EssFaceVerifi
             : Path.Combine(AppContext.BaseDirectory, "models", "face");
         var detector = Path.Combine(dir, FaceEngine.DetectorFile);
         var recognizer = Path.Combine(dir, FaceEngine.RecognizerFile);
+        var antiSpoof = Path.Combine(dir, FaceEngine.AntiSpoofFile); // optional
         if (!File.Exists(detector) || !File.Exists(recognizer))
         {
             log.LogWarning("ESS face models not found in {Dir}; face scores from the app are not verified on the server.", dir);
@@ -41,8 +43,10 @@ public sealed class EssFaceVerifier(IConfiguration config, ILogger<EssFaceVerifi
         }
         try
         {
-            var engine = new FaceEngine(File.ReadAllBytes(detector), File.ReadAllBytes(recognizer));
-            log.LogInformation("ESS face verification enabled ({Version}).", FaceEngine.ModelVersion);
+            var engine = new FaceEngine(File.ReadAllBytes(detector), File.ReadAllBytes(recognizer),
+                File.Exists(antiSpoof) ? File.ReadAllBytes(antiSpoof) : null);
+            log.LogInformation("ESS face verification enabled ({Version}, anti-spoof {AntiSpoof}).",
+                FaceEngine.ModelVersion, engine.HasAntiSpoof ? "on" : "off");
             return engine;
         }
         catch (Exception ex)
@@ -81,9 +85,9 @@ public sealed class EssFaceVerifier(IConfiguration config, ILogger<EssFaceVerifi
     {
         var engine = _engine.Value ?? throw new InvalidOperationException("Face verification is not available on this server.");
         var analysis = await Task.Run(() => engine.Analyze(photo), ct);
-        return analysis.Embedding is null
-            ? new EssServerFaceCheck(null, analysis.Problem)
-            : new EssServerFaceCheck(FaceEngine.ScoreFromCosine(FaceEngine.Cosine(analysis.Embedding.Vector, template)), FaceProblem.None);
+        if (analysis.Embedding is null) return new EssServerFaceCheck(null, analysis.Problem);
+        var real = engine.HasAntiSpoof ? await Task.Run(() => engine.RealProbability(photo), ct) : null;
+        return new EssServerFaceCheck(FaceEngine.ScoreFromCosine(FaceEngine.Cosine(analysis.Embedding.Vector, template)), FaceProblem.None, real);
     }
 
     public static string Describe(FaceProblem problem) => problem switch
@@ -93,6 +97,7 @@ public sealed class EssFaceVerifier(IConfiguration config, ILogger<EssFaceVerifi
         FaceProblem.FaceTooSmall => "the face is too small",
         FaceProblem.LowConfidence => "the face is not clear enough",
         FaceProblem.InvalidImage => "the image could not be read",
+        FaceProblem.OutsideGuide => "the face is not centered",
         _ => "the face could not be checked",
     };
 

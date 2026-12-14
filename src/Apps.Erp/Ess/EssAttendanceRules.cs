@@ -33,6 +33,11 @@ public sealed record EssAttendancePolicy
     public decimal MinFaceScore { get; init; } = 0.8m;
     /// <summary>A score below <see cref="MinFaceScore"/> rejects the punch instead of flagging it.</summary>
     public bool RejectFaceMismatch { get; init; }
+    /// <summary>
+    /// Lowest accepted liveness (0–1) when faces are required: the app's score (head-turn challenge + anti-spoof) and the
+    /// server's anti-spoof score of the photo. Below it, or missing, flags the punch for HR review. 0 turns the check off.
+    /// </summary>
+    public decimal MinLivenessScore { get; init; } = 0.5m;
 }
 
 /// <summary>Office/warehouse location with coordinates and attendance radius (DocType Location).</summary>
@@ -118,6 +123,10 @@ public static class EssReason
     public const string FaceMissing = "face_missing";
     public const string FaceMismatch = "face_mismatch";
     public const string FaceTemplateOutdated = "face_template_outdated";
+    /// <summary>The app's liveness score (head-turn challenge + anti-spoof) is below the minimum or was not sent.</summary>
+    public const string FaceLivenessLow = "face_liveness_low";
+    /// <summary>The server's anti-spoof check of the attendance photo is below the minimum (set after the photo upload).</summary>
+    public const string FaceServerLivenessLow = "face_server_liveness_low";
     /// <summary>The server's own match of the attendance photo is below the minimum score (set after the photo upload).</summary>
     public const string FaceServerMismatch = "face_server_mismatch";
     /// <summary>The server found no usable face on the attendance photo (set after the photo upload).</summary>
@@ -155,6 +164,8 @@ public static class EssReason
         FaceMismatch => "The face did not match your registered face.",
         FaceTemplateOutdated => "Your face template on this phone is outdated. Open the app online to refresh it.",
         FaceServerMismatch => "The attendance photo did not match your registered face on the server check. Punch recorded for HR review.",
+        FaceLivenessLow => "The liveness check (turning your head) was not completed. Punch recorded for HR review.",
+        FaceServerLivenessLow => "The attendance photo looks like a photo or a screen. Punch recorded for HR review.",
         FaceServerNoFace => "No clear face was found on the attendance photo. Punch recorded for HR review.",
         PhotoMissing => "No attendance photo was uploaded. Punch recorded for HR review.",
         _ => code,
@@ -315,6 +326,8 @@ public static class EssAttendanceRules
             {
                 if (score < policy.MinFaceScore) reasons.Add(EssReason.FaceMismatch);
                 if (req.Face.Registration is { Length: > 0 } reg && reg != emp.FaceRegistration) reasons.Add(EssReason.FaceTemplateOutdated);
+                if (policy.MinLivenessScore > 0 && (req.Face.Liveness is not { } live || live < policy.MinLivenessScore))
+                    reasons.Add(EssReason.FaceLivenessLow); // flagged only: the server re-checks the photo itself
             }
         }
 

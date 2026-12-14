@@ -229,6 +229,17 @@
       "description": "Off = accept but flag for HR review (the day becomes INV until HR decides)"
     },
     {
+      "name": "ess_min_liveness_score",
+      "type": "Float",
+      "label": "Minimum liveness score (0–1)",
+      "default": 0.5,
+      "min": 0,
+      "max": 1,
+      "section": "Mobile attendance (ESS)",
+      "column": 2,
+      "description": "Head-turn check in the app plus photo/screen detection on the server. Below it, the punch is flagged for HR review; 0 = off"
+    },
+    {
       "name": "attendance_finalize_hours",
       "type": "Int",
       "label": "Decide missing clock-in/out after (hours)",

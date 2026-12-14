@@ -113,6 +113,16 @@ sealed partial class Tests
         Assert.True(Eval(new EssFaceMatch(0.95m, first.Name, null, null)).Reasons.Contains(EssReason.FaceTemplateOutdated), "old template on the phone");
         Assert.True(Eval(null, profile with { FaceRegistration = null }).Reasons.Contains(EssReason.FaceNotRegistered), "no verified registration");
         Assert.Equal("accepted", Eval(null, pol: policy with { RequireFace = false }).Status, "face not required");
+
+        // Liveness (head-turn challenge + anti-spoof in the app): low or missing flags for HR review, never rejects.
+        Assert.True(Eval(new EssFaceMatch(0.91m, second.Name, "1.2", 0.3m)) is { Status: "flagged" } l1 && l1.Reasons.SequenceEqual([EssReason.FaceLivenessLow]),
+            "low liveness flagged");
+        Assert.True(Eval(new EssFaceMatch(0.91m, second.Name, "1.2", null)).Reasons.Contains(EssReason.FaceLivenessLow), "missing liveness flagged");
+        Assert.Equal("flagged", Eval(new EssFaceMatch(0.91m, second.Name, "1.2", 0.3m), pol: policy with { RejectFaceMismatch = true }).Status,
+            "liveness alone never rejects");
+        Assert.Equal("accepted", Eval(new EssFaceMatch(0.91m, second.Name, "1.2", null), pol: policy with { MinLivenessScore = 0 }).Status,
+            "liveness check off");
+        Assert.True(EssReason.Message(EssReason.FaceServerLivenessLow) != EssReason.FaceServerLivenessLow, "server liveness reason has a message");
     }
 
     [Test]
