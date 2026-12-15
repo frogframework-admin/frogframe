@@ -526,4 +526,50 @@ sealed partial class Tests
         Assert.True(notifications.Any(n => n.DocType == "Attendance"), "reminder links to Attendance");
         Assert.True(notifications.Any(n => n.DocType == "AttendanceCorrection"), "NCOUT alert links to AttendanceCorrection");
     }
+
+    [Test]
+    public Task Ess_who_is_away_paginates_by_WhoIsAwayPageSize_and_filters_by_scope_and_search()
+    {
+        var date = new DateOnly(2026, 12, 16);
+        var awayToday = Enumerable.Range(1, 7)
+            .Select(i => new Apps.Erp.Home.AwayEntry(
+                Employee: $"EMP-{i:000}",
+                FullName: $"Employee {i:00}",
+                Position: i % 2 == 0 ? "Engineer" : "Analyst",
+                Kind: i <= 3 ? "Time off" : "Day off",
+                Detail: i <= 3 ? "Annual" : "Weekly off",
+                From: date,
+                To: date,
+                HalfDay: false,
+                Photo: i == 1 ? "file-1" : null))
+            .ToList();
+        var upcoming = new List<Apps.Erp.Home.AwayEntry>
+        {
+            new("EMP-099", "Zara Upcoming", "Manager", "Time off", "Annual", date.AddDays(2), date.AddDays(4), false),
+        };
+        var overview = new Apps.Erp.Home.TeamOverview(date, [], awayToday, 4, upcoming, CompanyWide: true);
+
+        var defaultPageSize = new Framework.Web.UiOptions().WhoIsAwayPageSize;
+        Assert.Equal(5, defaultPageSize, "default WhoIsAwayPageSize is 5");
+
+        var page1 = EssAttendanceService.PaginateWhoIsAway(overview, scope: null, search: null, skip: 0, take: defaultPageSize);
+        Assert.Equal("today", page1.Scope, "defaults to today scope");
+        Assert.Equal(7, page1.Total, "total is 7");
+        Assert.Equal(5, page1.Items.Count, "first page has 5 items");
+        Assert.True(page1.HasMore, "page 1 has more");
+        Assert.Equal("/files/file-1", page1.Items[0].PhotoUrl, "photoUrl mapped");
+
+        var page2 = EssAttendanceService.PaginateWhoIsAway(overview, scope: "today", search: null, skip: 5, take: defaultPageSize);
+        Assert.Equal(2, page2.Items.Count, "second page has remaining 2 items");
+        Assert.True(!page2.HasMore, "page 2 is last");
+
+        var filtered = EssAttendanceService.PaginateWhoIsAway(overview, scope: "today", search: "Engineer", skip: 0, take: defaultPageSize);
+        Assert.Equal(3, filtered.Total, "search filters by position");
+
+        var up = EssAttendanceService.PaginateWhoIsAway(overview, scope: "upcoming", search: null, skip: 0, take: defaultPageSize);
+        Assert.Equal("upcoming", up.Scope, "upcoming scope");
+        Assert.Equal(1, up.Total, "upcoming total is 1");
+        Assert.Equal("EMP-099", up.Items[0].Employee, "upcoming entry returned");
+        return Task.CompletedTask;
+    }
 }

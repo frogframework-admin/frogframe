@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Security.Cryptography;
+using Apps.Erp.Home;
 using Apps.Erp.Hooks;
 using Framework.Documents;
 using Framework.Files;
@@ -34,6 +35,29 @@ public sealed record EssSubordinate(
 
 /// <summary>Paginated direct reports response returned by <c>GET /api/ess/v1/subordinates</c>.</summary>
 public sealed record EssSubordinatesPage(int Total, int Skip, int Take, bool HasMore, IReadOnlyList<EssSubordinate> Items);
+
+/// <summary>Away/day-off entry returned by <c>GET /api/ess/v1/who-is-away</c>.</summary>
+public sealed record EssWhoIsAwayItem(
+    string Employee,
+    string FullName,
+    string? Position,
+    string Kind,
+    string? Detail,
+    string From,
+    string To,
+    bool HalfDay,
+    string? PhotoUrl);
+
+/// <summary>Paginated response returned by <c>GET /api/ess/v1/who-is-away</c>.</summary>
+public sealed record EssWhoIsAwayPage(
+    string Date,
+    string Scope,
+    bool CompanyWide,
+    int Total,
+    int Skip,
+    int Take,
+    bool HasMore,
+    IReadOnlyList<EssWhoIsAwayItem> Items);
 
 /// <summary>
 /// Mobile attendance service: evaluates punches against cached profile, location, and policy data, then executes a single INSERT
@@ -164,6 +188,47 @@ public sealed class EssAttendanceService(IEssPunchStore punches, IDocumentStore 
         var items = filtered.Skip(skip).Take(take).ToList();
         var hasMore = skip + items.Count < filtered.Count;
         return new EssSubordinatesPage(filtered.Count, skip, take, hasMore, items);
+    }
+
+    public static EssWhoIsAwayPage PaginateWhoIsAway(
+        TeamOverview overview,
+        string? scope = null,
+        string? search = null,
+        int skip = 0,
+        int take = 5)
+    {
+        skip = Math.Max(0, skip);
+        take = Math.Clamp(take, 1, 100);
+        var normalizedScope = string.Equals(scope?.Trim(), "upcoming", StringComparison.OrdinalIgnoreCase)
+            ? "upcoming"
+            : "today";
+        var source = normalizedScope == "upcoming" ? overview.UpcomingTimeOff : overview.AwayToday;
+        var q = search?.Trim();
+
+        IEnumerable<AwayEntry> query = source;
+        if (!string.IsNullOrEmpty(q))
+        {
+            query = query.Where(a =>
+                a.Employee.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || a.FullName.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || (a.Position?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false)
+                || a.Kind.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || (a.Detail?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false));
+        }
+
+        var filtered = query.ToList();
+        var items = filtered.Skip(skip).Take(take).Select(a => new EssWhoIsAwayItem(
+            Employee: a.Employee,
+            FullName: a.FullName,
+            Position: a.Position,
+            Kind: a.Kind,
+            Detail: a.Detail,
+            From: D.Iso(a.From),
+            To: D.Iso(a.To),
+            HalfDay: a.HalfDay,
+            PhotoUrl: EssEndpoints.PhotoUrl(a.Photo))).ToList();
+        var hasMore = skip + items.Count < filtered.Count;
+        return new EssWhoIsAwayPage(D.Iso(overview.Date), normalizedScope, overview.CompanyWide, filtered.Count, skip, take, hasMore, items);
     }
 
     public async Task<IReadOnlyList<EssSite>> GetSitesAsync(string tenantId, CancellationToken ct)

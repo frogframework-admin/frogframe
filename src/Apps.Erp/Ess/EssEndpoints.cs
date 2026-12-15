@@ -1,10 +1,13 @@
 using System.Globalization;
+using Apps.Erp.Home;
 using Apps.Erp.Hooks;
 using Framework.Documents;
 using Framework.Files;
 using Framework.Metadata;
 using Framework.Persistence;
 using Framework.Security;
+using Framework.Web;
+using Microsoft.Extensions.Options;
 using Framework.Web;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -130,6 +133,15 @@ public static class EssEndpoints
         {
             var page = await sp.GetRequiredService<EssAttendanceService>()
                 .GetSubordinatesAsync(user.TenantId, emp, includeInactive == true, search, skip ?? 0, take ?? 10, ct);
+            return Results.Ok(page);
+        }));
+
+        g.MapGet("/who-is-away", (HttpContext http, string? scope, string? search, int? skip, int? take) => Ess(http, async (user, emp, sp, ct) =>
+        {
+            var defaultTake = sp.GetService<IOptions<UiOptions>>()?.Value.WhoIsAwayPageSize
+                ?? UiOptions.From(sp.GetService<IConfiguration>()).WhoIsAwayPageSize;
+            var overview = await sp.GetRequiredService<TeamHomeService>().OverviewAsync(user, ct);
+            var page = EssAttendanceService.PaginateWhoIsAway(overview, scope, search, skip ?? 0, take ?? defaultTake);
             return Results.Ok(page);
         }));
 

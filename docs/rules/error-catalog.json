@@ -137,7 +137,7 @@
    "shared": true
   },
   {
-   "id": "EssAttendanceService.cs:234",
+   "id": "EssAttendanceService.cs:299",
    "kind": "Error",
    "message": "id (UUID from mobile app) is required",
    "pattern": "id\\s+\\(UUID\\s+from\\s+mobile\\s+app\\)\\s+is\\s+required",
@@ -153,11 +153,11 @@
    "className": "EssAttendanceService",
    "method": "PunchAsync",
    "file": "src/Apps.Erp/Ess/EssAttendanceService.cs",
-   "line": 234,
+   "line": 299,
    "shared": true
   },
   {
-   "id": "EssAttendanceService.cs:235",
+   "id": "EssAttendanceService.cs:300",
    "kind": "Error",
    "message": "type must be 'in' or 'out'",
    "pattern": "type\\s+must\\s+be\\s+'in'\\s+or\\s+'out'",
@@ -173,11 +173,11 @@
    "className": "EssAttendanceService",
    "method": "PunchAsync",
    "file": "src/Apps.Erp/Ess/EssAttendanceService.cs",
-   "line": 235,
+   "line": 300,
    "shared": true
   },
   {
-   "id": "EssAttendanceService.cs:241",
+   "id": "EssAttendanceService.cs:306",
    "kind": "Error",
    "message": "This punch ID is already in use",
    "pattern": "This\\s+punch\\s+ID\\s+is\\s+already\\s+in\\s+use",
@@ -193,11 +193,11 @@
    "className": "EssAttendanceService",
    "method": "PunchAsync",
    "file": "src/Apps.Erp/Ess/EssAttendanceService.cs",
-   "line": 241,
+   "line": 306,
    "shared": true
   },
   {
-   "id": "EssAttendanceService.cs:265",
+   "id": "EssAttendanceService.cs:330",
    "kind": "Error",
    "message": "This punch ID is already in use",
    "pattern": "This\\s+punch\\s+ID\\s+is\\s+already\\s+in\\s+use",
@@ -213,11 +213,11 @@
    "className": "EssAttendanceService",
    "method": "PunchAsync",
    "file": "src/Apps.Erp/Ess/EssAttendanceService.cs",
-   "line": 265,
+   "line": 330,
    "shared": true
   },
   {
-   "id": "EssAttendanceService.cs:345",
+   "id": "EssAttendanceService.cs:410",
    "kind": "Error",
    "message": "Photo size cannot exceed 1 MB",
    "pattern": "Photo\\s+size\\s+cannot\\s+exceed\\s+1\\s+MB",
@@ -233,11 +233,11 @@
    "className": "EssAttendanceService",
    "method": "AttachPhotoAsync",
    "file": "src/Apps.Erp/Ess/EssAttendanceService.cs",
-   "line": 345,
+   "line": 410,
    "shared": true
   },
   {
-   "id": "EssAttendanceService.cs:349",
+   "id": "EssAttendanceService.cs:414",
    "kind": "Error",
    "message": "Photo format must be JPEG, PNG, or WebP",
    "pattern": "Photo\\s+format\\s+must\\s+be\\s+JPEG,\\s+PNG,\\s+or\\s+WebP",
@@ -253,7 +253,7 @@
    "className": "EssAttendanceService",
    "method": "AttachPhotoAsync",
    "file": "src/Apps.Erp/Ess/EssAttendanceService.cs",
-   "line": 349,
+   "line": 414,
    "shared": true
   },
   {
@@ -337,7 +337,7 @@
    "shared": true
   },
   {
-   "id": "EssEndpoints.cs:153",
+   "id": "EssEndpoints.cs:165",
    "kind": "Error",
    "message": "Date range cannot exceed 62 days and 'to' cannot be earlier than 'from'",
    "pattern": "Date\\s+range\\s+cannot\\s+exceed\\s+62\\s+days\\s+and\\s+'to'\\s+cannot\\s+be\\s+earlier\\s+than\\s+'from'",
@@ -353,11 +353,11 @@
    "className": "EssEndpoints",
    "method": "MapEssApi",
    "file": "src/Apps.Erp/Ess/EssEndpoints.cs",
-   "line": 153,
+   "line": 165,
    "shared": true
   },
   {
-   "id": "EssEndpoints.cs:233",
+   "id": "EssEndpoints.cs:245",
    "kind": "Error",
    "message": "Upload a photo in the 'photo' form field",
    "pattern": "Upload\\s+a\\s+photo\\s+in\\s+the\\s+'photo'\\s+form\\s+field",
@@ -373,11 +373,11 @@
    "className": "EssEndpoints",
    "method": "MapEssApi",
    "file": "src/Apps.Erp/Ess/EssEndpoints.cs",
-   "line": 233,
+   "line": 245,
    "shared": true
   },
   {
-   "id": "EssEndpoints.cs:253",
+   "id": "EssEndpoints.cs:265",
    "kind": "Error",
    "message": "Date range cannot exceed 62 days and 'to' cannot be earlier than 'from'",
    "pattern": "Date\\s+range\\s+cannot\\s+exceed\\s+62\\s+days\\s+and\\s+'to'\\s+cannot\\s+be\\s+earlier\\s+than\\s+'from'",
@@ -393,11 +393,11 @@
    "className": "EssEndpoints",
    "method": "MapEssApi",
    "file": "src/Apps.Erp/Ess/EssEndpoints.cs",
-   "line": 253,
+   "line": 265,
    "shared": true
   },
   {
-   "id": "EssEndpoints.cs:440",
+   "id": "EssEndpoints.cs:452",
    "kind": "Error",
    "message": "Use accept, decline or withdraw",
    "pattern": "Use\\s+accept,\\s+decline\\s+or\\s+withdraw",
@@ -413,11 +413,11 @@
    "className": "EssEndpoints",
    "method": "Lines",
    "file": "src/Apps.Erp/Ess/EssEndpoints.cs",
-   "line": 440,
+   "line": 452,
    "shared": true
   },
   {
-   "id": "EssEndpoints.cs:444",
+   "id": "EssEndpoints.cs:456",
    "kind": "Error",
    "message": "A reason is required to decline",
    "pattern": "A\\s+reason\\s+is\\s+required\\s+to\\s+decline",
@@ -433,11 +433,11 @@
    "className": "EssEndpoints",
    "method": "Lines",
    "file": "src/Apps.Erp/Ess/EssEndpoints.cs",
-   "line": 444,
+   "line": 456,
    "shared": true
   },
   {
-   "id": "EssEndpoints.cs:485",
+   "id": "EssEndpoints.cs:497",
    "kind": "Error",
    "message": "Send multipart/form-data with photo files and a 'template' field",
    "pattern": "Send\\s+multipart/form\\-data\\s+with\\s+photo\\s+files\\s+and\\s+a\\s+'template'\\s+field",
@@ -453,11 +453,11 @@
    "className": "EssEndpoints",
    "method": "Lines",
    "file": "src/Apps.Erp/Ess/EssEndpoints.cs",
-   "line": 485,
+   "line": 497,
    "shared": true
   },
   {
-   "id": "EssEndpoints.cs:491",
+   "id": "EssEndpoints.cs:503",
    "kind": "Error",
    "message": "Each photo can be at most 2 MB",
    "pattern": "Each\\s+photo\\s+can\\s+be\\s+at\\s+most\\s+2\\s+MB",
@@ -473,11 +473,11 @@
    "className": "EssEndpoints",
    "method": "Lines",
    "file": "src/Apps.Erp/Ess/EssEndpoints.cs",
-   "line": 491,
+   "line": 503,
    "shared": true
   },
   {
-   "id": "EssEndpoints.cs:551",
+   "id": "EssEndpoints.cs:563",
    "kind": "Error",
    "message": "Send multipart/form-data with a 'file' field",
    "pattern": "Send\\s+multipart/form\\-data\\s+with\\s+a\\s+'file'\\s+field",
@@ -493,11 +493,11 @@
    "className": "EssEndpoints",
    "method": "Lines",
    "file": "src/Apps.Erp/Ess/EssEndpoints.cs",
-   "line": 551,
+   "line": 563,
    "shared": true
   },
   {
-   "id": "EssEndpoints.cs:554",
+   "id": "EssEndpoints.cs:566",
    "kind": "Error",
    "message": "Upload a file in the 'file' form field",
    "pattern": "Upload\\s+a\\s+file\\s+in\\s+the\\s+'file'\\s+form\\s+field",
@@ -513,11 +513,11 @@
    "className": "EssEndpoints",
    "method": "Lines",
    "file": "src/Apps.Erp/Ess/EssEndpoints.cs",
-   "line": 554,
+   "line": 566,
    "shared": true
   },
   {
-   "id": "EssEndpoints.cs:646",
+   "id": "EssEndpoints.cs:658",
    "kind": "Error",
    "message": "Date format must be yyyy-MM-dd",
    "pattern": "Date\\s+format\\s+must\\s+be\\s+yyyy\\-MM\\-dd",
@@ -533,7 +533,7 @@
    "className": "EssEndpoints",
    "method": "ParseDate",
    "file": "src/Apps.Erp/Ess/EssEndpoints.cs",
-   "line": 646,
+   "line": 658,
    "shared": true
   },
   {
