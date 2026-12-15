@@ -657,7 +657,9 @@ public static class EssEndpoints
         reasons = p.Reasons.Select(r => new { code = r, message = EssReason.Message(r) }),
         punchTime = p.PunchTime, localTime = TimeZoneInfo.ConvertTime(p.PunchTime, zone).ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture),
         workDate = D.Iso(p.WorkDate), location = p.LocationCode, distanceMeters = p.DistanceM,
-        isOffline = p.IsOffline, hasPhoto = p.PhotoFileId is not null, attendance = p.AttendanceName, processError = p.ProcessError,
+        latitude = p.Latitude, longitude = p.Longitude, accuracyMeters = p.AccuracyM,
+        isOffline = p.IsOffline, hasPhoto = p.PhotoFileId is not null, photoUrl = PhotoUrl(p.PhotoFileId),
+        attendance = p.AttendanceName, processError = p.ProcessError,
     };
 
     private static object PunchResultDto(EssPunchResult r, TimeZoneInfo zone) => new
