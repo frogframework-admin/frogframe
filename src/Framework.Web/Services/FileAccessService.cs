@@ -41,6 +41,11 @@ public sealed class FileAccessService(IFileStore files, AttachmentService attach
         {
             allowed = f.Record.DocType == "UserAccount" || f.Record.UploadedBy == user.Id || user.IsAdmin;
         }
+        else if (f.Record.DocType == "Employee" && f.Record.Field == "photo")
+        {
+            // Any signed-in user in the tenant can render an employee's profile avatar in Inbox / Directory views.
+            allowed = true;
+        }
         else
         {
             try

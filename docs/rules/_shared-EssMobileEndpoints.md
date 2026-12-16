@@ -9,7 +9,7 @@ ESS endpoints for the in-app notification inbox, push devices and expense claims
 ## Validasi (dokumen ditolak)
 
 - `name`: "This announcement does not need acknowledgment" — terjadi bila `!visible.Data.Bool("require_acknowledgment")` (EssMobileEndpoints, EssMobileEndpoints.cs:58)
-- `token`: "token is required (max 4096 characters)" — terjadi bila `string.IsNullOrEmpty(token) || token.Length > 4096` (EssMobileEndpoints, EssMobileEndpoints.cs:97)
-- `platform`: "platform must be one of: {string.Join(", ", Platforms)}" — terjadi bila `!(string.IsNullOrEmpty(token) || token.Length > 4096) && platform is null || !Platforms.Contains(platform)` (EssMobileEndpoints, EssMobileEndpoints.cs:99)
-- `file`: "Send multipart/form-data with a 'file' field" — terjadi bila `!http.Request.HasFormContentType` (EssMobileEndpoints, EssMobileEndpoints.cs:144)
-- `file`: "Upload a file in the 'file' form field" — terjadi bila `!(!http.Request.HasFormContentType)` (EssMobileEndpoints, EssMobileEndpoints.cs:147)
+- `token`: "token is required (max 4096 characters)" — terjadi bila `string.IsNullOrEmpty(token) || token.Length > 4096` (EssMobileEndpoints, EssMobileEndpoints.cs:178)
+- `platform`: "platform must be one of: {string.Join(", ", Platforms)}" — terjadi bila `!(string.IsNullOrEmpty(token) || token.Length > 4096) && platform is null || !Platforms.Contains(platform)` (EssMobileEndpoints, EssMobileEndpoints.cs:180)
+- `file`: "Send multipart/form-data with a 'file' field" — terjadi bila `!http.Request.HasFormContentType` (EssMobileEndpoints, EssMobileEndpoints.cs:225)
+- `file`: "Upload a file in the 'file' form field" — terjadi bila `!(!http.Request.HasFormContentType)` (EssMobileEndpoints, EssMobileEndpoints.cs:228)

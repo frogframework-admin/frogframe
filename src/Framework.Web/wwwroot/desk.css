@@ -8893,6 +8893,63 @@ a.admin-signal:hover { border-color: color-mix(in oklch, var(--brand) 45%, var(-
   color: var(--muted-foreground);
 }
 .inbox-row.unread .inbox-row-icon { background: color-mix(in oklch, var(--primary) 14%, var(--card)); color: var(--primary); }
+.inbox-row-avatar {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex-shrink: 0;
+  margin-top: .1rem;
+  border-radius: 999px;
+  overflow: hidden;
+  color: #fff;
+  font-size: .78rem;
+  font-weight: 700;
+  letter-spacing: .02em;
+}
+.inbox-row.unread .inbox-row-avatar {
+  box-shadow: 0 0 0 2px var(--card), 0 0 0 3.5px var(--primary);
+}
+.inbox-row-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.inbox-row-avatar-initials {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+.inbox-row-quick {
+  align-self: center;
+  margin-right: .55rem;
+  width: 1.75rem;
+  height: 1.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--muted-foreground);
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity .12s ease, background-color .12s ease, color .12s ease;
+}
+.inbox-row:hover .inbox-row-quick,
+.inbox-row:focus-within .inbox-row-quick,
+.inbox-row.selected .inbox-row-quick {
+  opacity: 1;
+}
+.inbox-row-quick:hover {
+  background: var(--muted);
+  color: var(--foreground);
+}
 .inbox-row-body { display: flex; flex-direction: column; gap: .12rem; flex: 1; min-width: 0; }
 .inbox-row-top { display: flex; align-items: baseline; gap: .5rem; }
 .inbox-row-from { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .85rem; }

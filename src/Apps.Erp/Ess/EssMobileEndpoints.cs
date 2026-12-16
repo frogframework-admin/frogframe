@@ -62,11 +62,60 @@ public static class EssMobileEndpoints
         }));
 
         // ---------------- Notifications (inbox of the signed-in user) ----------------
-        g.MapGet("/notifications", (HttpContext http, bool? unreadOnly, int? take) => EssEndpoints.Ess(http, (user, emp, sp, ct) =>
+        g.MapGet("/notifications", (HttpContext http, bool? unreadOnly, bool? includeArchived, int? take) => EssEndpoints.Ess(http, async (user, emp, sp, ct) =>
         {
-            var inbox = Inbox(sp, user);
-            var items = inbox.Where(n => unreadOnly != true || !n.Read).Take(Math.Clamp(take ?? 50, 1, 200)).Select(NotificationDto).ToList();
-            return Task.FromResult(Results.Ok(new { unread = inbox.Count(n => !n.Read), items }));
+            var store = sp.GetRequiredService<INotificationStore>();
+            var all = store.ForUser(user.TenantId, user.Id).OrderByDescending(n => n.At).ToList();
+            var active = all.Where(n => !n.IsArchived).ToList();
+            var pool = includeArchived == true ? all : active;
+
+            var pendingKeys = new HashSet<(string DocType, string DocName)>();
+            var hasQueue = false;
+            if (sp.GetService<Framework.Documents.DocumentService>() is { } docSvc)
+            {
+                try
+                {
+                    var queue = await docSvc.DecisionQueueAsync(user, ct: ct);
+                    hasQueue = true;
+                    foreach (var (meta, doc, _) in queue)
+                        pendingKeys.Add((meta.Def.Name, doc.Name));
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException) { }
+            }
+
+            bool IsActionRequired(Notification n) =>
+                !n.IsArchived
+                && !string.IsNullOrWhiteSpace(n.DocType)
+                && !string.IsNullOrWhiteSpace(n.DocName)
+                && (Framework.Web.Inbox.InboxSenderHelpers.IsApprovalPrompt(n)
+                    || EssPushDispatcher.TypeOf(n) is "leave_approval" or "claim_approval" or "approval")
+                && (!hasQueue || pendingKeys.Contains((n.DocType!, n.DocName!)));
+
+            var selected = pool
+                .Where(n => unreadOnly != true || !n.Read)
+                .Take(Math.Clamp(take ?? 50, 1, 200))
+                .ToList();
+
+            IReadOnlyDictionary<Guid, Framework.Web.Inbox.InboxSender> senders =
+                sp.GetService<Framework.Web.Inbox.IInboxSenderResolver>() is { } resolver && selected.Count > 0
+                    ? await resolver.ResolveNotificationsAsync(user, selected, ct)
+                    : new Dictionary<Guid, Framework.Web.Inbox.InboxSender>();
+
+            var items = selected
+                .Select(n => NotificationDto(
+                    n,
+                    IsActionRequired(n),
+                    senders.GetValueOrDefault(n.Id) ?? Framework.Web.Inbox.InboxSenderHelpers.SystemSender))
+                .ToList();
+
+            return Results.Ok(new
+            {
+                unread = active.Count(n => !n.Read),
+                actionRequiredCount = active.Count(IsActionRequired),
+                archivedCount = all.Count(n => n.IsArchived),
+                supportsArchive = store.SupportsArchive,
+                items
+            });
         }));
 
         g.MapGet("/notifications/unread-count", (Func<HttpContext, Task<IResult>>)(http => EssEndpoints.Ess(http, (user, emp, sp, ct) =>
@@ -81,10 +130,42 @@ public static class EssMobileEndpoints
 
         g.MapPost("/notifications/{id:guid}/read", (HttpContext http, Guid id) => EssEndpoints.Ess(http, (user, emp, sp, ct) =>
         {
-            // Only the user's own notifications: the store call is scoped to (tenant, user), and unknown ids are reported as 404.
-            if (Inbox(sp, user).All(n => n.Id != id))
+            var store = sp.GetRequiredService<INotificationStore>();
+            if (store.ForUser(user.TenantId, user.Id).All(n => n.Id != id))
                 return Task.FromResult(DocApi.ProblemResult(404, "Notification not found", $"No notification {id} in your inbox."));
-            sp.GetRequiredService<INotificationStore>().MarkRead(user.TenantId, user.Id, id);
+            store.MarkRead(user.TenantId, user.Id, id);
+            return Task.FromResult(Results.NoContent());
+        }));
+
+        g.MapPost("/notifications/{id:guid}/unread", (HttpContext http, Guid id) => EssEndpoints.Ess(http, (user, emp, sp, ct) =>
+        {
+            var store = sp.GetRequiredService<INotificationStore>();
+            if (store.ForUser(user.TenantId, user.Id).All(n => n.Id != id))
+                return Task.FromResult(DocApi.ProblemResult(404, "Notification not found", $"No notification {id} in your inbox."));
+            store.MarkUnread(user.TenantId, user.Id, id);
+            return Task.FromResult(Results.NoContent());
+        }));
+
+        g.MapPost("/notifications/{id:guid}/archive", (HttpContext http, Guid id) => EssEndpoints.Ess(http, (user, emp, sp, ct) =>
+        {
+            var store = sp.GetRequiredService<INotificationStore>();
+            if (!store.SupportsArchive)
+                return Task.FromResult(DocApi.ProblemResult(501, "Archive not supported", "This notification store does not support archiving."));
+            if (store.ForUser(user.TenantId, user.Id).All(n => n.Id != id))
+                return Task.FromResult(DocApi.ProblemResult(404, "Notification not found", $"No notification {id} in your inbox."));
+            var now = sp.GetService<TimeProvider>()?.GetUtcNow() ?? DateTimeOffset.UtcNow;
+            store.SetArchived(user.TenantId, user.Id, id, now);
+            return Task.FromResult(Results.NoContent());
+        }));
+
+        g.MapPost("/notifications/{id:guid}/unarchive", (HttpContext http, Guid id) => EssEndpoints.Ess(http, (user, emp, sp, ct) =>
+        {
+            var store = sp.GetRequiredService<INotificationStore>();
+            if (!store.SupportsArchive)
+                return Task.FromResult(DocApi.ProblemResult(501, "Archive not supported", "This notification store does not support archiving."));
+            if (store.ForUser(user.TenantId, user.Id).All(n => n.Id != id))
+                return Task.FromResult(DocApi.ProblemResult(404, "Notification not found", $"No notification {id} in your inbox."));
+            store.SetArchived(user.TenantId, user.Id, id, null);
             return Task.FromResult(Results.NoContent());
         }));
 
@@ -158,10 +239,23 @@ public static class EssMobileEndpoints
         sp.GetRequiredService<INotificationStore>().ForUser(user.TenantId, user.Id)
             .Where(n => !n.IsArchived).OrderByDescending(n => n.At).ToList();
 
-    private static object NotificationDto(Notification n) => new
+    private static object NotificationDto(Notification n, bool actionRequired, Framework.Web.Inbox.InboxSender sender) => new
     {
-        id = n.Id, subject = n.Subject, body = n.Body, docType = n.DocType, docName = n.DocName, at = n.At, read = n.Read,
-        category = NotificationCategories.Of(n), type = EssPushDispatcher.TypeOf(n),
+        id = n.Id,
+        subject = n.Subject,
+        body = n.Body,
+        docType = n.DocType,
+        docName = n.DocName,
+        at = n.At,
+        read = n.Read,
+        category = NotificationCategories.Of(n),
+        type = EssPushDispatcher.TypeOf(n),
+        actionRequired,
+        archived = n.IsArchived,
+        archivedAt = n.ArchivedAt,
+        senderName = sender.Name,
+        senderInitials = sender.Initials,
+        senderPhotoUrl = sender.PhotoUrl,
     };
 
     /// <summary>The claim with its expense rows; also the approver's view (<c>GET /approvals/ExpenseClaim/{name}</c> details).</summary>

@@ -202,12 +202,13 @@
                     {
                         var key = ApprovalKey(item);
                         var it = item;
+                        var sender = ApprovalSenderOf(item);
                         <div class="inbox-row unread @(selectedKey == key ? "selected" : "")" @key="key">
                             <button type="button" role="option" aria-selected="@(selectedKey == key)" class="inbox-row-main" @onclick="() => OpenApprovalAsync(it)">
-                                <span class="inbox-row-icon"><LucideIcon Name="stamp" Size="15" /></span>
+                                @AvatarBadge(sender, T["Approval request"])
                                 <span class="inbox-row-body">
                                     <span class="inbox-row-top">
-                                        <span class="inbox-row-from">@(item.Requester ?? T.Title(item.Meta))</span>
+                                        <span class="inbox-row-from">@sender.Name</span>
                                         <span class="inbox-row-time home-age @HomeClock.AgeTone(item.WaitingSince, now)" title="@T["Waiting since the last change"]">@Age(item.WaitingSince, now)</span>
                                     </span>
                                     <span class="inbox-row-subject">@T.Title(item.Meta) · @item.Doc.Name</span>
@@ -243,12 +244,13 @@
                         var key = DelegatedKey(queue, item);
                         var it = item;
                         var dq = queue;
+                        var sender = ApprovalSenderOf(item);
                         <div class="inbox-row unread @(selectedKey == key ? "selected" : "")" @key="key">
                             <button type="button" role="option" aria-selected="@(selectedKey == key)" class="inbox-row-main" @onclick="() => OpenDelegatedAsync(dq, it)">
-                                <span class="inbox-row-icon"><LucideIcon Name="users" Size="15" /></span>
+                                @AvatarBadge(sender, T["Delegated approval"])
                                 <span class="inbox-row-body">
                                     <span class="inbox-row-top">
-                                        <span class="inbox-row-from">@(item.Requester ?? T.Title(item.Meta))</span>
+                                        <span class="inbox-row-from">@sender.Name</span>
                                         <span class="inbox-row-time home-age @HomeClock.AgeTone(item.WaitingSince, now)">@Age(item.WaitingSince, now)</span>
                                     </span>
                                     <span class="inbox-row-subject">@T.Title(item.Meta) · @item.Doc.Name</span>
@@ -280,24 +282,36 @@
                         var key = NotificationKey(n);
                         var it = n;
                         var cat = InboxCategories.Describe(NotificationCategories.Of(n));
+                        var sender = NotificationSenderOf(n);
                         var isChecked = checkedIds.Contains(n.Id);
+                        var previewText = n.DocName is { Length: > 0 }
+                            ? (!string.IsNullOrWhiteSpace(n.Body) ? $"{DocLabel(n.DocType)} · {n.DocName} — {n.Body}" : $"{DocLabel(n.DocType)} · {n.DocName}")
+                            : n.Body;
                         <div class="inbox-row @(n.Read ? "" : "unread") @(selectedKey == key ? "selected" : "") @(isChecked ? "checked" : "")" @key="key">
                             <input type="checkbox" class="inbox-check" checked="@isChecked" @onchange="() => ToggleChecked(it)"
                                    aria-label="@T.Format("Select {0}", n.Subject)" />
                             <button type="button" role="option" aria-selected="@(selectedKey == key)" class="inbox-row-main" @onclick="() => OpenNotificationAsync(it)">
-                                <span class="inbox-row-icon" title="@T[cat.Label]"><LucideIcon Name="@cat.Icon" Size="15" /></span>
+                                @AvatarBadge(sender, T[cat.Label])
                                 <span class="inbox-row-body">
                                     <span class="inbox-row-top">
-                                        <span class="inbox-row-from">@n.Subject</span>
+                                        <span class="inbox-row-from">@sender.Name</span>
                                         <span class="inbox-row-time">@When(n.At)</span>
                                     </span>
-                                    @if (n.DocName is { Length: > 0 })
-                                    {
-                                        <span class="inbox-row-subject">@DocLabel(n.DocType) · @n.DocName</span>
-                                    }
-                                    <span class="inbox-row-preview">@n.Body</span>
+                                    <span class="inbox-row-subject">@n.Subject</span>
+                                    <span class="inbox-row-preview">@previewText</span>
                                 </span>
                             </button>
+                            @if (InboxSvc.SupportsArchive)
+                            {
+                                <button type="button" class="inbox-row-quick"
+                                        title="@(folder == FolderArchive ? T["Move back to notifications"] : T["Archive"])"
+                                        aria-label="@(folder == FolderArchive ? T["Move back to notifications"] : T["Archive"])"
+                                        disabled="@busy"
+                                        @onclick="() => SetArchivedAsync([it], folder != FolderArchive)"
+                                        @onclick:stopPropagation="true">
+                                    <LucideIcon Name="@(folder == FolderArchive ? "inbox" : "archive")" Size="14" />
+                                </button>
+                            }
                         </div>
                     }
                 }
@@ -692,6 +706,8 @@
     private IReadOnlyList<HomeApprovalItem> approvals = [];
     private IReadOnlyList<Notification> notifications = [];
     private IReadOnlyList<Notification> archived = [];
+    private IReadOnlyDictionary<Guid, InboxSender> notificationSenders = new Dictionary<Guid, InboxSender>();
+    private IReadOnlyDictionary<(string DocType, string DocName), InboxSender> approvalSenders = new Dictionary<(string DocType, string DocName), InboxSender>();
     private InboxCounts counts = new(0, 0, 0, 0);
     private bool loading = true;
     private string search = "";
@@ -792,6 +808,10 @@
         archived = InboxSvc.SupportsArchive ? InboxSvc.Archived(u) : [];
         try { delegated = await InboxSvc.DelegatedAsync(u, approvals); }
         catch (Exception ex) when (ex is not OperationCanceledException) { delegated = []; }
+        try { notificationSenders = await InboxSvc.ResolveNotificationSendersAsync(u, notifications.Concat(archived).ToList()); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { notificationSenders = new Dictionary<Guid, InboxSender>(); }
+        try { approvalSenders = await InboxSvc.ResolveApprovalSendersAsync(u, approvals.Concat(delegated.SelectMany(d => d.Items))); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { approvalSenders = new Dictionary<(string DocType, string DocName), InboxSender>(); }
         counts = await InboxSvc.CountsAsync(u, approvals.Count, delegated: delegated.Sum(d => d.Items.Count));
         settings = await InboxSvc.Preferences.GetAsync(u);
         delegateName = settings.OutOfOffice?.DelegateId is { } did ? await InboxSvc.Preferences.NameOfAsync(u.TenantId, did) : null;
@@ -837,8 +857,45 @@
         var q = search.Trim();
         var source = folder == FolderArchive ? archived : notifications;
         return source.Where(n => (folder == FolderArchive || !onlyUnread || !n.Read)
-            && (q.Length == 0 || Contains(n.Subject, q) || Contains(n.Body, q) || Contains(n.DocName, q) || Contains(n.DocType, q)));
+            && (q.Length == 0 || Contains(n.Subject, q) || Contains(n.Body, q) || Contains(n.DocName, q) || Contains(n.DocType, q) || Contains(NotificationSenderOf(n).Name, q)));
     }
+
+    private InboxSender NotificationSenderOf(Notification n) =>
+        notificationSenders.TryGetValue(n.Id, out var s) ? s : InboxSenderHelpers.SystemSender;
+
+    private InboxSender ApprovalSenderOf(HomeApprovalItem item)
+    {
+        if (approvalSenders.TryGetValue((item.Doc.DocType, item.Doc.Name), out var s))
+            return s;
+        var fallbackName = item.Requester ?? T.Title(item.Meta);
+        return new InboxSender(fallbackName, InboxSenderHelpers.Initials(fallbackName), null);
+    }
+
+    private static readonly string[] AvatarPalette =
+        ["#0078D4", "#038387", "#8764B8", "#CA5010", "#498205", "#C239B3", "#2563EB", "#0F766E"];
+
+    private static string AvatarColor(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return AvatarPalette[0];
+        var hash = StringComparer.OrdinalIgnoreCase.GetHashCode(name.Trim()) & 0x7FFFFFFF;
+        return AvatarPalette[hash % AvatarPalette.Length];
+    }
+
+    private static RenderFragment AvatarBadge(InboxSender sender, string title) => __builder =>
+    {
+        <span class="inbox-row-avatar" style="@($"background:{AvatarColor(sender.Name)}")" title="@title">
+            @if (!string.IsNullOrWhiteSpace(sender.PhotoUrl))
+            {
+                <img src="@sender.PhotoUrl" alt="@sender.Name" loading="lazy"
+                     onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='flex';" />
+                <span class="inbox-row-avatar-initials" style="display:none">@sender.Initials</span>
+            }
+            else
+            {
+                <span class="inbox-row-avatar-initials">@sender.Initials</span>
+            }
+        </span>
+    };
 
     /// <summary>With no category chosen, muted categories are left out (Inbox settings).</summary>
     private List<Notification> FilteredNotifications() =>

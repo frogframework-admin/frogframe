@@ -321,6 +321,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<Framework.Web.Home.HomeRegistry>();
         services.AddSingleton<Framework.Web.Home.HomeFeed>();
         services.AddSingleton<Framework.Web.Inbox.InboxPreferences>();
+        services.TryAddSingleton<Framework.Web.Inbox.IInboxSenderResolver, Framework.Web.Inbox.DefaultInboxSenderResolver>();
         services.AddSingleton<Framework.Web.Inbox.InboxService>();
         // Administrator's home page: system signals, configuration checks (IAdminCheck), configuration counts.
         Framework.Web.Home.AdminHomeServiceCollectionExtensions.AddFrogFrameAdminHome(services);

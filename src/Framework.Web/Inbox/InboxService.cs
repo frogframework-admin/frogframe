@@ -132,7 +132,8 @@ public sealed class InboxService(
     TimeProvider clock,
     InboxPreferences preferences,
     IUserAccountRepository? users = null,
-    AttachmentService? attachments = null)
+    AttachmentService? attachments = null,
+    IInboxSenderResolver? senderResolver = null)
 {
     /// <summary>Fields shown in the summary list besides the party, title and amount.</summary>
     public const int MaxSummaryFields = 6;
@@ -145,6 +146,22 @@ public sealed class InboxService(
 
     public Task<IReadOnlyList<HomeApprovalItem>> ApprovalsAsync(UserContext user, CancellationToken ct = default) =>
         feed.ApprovalQueueAsync(user, ct);
+
+    public Task<IReadOnlyDictionary<Guid, InboxSender>> ResolveNotificationSendersAsync(
+        UserContext user, IReadOnlyList<Notification> items, CancellationToken ct = default) =>
+        senderResolver is not null && items.Count > 0
+            ? senderResolver.ResolveNotificationsAsync(user, items, ct)
+            : Task.FromResult<IReadOnlyDictionary<Guid, InboxSender>>(new Dictionary<Guid, InboxSender>());
+
+    public Task<IReadOnlyDictionary<(string DocType, string DocName), InboxSender>> ResolveApprovalSendersAsync(
+        UserContext user, IEnumerable<HomeApprovalItem> items, CancellationToken ct = default)
+    {
+        var docsList = items.Select(i => i.Doc).DistinctBy(d => (d.DocType, d.Name)).ToList();
+        return senderResolver is not null && docsList.Count > 0
+            ? senderResolver.ResolveDocumentsAsync(user, docsList, ct)
+            : Task.FromResult<IReadOnlyDictionary<(string DocType, string DocName), InboxSender>>(
+                new Dictionary<(string DocType, string DocName), InboxSender>());
+    }
 
     /// <summary>True when the notification store keeps "mark as unread" and the archive (the Inbox hides them otherwise).</summary>
     public bool SupportsArchive => notifications.SupportsArchive;

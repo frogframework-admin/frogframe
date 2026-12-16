@@ -590,8 +590,29 @@ public static class EssEndpoints
         g.MapGet("/approvals/{doctype}/{name}", (HttpContext http, string doctype, string name) => Ess(http, async (user, emp, sp, ct) =>
         {
             var item = (await sp.GetRequiredService<EssRequestService>().ApprovalInboxAsync(user, includeOverrides: true, ct))
-                .FirstOrDefault(i => i.Meta.Name == doctype && i.Doc.Name == name) ?? throw new DocumentNotFoundException(doctype, name);
-            return Results.Ok(new { summary = ApprovalDto(item), details = ApprovalDetails(item.Doc) });
+                .FirstOrDefault(i => i.Meta.Name == doctype && i.Doc.Name == name);
+            var sheet = await EssDocumentSheet.BuildAsync(sp, user, doctype, name, ct);
+            if (item is not null)
+                return Results.Ok(new { summary = ApprovalDto(item), details = ApprovalDetails(item.Doc), sheet });
+
+            var doc = await sp.GetRequiredService<DocumentService>().GetAsync(user, doctype, name, ct);
+            var meta = sp.GetRequiredService<IMetadataProvider>().Current.Get(doctype);
+            var historyItem = new EssApproval(meta, doc, "history", [], false);
+            return Results.Ok(new { summary = ApprovalDto(historyItem), details = ApprovalDetails(doc), sheet });
+        }));
+
+        g.MapGet("/documents/{doctype}/{name}/sheet", (HttpContext http, string doctype, string name) => Ess(http, async (user, emp, sp, ct) =>
+            Results.Ok(await EssDocumentSheet.BuildAsync(sp, user, doctype, name, ct))));
+
+        g.MapPost("/documents/{doctype}/{name}/action", (HttpContext http, string doctype, string name, EssDecisionBody body) => Ess(http, async (user, emp, sp, ct) =>
+        {
+            if (string.IsNullOrWhiteSpace(body.Action))
+                throw new ValidationFailedException([new FieldError("action", "action is required")]);
+            var docsSvc = sp.GetRequiredService<DocumentService>();
+            var current = await docsSvc.GetAsync(user, doctype, name, ct);
+            await docsSvc.RunActionAsync(user, doctype, name, body.Action, current.Version,
+                string.IsNullOrWhiteSpace(body.Comment) ? null : body.Comment.Trim(), ct);
+            return Results.Ok(await EssDocumentSheet.BuildAsync(sp, user, doctype, name, ct));
         }));
 
         g.MapPost("/approvals/{doctype}/{name}/{decision}", (HttpContext http, string doctype, string name, string decision, EssDecisionBody? body) =>

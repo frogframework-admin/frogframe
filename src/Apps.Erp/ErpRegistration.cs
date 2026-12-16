@@ -38,6 +38,7 @@ public static class ErpRegistration
         services.TryAddSingleton<Ess.EssPushDispatcher>();
         services.TryAddSingleton<Ess.EssFeedbackService>();
         services.TryAddSingleton<Ess.EssGoalService>();
+        services.Replace(ServiceDescriptor.Singleton<Framework.Web.Inbox.IInboxSenderResolver, Ess.ErpInboxSenderResolver>());
         services.AddDocHook<Employee, Ess.EssCacheInvalidationHook>();
         services.AddDocHook<Ess.Location, Ess.EssCacheInvalidationHook>();
         services.AddDocHook<Ess.ShiftType, Ess.EssCacheInvalidationHook>();

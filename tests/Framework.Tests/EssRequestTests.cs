@@ -1,15 +1,24 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Security.Claims;
+using System.Text.Json;
 using Apps.Erp;
 using Apps.Erp.Ess;
 using Apps.Erp.Hooks;
 using Framework.Documents;
 using Framework.Files;
 using Framework.Metadata;
+using Framework.Notifications;
 using Framework.Persistence;
 using Framework.Security;
 using Framework.Jobs;
 using Framework.Web;
 using Framework.Web.Identity;
+using Framework.Web.Services;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -383,5 +392,191 @@ sealed partial class Tests
 
         var finalDetail = await inbox.DetailAsync(manager, "PurchaseRequest", draftPr.Name);
         Assert.True(finalDetail?.Approval is { HasWorkflow: true, IsFinalized: true }, "Approved terminal state is finalized");
+    }
+
+    [Test]
+    public async Task Ess_inbox_sender_resolution_photo_access_and_mobile_notifications_endpoints()
+    {
+        var erpMetadataPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "Apps.Erp", "Metadata"));
+        var staffAccount = new UserAccount
+        {
+            Id = "u-STAFF-A", TenantId = "acme", UserName = "staff-a", NormalizedUserName = "STAFF-A",
+            Email = "staff-a@acme.local", FullName = "Ahmad Fadilah", EmployeeId = "STAFF-A",
+            Roles = RoleGroups.Expand(["Employee"]).ToList(), IsActive = true,
+        };
+        var managerAccount = new UserAccount
+        {
+            Id = "u-MGR-A", TenantId = "acme", UserName = "mgr-a", NormalizedUserName = "MGR-A",
+            Email = "mgr-a@acme.local", FullName = "Budi Santoso", EmployeeId = "MGR-A",
+            Roles = RoleGroups.Expand(["Employee"]).ToList(), IsActive = true,
+        };
+        var hrAccount = new UserAccount
+        {
+            Id = "u-HR-USER", TenantId = "acme", UserName = "hr-user", NormalizedUserName = "HR-USER",
+            Email = "hr@acme.local", FullName = "Rina Putri", EmployeeId = "HR-USER",
+            Roles = RoleGroups.Expand(["HR", "Employee"]).ToList(), IsActive = true,
+        };
+
+        var staffCtx = ClaimsUserMapper.ToUserContext(new ClaimsPrincipal(new ClaimsIdentity(
+            ClaimsUserMapper.ToClaims(staffAccount).Concat([new Claim(ClaimTypes.NameIdentifier, staffAccount.Id)]), "Test")))!;
+        var managerCtx = ClaimsUserMapper.ToUserContext(new ClaimsPrincipal(new ClaimsIdentity(
+            ClaimsUserMapper.ToClaims(managerAccount).Concat([new Claim(ClaimTypes.NameIdentifier, managerAccount.Id)]), "Test")))!;
+
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Services.AddLogging();
+        builder.Services.AddSingleton<IConfiguration>(new ConfigurationBuilder().AddInMemoryCollection().Build());
+        builder.Services.AddFrogFramework(o => o.LoadFrom(erpMetadataPath));
+        builder.Services.AddFrogFrameworkIdentity();
+        builder.Services.AddErpHooks();
+        builder.Services.AddErpEss();
+        builder.Services.AddSingleton<IDataProtectionProvider>(new EphemeralDataProtectionProvider());
+
+        await using var app = builder.Build();
+        app.UseRateLimiter();
+        app.Use(async (HttpContext ctx, Func<Task> next) =>
+        {
+            if (ctx.Request.Headers.TryGetValue("X-Test-User", out var uid) && !string.IsNullOrWhiteSpace(uid))
+            {
+                var acc = uid.ToString() == staffAccount.Id ? staffAccount
+                    : uid.ToString() == hrAccount.Id ? hrAccount
+                    : managerAccount;
+                var identity = new ClaimsIdentity(
+                    ClaimsUserMapper.ToClaims(acc).Concat([
+                        new Claim(ClaimTypes.NameIdentifier, acc.Id),
+                        new Claim(ClaimTypes.Name, acc.UserName),
+                    ]), "TestBearer");
+                ctx.User = new ClaimsPrincipal(identity);
+            }
+            await next();
+        });
+        app.MapEssApi();
+        await app.StartAsync();
+
+        var sp = app.Services;
+        var userRepo = sp.GetRequiredService<IUserAccountRepository>();
+        await userRepo.CreateAsync(staffAccount);
+        await userRepo.CreateAsync(managerAccount);
+        await userRepo.CreateAsync(hrAccount);
+
+        // Minimal tenant masters & employees + photo/attachment files.
+        var docs = sp.GetRequiredService<DocumentService>();
+        var files = sp.GetRequiredService<IFileStore>();
+        var attachments = sp.GetRequiredService<IAttachmentStore>();
+        var sys = UserContext.System("acme");
+
+        await docs.InsertAsync(sys, "Currency", new Dictionary<string, object?> { ["currency_code"] = "IDR", ["currency_name"] = "IDR", ["symbol"] = "Rp" });
+        await docs.InsertAsync(sys, "Company", new Dictionary<string, object?> { ["company_code"] = "ACME", ["company_name"] = "Acme Corp", ["base_currency"] = "IDR", ["country"] = "ID" });
+        await docs.InsertAsync(sys, "JobProfile", new Dictionary<string, object?> { ["job_code"] = "JOB-STD", ["job_title"] = "Standard Staff" });
+        await docs.InsertAsync(sys, "OrganizationUnit", new Dictionary<string, object?> { ["org_unit_code"] = "DEPT-A", ["org_unit_name"] = "Dept A", ["company"] = "ACME", ["unit_type"] = "Department", ["staffing_model"] = "Job", ["status"] = "Active", ["effective_from"] = "2026-01-01" });
+
+        const string staffPhotoId = "f_0123456789abcdef0123456789abcdef";
+        await files.SaveAsync(new FileRecord
+        {
+            Id = staffPhotoId, TenantId = "acme", UploadedBy = sys.Id,
+            ContentType = "image/png", Size = TinyPng.Length, Sha256 = "photo1",
+            CreatedAt = DateTimeOffset.UtcNow, FileName = "ahmad.png",
+        }, TinyPng);
+        await docs.InsertAsync(sys, "Employee", new Dictionary<string, object?>
+        {
+            ["employee_number"] = "MGR-A", ["full_name"] = "Budi Santoso", ["gender"] = "Male", ["date_of_birth"] = "1985-01-01",
+            ["company"] = "ACME", ["organization_unit"] = "DEPT-A", ["job_profile"] = "JOB-STD", ["hire_date"] = "2025-01-01",
+            ["status"] = "Active", ["user_id"] = "u-MGR-A",
+        });
+        await docs.InsertAsync(sys, "Employee", new Dictionary<string, object?>
+        {
+            ["employee_number"] = "STAFF-A", ["full_name"] = "Ahmad Fadilah", ["gender"] = "Male", ["date_of_birth"] = "1992-01-01",
+            ["company"] = "ACME", ["organization_unit"] = "DEPT-A", ["job_profile"] = "JOB-STD", ["hire_date"] = "2025-06-01",
+            ["status"] = "Active", ["user_id"] = "u-STAFF-A", ["reports_to"] = "MGR-A", ["leave_approver"] = "MGR-A",
+            ["photo"] = staffPhotoId,
+        });
+        await docs.InsertAsync(sys, "LeaveType", new Dictionary<string, object?>
+        {
+            ["leave_type_name"] = "Annual", ["is_annual_quota"] = false, ["is_paid"] = true, ["max_consecutive_days"] = 30,
+        });
+
+        // Non-HR manager can read STAFF-A's profile photo for Inbox avatar rendering.
+        var fileAccess = sp.GetRequiredService<FileAccessService>();
+        var avatarContent = await fileAccess.GetFieldFileAsync(managerCtx, staffPhotoId);
+        Assert.True(avatarContent is { Content.Length: > 0 }, "non-HR approver can read Employee.photo for Inbox avatar");
+
+        // Staff submits a PurchaseRequest (triggers workflow approval notification to Budi Santoso).
+        var pr = await docs.InsertAsync(staffCtx, "PurchaseRequest", new Dictionary<string, object?>
+        {
+            ["requested_by"] = "STAFF-A",
+            ["purpose"] = "Dev workstation",
+            ["items"] = new List<Dictionary<string, object?>>
+            {
+                new() { ["item_name"] = "Laptop", ["qty"] = 1m, ["estimated_rate"] = 15000000m },
+            },
+        });
+        await attachments.SaveAsync(new AttachmentRecord
+        {
+            Id = "att-quote-1", TenantId = "acme", DocType = "PurchaseRequest", DocName = pr.Name,
+            FileName = "quote.pdf", ContentType = "application/pdf", Size = TinyPng.Length,
+            Sha256 = "q1", UploadedBy = staffAccount.Id, CreatedAt = DateTimeOffset.UtcNow,
+        }, TinyPng);
+        pr = await docs.RunActionAsync(staffCtx, "PurchaseRequest", pr.Name, "Submit for approval", pr.Version, "Needed for onboarding");
+
+        using var http = new System.Net.Http.HttpClient { BaseAddress = new Uri(app.Urls.First()) };
+        HttpRequestMessage Req(HttpMethod m, string url, string userId)
+        {
+            var r = new HttpRequestMessage(m, url);
+            r.Headers.Add("X-Test-User", userId);
+            r.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", "test");
+            return r;
+        }
+
+        // Verify GET /api/ess/v1/notifications?includeArchived=true returns sender photo, name, initials, and actionRequired.
+        var notifRes = await http.SendAsync(Req(HttpMethod.Get, "/api/ess/v1/notifications?includeArchived=true", managerAccount.Id));
+        Assert.Equal(HttpStatusCode.OK, notifRes.StatusCode, "GET /api/ess/v1/notifications returns 200");
+        var notifJson = JsonDocument.Parse(await notifRes.Content.ReadAsStringAsync()).RootElement;
+        Assert.True(notifJson.GetProperty("supportsArchive").GetBoolean(), "supportsArchive is true");
+        Assert.Equal(1, notifJson.GetProperty("actionRequiredCount").GetInt32(), "one pending action required");
+        var firstItem = notifJson.GetProperty("items").EnumerateArray().Single(x => x.GetProperty("docName").GetString() == pr.Name);
+        var notifId = firstItem.GetProperty("id").GetGuid();
+        Assert.Equal("Ahmad Fadilah", firstItem.GetProperty("senderName").GetString(), "sender name comes from Employee.full_name");
+        Assert.Equal("AF", firstItem.GetProperty("senderInitials").GetString(), "sender initials resolved");
+        Assert.Equal($"/files/{staffPhotoId}", firstItem.GetProperty("senderPhotoUrl").GetString(), "sender photo URL points to Employee photo");
+        Assert.True(firstItem.GetProperty("actionRequired").GetBoolean(), "actionRequired is true while PR is pending");
+        Assert.True(!firstItem.GetProperty("archived").GetBoolean(), "initially not archived");
+
+        // Verify Web Inbox InboxService resolves the same approval sender.
+        var inboxSvc = sp.GetRequiredService<Framework.Web.Inbox.InboxService>();
+        var approvals = await inboxSvc.ApprovalsAsync(managerCtx);
+        var approvalSenders = await inboxSvc.ResolveApprovalSendersAsync(managerCtx, approvals);
+        Assert.Equal("Ahmad Fadilah", approvalSenders[("PurchaseRequest", pr.Name)].Name, "Web Inbox approval item shows requester name");
+        Assert.Equal($"/files/{staffPhotoId}", approvalSenders[("PurchaseRequest", pr.Name)].PhotoUrl, "Web Inbox approval item shows requester photo");
+
+        // Verify EssDocumentSheet returns /files/attachment/{id} URL.
+        var sheetRes = await http.SendAsync(Req(HttpMethod.Get, $"/api/ess/v1/documents/PurchaseRequest/{pr.Name}/sheet", managerAccount.Id));
+        Assert.Equal(HttpStatusCode.OK, sheetRes.StatusCode, "document sheet returns 200");
+        var sheetJson = JsonDocument.Parse(await sheetRes.Content.ReadAsStringAsync()).RootElement;
+        var attUrl = sheetJson.GetProperty("attachments")[0].GetProperty("url").GetString();
+        Assert.Equal("/files/attachment/att-quote-1", attUrl, "sheet attachment URL uses /files/attachment/{id}");
+
+        // Cross-user archive must return 404.
+        var wrongArchive = await http.SendAsync(Req(HttpMethod.Post, $"/api/ess/v1/notifications/{notifId}/archive", staffAccount.Id));
+        Assert.Equal(HttpStatusCode.NotFound, wrongArchive.StatusCode, "cannot archive another user's notification");
+
+        // Approve PR -> actionRequired flips to false dynamically.
+        await docs.RunActionAsync(managerCtx, "PurchaseRequest", pr.Name, "Approve", pr.Version, "Approved");
+        var afterApproveJson = JsonDocument.Parse(await (await http.SendAsync(Req(HttpMethod.Get, "/api/ess/v1/notifications?includeArchived=true", managerAccount.Id))).Content.ReadAsStringAsync()).RootElement;
+        Assert.Equal(0, afterApproveJson.GetProperty("actionRequiredCount").GetInt32(), "no pending actionRequired after approval");
+        var updatedItem = afterApproveJson.GetProperty("items").EnumerateArray().Single(x => x.GetProperty("id").GetGuid() == notifId);
+        Assert.True(!updatedItem.GetProperty("actionRequired").GetBoolean(), "actionRequired becomes false once approved");
+
+        // Archive -> unarchive -> unread lifecycle.
+        Assert.Equal(HttpStatusCode.NoContent, (await http.SendAsync(Req(HttpMethod.Post, $"/api/ess/v1/notifications/{notifId}/archive", managerAccount.Id))).StatusCode, "archive returns 204");
+        var archivedJson = JsonDocument.Parse(await (await http.SendAsync(Req(HttpMethod.Get, "/api/ess/v1/notifications?includeArchived=true", managerAccount.Id))).Content.ReadAsStringAsync()).RootElement;
+        Assert.Equal(1, archivedJson.GetProperty("archivedCount").GetInt32(), "archivedCount increments");
+        Assert.Equal(0, archivedJson.GetProperty("unread").GetInt32(), "archiving marks as read");
+        Assert.True(archivedJson.GetProperty("items")[0].GetProperty("archived").GetBoolean(), "item is marked archived");
+
+        Assert.Equal(HttpStatusCode.NoContent, (await http.SendAsync(Req(HttpMethod.Post, $"/api/ess/v1/notifications/{notifId}/unarchive", managerAccount.Id))).StatusCode, "unarchive returns 204");
+        Assert.Equal(HttpStatusCode.NoContent, (await http.SendAsync(Req(HttpMethod.Post, $"/api/ess/v1/notifications/{notifId}/unread", managerAccount.Id))).StatusCode, "unread returns 204");
+        var restoredJson = JsonDocument.Parse(await (await http.SendAsync(Req(HttpMethod.Get, "/api/ess/v1/notifications?includeArchived=true", managerAccount.Id))).Content.ReadAsStringAsync()).RootElement;
+        Assert.Equal(0, restoredJson.GetProperty("archivedCount").GetInt32(), "archivedCount back to 0 after unarchive");
+        Assert.Equal(1, restoredJson.GetProperty("unread").GetInt32(), "unread count restored to 1");
     }
 }

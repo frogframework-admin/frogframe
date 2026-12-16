@@ -517,7 +517,27 @@
    "shared": true
   },
   {
-   "id": "EssEndpoints.cs:658",
+   "id": "EssEndpoints.cs:610",
+   "kind": "Error",
+   "message": "action is required",
+   "pattern": "action\\s+is\\s+required",
+   "field": "action",
+   "condition": "string.IsNullOrWhiteSpace(body.Action)",
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
+   "event": "Pemeriksaan Lines",
+   "className": "EssEndpoints",
+   "method": "Lines",
+   "file": "src/Apps.Erp/Ess/EssEndpoints.cs",
+   "line": 610,
+   "shared": true
+  },
+  {
+   "id": "EssEndpoints.cs:679",
    "kind": "Error",
    "message": "Date format must be yyyy-MM-dd",
    "pattern": "Date\\s+format\\s+must\\s+be\\s+yyyy\\-MM\\-dd",
@@ -533,7 +553,7 @@
    "className": "EssEndpoints",
    "method": "ParseDate",
    "file": "src/Apps.Erp/Ess/EssEndpoints.cs",
-   "line": 658,
+   "line": 679,
    "shared": true
   },
   {
@@ -697,7 +717,7 @@
    "shared": true
   },
   {
-   "id": "EssMobileEndpoints.cs:97",
+   "id": "EssMobileEndpoints.cs:178",
    "kind": "Error",
    "message": "token is required (max 4096 characters)",
    "pattern": "token\\s+is\\s+required\\s+\\(max\\s+4096\\s+characters\\)",
@@ -713,11 +733,11 @@
    "className": "EssMobileEndpoints",
    "method": "MapEssMobileApi",
    "file": "src/Apps.Erp/Ess/EssMobileEndpoints.cs",
-   "line": 97,
+   "line": 178,
    "shared": true
   },
   {
-   "id": "EssMobileEndpoints.cs:99",
+   "id": "EssMobileEndpoints.cs:180",
    "kind": "Error",
    "message": "platform must be one of: {string.Join(\", \", Platforms)}",
    "pattern": "platform\\s+must\\s+be\\s+one\\s+of:\\s+.+?",
@@ -733,11 +753,11 @@
    "className": "EssMobileEndpoints",
    "method": "MapEssMobileApi",
    "file": "src/Apps.Erp/Ess/EssMobileEndpoints.cs",
-   "line": 99,
+   "line": 180,
    "shared": true
   },
   {
-   "id": "EssMobileEndpoints.cs:144",
+   "id": "EssMobileEndpoints.cs:225",
    "kind": "Error",
    "message": "Send multipart/form-data with a 'file' field",
    "pattern": "Send\\s+multipart/form\\-data\\s+with\\s+a\\s+'file'\\s+field",
@@ -753,11 +773,11 @@
    "className": "EssMobileEndpoints",
    "method": "MapEssMobileApi",
    "file": "src/Apps.Erp/Ess/EssMobileEndpoints.cs",
-   "line": 144,
+   "line": 225,
    "shared": true
   },
   {
-   "id": "EssMobileEndpoints.cs:147",
+   "id": "EssMobileEndpoints.cs:228",
    "kind": "Error",
    "message": "Upload a file in the 'file' form field",
    "pattern": "Upload\\s+a\\s+file\\s+in\\s+the\\s+'file'\\s+form\\s+field",
@@ -773,7 +793,7 @@
    "className": "EssMobileEndpoints",
    "method": "MapEssMobileApi",
    "file": "src/Apps.Erp/Ess/EssMobileEndpoints.cs",
-   "line": 147,
+   "line": 228,
    "shared": true
   },
   {
