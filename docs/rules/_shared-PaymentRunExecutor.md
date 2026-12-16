@@ -8,4 +8,4 @@ Event: satu Payment Entry per pihak dari run yang sudah submit. Idempoten per (r
 
 ## Validasi (dokumen ditolak)
 
-- "{runName}: {failures.Count} payments failed — {string.Join("; ", failures.Take(5))}" — terjadi bila `!(run is null || run.DocStatus != DocStatus.Submitted) && failures.Count > 0` (PaymentRunExecutor, PaymentRunHooks.cs:155)
+- "{runName}: {failures.Count} payments failed — {string.Join("; ", failures.Take(5))}" — terjadi bila `!(run is null || run.DocStatus != DocStatus.Submitted || (run.WorkflowState is not null && run.WorkflowState != Approval.Approved)) && failures.Count > 0` (PaymentRunExecutor, PaymentRunHooks.cs:157)

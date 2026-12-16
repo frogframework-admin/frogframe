@@ -1,0 +1,258 @@
+{
+  "name": "SupplierQuotation",
+  "version": 1,
+  "title": "Supplier Quotation",
+  "module": "PROCUREMENT",
+  "description": "Price quotation received from a supplier in response to a Request for Quotation, convertible into a Purchase Order.",
+  "naming": {
+    "pattern": "SQT-{YYYY}-{#####}"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": true,
+    "allowCancel": true,
+    "allowAmend": true,
+    "allowDelete": true
+  },
+  "fields": [
+    {
+      "name": "company",
+      "type": "Link",
+      "label": "Company",
+      "linkTo": "Company",
+      "requiredWhen": "true",
+      "section": "Quotation"
+    },
+    {
+      "name": "vendor",
+      "type": "Link",
+      "label": "Supplier",
+      "linkTo": "Vendor",
+      "requiredWhen": "true",
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "lookupDialog": true,
+      "inListView": true,
+      "section": "Quotation"
+    },
+    {
+      "name": "vendor_name",
+      "type": "Data",
+      "label": "Supplier name",
+      "fetchFrom": "vendor.vendor_name",
+      "inListView": true,
+      "section": "Quotation"
+    },
+    {
+      "name": "request_for_quotation",
+      "type": "Link",
+      "label": "Request for quotation",
+      "linkTo": "RequestForQuotation",
+      "linkFilters": [
+        {
+          "field": "docstatus",
+          "op": "=",
+          "value": 1
+        }
+      ],
+      "inListView": true,
+      "section": "Quotation"
+    },
+    {
+      "name": "purchase_request",
+      "type": "Link",
+      "label": "Purchase request",
+      "linkTo": "PurchaseRequest",
+      "linkFilters": [
+        {
+          "field": "docstatus",
+          "op": "=",
+          "value": 1
+        }
+      ],
+      "section": "Quotation"
+    },
+    {
+      "name": "quotation_date",
+      "type": "Date",
+      "label": "Quotation date",
+      "requiredWhen": "true",
+      "default": "$today",
+      "inListView": true,
+      "section": "Quotation",
+      "column": 2
+    },
+    {
+      "name": "valid_until",
+      "type": "Date",
+      "label": "Valid until",
+      "inListView": true,
+      "section": "Quotation",
+      "column": 2
+    },
+    {
+      "name": "currency",
+      "type": "Link",
+      "label": "Currency",
+      "linkTo": "Currency",
+      "requiredWhen": "true",
+      "default": "IDR",
+      "section": "Quotation",
+      "column": 2
+    },
+    {
+      "name": "payment_term",
+      "type": "Link",
+      "label": "Payment terms",
+      "linkTo": "PaymentTerm",
+      "section": "Quotation",
+      "column": 2,
+      "description": "Empty = the supplier's (hook)"
+    },
+    {
+      "name": "items",
+      "type": "Table",
+      "label": "Items",
+      "childDocType": "SupplierQuotationItem",
+      "requiredWhen": "true",
+      "section": "Items",
+      "addFromLookup": {
+        "linkField": "item",
+        "map": {
+          "item_name": "item_name",
+          "uom": "uom"
+        },
+        "multiple": true,
+        "buttonLabel": "Add item"
+      }
+    },
+    {
+      "name": "total",
+      "type": "Currency",
+      "label": "Total",
+      "compute": "sum(items.amount)",
+      "inListView": true,
+      "section": "Total"
+    },
+    {
+      "name": "terms",
+      "type": "TextEditor",
+      "label": "Terms",
+      "tab": "Terms",
+      "section": "Terms"
+    }
+  ],
+  "rules": [
+    {
+      "name": "valid_until_after_quote_date",
+      "expr": "empty(valid_until) || valid_until >= quotation_date",
+      "message": "The valid-until date must be on or after the quotation date",
+      "field": "valid_until"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "Procurement-Admin",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Procurement-Buyer",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Manager",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Payable",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-Audit",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "titleField": "vendor_name",
+    "searchFields": [
+      "name",
+      "vendor_name",
+      "request_for_quotation"
+    ],
+    "filters": [
+      "vendor",
+      "request_for_quotation",
+      "quotation_date"
+    ],
+    "defaultSort": [
+      {
+        "field": "quotation_date",
+        "direction": "desc"
+      }
+    ]
+  },
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update",
+      "action"
+    ]
+  }
+}

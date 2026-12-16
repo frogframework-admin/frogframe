@@ -205,6 +205,11 @@ public static class ErpRegistration
         services.AddDocHook<PurchaseInvoice, PurchaseInvoiceHook>();
         services.AddDocHook<PurchaseRequest, PurchaseRequestHook>();
         services.AddFormAction<PurchaseRequest, PurchaseRequestMakeOrderAction>();
+        services.AddFormAction<PurchaseRequest, PurchaseRequestCreateRfqAction>();
+        services.AddDocHook<RequestForQuotation, RequestForQuotationHook>();
+        services.AddFormAction<RequestForQuotation, RequestForQuotationCreateQuoteAction>();
+        services.AddDocHook<SupplierQuotation, SupplierQuotationHook>();
+        services.AddFormAction<SupplierQuotation, SupplierQuotationMakeOrderAction>();
         services.AddDocHook<PurchaseOrder, PurchaseOrderHook>();
         services.AddFormAction<PurchaseOrder, PurchaseOrderReceiveAction>();
         services.AddDocHook<GoodsReceipt, GoodsReceiptHook>();

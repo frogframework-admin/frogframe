@@ -2025,6 +2025,7 @@
     "PurchaseOrder",
     "PurchaseRequest",
     "Quotation",
+    "RequestForQuotation",
     "SalaryAssignment",
     "SalaryComponent",
     "SalaryRateTable",
@@ -2043,6 +2044,7 @@
     "StockEntry",
     "StockReconciliation",
     "SuccessionPlan",
+    "SupplierQuotation",
     "TalentReview",
     "TaxInvoice",
     "TrainingEvent",
@@ -3237,6 +3239,7 @@
     "EmploymentContract",
     "ExpenseClaim",
     "FaceRegistration",
+    "GoodsReceipt",
     "HRSettings",
     "JobChange",
     "JobRequisition",
@@ -3254,6 +3257,7 @@
     "Position",
     "PurchaseOrder",
     "PurchaseRequest",
+    "RequestForQuotation",
     "ScheduleGeneration",
     "ScheduleOptimization",
     "ShiftAssignment",
@@ -3264,6 +3268,7 @@
     "ShiftSwapRequest",
     "ShiftType",
     "SuccessionPlan",
+    "SupplierQuotation",
     "TrainingEvent",
     "TrainingRequest"
    ],
@@ -6764,7 +6769,7 @@
    "shared": false
   },
   {
-   "id": "PaymentRunHooks.cs:107",
+   "id": "PaymentRunHooks.cs:109",
    "kind": "Error",
    "message": "{live.Count} payment entries were created by this run; cancel them first ({string.Join(\", \", live.Take(5).Select(p => p.Name))})",
    "pattern": ".+?\\s+payment\\s+entries\\s+were\\s+created\\s+by\\s+this\\s+run;\\s+cancel\\s+them\\s+first\\s+\\(.+?\\)",
@@ -6777,26 +6782,26 @@
    "className": "PaymentRunHook",
    "method": "OnCancelAsync",
    "file": "src/Apps.Erp/Hooks/PaymentRunHooks.cs",
-   "line": 107,
+   "line": 109,
    "shared": false
   },
   {
-   "id": "PaymentRunHooks.cs:155",
+   "id": "PaymentRunHooks.cs:157",
    "kind": "Error",
    "message": "{runName}: {failures.Count} payments failed — {string.Join(\"; \", failures.Take(5))}",
    "pattern": ".+?:\\s+.+?\\s+payments\\s+failed\\s+—\\s+.+?",
    "field": null,
-   "condition": "!(run is null || run.DocStatus != DocStatus.Submitted) && failures.Count > 0",
+   "condition": "!(run is null || run.DocStatus != DocStatus.Submitted || (run.WorkflowState is not null && run.WorkflowState != Approval.Approved)) && failures.Count > 0",
    "docTypes": [],
    "event": "Saat tombol aksi diklik",
    "className": "PaymentRunExecutor",
    "method": "ExecuteAsync",
    "file": "src/Apps.Erp/Hooks/PaymentRunHooks.cs",
-   "line": 155,
+   "line": 157,
    "shared": true
   },
   {
-   "id": "PaymentRunHooks.cs:175",
+   "id": "PaymentRunHooks.cs:177",
    "kind": "ActionFailure",
    "message": "Set the company first",
    "pattern": "Set\\s+the\\s+company\\s+first",
@@ -6809,7 +6814,7 @@
    "className": "PaymentRunGetItemsAction",
    "method": "ExecuteAsync",
    "file": "src/Apps.Erp/Hooks/PaymentRunHooks.cs",
-   "line": 175,
+   "line": 177,
    "shared": false
   },
   {
@@ -7758,7 +7763,24 @@
    "shared": false
   },
   {
-   "id": "ProcurementHooks.cs:86",
+   "id": "ProcurementHooks.cs:88",
+   "kind": "Error",
+   "message": "{sqt.Name} is not submitted or has been cancelled",
+   "pattern": ".+?\\s+is\\s+not\\s+submitted\\s+or\\s+has\\s+been\\s+cancelled",
+   "field": "supplier_quotation",
+   "condition": "c.Doc.DocStatus == DocStatus.Draft && sqt.DocStatus != DocStatus.Submitted",
+   "docTypes": [
+    "PurchaseOrder"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "PurchaseOrderHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/ProcurementHooks.cs",
+   "line": 88,
+   "shared": false
+  },
+  {
+   "id": "ProcurementHooks.cs:104",
    "kind": "Error",
    "message": "{pr.Name} is {pr.WorkflowState}, not Approved",
    "pattern": ".+?\\s+is\\s+.+?,\\s+not\\s+Approved",
@@ -7771,11 +7793,11 @@
    "className": "PurchaseOrderHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/ProcurementHooks.cs",
-   "line": 86,
+   "line": 104,
    "shared": false
   },
   {
-   "id": "ProcurementHooks.cs:101",
+   "id": "ProcurementHooks.cs:119",
    "kind": "Warning",
    "message": "Supplier {vendor.Name} is on hold: invoices can be recorded but payments are blocked",
    "pattern": "Supplier\\s+.+?\\s+is\\s+on\\s+hold:\\s+invoices\\s+can\\s+be\\s+recorded\\s+but\\s+payments\\s+are\\s+blocked",
@@ -7788,11 +7810,11 @@
    "className": "PurchaseOrderHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/ProcurementHooks.cs",
-   "line": 101,
+   "line": 119,
    "shared": false
   },
   {
-   "id": "ProcurementHooks.cs:127",
+   "id": "ProcurementHooks.cs:148",
    "kind": "Error",
    "message": "{po.Name} is not submitted or has been cancelled",
    "pattern": ".+?\\s+is\\s+not\\s+submitted\\s+or\\s+has\\s+been\\s+cancelled",
@@ -7805,11 +7827,28 @@
    "className": "GoodsReceiptHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/ProcurementHooks.cs",
-   "line": 127,
+   "line": 148,
    "shared": false
   },
   {
-   "id": "ProcurementHooks.cs:136",
+   "id": "ProcurementHooks.cs:150",
+   "kind": "Error",
+   "message": "{po.Name} is {po.WorkflowState}, not Approved",
+   "pattern": ".+?\\s+is\\s+.+?,\\s+not\\s+Approved",
+   "field": "purchase_order",
+   "condition": "po.WorkflowState is not null && po.WorkflowState != Approval.Approved",
+   "docTypes": [
+    "GoodsReceipt"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "GoodsReceiptHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/ProcurementHooks.cs",
+   "line": 150,
+   "shared": false
+  },
+  {
+   "id": "ProcurementHooks.cs:159",
    "kind": "Error",
    "message": "Everything on {po.Name} has been received",
    "pattern": "Everything\\s+on\\s+.+?\\s+has\\s+been\\s+received",
@@ -7822,11 +7861,11 @@
    "className": "GoodsReceiptHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/ProcurementHooks.cs",
-   "line": 136,
+   "line": 159,
    "shared": false
   },
   {
-   "id": "ProcurementHooks.cs:140",
+   "id": "ProcurementHooks.cs:163",
    "kind": "Error",
    "message": "{po.Name} has no line {line}",
    "pattern": ".+?\\s+has\\s+no\\s+line\\s+.+?",
@@ -7839,11 +7878,11 @@
    "className": "GoodsReceiptHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/ProcurementHooks.cs",
-   "line": 140,
+   "line": 163,
    "shared": false
   },
   {
-   "id": "ProcurementHooks.cs:144",
+   "id": "ProcurementHooks.cs:167",
    "kind": "Error",
    "message": "Line {line}: only {Pending(line)} not yet received",
    "pattern": "Line\\s+.+?:\\s+only\\s+.+?\\s+not\\s+yet\\s+received",
@@ -7856,11 +7895,11 @@
    "className": "GoodsReceiptHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/ProcurementHooks.cs",
-   "line": 144,
+   "line": 167,
    "shared": false
   },
   {
-   "id": "ProcurementHooks.cs:158",
+   "id": "ProcurementHooks.cs:181",
    "kind": "Error",
    "message": "{po.Name} belongs to another supplier",
    "pattern": ".+?\\s+belongs\\s+to\\s+another\\s+supplier",
@@ -7873,11 +7912,11 @@
    "className": "PurchaseInvoicePoHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/ProcurementHooks.cs",
-   "line": 158,
+   "line": 181,
    "shared": false
   },
   {
-   "id": "ProcurementHooks.cs:181",
+   "id": "ProcurementHooks.cs:204",
    "kind": "Error",
    "message": "3-way match: {po.Name} billed {billed} exceeds the received value {received}; record the goods receipt first",
    "pattern": "3\\-way\\s+match:\\s+.+?\\s+billed\\s+.+?\\s+exceeds\\s+the\\s+received\\s+value\\s+.+?;\\s+record\\s+the\\s+goods\\s+receipt\\s+first",
@@ -7890,11 +7929,11 @@
    "className": "PurchaseInvoicePoHook",
    "method": "AfterSaveAsync",
    "file": "src/Apps.Erp/Hooks/ProcurementHooks.cs",
-   "line": 181,
+   "line": 204,
    "shared": false
   },
   {
-   "id": "ProcurementHooks.cs:182",
+   "id": "ProcurementHooks.cs:205",
    "kind": "Warning",
    "message": "3-way match: {po.Name} billed {billed} exceeds the received value {received}",
    "pattern": "3\\-way\\s+match:\\s+.+?\\s+billed\\s+.+?\\s+exceeds\\s+the\\s+received\\s+value\\s+.+?",
@@ -7907,11 +7946,11 @@
    "className": "PurchaseInvoicePoHook",
    "method": "AfterSaveAsync",
    "file": "src/Apps.Erp/Hooks/ProcurementHooks.cs",
-   "line": 182,
+   "line": 205,
    "shared": false
   },
   {
-   "id": "ProcurementHooks.cs:197",
+   "id": "ProcurementHooks.cs:220",
    "kind": "ActionFailure",
    "message": "Choose the suggested supplier on the request first, or create the order manually",
    "pattern": "Choose\\s+the\\s+suggested\\s+supplier\\s+on\\s+the\\s+request\\s+first,\\s+or\\s+create\\s+the\\s+order\\s+manually",
@@ -7924,11 +7963,11 @@
    "className": "PurchaseRequestMakeOrderAction",
    "method": "ExecuteAsync",
    "file": "src/Apps.Erp/Hooks/ProcurementHooks.cs",
-   "line": 197,
+   "line": 220,
    "shared": false
   },
   {
-   "id": "ProcurementHooks.cs:209",
+   "id": "ProcurementHooks.cs:232",
    "kind": "ActionFailure",
    "message": "Purchase order creation failed: {ex.Message}",
    "pattern": "Purchase\\s+order\\s+creation\\s+failed:\\s+.+?",
@@ -7941,11 +7980,11 @@
    "className": "PurchaseRequestMakeOrderAction",
    "method": "ExecuteAsync",
    "file": "src/Apps.Erp/Hooks/ProcurementHooks.cs",
-   "line": 209,
+   "line": 232,
    "shared": false
   },
   {
-   "id": "ProcurementHooks.cs:234",
+   "id": "ProcurementHooks.cs:260",
    "kind": "ActionFailure",
    "message": "Goods receipt creation failed: {ex.Message}",
    "pattern": "Goods\\s+receipt\\s+creation\\s+failed:\\s+.+?",
@@ -7958,7 +7997,194 @@
    "className": "PurchaseOrderReceiveAction",
    "method": "ExecuteAsync",
    "file": "src/Apps.Erp/Hooks/ProcurementHooks.cs",
-   "line": 234,
+   "line": 260,
+   "shared": false
+  },
+  {
+   "id": "ProcurementHooks.cs:275",
+   "kind": "Error",
+   "message": "{pr.Name} is {pr.WorkflowState}, not Approved",
+   "pattern": ".+?\\s+is\\s+.+?,\\s+not\\s+Approved",
+   "field": "purchase_request",
+   "condition": "c.Doc.DocStatus == DocStatus.Draft && pr.WorkflowState != Approval.Approved",
+   "docTypes": [
+    "RequestForQuotation"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "RequestForQuotationHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/ProcurementHooks.cs",
+   "line": 275,
+   "shared": false
+  },
+  {
+   "id": "ProcurementHooks.cs:286",
+   "kind": "Error",
+   "message": "Add at least one supplier",
+   "pattern": "Add\\s+at\\s+least\\s+one\\s+supplier",
+   "field": "vendors",
+   "condition": "vendors.Count == 0",
+   "docTypes": [
+    "RequestForQuotation"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "RequestForQuotationHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/ProcurementHooks.cs",
+   "line": 286,
+   "shared": false
+  },
+  {
+   "id": "ProcurementHooks.cs:292",
+   "kind": "Error",
+   "message": "Supplier {vendor.Name} is inactive",
+   "pattern": "Supplier\\s+.+?\\s+is\\s+inactive",
+   "field": "vendors[{i}].vendor",
+   "condition": "!(await m.GetAsync(\"Vendor\", r.Str(\"vendor\"), ct) is not { } vendor) && vendor.Data.TryGetValue(\"is_active\", out var active) && active is false",
+   "docTypes": [
+    "RequestForQuotation"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "RequestForQuotationHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/ProcurementHooks.cs",
+   "line": 292,
+   "shared": false
+  },
+  {
+   "id": "ProcurementHooks.cs:296",
+   "kind": "Error",
+   "message": "Add at least one item line",
+   "pattern": "Add\\s+at\\s+least\\s+one\\s+item\\s+line",
+   "field": "items",
+   "condition": "!(await m.GetAsync(\"Vendor\", r.Str(\"vendor\"), ct) is not { } vendor) && d.Rows(\"items\").Count == 0",
+   "docTypes": [
+    "RequestForQuotation"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "RequestForQuotationHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/ProcurementHooks.cs",
+   "line": 296,
+   "shared": false
+  },
+  {
+   "id": "ProcurementHooks.cs:311",
+   "kind": "Error",
+   "message": "{rfq.Name} is not submitted or has been cancelled",
+   "pattern": ".+?\\s+is\\s+not\\s+submitted\\s+or\\s+has\\s+been\\s+cancelled",
+   "field": "request_for_quotation",
+   "condition": "c.Doc.DocStatus == DocStatus.Draft && rfq.DocStatus != DocStatus.Submitted",
+   "docTypes": [
+    "SupplierQuotation"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "SupplierQuotationHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/ProcurementHooks.cs",
+   "line": 311,
+   "shared": false
+  },
+  {
+   "id": "ProcurementHooks.cs:324",
+   "kind": "Error",
+   "message": "{pr.Name} is {pr.WorkflowState}, not Approved",
+   "pattern": ".+?\\s+is\\s+.+?,\\s+not\\s+Approved",
+   "field": "purchase_request",
+   "condition": "c.Doc.DocStatus == DocStatus.Draft && pr.WorkflowState != Approval.Approved",
+   "docTypes": [
+    "SupplierQuotation"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "SupplierQuotationHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/ProcurementHooks.cs",
+   "line": 324,
+   "shared": false
+  },
+  {
+   "id": "ProcurementHooks.cs:353",
+   "kind": "ActionFailure",
+   "message": "Set a suggested supplier on the request first, or create the RFQ manually and add suppliers",
+   "pattern": "Set\\s+a\\s+suggested\\s+supplier\\s+on\\s+the\\s+request\\s+first,\\s+or\\s+create\\s+the\\s+RFQ\\s+manually\\s+and\\s+add\\s+suppliers",
+   "field": null,
+   "condition": "vendors.Count == 0",
+   "docTypes": [
+    "PurchaseRequest"
+   ],
+   "event": "Saat tombol aksi diklik",
+   "className": "PurchaseRequestCreateRfqAction",
+   "method": "ExecuteAsync",
+   "file": "src/Apps.Erp/Hooks/ProcurementHooks.cs",
+   "line": 353,
+   "shared": false
+  },
+  {
+   "id": "ProcurementHooks.cs:367",
+   "kind": "ActionFailure",
+   "message": "RFQ creation failed: {ex.Message}",
+   "pattern": "RFQ\\s+creation\\s+failed:\\s+.+?",
+   "field": null,
+   "condition": null,
+   "docTypes": [
+    "PurchaseRequest"
+   ],
+   "event": "Saat tombol aksi diklik",
+   "className": "PurchaseRequestCreateRfqAction",
+   "method": "ExecuteAsync",
+   "file": "src/Apps.Erp/Hooks/ProcurementHooks.cs",
+   "line": 367,
+   "shared": false
+  },
+  {
+   "id": "ProcurementHooks.cs:386",
+   "kind": "ActionFailure",
+   "message": "No supplier listed on this RFQ",
+   "pattern": "No\\s+supplier\\s+listed\\s+on\\s+this\\s+RFQ",
+   "field": null,
+   "condition": "target?.Str(\"vendor\") is not { } vendor",
+   "docTypes": [
+    "RequestForQuotation"
+   ],
+   "event": "Saat tombol aksi diklik",
+   "className": "RequestForQuotationCreateQuoteAction",
+   "method": "ExecuteAsync",
+   "file": "src/Apps.Erp/Hooks/ProcurementHooks.cs",
+   "line": 386,
+   "shared": false
+  },
+  {
+   "id": "ProcurementHooks.cs:400",
+   "kind": "ActionFailure",
+   "message": "Supplier quotation creation failed: {ex.Message}",
+   "pattern": "Supplier\\s+quotation\\s+creation\\s+failed:\\s+.+?",
+   "field": null,
+   "condition": null,
+   "docTypes": [
+    "RequestForQuotation"
+   ],
+   "event": "Saat tombol aksi diklik",
+   "className": "RequestForQuotationCreateQuoteAction",
+   "method": "ExecuteAsync",
+   "file": "src/Apps.Erp/Hooks/ProcurementHooks.cs",
+   "line": 400,
+   "shared": false
+  },
+  {
+   "id": "ProcurementHooks.cs:431",
+   "kind": "ActionFailure",
+   "message": "Purchase order creation failed: {ex.Message}",
+   "pattern": "Purchase\\s+order\\s+creation\\s+failed:\\s+.+?",
+   "field": null,
+   "condition": null,
+   "docTypes": [
+    "SupplierQuotation"
+   ],
+   "event": "Saat tombol aksi diklik",
+   "className": "SupplierQuotationMakeOrderAction",
+   "method": "ExecuteAsync",
+   "file": "src/Apps.Erp/Hooks/ProcurementHooks.cs",
+   "line": 431,
    "shared": false
   },
   {

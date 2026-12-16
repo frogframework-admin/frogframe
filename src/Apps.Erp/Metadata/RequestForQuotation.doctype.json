@@ -1,0 +1,208 @@
+{
+  "name": "RequestForQuotation",
+  "version": 1,
+  "title": "Request for Quotation",
+  "module": "PROCUREMENT",
+  "description": "Solicitation sent to one or more suppliers to request price quotes before issuing a Purchase Order.",
+  "naming": {
+    "pattern": "RFQ-{YYYY}-{#####}"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": true,
+    "allowCancel": true,
+    "allowAmend": true,
+    "allowDelete": true
+  },
+  "fields": [
+    {
+      "name": "company",
+      "type": "Link",
+      "label": "Company",
+      "linkTo": "Company",
+      "requiredWhen": "true",
+      "section": "Request"
+    },
+    {
+      "name": "purchase_request",
+      "type": "Link",
+      "label": "Purchase request",
+      "linkTo": "PurchaseRequest",
+      "linkFilters": [
+        {
+          "field": "docstatus",
+          "op": "=",
+          "value": 1
+        }
+      ],
+      "inListView": true,
+      "section": "Request"
+    },
+    {
+      "name": "rfq_date",
+      "type": "Date",
+      "label": "RFQ date",
+      "requiredWhen": "true",
+      "default": "$today",
+      "inListView": true,
+      "section": "Request",
+      "column": 2
+    },
+    {
+      "name": "response_deadline",
+      "type": "Date",
+      "label": "Response deadline",
+      "inListView": true,
+      "section": "Request",
+      "column": 2
+    },
+    {
+      "name": "vendors",
+      "type": "Table",
+      "label": "Suppliers",
+      "childDocType": "RequestForQuotationVendor",
+      "requiredWhen": "true",
+      "section": "Suppliers",
+      "addFromLookup": {
+        "linkField": "vendor",
+        "map": {
+          "vendor_name": "vendor_name",
+          "email": "email"
+        },
+        "multiple": true,
+        "buttonLabel": "Add supplier"
+      }
+    },
+    {
+      "name": "items",
+      "type": "Table",
+      "label": "Items",
+      "childDocType": "RequestForQuotationItem",
+      "requiredWhen": "true",
+      "section": "Items",
+      "addFromLookup": {
+        "linkField": "item",
+        "map": {
+          "item_name": "item_name",
+          "uom": "uom"
+        },
+        "multiple": true,
+        "buttonLabel": "Add item"
+      }
+    },
+    {
+      "name": "terms",
+      "type": "TextEditor",
+      "label": "Terms & instructions",
+      "tab": "Terms",
+      "section": "Terms"
+    }
+  ],
+  "rules": [
+    {
+      "name": "deadline_after_rfq_date",
+      "expr": "empty(response_deadline) || response_deadline >= rfq_date",
+      "message": "The response deadline must be on or after the RFQ date",
+      "field": "response_deadline"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "Procurement-Admin",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Procurement-Buyer",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Manager",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Payable",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-Audit",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "titleField": "purchase_request",
+    "searchFields": [
+      "name",
+      "purchase_request"
+    ],
+    "filters": [
+      "rfq_date",
+      "response_deadline",
+      "purchase_request"
+    ],
+    "defaultSort": [
+      {
+        "field": "rfq_date",
+        "direction": "desc"
+      }
+    ]
+  },
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update",
+      "action"
+    ]
+  }
+}

@@ -95,7 +95,9 @@ public sealed class PaymentRunHook(ILedgerReader ledger, IDocumentStore store)
 
     public Task AfterSaveAsync(HookContext c, CancellationToken ct)
     {
-        if (c.Doc.DocStatus == DocStatus.Submitted && c.Previous?.DocStatus == DocStatus.Draft)
+        var wasApproved = c.Previous?.DocStatus == DocStatus.Submitted && (c.Previous.WorkflowState is null || c.Previous.WorkflowState == Approval.Approved);
+        var isApproved = c.Doc.DocStatus == DocStatus.Submitted && (c.Doc.WorkflowState is null || c.Doc.WorkflowState == Approval.Approved);
+        if (isApproved && !wasApproved)
             ErpEvents.Emit(c, ErpEvents.PaymentRunExecute, new());
         return Task.CompletedTask;
     }
@@ -121,7 +123,7 @@ internal static class PaymentRunExecutor
     public static async Task ExecuteAsync(SystemDocs sys, Masters m, string runName, CancellationToken ct)
     {
         var run = await m.GetAsync("PaymentRun", runName, ct);
-        if (run is null || run.DocStatus != DocStatus.Submitted) return;
+        if (run is null || run.DocStatus != DocStatus.Submitted || (run.WorkflowState is not null && run.WorkflowState != Approval.Approved)) return;
         var d = run.Data;
         var existing = (await m.QueryAsync("PaymentEntry", [new FilterClause("payment_run", "=", runName)], ct, take: 5000))
             .Where(p => p.DocStatus != DocStatus.Cancelled).ToList();

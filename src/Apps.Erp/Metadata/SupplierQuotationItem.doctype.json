@@ -1,0 +1,85 @@
+{
+  "name": "SupplierQuotationItem",
+  "version": 1,
+  "title": "Supplier Quotation Item",
+  "module": "PROCUREMENT",
+  "isChild": true,
+  "fields": [
+    {
+      "name": "item",
+      "type": "Link",
+      "label": "Item",
+      "linkTo": "Item",
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        },
+        {
+          "field": "is_purchase_item",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "inListView": true
+    },
+    {
+      "name": "item_name",
+      "type": "Data",
+      "label": "Item / service",
+      "requiredWhen": "true",
+      "inListView": true
+    },
+    {
+      "name": "description",
+      "type": "Data",
+      "label": "Specification"
+    },
+    {
+      "name": "qty",
+      "type": "Float",
+      "label": "Quantity",
+      "requiredWhen": "true",
+      "default": 1,
+      "min": 0,
+      "inListView": true
+    },
+    {
+      "name": "uom",
+      "type": "Link",
+      "label": "UOM",
+      "linkTo": "UOM"
+    },
+    {
+      "name": "rate",
+      "type": "Currency",
+      "label": "Quoted rate",
+      "requiredWhen": "true",
+      "default": 0,
+      "min": 0,
+      "inListView": true
+    },
+    {
+      "name": "discount_percent",
+      "type": "Percent",
+      "label": "Discount (%)",
+      "default": 0,
+      "min": 0,
+      "max": 100
+    },
+    {
+      "name": "amount",
+      "type": "Currency",
+      "label": "Amount",
+      "compute": "round(qty * rate * (1 - discount_percent / 100), 2)",
+      "inListView": true
+    },
+    {
+      "name": "lead_time_days",
+      "type": "Int",
+      "label": "Lead time (days)",
+      "min": 0
+    }
+  ]
+}

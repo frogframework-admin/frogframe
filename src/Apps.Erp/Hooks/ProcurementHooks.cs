@@ -7,6 +7,8 @@ using Framework.Security;
 namespace Apps.Erp.Hooks;
 
 public sealed class PurchaseRequest { }
+public sealed class RequestForQuotation { }
+public sealed class SupplierQuotation { }
 public sealed class PurchaseOrder { }
 public sealed class GoodsReceipt { }
 
@@ -80,6 +82,22 @@ public sealed class PurchaseOrderHook(IDocumentStore store) : IBeforeValidate<Pu
     {
         var m = new Masters(store, c.Doc.TenantId);
         var d = c.Doc.Data;
+        if (await m.GetAsync("SupplierQuotation", d.Str("supplier_quotation"), ct) is { } sqt)
+        {
+            if (c.Doc.DocStatus == DocStatus.Draft && sqt.DocStatus != DocStatus.Submitted)
+                throw Errors.One("supplier_quotation", $"{sqt.Name} is not submitted or has been cancelled");
+            d.SetIfEmpty("company", sqt.Data.Str("company"));
+            d.SetIfEmpty("vendor", sqt.Data.Str("vendor"));
+            d.SetIfEmpty("purchase_request", sqt.Data.Str("purchase_request"));
+            d.SetIfEmpty("currency", sqt.Data.Str("currency"));
+            d.SetIfEmpty("payment_term", sqt.Data.Str("payment_term"));
+            if (d.Rows("items").Count == 0)
+                d["items"] = sqt.Data.Rows("items").Select(r => new Dictionary<string, object?>
+                {
+                    ["item"] = r.Str("item"), ["item_name"] = r.Str("item_name"), ["description"] = r.Str("description"), ["qty"] = r.Dec("qty"),
+                    ["uom"] = r.Str("uom"), ["rate"] = r.Dec("rate"), ["discount_percent"] = r.Dec("discount_percent"), ["is_vat_applicable"] = true,
+                }).ToList();
+        }
         if (await m.GetAsync("PurchaseRequest", d.Str("purchase_request"), ct) is { } pr)
         {
             if (c.Doc.DocStatus == DocStatus.Draft && pr.WorkflowState != Approval.Approved)
@@ -105,7 +123,10 @@ public sealed class PurchaseOrderHook(IDocumentStore store) : IBeforeValidate<Pu
     public async Task OnLoadAsync(HookContext c, CancellationToken ct)
     {
         var d = c.Doc.Data;
-        if (c.Doc.DocStatus != DocStatus.Submitted) { d["receipt_status"] = "Not received"; d["billing_status"] = "Not billed"; return; }
+        if (c.Doc.DocStatus != DocStatus.Submitted || (c.Doc.WorkflowState is not null && c.Doc.WorkflowState != Approval.Approved))
+        {
+            d["receipt_status"] = "Not received"; d["billing_status"] = "Not billed"; return;
+        }
         var m = new Masters(store, c.Doc.TenantId);
         var total = d.Dec("total");
         var received = await Procure.ReceivedValueAsync(m, c.Doc, ct);
@@ -125,6 +146,8 @@ public sealed class GoodsReceiptHook(IDocumentStore store) : IBeforeValidate<Goo
         var d = c.Doc.Data;
         var po = await m.RequireAsync("PurchaseOrder", d.Str("purchase_order"), "purchase_order", "Purchase order", ct);
         if (po.DocStatus != DocStatus.Submitted) throw Errors.One("purchase_order", $"{po.Name} is not submitted or has been cancelled");
+        if (po.WorkflowState is not null && po.WorkflowState != Approval.Approved)
+            throw Errors.One("purchase_order", $"{po.Name} is {po.WorkflowState}, not Approved");
         var lines = po.Data.Rows("items");
         var received = await Procure.ReceivedAsync(m, po.Name, c.Doc.Name, ct);
         decimal Pending(int i) => lines[i - 1].Dec("qty") - received.GetValueOrDefault(i);
@@ -219,7 +242,10 @@ public sealed class PurchaseOrderReceiveAction : IFormAction<PurchaseOrder>
     public string Icon => "package-check";
 
     public bool IsVisible(UserContext user, Document doc) =>
-        doc.DocStatus == DocStatus.Submitted && doc.Data.Str("receipt_status") != "Fully received" && (user.HasRole(ErpRoles.ProcurementReceiving) || user.HasRole(ErpRoles.StockKeeper));
+        doc.DocStatus == DocStatus.Submitted
+        && (doc.WorkflowState is null || doc.WorkflowState == Approval.Approved)
+        && doc.Data.Str("receipt_status") != "Fully received"
+        && (user.HasRole(ErpRoles.ProcurementReceiving) || user.HasRole(ErpRoles.StockKeeper));
 
     public async Task<FormActionResult> ExecuteAsync(FormActionContext ctx, CancellationToken ct)
     {
@@ -232,6 +258,177 @@ public sealed class PurchaseOrderReceiveAction : IFormAction<PurchaseOrder>
         catch (Exception ex) when (ex is ValidationFailedException or PermissionDeniedException or InvalidPayloadException)
         {
             return FormActionResult.Fail($"Goods receipt creation failed: {ex.Message}");
+        }
+    }
+}
+
+/// <summary>Request for Quotation: copies items from an approved Purchase Request when empty and validates suppliers.</summary>
+public sealed class RequestForQuotationHook(IDocumentStore store) : IBeforeValidate<RequestForQuotation>
+{
+    public async Task BeforeValidateAsync(HookContext c, CancellationToken ct)
+    {
+        var m = new Masters(store, c.Doc.TenantId);
+        var d = c.Doc.Data;
+        if (await m.GetAsync("PurchaseRequest", d.Str("purchase_request"), ct) is { } pr)
+        {
+            if (c.Doc.DocStatus == DocStatus.Draft && pr.WorkflowState != Approval.Approved)
+                throw Errors.One("purchase_request", $"{pr.Name} is {pr.WorkflowState}, not Approved");
+            d.SetIfEmpty("company", pr.Data.Str("company"));
+            if (d.Rows("items").Count == 0)
+                d["items"] = pr.Data.Rows("items").Select(r => new Dictionary<string, object?>
+                {
+                    ["item"] = r.Str("item"), ["item_name"] = r.Str("item_name"), ["description"] = r.Str("description"),
+                    ["qty"] = r.Dec("qty"), ["uom"] = r.Str("uom"), ["required_by"] = r.Str("required_by") ?? pr.Data.Str("required_by"),
+                }).ToList();
+        }
+        var errors = new Errors();
+        var vendors = d.Rows("vendors");
+        if (vendors.Count == 0) errors.Add("vendors", "Add at least one supplier");
+        for (var i = 0; i < vendors.Count; i++)
+        {
+            var r = vendors[i];
+            if (await m.GetAsync("Vendor", r.Str("vendor"), ct) is not { } vendor) continue;
+            if (vendor.Data.TryGetValue("is_active", out var active) && active is false)
+                errors.Add($"vendors[{i}].vendor", $"Supplier {vendor.Name} is inactive");
+            r.SetIfEmpty("vendor_name", vendor.Data.Str("vendor_name"));
+            r.SetIfEmpty("email", vendor.Data.Str("email"));
+        }
+        if (d.Rows("items").Count == 0) errors.Add("items", "Add at least one item line");
+        errors.ThrowIfAny();
+    }
+}
+
+/// <summary>Supplier Quotation: inherits items and defaults from a submitted Request for Quotation or Purchase Request.</summary>
+public sealed class SupplierQuotationHook(IDocumentStore store) : IBeforeValidate<SupplierQuotation>
+{
+    public async Task BeforeValidateAsync(HookContext c, CancellationToken ct)
+    {
+        var m = new Masters(store, c.Doc.TenantId);
+        var d = c.Doc.Data;
+        if (await m.GetAsync("RequestForQuotation", d.Str("request_for_quotation"), ct) is { } rfq)
+        {
+            if (c.Doc.DocStatus == DocStatus.Draft && rfq.DocStatus != DocStatus.Submitted)
+                throw Errors.One("request_for_quotation", $"{rfq.Name} is not submitted or has been cancelled");
+            d.SetIfEmpty("company", rfq.Data.Str("company"));
+            d.SetIfEmpty("purchase_request", rfq.Data.Str("purchase_request"));
+            if (d.Rows("items").Count == 0)
+                d["items"] = rfq.Data.Rows("items").Select(r => new Dictionary<string, object?>
+                {
+                    ["item"] = r.Str("item"), ["item_name"] = r.Str("item_name"), ["description"] = r.Str("description"),
+                    ["qty"] = r.Dec("qty"), ["uom"] = r.Str("uom"), ["rate"] = 0m,
+                }).ToList();
+        }
+        else if (await m.GetAsync("PurchaseRequest", d.Str("purchase_request"), ct) is { } pr)
+        {
+            if (c.Doc.DocStatus == DocStatus.Draft && pr.WorkflowState != Approval.Approved)
+                throw Errors.One("purchase_request", $"{pr.Name} is {pr.WorkflowState}, not Approved");
+            d.SetIfEmpty("company", pr.Data.Str("company"));
+            if (d.Rows("items").Count == 0)
+                d["items"] = pr.Data.Rows("items").Select(r => new Dictionary<string, object?>
+                {
+                    ["item"] = r.Str("item"), ["item_name"] = r.Str("item_name"), ["description"] = r.Str("description"),
+                    ["qty"] = r.Dec("qty"), ["uom"] = r.Str("uom"), ["rate"] = r.Dec("estimated_rate"),
+                }).ToList();
+        }
+        if (await m.GetAsync("Vendor", d.Str("vendor"), ct) is { } vendor)
+            d.SetIfEmpty("payment_term", vendor.Data.Str("payment_term"));
+    }
+}
+
+/// <summary>Action "Create RFQ" on an approved Purchase Request.</summary>
+public sealed class PurchaseRequestCreateRfqAction : IFormAction<PurchaseRequest>
+{
+    public string ActionId => "erp.purchaserequest.create_rfq";
+    public string Label => "Create RFQ";
+    public string Icon => "file-search";
+
+    public bool IsVisible(UserContext user, Document doc) => doc.WorkflowState == Approval.Approved && user.HasRole(ErpRoles.ProcurementBuyer);
+
+    public async Task<FormActionResult> ExecuteAsync(FormActionContext ctx, CancellationToken ct)
+    {
+        var vendors = new List<Dictionary<string, object?>>();
+        if (ctx.Doc.Data.Str("suggested_vendor") is { } vendor)
+            vendors.Add(new Dictionary<string, object?> { ["vendor"] = vendor, ["quote_status"] = "Pending" });
+        if (vendors.Count == 0)
+            return FormActionResult.Fail("Set a suggested supplier on the request first, or create the RFQ manually and add suppliers");
+        try
+        {
+            var rfq = await ctx.Docs.InsertAsync(ctx.User, "RequestForQuotation", new Dictionary<string, object?>
+            {
+                ["purchase_request"] = ctx.Doc.Name,
+                ["company"] = ctx.Doc.Data.Str("company"),
+                ["response_deadline"] = ctx.Doc.Data.Str("required_by"),
+                ["vendors"] = vendors,
+            }, $"Created from {ctx.Doc.Name}", ct);
+            return FormActionResult.NavigateTo($"/app/RequestForQuotation/{rfq.Name}", $"Draft RFQ {rfq.Name} created; add any additional suppliers before submitting");
+        }
+        catch (Exception ex) when (ex is ValidationFailedException or PermissionDeniedException or InvalidPayloadException)
+        {
+            return FormActionResult.Fail($"RFQ creation failed: {ex.Message}");
+        }
+    }
+}
+
+/// <summary>Action "Record supplier quote" on a submitted Request for Quotation.</summary>
+public sealed class RequestForQuotationCreateQuoteAction : IFormAction<RequestForQuotation>
+{
+    public string ActionId => "erp.rfq.create_quote";
+    public string Label => "Record supplier quote";
+    public string Icon => "file-plus";
+
+    public bool IsVisible(UserContext user, Document doc) => doc.DocStatus == DocStatus.Submitted && user.HasRole(ErpRoles.ProcurementBuyer);
+
+    public async Task<FormActionResult> ExecuteAsync(FormActionContext ctx, CancellationToken ct)
+    {
+        var vendors = ctx.Doc.Data.Rows("vendors");
+        var target = vendors.FirstOrDefault(v => v.Str("quote_status") == "Pending") ?? vendors.FirstOrDefault();
+        if (target?.Str("vendor") is not { } vendor)
+            return FormActionResult.Fail("No supplier listed on this RFQ");
+        try
+        {
+            var sqt = await ctx.Docs.InsertAsync(ctx.User, "SupplierQuotation", new Dictionary<string, object?>
+            {
+                ["request_for_quotation"] = ctx.Doc.Name,
+                ["purchase_request"] = ctx.Doc.Data.Str("purchase_request"),
+                ["company"] = ctx.Doc.Data.Str("company"),
+                ["vendor"] = vendor,
+            }, $"Created from {ctx.Doc.Name}", ct);
+            return FormActionResult.NavigateTo($"/app/SupplierQuotation/{sqt.Name}", $"Draft supplier quotation {sqt.Name} created for {vendor}");
+        }
+        catch (Exception ex) when (ex is ValidationFailedException or PermissionDeniedException or InvalidPayloadException)
+        {
+            return FormActionResult.Fail($"Supplier quotation creation failed: {ex.Message}");
+        }
+    }
+}
+
+/// <summary>Action "Create purchase order" on a submitted Supplier Quotation.</summary>
+public sealed class SupplierQuotationMakeOrderAction : IFormAction<SupplierQuotation>
+{
+    public string ActionId => "erp.supplierquotation.make_order";
+    public string Label => "Create purchase order";
+    public string Icon => "shopping-cart";
+
+    public bool IsVisible(UserContext user, Document doc) => doc.DocStatus == DocStatus.Submitted && user.HasRole(ErpRoles.ProcurementBuyer);
+
+    public async Task<FormActionResult> ExecuteAsync(FormActionContext ctx, CancellationToken ct)
+    {
+        try
+        {
+            var po = await ctx.Docs.InsertAsync(ctx.User, "PurchaseOrder", new Dictionary<string, object?>
+            {
+                ["supplier_quotation"] = ctx.Doc.Name,
+                ["purchase_request"] = ctx.Doc.Data.Str("purchase_request"),
+                ["vendor"] = ctx.Doc.Data.Str("vendor"),
+                ["company"] = ctx.Doc.Data.Str("company"),
+                ["currency"] = ctx.Doc.Data.Str("currency"),
+                ["payment_term"] = ctx.Doc.Data.Str("payment_term"),
+            }, $"Created from {ctx.Doc.Name}", ct);
+            return FormActionResult.NavigateTo($"/app/PurchaseOrder/{po.Name}", $"Draft purchase order {po.Name} created from {ctx.Doc.Name}");
+        }
+        catch (Exception ex) when (ex is ValidationFailedException or PermissionDeniedException or InvalidPayloadException)
+        {
+            return FormActionResult.Fail($"Purchase order creation failed: {ex.Message}");
         }
     }
 }

@@ -11,7 +11,7 @@ Aturan yang dijalankan kode saat dokumen Payment Run (PaymentRun) disimpan, di-s
 
 ## Validasi (dokumen ditolak): Saat cancel
 
-- `name`: "{live.Count} payment entries were created by this run; cancel them first ({string.Join(", ", live.Take(5).Select(p => p.Name))})" — terjadi bila `live.Count > 0` (PaymentRunHook, PaymentRunHooks.cs:107)
+- `name`: "{live.Count} payment entries were created by this run; cancel them first ({string.Join(", ", live.Take(5).Select(p => p.Name))})" — terjadi bila `live.Count > 0` (PaymentRunHook, PaymentRunHooks.cs:109)
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 
@@ -31,7 +31,7 @@ Aturan yang dijalankan kode saat dokumen Payment Run (PaymentRun) disimpan, di-s
 
 ## Tombol aksi gagal: Saat tombol aksi diklik
 
-- "Set the company first" — terjadi bila `company is null` (PaymentRunGetItemsAction, PaymentRunHooks.cs:175)
+- "Set the company first" — terjadi bila `company is null` (PaymentRunGetItemsAction, PaymentRunHooks.cs:177)
 
 ## Tombol aksi: Get open items
 

@@ -1,0 +1,50 @@
+{
+  "name": "RequestForQuotationVendor",
+  "version": 1,
+  "title": "Request for Quotation Supplier",
+  "module": "PROCUREMENT",
+  "isChild": true,
+  "fields": [
+    {
+      "name": "vendor",
+      "type": "Link",
+      "label": "Supplier",
+      "linkTo": "Vendor",
+      "requiredWhen": "true",
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "inListView": true
+    },
+    {
+      "name": "vendor_name",
+      "type": "Data",
+      "label": "Supplier name",
+      "fetchFrom": "vendor.vendor_name",
+      "inListView": true
+    },
+    {
+      "name": "email",
+      "type": "Data",
+      "label": "Email",
+      "fetchFrom": "vendor.email",
+      "inListView": true
+    },
+    {
+      "name": "quote_status",
+      "type": "Select",
+      "label": "Quote status",
+      "options": [
+        "Pending",
+        "Quoted",
+        "Declined"
+      ],
+      "default": "Pending",
+      "inListView": true
+    }
+  ]
+}

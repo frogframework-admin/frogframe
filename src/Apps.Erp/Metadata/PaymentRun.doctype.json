@@ -14,6 +14,7 @@
     "allowAmend": true,
     "allowDelete": true
   },
+  "workflow": "PaymentRunApproval",
   "fields": [
     {
       "name": "company",

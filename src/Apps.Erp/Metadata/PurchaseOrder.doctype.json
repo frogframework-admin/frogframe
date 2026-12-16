@@ -14,6 +14,7 @@
     "allowAmend": true,
     "allowDelete": true
   },
+  "workflow": "PurchaseOrderApproval",
   "fields": [
     {
       "name": "company",
@@ -53,6 +54,20 @@
       "type": "Link",
       "label": "Purchase request",
       "linkTo": "PurchaseRequest",
+      "linkFilters": [
+        {
+          "field": "docstatus",
+          "op": "=",
+          "value": 1
+        }
+      ],
+      "section": "Order"
+    },
+    {
+      "name": "supplier_quotation",
+      "type": "Link",
+      "label": "Supplier quotation",
+      "linkTo": "SupplierQuotation",
       "linkFilters": [
         {
           "field": "docstatus",
