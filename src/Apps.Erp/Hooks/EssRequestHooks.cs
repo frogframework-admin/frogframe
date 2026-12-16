@@ -340,3 +340,120 @@ public sealed class EssApprovalNotifier(Framework.Security.IUserDirectory? users
         }
     }
 }
+
+public sealed class ITServiceRequest { }
+public sealed class ITAccessRequest { }
+public sealed class ITChangeRequest { }
+public sealed class ITIncident { }
+public sealed class ITProblem { }
+public sealed class ITKnowledgeArticle { }
+
+/// <summary>
+/// Unified Inbox workflow notifications for all ERP workflow DocTypes outside the 7 self-service/shift-swap requests
+/// already handled by <see cref="EssApprovalNotifier"/> and <see cref="ShiftSwapRequestHook"/>. Resolves the next
+/// decision-makers directly from the compiled workflow transitions and notifies the requester/owner on final outcome.
+/// </summary>
+public sealed class ErpWorkflowApprovalNotifier(
+    Framework.Validation.DocumentEvaluator evaluator,
+    Framework.Security.IPermissionService? permissions = null,
+    Framework.Security.IUserDirectory? users = null,
+    Framework.Persistence.INotificationStore? inbox = null)
+    : IAfterSave<PurchaseRequest>, IAfterSave<PurchaseOrder>, IAfterSave<PaymentRun>, IAfterSave<EmployeeAdvance>,
+      IAfterSave<TrainingRequest>, IAfterSave<JobRequisition>, IAfterSave<JobOffer>, IAfterSave<JobChange>,
+      IAfterSave<Appraisal>, IAfterSave<CompensationWorksheet>,
+      IAfterSave<ITServiceRequest>, IAfterSave<ITAccessRequest>, IAfterSave<ITChangeRequest>,
+      IAfterSave<ITIncident>, IAfterSave<ITProblem>, IAfterSave<ITKnowledgeArticle>,
+      IAfterSave<Quotation>, IAfterSave<Case>, IAfterSave<ProcessModel>
+{
+    private static readonly string[] PartyDisplayFields =
+    [
+        "employee_name", "requester_name", "requested_for_name", "vendor_name",
+        "customer_name", "applicant_name", "manager_name", "employee", "requested_by",
+    ];
+
+    private static readonly string[] RequesterEmployeeFields =
+    [
+        "employee", "requested_by", "requested_for", "manager", "author", "process_owner", "sales_rep",
+    ];
+
+    public async Task AfterSaveAsync(HookContext c, CancellationToken ct)
+    {
+        if (users is null || inbox is null || c.Meta.Workflow is not { } wf) return;
+        var state = c.Doc.WorkflowState;
+        if (string.IsNullOrEmpty(state) || state == c.Previous?.WorkflowState || state == wf.Def.InitialState) return;
+        if (!wf.States.TryGetValue(state, out var stateInfo)) return;
+
+        var outgoing = wf.Transitions
+            .Where(t => t.Def.From == state
+                && t.Def.To != wf.Def.InitialState
+                && !(wf.States.TryGetValue(t.Def.To, out var to) && to.DocStatus == DocStatus.Cancelled))
+            .ToList();
+
+        var tenantUsers = await users.ListAsync(c.Doc.TenantId, ct);
+        if (tenantUsers.Count == 0) return;
+
+        var d = c.Doc.Data;
+        var title = c.Meta.Title;
+        var key = $"erp-wf|{c.Doc.DocType}|{c.Doc.Name}|{c.Doc.Version}|{state}";
+        var now = DateTimeOffset.UtcNow;
+
+        if (outgoing.Count > 0 && stateInfo.DocStatus != DocStatus.Cancelled && stateInfo.Tone != "negative")
+        {
+            var who = PartyDisplayFields.Select(d.Str).FirstOrDefault(s => !string.IsNullOrWhiteSpace(s));
+            var subject = !string.IsNullOrWhiteSpace(who)
+                ? $"{title} from {who} awaits your approval"
+                : $"{title} {c.Doc.Name} awaits your approval";
+            var body = $"{c.Doc.Name} is waiting for your decision ({state}).";
+            var scope = DocumentService.ScopeData(c.Doc);
+
+            foreach (var u in tenantUsers)
+            {
+                if (u.Id == c.User.Id) continue;
+                if (permissions is not null && (!permissions.Can(u, c.Meta, Framework.Metadata.DocActions.Read)
+                    || !permissions.InScope(u, c.Meta, Framework.Metadata.DocActions.Read, c.Doc.Owner, c.Doc.Data)))
+                    continue;
+                if (!outgoing.Any(t => MatchesBusinessRole(u, t.Def.AllowedRoles) && evaluator.Bool(t.Condition, true, scope, u)))
+                    continue;
+
+                inbox.Add(new Notification(
+                    DeterministicId($"{c.Doc.TenantId}|{key}|{u.Id}"),
+                    c.Doc.TenantId, u.Id, subject, body, c.Doc.DocType, c.Doc.Name, now,
+                    Category: NotificationCategories.Document));
+            }
+            return;
+        }
+
+        if (outgoing.Count == 0 && state != "Cancelled")
+        {
+            var empIds = RequesterEmployeeFields.Select(d.Str).Where(s => !string.IsNullOrWhiteSpace(s)).ToHashSet(StringComparer.Ordinal)!;
+            var subject = state == "Rejected" || stateInfo.Tone == "negative"
+                ? $"Your {title.ToLowerInvariant()} {c.Doc.Name} was rejected"
+                : $"{title} {c.Doc.Name}: {state}";
+            var body = $"{c.Doc.Name}: {state}.";
+
+            foreach (var u in tenantUsers)
+            {
+                if (u.Id == c.User.Id) continue;
+                var isOwner = string.Equals(u.Id, c.Doc.Owner, StringComparison.Ordinal);
+                var isRequesterEmp = u.Attr("employee") is { } emp && empIds.Contains(emp);
+                if (!isOwner && !isRequesterEmp) continue;
+
+                inbox.Add(new Notification(
+                    DeterministicId($"{c.Doc.TenantId}|{key}|out|{u.Id}"),
+                    c.Doc.TenantId, u.Id, subject, body, c.Doc.DocType, c.Doc.Name, now,
+                    Category: NotificationCategories.Document));
+            }
+        }
+    }
+
+    private static bool MatchesBusinessRole(Framework.Security.UserContext user, IReadOnlyList<string> allowedRoles)
+    {
+        var businessRoles = allowedRoles
+            .Where(r => r is not (Framework.Security.UserContext.SystemManager or Framework.Security.UserContext.Administrator))
+            .ToList();
+        return businessRoles.Count > 0 ? businessRoles.Any(user.HasRole) : allowedRoles.Any(user.HasRole);
+    }
+
+    private static Guid DeterministicId(string key) =>
+        new(System.Security.Cryptography.MD5.HashData(System.Text.Encoding.UTF8.GetBytes(key)));
+}

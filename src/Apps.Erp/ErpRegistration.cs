@@ -295,6 +295,26 @@ public static class ErpRegistration
         services.AddDocHook<FaceRegistration, EssApprovalNotifier>();
         services.AddDocHook<BiodataChangeRequest, EssApprovalNotifier>();
         services.AddDocHook<ExpenseClaim, EssApprovalNotifier>();
+        // Unified workflow stage & decision notifications for all other ERP workflow DocTypes.
+        services.AddDocHook<PurchaseRequest, ErpWorkflowApprovalNotifier>();
+        services.AddDocHook<PurchaseOrder, ErpWorkflowApprovalNotifier>();
+        services.AddDocHook<PaymentRun, ErpWorkflowApprovalNotifier>();
+        services.AddDocHook<EmployeeAdvance, ErpWorkflowApprovalNotifier>();
+        services.AddDocHook<TrainingRequest, ErpWorkflowApprovalNotifier>();
+        services.AddDocHook<JobRequisition, ErpWorkflowApprovalNotifier>();
+        services.AddDocHook<JobOffer, ErpWorkflowApprovalNotifier>();
+        services.AddDocHook<JobChange, ErpWorkflowApprovalNotifier>();
+        services.AddDocHook<Appraisal, ErpWorkflowApprovalNotifier>();
+        services.AddDocHook<CompensationWorksheet, ErpWorkflowApprovalNotifier>();
+        services.AddDocHook<ITServiceRequest, ErpWorkflowApprovalNotifier>();
+        services.AddDocHook<ITAccessRequest, ErpWorkflowApprovalNotifier>();
+        services.AddDocHook<ITChangeRequest, ErpWorkflowApprovalNotifier>();
+        services.AddDocHook<ITIncident, ErpWorkflowApprovalNotifier>();
+        services.AddDocHook<ITProblem, ErpWorkflowApprovalNotifier>();
+        services.AddDocHook<ITKnowledgeArticle, ErpWorkflowApprovalNotifier>();
+        services.AddDocHook<Quotation, ErpWorkflowApprovalNotifier>();
+        services.AddDocHook<Case, ErpWorkflowApprovalNotifier>();
+        services.AddDocHook<ProcessModel, ErpWorkflowApprovalNotifier>();
 
         // RECRUITMENT
         services.AddDocHook<JobRequisition, JobRequisitionHook>();

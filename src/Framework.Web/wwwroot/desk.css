@@ -8976,6 +8976,65 @@ a.admin-signal:hover { border-color: color-mix(in oklch, var(--brand) 45%, var(-
 }
 .inbox-actions-row { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
 .inbox-open { margin-left: auto; display: inline-flex; align-items: center; gap: .35rem; text-decoration: none; }
+.inbox-open-group { margin-left: auto; display: inline-flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.inbox-open-group a { display: inline-flex; align-items: center; gap: .35rem; text-decoration: none; }
+.inbox-notif-banner {
+  padding: .75rem .95rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: color-mix(in oklch, var(--muted) 45%, var(--card));
+}
+.inbox-notif-banner h2 { margin: .25rem 0 .15rem; font-size: .95rem; }
+.inbox-notif-banner .inbox-reader-body { margin-bottom: 0; font-size: .82rem; }
+.inbox-doc-meta { margin-top: .15rem; }
+.inbox-sheet { display: flex; flex-direction: column; gap: .9rem; }
+.inbox-section-card { box-shadow: none; }
+.inbox-tab-divider {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  margin: .35rem 0 -.15rem;
+  font-size: .74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  color: var(--muted-foreground);
+}
+.inbox-tab-divider::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+.inbox-attachments-list { display: flex; flex-direction: column; gap: .5rem; }
+.inbox-attachment-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem .75rem;
+  padding: .45rem .65rem;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--muted);
+}
+.inbox-attachment-name { display: inline-flex; align-items: center; gap: .4rem; font-weight: 500; }
+.inbox-assignments { display: flex; flex-direction: column; gap: .5rem; }
+.inbox-assignment-card {
+  display: flex;
+  flex-direction: column;
+  gap: .25rem;
+  padding: .65rem .85rem;
+  border: 1px solid color-mix(in oklch, var(--primary) 30%, var(--border));
+  border-radius: var(--radius);
+  background: color-mix(in oklch, var(--primary) 5%, var(--card));
+  font-size: .84rem;
+}
+.inbox-assignment-head { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; font-weight: 500; }
+.inbox-assignment-note { color: var(--muted-foreground); white-space: pre-line; }
+.inbox-timeline {
+  padding: .85rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+.inbox-timeline .inbox-comment:first-of-type { border-top: 0; padding-top: .2rem; }
+.inbox-timeline-action { font-size: .8rem; font-weight: 500; }
 .inbox-reason {
   width: 100%;
   padding: .5rem .65rem;

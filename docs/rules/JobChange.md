@@ -6,6 +6,7 @@ Aturan yang dijalankan kode saat dokumen Job Change (JobChange) disimpan, di-sub
 
 ## Ringkasan perilaku
 
+- **ErpWorkflowApprovalNotifier**: Unified Inbox workflow notifications for all ERP workflow DocTypes outside the 7 self-service/shift-swap requests already handled by EssApprovalNotifier and ShiftSwapRequestHook. Resolves the next decision-makers directly from the compiled workflow transitions and notifies the requester/owner on final outcome.
 - **JobChangeHook**: Job Change: applied to Employee on the effective date (immediately if today or past, otherwise by the daily job).
 
 ## Validasi (dokumen ditolak): Saat cancel

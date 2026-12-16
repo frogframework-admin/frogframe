@@ -7,6 +7,7 @@ Aturan yang dijalankan kode saat dokumen Compensation Worksheet (CompensationWor
 ## Ringkasan perilaku
 
 - **CompensationWorksheetHook**: Compensation Worksheet. - Created only by the cycle (Generate worksheets). Header, employees and every snapshot value (base, range, rating) are kept as generated; the manager changes only merit %, bonus and justification per line, plus their comments. - Editable only while the cycle is Planning, and by the manager only in Draft (Submitted = with HR). - Guidelines and budgets are recomputed on every save from the cycle, so a change to the matrix reaches open worksheets. - Submit: within budget and a justification on every line outside the guideline. Approve over budget: HR comment required.
+- **ErpWorkflowApprovalNotifier**: Unified Inbox workflow notifications for all ERP workflow DocTypes outside the 7 self-service/shift-swap requests already handled by EssApprovalNotifier and ShiftSwapRequestHook. Resolves the next decision-makers directly from the compiled workflow transitions and notifies the requester/owner on final outcome.
 
 ## Validasi (dokumen ditolak): Saat aksi workflow (approve/reject/...)
 

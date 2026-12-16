@@ -1,0 +1,202 @@
+@using Framework.Files
+@using Framework.Web.Inbox
+@inject CurrentUser Current
+@inject IMetadataProvider Metadata
+@inject IPermissionService Perms
+@inject DocumentEvaluator Evaluator
+@inject IEnumerable<FormPanel> FormPanels
+@inject UiText T
+
+@* Complete read-only document sheet for the Web Inbox reading pane: renders registered FormPanels (such as ESS verification
+   and diff panels), followed by all visible tabs and sections stacked downward like a continuous paper document, including
+   empty optional fields ("—"), child tables, inline attachment previews, and document-level attachments. *@
+
+<div class="inbox-sheet">
+    @foreach (var panel in FormPanels.For(User, Doc))
+    {
+        <DynamicComponent Type="panel.Component" @key="@($"{panel.Component.FullName}|{Doc.Name}|{Doc.Version}")"
+                          Parameters="@(new Dictionary<string, object> { ["Doc"] = Doc, ["Meta"] = Meta })" />
+    }
+
+    @{
+        var visibleTabs = Meta.Layout.Where(TabHasVisibleFields).ToList();
+    }
+    @for (var tabIndex = 0; tabIndex < visibleTabs.Count; tabIndex++)
+    {
+        var tab = visibleTabs[tabIndex];
+        var sections = tab.Sections.Where(FieldsVisible).Select(T.Section).ToList();
+        var showTabDivider = visibleTabs.Count > 1 && tabIndex > 0
+            && !(sections.Count == 1 && string.Equals(SectionTitle(sections[0]), T[tab.Title], StringComparison.OrdinalIgnoreCase));
+
+        if (showTabDivider)
+        {
+            <div class="inbox-tab-divider"><span>@T[tab.Title]</span></div>
+        }
+
+        foreach (var sec in sections)
+        {
+            var title = SectionTitle(sec);
+            <BbCard Class="inbox-section-card">
+                @if (!string.IsNullOrWhiteSpace(title))
+                {
+                    <BbCardHeader><BbCardTitle Class="card-title">@title</BbCardTitle></BbCardHeader>
+                }
+                <BbCardContent Style="@(string.IsNullOrWhiteSpace(title) ? "padding-top:1.25rem" : null)">
+                    <div class="form-cols cols-@sec.Columns.Count">
+                        @foreach (var col in sec.Columns)
+                        {
+                            <div class="form-col">
+                                @foreach (var f in col.Fields.Where(FieldVisible))
+                                {
+                                    <div class="@(f.Def.PermLevel > 0 ? "restricted" : null)">
+                                        <BbField>
+                                            @if (f.Type.Editor != "check" && !f.IsLayout && !(f.Def.Type == "Table" && f.Label == title))
+                                            {
+                                                <BbFieldLabel For="@FieldId(f.Name)">
+                                                    <span class="label-row">
+                                                        @f.Label
+                                                        @if (f.IsDerived)
+                                                        {
+                                                            <BbBadge Variant="BadgeVariant.Soft">@(f.Compute is not null ? T["computed"] : $"from {f.FetchFrom!.Value.LinkField}")</BbBadge>
+                                                        }
+                                                        @if (f.Def.PermLevel > 0)
+                                                        {
+                                                            <BbBadge Variant="BadgeVariant.Outline">@T["restricted"]</BbBadge>
+                                                        }
+                                                    </span>
+                                                </BbFieldLabel>
+                                            }
+                                            @if (f.Def.Type == "Table")
+                                            {
+                                                <ChildTable Table="f" ChildMeta="Metadata.Current.Get(f.Def.ChildDocType!)" ParentDocType="@Meta.Name"
+                                                            Rows="Rows(f)" Parent="Scope" ReadOnly="true" />
+                                            }
+                                            else
+                                            {
+                                                <FieldInput Field="f" Id="@FieldId(f.Name)" DocType="@Meta.Name"
+                                                            Value="model.GetValueOrDefault(f.Name)" ReadOnly="true" Data="model" />
+                                            }
+                                        </BbField>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+                </BbCardContent>
+            </BbCard>
+        }
+    }
+
+    @if (Detail.Attachments is { Count: > 0 } docAttachments)
+    {
+        <BbCard Class="inbox-section-card">
+            <BbCardHeader>
+                <BbCardTitle Class="card-title">@T["Document Attachments"] (@docAttachments.Count)</BbCardTitle>
+            </BbCardHeader>
+            <BbCardContent>
+                <div class="inbox-attachments-list">
+                    @foreach (var att in docAttachments)
+                    {
+                        var item = att;
+                        <div class="inbox-attachment-row">
+                            <button type="button" class="attachment-name-button inbox-attachment-name" title="@T["Preview"]" @onclick="() => OpenAttachmentPreview(item)">
+                                <LucideIcon Name="paperclip" Size="15" />
+                                <span>@item.FileName</span>
+                            </button>
+                            <span class="muted small">@FormatBytes(item.Size) · @item.UploadedBy · @item.CreatedAt.ToLocalTime().ToString("d MMM yyyy HH:mm")</span>
+                            <span class="attachment-actions">
+                                <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="() => OpenAttachmentPreview(item)">
+                                    <LucideIcon Name="eye" Size="14" /> @T["Preview"]
+                                </BbButton>
+                                <a class="file-preview-btn" href="@FileAccessService.Url(FileSource.Attachment, item.Id)" download="@item.FileName">
+                                    <LucideIcon Name="download" Size="14" /> @T["Download"]
+                                </a>
+                            </span>
+                        </div>
+                    }
+                </div>
+                <FilePreviewDialog Open="previewOpen" OpenChanged="v => previewOpen = v" Source="FileSource.Attachment"
+                                   FileId="@previewFileId" FileName="@previewFileName" />
+            </BbCardContent>
+        </BbCard>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public InboxDocumentDetail Detail { get; set; } = default!;
+
+    private Dictionary<string, object?> model = new();
+    private string? modelKey;
+    private bool previewOpen;
+    private string? previewFileId;
+    private string? previewFileName;
+
+    private CompiledDocType Meta => Detail.Meta;
+    private Document Doc => Detail.Doc;
+    private UserContext User => Current.Required;
+
+    protected override void OnParametersSet()
+    {
+        var key = $"{Doc.DocType}/{Doc.Name}@{Doc.Version}";
+        if (key == modelKey) return;
+        modelKey = key;
+        model = Document.DeepCopy(Doc.Data);
+        previewOpen = false;
+    }
+
+    private Dictionary<string, object?> Scope
+    {
+        get
+        {
+            var tmp = Doc.Clone();
+            tmp.Data = model;
+            return DocumentService.ScopeData(tmp);
+        }
+    }
+
+    private bool Readable(CompiledField f) => Perms.CanReadField(User, Meta, f);
+
+    private bool FieldVisible(CompiledField f) =>
+        f.Type.Editor != "button" && Readable(f) && Evaluator.StateOf(f, Scope, User).Visible;
+
+    private bool FieldsVisible(LayoutSection s) =>
+        s.Columns.SelectMany(c => c.Fields).Any(FieldVisible);
+
+    private bool TabHasVisibleFields(LayoutTab t) =>
+        t.Sections.Any(FieldsVisible);
+
+    private string? SectionTitle(LayoutSection sec)
+    {
+        if (sec.SubTab is { Length: > 0 } sub)
+        {
+            var subLabel = T[sub];
+            return sec.ParentTitle is { Length: > 0 } pt && !string.Equals(pt, subLabel, StringComparison.OrdinalIgnoreCase)
+                ? $"{pt} · {subLabel}"
+                : subLabel;
+        }
+        return sec.Title;
+    }
+
+    private string FieldId(string fieldName) => $"inbox-{Doc.Name}-{fieldName}";
+
+    private List<Dictionary<string, object?>> Rows(CompiledField f)
+    {
+        if (model.GetValueOrDefault(f.Name) is not List<Dictionary<string, object?>> rows)
+            model[f.Name] = rows = [];
+        return rows;
+    }
+
+    private void OpenAttachmentPreview(AttachmentRecord att)
+    {
+        previewFileId = att.Id;
+        previewFileName = att.FileName;
+        previewOpen = true;
+    }
+
+    private static string FormatBytes(long bytes) => bytes switch
+    {
+        < 1024 => $"{bytes} B",
+        < 1024 * 1024 => $"{bytes / 1024.0:0.#} KB",
+        _ => $"{bytes / (1024.0 * 1024):0.#} MB",
+    };
+}

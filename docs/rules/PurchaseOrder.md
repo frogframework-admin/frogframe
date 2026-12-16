@@ -6,6 +6,7 @@ Aturan yang dijalankan kode saat dokumen Purchase Order (PurchaseOrder) disimpan
 
 ## Ringkasan perilaku
 
+- **ErpWorkflowApprovalNotifier**: Unified Inbox workflow notifications for all ERP workflow DocTypes outside the 7 self-service/shift-swap requests already handled by EssApprovalNotifier and ShiftSwapRequestHook. Resolves the next decision-makers directly from the compiled workflow transitions and notifies the requester/owner on final outcome.
 - **PurchaseOrderHook**: Purchase Order: dari purchase request yang disetujui; termin & PPN masukan default; status terima & tagih dihitung saat dibuka.
 - **PurchaseOrderReceiveAction**: Aksi "Receive" pada PO: draft goods receipt berisi semua sisa qty.
 

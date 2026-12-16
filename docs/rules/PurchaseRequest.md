@@ -6,6 +6,7 @@ Aturan yang dijalankan kode saat dokumen Purchase Request (PurchaseRequest) disi
 
 ## Ringkasan perilaku
 
+- **ErpWorkflowApprovalNotifier**: Unified Inbox workflow notifications for all ERP workflow DocTypes outside the 7 self-service/shift-swap requests already handled by EssApprovalNotifier and ShiftSwapRequestHook. Resolves the next decision-makers directly from the compiled workflow transitions and notifies the requester/owner on final outcome.
 - **PurchaseRequestHook**: Purchase Request: perusahaan & cost center dari pemohon; status pemesanan dihitung saat dibuka.
 - **PurchaseRequestMakeOrderAction**: Aksi "Create purchase order" dari purchase request yang disetujui (role Purchasing).
 - **PurchaseRequestCreateRfqAction**: Action "Create RFQ" on an approved Purchase Request.

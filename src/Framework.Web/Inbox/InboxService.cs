@@ -1,5 +1,6 @@
 using Framework.Assignments;
 using Framework.Documents;
+using Framework.Files;
 using Framework.Metadata;
 using Framework.Persistence;
 using Framework.Security;
@@ -79,9 +80,29 @@ public sealed record InboxField(string Label, string Value);
 /// <summary>A comment from the document's timeline, newest first.</summary>
 public sealed record InboxComment(string Author, string Text, DateTimeOffset At);
 
+/// <summary>A workflow transition or user comment from the document's audit trail, newest first.</summary>
+public sealed record InboxTimelineItem(
+    string Actor,
+    string Action,
+    string? FromState,
+    string? ToState,
+    string? Text,
+    DateTimeOffset At,
+    bool IsWorkflowStep);
+
+/// <summary>An open task assignment on the document shown in the Inbox reading pane.</summary>
+public sealed record InboxAssignmentItem(
+    string Assignee,
+    string AssignedBy,
+    DateOnly? DueDate,
+    AssignmentPriority Priority,
+    string? Description,
+    bool IsOverdue,
+    bool IsDueToday);
+
 /// <summary>
-/// The reading pane of a document: what it is, where it stands in its workflow, who it waits on, the last comments, and
-/// the workflow actions the user may take now.
+/// The reading pane of a document: what it is, where it stands in its workflow, who it waits on, its attachments,
+/// active assignments, approval/comment timeline, and the workflow actions the user may take now.
 /// </summary>
 public sealed record InboxDocumentDetail(
     CompiledDocType Meta,
@@ -92,7 +113,10 @@ public sealed record InboxDocumentDetail(
     IReadOnlyList<InboxField> Fields,
     PendingApprovalInfo? Approval,
     IReadOnlyList<InboxComment> Comments,
-    IReadOnlyList<ActionView> Actions);
+    IReadOnlyList<ActionView> Actions,
+    IReadOnlyList<AttachmentRecord>? Attachments = null,
+    IReadOnlyList<InboxTimelineItem>? Timeline = null,
+    IReadOnlyList<InboxAssignmentItem>? OpenAssignments = null);
 
 /// <summary>
 /// Data of the Inbox page (/inbox): decisions waiting for the user (approval queue), notifications (mentions excluded:
@@ -107,13 +131,17 @@ public sealed class InboxService(
     INotificationStore notifications,
     TimeProvider clock,
     InboxPreferences preferences,
-    IUserAccountRepository? users = null)
+    IUserAccountRepository? users = null,
+    AttachmentService? attachments = null)
 {
-    /// <summary>Fields shown in the reading pane besides the party, title and amount.</summary>
+    /// <summary>Fields shown in the summary list besides the party, title and amount.</summary>
     public const int MaxSummaryFields = 6;
 
-    /// <summary>Comments shown in the reading pane.</summary>
+    /// <summary>Comments shown in the compact summary.</summary>
     public const int MaxComments = 3;
+
+    /// <summary>Maximum workflow decisions and comments shown in the reading pane timeline.</summary>
+    public const int MaxTimelineItems = 12;
 
     public Task<IReadOnlyList<HomeApprovalItem>> ApprovalsAsync(UserContext user, CancellationToken ct = default) =>
         feed.ApprovalQueueAsync(user, ct);
@@ -253,25 +281,84 @@ public sealed class InboxService(
             catch (Exception ex) when (ex is not OperationCanceledException) { approval = null; }
         }
 
+        Dictionary<string, string>? names = null;
+        async Task<Dictionary<string, string>> UserNamesAsync() =>
+            names ??= users is null
+                ? new Dictionary<string, string>(StringComparer.Ordinal)
+                : (await users.ListAsync(user.TenantId, ct)).ToDictionary(u => u.Id, u => u.FullName, StringComparer.Ordinal);
+        string DisplayUser(Dictionary<string, string> map, string id) =>
+            map.GetValueOrDefault(id) is { Length: > 0 } n ? n : id;
+
         IReadOnlyList<InboxComment> comments = [];
+        IReadOnlyList<InboxTimelineItem> timeline = [];
         try
         {
             var audit = await docs.GetAuditAsync(user, docType, docName, ct);
-            var latest = audit.Where(a => a.Action == AuditActions.Comment && !string.IsNullOrWhiteSpace(a.Comment))
+            var latestComments = audit.Where(a => a.Action == AuditActions.Comment && !string.IsNullOrWhiteSpace(a.Comment))
                 .OrderByDescending(a => a.At).Take(MaxComments).ToList();
-            if (latest.Count > 0)
+            var timelineEntries = audit
+                .Where(a => (a.Action == AuditActions.Comment && !string.IsNullOrWhiteSpace(a.Comment))
+                    || (a.FromState is not null && a.ToState is not null))
+                .OrderByDescending(a => a.At)
+                .Take(MaxTimelineItems)
+                .ToList();
+            if (latestComments.Count > 0 || timelineEntries.Count > 0)
             {
-                var names = users is null ? new Dictionary<string, string>(StringComparer.Ordinal) : (await users.ListAsync(user.TenantId, ct)).ToDictionary(u => u.Id, u => u.FullName, StringComparer.Ordinal);
-                comments = latest.Select(a => new InboxComment(names.GetValueOrDefault(a.Actor) is { Length: > 0 } n ? n : a.Actor, a.Comment!, a.At)).ToList();
+                var map = await UserNamesAsync();
+                comments = latestComments.Select(a => new InboxComment(DisplayUser(map, a.Actor), a.Comment!, a.At)).ToList();
+                timeline = timelineEntries.Select(a => new InboxTimelineItem(
+                    DisplayUser(map, a.Actor),
+                    a.Action,
+                    a.FromState,
+                    a.ToState,
+                    string.IsNullOrWhiteSpace(a.Comment) ? null : a.Comment,
+                    a.At,
+                    a.FromState is not null && a.ToState is not null)).ToList();
             }
         }
-        catch (Exception ex) when (ex is not OperationCanceledException) { comments = []; }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            comments = [];
+            timeline = [];
+        }
+
+        IReadOnlyList<AttachmentRecord> docAttachments = [];
+        if (attachments is not null && !meta.Def.IsSingle)
+        {
+            try { docAttachments = await attachments.ListAsync(user, docType, docName, ct); }
+            catch (Exception ex) when (ex is not OperationCanceledException) { docAttachments = []; }
+        }
+
+        IReadOnlyList<InboxAssignmentItem> openAssignments = [];
+        if (!meta.Def.IsSingle)
+        {
+            try
+            {
+                var allAssignments = await assignments.ListForDocumentAsync(user, docType, docName, ct);
+                var open = allAssignments.Where(a => a.Status == AssignmentStatus.Open).ToList();
+                if (open.Count > 0)
+                {
+                    var map = await UserNamesAsync();
+                    var today = assignments.Today;
+                    openAssignments = open.Select(a => new InboxAssignmentItem(
+                        DisplayUser(map, a.AssignedTo),
+                        DisplayUser(map, a.AssignedBy),
+                        a.DueDate,
+                        a.Priority,
+                        a.Description,
+                        a.IsOverdue(today),
+                        a.IsDueToday(today))).ToList();
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException) { openAssignments = []; }
+        }
 
         IReadOnlyList<ActionView> actions = [];
         try { actions = await docs.AvailableActionsAsync(user, doc, ct); }
         catch (Exception ex) when (ex is not OperationCanceledException) { actions = []; }
 
-        return new InboxDocumentDetail(meta, doc, party, summary, amount, fields, approval, comments, actions);
+        return new InboxDocumentDetail(meta, doc, party, summary, amount, fields, approval, comments, actions,
+            docAttachments, timeline, openAssignments);
     }
 
     /// <summary>Runs a workflow action on the version the user is looking at (a newer version fails with a conflict).</summary>

@@ -208,7 +208,7 @@ else if (meta is not null && doc is not null)
                 <ol class="wf-stepper">
                     @foreach (var step in wfInfo.Steps)
                     {
-                        var isFinalDone = step.IsCurrent && step.DocStatus == DocStatus.Submitted && !step.IsNegative;
+                        var isFinalDone = step.IsCurrent && wfInfo.IsFinalized && !step.IsNegative;
                         var stepClass = step.IsNegative
                             ? "is-negative"
                             : step.IsCompleted || isFinalDone

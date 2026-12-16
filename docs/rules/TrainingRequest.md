@@ -6,6 +6,7 @@ Aturan yang dijalankan kode saat dokumen Training Request (TrainingRequest) disi
 
 ## Ringkasan perilaku
 
+- **ErpWorkflowApprovalNotifier**: Unified Inbox workflow notifications for all ERP workflow DocTypes outside the 7 self-service/shift-swap requests already handled by EssApprovalNotifier and ShiftSwapRequestHook. Resolves the next decision-makers directly from the compiled workflow transitions and notifies the requester/owner on final outcome.
 - **TrainingRequestHook**: Training Request: isi approver dari atasan langsung, cek anggaran, dan daftarkan ke Training Event saat Approved.
 
 ## Validasi (dokumen ditolak): Saat aksi workflow (approve/reject/...)

@@ -6,6 +6,7 @@ Aturan yang dijalankan kode saat dokumen Process Model (ProcessModel) disimpan, 
 
 ## Ringkasan perilaku
 
+- **ErpWorkflowApprovalNotifier**: Unified Inbox workflow notifications for all ERP workflow DocTypes outside the 7 self-service/shift-swap requests already handled by EssApprovalNotifier and ShiftSwapRequestHook. Resolves the next decision-makers directly from the compiled workflow transitions and notifies the requester/owner on final outcome.
 - **ProcessModelHook**: Process models (BPMN): the diagram JSON must parse; the model summary (lanes, steps, errors, warnings) is computed on every save; while a model is In Review only a process owner may change it; a model with modeling errors cannot go to review or be published; publishing stamps who and when; amending a retired model starts the next revision. The checks include the tenant's modeling conventions and process dictionary (ProcessConventionsService), and the dictionary entries the diagram uses are kept in dictionary_refs for where-used lookups.
 
 ## Validasi (dokumen ditolak): Pemeriksaan ParseOrThrow

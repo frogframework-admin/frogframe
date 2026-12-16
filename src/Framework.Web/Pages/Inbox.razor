@@ -415,37 +415,47 @@
                 @if (selectedNotification is { } sn)
                 {
                     var cat = InboxCategories.Describe(NotificationCategories.Of(sn));
-                    <div class="inbox-reader-bar">
-                        <div class="inbox-reader-kicker">
-                            <LucideIcon Name="@cat.Icon" Size="14" /> @T[cat.Label] · @When(sn.At)
-                            @if (sn.IsArchived) { <span class="inbox-tag">@T["Archived"]</span> }
-                        </div>
-                        <div class="inbox-reader-tools">
-                            @if (InboxSvc.SupportsArchive)
-                            {
-                                <button type="button" class="inbox-icon-btn" title="@T["Mark as unread"] (u)" aria-label="@T["Mark as unread"]" @onclick="() => SetReadAsync([sn], false)">
-                                    <LucideIcon Name="mail" Size="16" />
-                                </button>
-                                @if (sn.IsArchived)
+                    <div class="@(detail is not null ? "inbox-notif-banner" : null)">
+                        <div class="inbox-reader-bar">
+                            <div class="inbox-reader-kicker">
+                                <LucideIcon Name="@cat.Icon" Size="14" /> @T[cat.Label] · @When(sn.At)
+                                @if (sn.IsArchived) { <span class="inbox-tag">@T["Archived"]</span> }
+                            </div>
+                            <div class="inbox-reader-tools">
+                                @if (InboxSvc.SupportsArchive)
                                 {
-                                    <button type="button" class="inbox-icon-btn" title="@T["Move to Inbox"] (e)" aria-label="@T["Move to Inbox"]" @onclick="() => SetArchivedAsync([sn], false)">
-                                        <LucideIcon Name="archive-restore" Size="16" />
+                                    <button type="button" class="inbox-icon-btn" title="@T["Mark as unread"] (u)" aria-label="@T["Mark as unread"]" @onclick="() => SetReadAsync([sn], false)">
+                                        <LucideIcon Name="mail" Size="16" />
                                     </button>
+                                    @if (sn.IsArchived)
+                                    {
+                                        <button type="button" class="inbox-icon-btn" title="@T["Move to Inbox"] (e)" aria-label="@T["Move to Inbox"]" @onclick="() => SetArchivedAsync([sn], false)">
+                                            <LucideIcon Name="archive-restore" Size="16" />
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <button type="button" class="inbox-icon-btn" title="@T["Archive"] (e)" aria-label="@T["Archive"]" @onclick="() => SetArchivedAsync([sn], true)">
+                                            <LucideIcon Name="archive" Size="16" />
+                                        </button>
+                                    }
                                 }
-                                else
-                                {
-                                    <button type="button" class="inbox-icon-btn" title="@T["Archive"] (e)" aria-label="@T["Archive"]" @onclick="() => SetArchivedAsync([sn], true)">
-                                        <LucideIcon Name="archive" Size="16" />
-                                    </button>
-                                }
-                            }
+                            </div>
                         </div>
+                        <h2>@sn.Subject</h2>
+                        @if (!string.IsNullOrWhiteSpace(sn.Body))
+                        {
+                            <p class="inbox-reader-body">@sn.Body</p>
+                        }
+                        @if (detail is null && !loadingDetail && sn.DocType is { Length: > 0 } listDocType && string.IsNullOrEmpty(sn.DocName))
+                        {
+                            <div class="inbox-actions-row" style="margin-top:.65rem">
+                                <a class="desk-act-btn outline" href="@($"/app/{Uri.EscapeDataString(listDocType)}")">
+                                    <LucideIcon Name="external-link" Size="14" /> @T.Format("Open {0}", DocLabel(listDocType))
+                                </a>
+                            </div>
+                        }
                     </div>
-                    <h2>@sn.Subject</h2>
-                    @if (!string.IsNullOrWhiteSpace(sn.Body))
-                    {
-                        <p class="inbox-reader-body">@sn.Body</p>
-                    }
                 }
             </div>
 
@@ -473,15 +483,19 @@
             else if (detail is { } d)
             {
                 var href = DocHref(d.Meta.Name, d.Doc.Name);
-                <article class="inbox-doc">
+                var printHref = $"/print/{Uri.EscapeDataString(d.Meta.Name)}/{Uri.EscapeDataString(d.Doc.Name)}";
+                <article class="inbox-doc inbox-paper">
                     <header class="inbox-doc-head">
                         <div>
                             <div class="inbox-doc-type">@T.Title(d.Meta)</div>
                             <div class="inbox-doc-name">@d.Doc.Name</div>
-                            @if (d.Party is { } party)
-                            {
-                                <div class="muted small">@party</div>
-                            }
+                            <div class="muted small inbox-doc-meta">
+                                @if (d.Party is { } party)
+                                {
+                                    <strong>@party</strong><span> · </span>
+                                }
+                                <span>@T.Format("Modified {0}", Fmt.When(d.Doc.Modified))</span>
+                            </div>
                         </div>
                         <div class="inbox-doc-side">
                             <BbBadge Variant="@Fmt.BadgeFor(Fmt.Tone(d.Meta, d.Doc))">@T.State(d.Doc.WorkflowState, d.Doc.DocStatus)</BbBadge>
@@ -492,21 +506,6 @@
                         </div>
                     </header>
 
-                    @if (d.Summary is { } summary)
-                    {
-                        <p class="inbox-doc-summary">@summary</p>
-                    }
-
-                    @if (d.Fields.Count > 0)
-                    {
-                        <dl class="inbox-doc-fields">
-                            @foreach (var f in d.Fields)
-                            {
-                                <div><dt>@T[f.Label]</dt><dd>@f.Value</dd></div>
-                            }
-                        </dl>
-                    }
-
                     @if (d.Approval is { HasWorkflow: true } wf)
                     {
                         <div class="doc-workflow-panel inbox-wf" aria-label="@T["Approval status"]">
@@ -515,7 +514,7 @@
                                 <ol class="wf-stepper">
                                     @foreach (var step in wf.Steps)
                                     {
-                                        var finalDone = step.IsCurrent && step.DocStatus == DocStatus.Submitted && !step.IsNegative;
+                                        var finalDone = step.IsCurrent && wf.IsFinalized && !step.IsNegative;
                                         var cls = step.IsNegative ? "is-negative" : step.IsCompleted || finalDone ? "is-done" : step.IsCurrent ? "is-active" : "is-upcoming";
                                         <li class="wf-step @cls">
                                             <span class="wf-step-dot" aria-hidden="true">
@@ -546,7 +545,69 @@
                         </div>
                     }
 
-                    @if (d.Comments.Count > 0)
+                    @if (d.OpenAssignments is { Count: > 0 } openTasks)
+                    {
+                        <div class="inbox-assignments" aria-label="@T["Open assignments"]">
+                            @foreach (var task in openTasks)
+                            {
+                                <div class="inbox-assignment-card">
+                                    <div class="inbox-assignment-head">
+                                        <LucideIcon Name="list-checks" Size="15" />
+                                        <span>@T.Format("Assigned to {0}", task.Assignee)</span>
+                                        @if (task.IsOverdue)
+                                        {
+                                            <BbBadge Variant="BadgeVariant.Destructive">@T["Overdue"]</BbBadge>
+                                        }
+                                        else if (task.IsDueToday)
+                                        {
+                                            <BbBadge Variant="BadgeVariant.Secondary">@T["Due today"]</BbBadge>
+                                        }
+                                        @if (task.DueDate is { } due)
+                                        {
+                                            <span class="muted small">· @T.Format("Due {0}", FormatDay(due))</span>
+                                        }
+                                    </div>
+                                    @if (!string.IsNullOrWhiteSpace(task.Description))
+                                    {
+                                        <div class="inbox-assignment-note">@task.Description</div>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    }
+
+                    <InboxDocumentSheet Detail="d" />
+
+                    @if (d.Timeline is { Count: > 0 } timeline)
+                    {
+                        <div class="inbox-comments inbox-timeline">
+                            <div class="inbox-section-title">@T["Approval & Comment History"]</div>
+                            @foreach (var entry in timeline)
+                            {
+                                <div class="inbox-comment">
+                                    <div class="inbox-comment-head">
+                                        <strong>@entry.Actor</strong>
+                                        @if (entry.IsWorkflowStep)
+                                        {
+                                            <span class="inbox-timeline-action">
+                                                · @T[entry.Action]
+                                                @if (!string.IsNullOrWhiteSpace(entry.ToState))
+                                                {
+                                                    <span class="muted">(@T.State(entry.FromState, 0) → @T.State(entry.ToState, 0))</span>
+                                                }
+                                            </span>
+                                        }
+                                        <span class="muted small"> · @When(entry.At)</span>
+                                    </div>
+                                    @if (!string.IsNullOrWhiteSpace(entry.Text))
+                                    {
+                                        <div class="inbox-comment-text">@entry.Text</div>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    }
+                    else if (d.Comments.Count > 0)
                     {
                         <div class="inbox-comments">
                             <div class="inbox-section-title">@T["Latest comments"]</div>
@@ -579,9 +640,17 @@
                                     <button type="button" class="desk-act-btn @ToneClass(a.Tone)" disabled="@busy" title="@(T.Format("Move to {0}", T.State(a.ToState, 0)))"
                                             @onclick="() => ActAsync(action)">@T[a.Action]</button>
                                 }
-                                <a class="desk-act-btn outline inbox-open" href="@href" title="@T["Open document"] (o)">
-                                    <LucideIcon Name="external-link" Size="14" /> @T["Open document"]
-                                </a>
+                                <div class="inbox-open-group">
+                                    @if (!d.Meta.Def.IsSingle)
+                                    {
+                                        <a class="desk-act-btn outline" href="@printHref" target="_blank" rel="noopener" title="@T["A4 print preview"]">
+                                            <LucideIcon Name="printer" Size="14" /> @T["Print"]
+                                        </a>
+                                    }
+                                    <a class="desk-act-btn outline" href="@href" title="@T["Open document"] (o)">
+                                        <LucideIcon Name="external-link" Size="14" /> @T["Open document"]
+                                    </a>
+                                </div>
                             </div>
                         }
                     </footer>

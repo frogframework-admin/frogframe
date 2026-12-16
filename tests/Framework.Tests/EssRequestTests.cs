@@ -335,4 +335,53 @@ sealed partial class Tests
         Assert.True(contacts.IsTable && contacts.Rows.Count == 1 && contacts.Rows[0].Kind == "added" && contacts.Rows[0].New.Contains("Siti"), "table row added");
         Assert.True(br.Checks.Any(c => c.Tone == "warning" && c.Text.Contains("Mobile", StringComparison.OrdinalIgnoreCase)), "warning about the changed field");
     }
+
+    [Test]
+    public async Task Erp_workflow_notifier_and_inbox_detail_cover_non_ess_workflows_without_duplicating_ess()
+    {
+        var staff = MatrixUser("STAFF-A");
+        var manager = MatrixUser("MGR-A");
+        var directory = new FixedUserDirectory(() => [staff, manager]);
+        await using var sp = BuildEssRequestProvider(s =>
+        {
+            s.Replace(ServiceDescriptor.Singleton<IUserDirectory>(directory));
+        });
+        var notifications = sp.GetRequiredService<INotificationStore>();
+        var inbox = sp.GetRequiredService<Framework.Web.Inbox.InboxService>();
+        var (docs, _, _) = await MatrixSetupAsync(sp);
+
+        var draftPr = await docs.InsertAsync(staff, "PurchaseRequest", new Dictionary<string, object?>
+        {
+            ["requested_by"] = "STAFF-A",
+            ["purpose"] = "Monitors for new developers",
+            ["items"] = new List<Dictionary<string, object?>>
+            {
+                new() { ["item_name"] = "27-inch 4K Monitor", ["qty"] = 2m, ["estimated_rate"] = 4500000m },
+            },
+        });
+
+        var submittedPr = await docs.RunActionAsync(staff, "PurchaseRequest", draftPr.Name, "Submit for approval", draftPr.Version, "Urgent for Q1");
+        Assert.Equal("Pending Approval", submittedPr.WorkflowState, "PurchaseRequest enters Pending Approval");
+
+        var mgrNotes = notifications.ForUser("acme", "u-MGR-A").Where(n => n.DocName == draftPr.Name).ToList();
+        Assert.Equal(1, mgrNotes.Count, "manager receives exactly one stage notification for PurchaseRequest");
+        Assert.True(mgrNotes[0].Subject.Contains("awaits your approval"), "PurchaseRequest approval subject");
+
+        var pendingDetail = await inbox.DetailAsync(manager, "PurchaseRequest", draftPr.Name);
+        Assert.True(pendingDetail is not null, "Inbox loads PurchaseRequest detail");
+        Assert.True(pendingDetail!.Approval is { HasWorkflow: true, IsFinalized: false }, "intermediate Pending Approval is not finalized");
+        Assert.True(pendingDetail.Timeline is { Count: >= 1 } && pendingDetail.Timeline.Any(t => t.IsWorkflowStep && t.ToState == "Pending Approval" && t.Text == "Urgent for Q1"),
+            "Inbox timeline includes workflow transition and comment");
+        Assert.Equal(1, pendingDetail.Doc.Data.Rows("items").Count, "complete document data including child table items is available to InboxDocumentSheet");
+
+        var approvedPr = await docs.RunActionAsync(manager, "PurchaseRequest", submittedPr.Name, "Approve", submittedPr.Version, "Approved within IT budget");
+        Assert.Equal("Approved", approvedPr.WorkflowState, "PurchaseRequest approved");
+
+        var staffNotes = notifications.ForUser("acme", "u-STAFF-A").Where(n => n.DocName == draftPr.Name).ToList();
+        Assert.Equal(1, staffNotes.Count, "requester notified when PurchaseRequest reaches Approved");
+        Assert.True(staffNotes[0].Subject.Contains("Approved"), "outcome notification mentions Approved");
+
+        var finalDetail = await inbox.DetailAsync(manager, "PurchaseRequest", draftPr.Name);
+        Assert.True(finalDetail?.Approval is { HasWorkflow: true, IsFinalized: true }, "Approved terminal state is finalized");
+    }
 }

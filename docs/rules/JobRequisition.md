@@ -6,6 +6,7 @@ Aturan yang dijalankan kode saat dokumen Job Requisition (JobRequisition) disimp
 
 ## Ringkasan perilaku
 
+- **ErpWorkflowApprovalNotifier**: Unified Inbox workflow notifications for all ERP workflow DocTypes outside the 7 self-service/shift-swap requests already handled by EssApprovalNotifier and ShiftSwapRequestHook. Resolves the next decision-makers directly from the compiled workflow transitions and notifies the requester/owner on final outcome.
 - **JobRequisitionHook**: Requisition: data jabatan dari posisi (harus Vacant saat draft); status, jumlah pelamar & yang diterima dihitung saat dibuka.
 
 ## Validasi (dokumen ditolak): Saat aksi workflow (approve/reject/...)

@@ -6,6 +6,7 @@ Aturan yang dijalankan kode saat dokumen Job Offer (JobOffer) disimpan, di-submi
 
 ## Ringkasan perilaku
 
+- **ErpWorkflowApprovalNotifier**: Unified Inbox workflow notifications for all ERP workflow DocTypes outside the 7 self-service/shift-swap requests already handled by EssApprovalNotifier and ShiftSwapRequestHook. Resolves the next decision-makers directly from the compiled workflow transitions and notifies the requester/owner on final outcome.
 - **JobOfferHook**: Penawaran: data jabatan dari requisition; satu penawaran aktif per pelamar; karyawan hasilnya dibaca saat dibuka.
 - **JobOfferCreateEmployeeAction**: Aksi "Create employee": dari penawaran Accepted dibuat Employee (data pelamar + jabatan penawaran), lalu Salary Assignment gaji pokok bila komponennya diatur di Payroll Settings, dan pelamar ditandai Hired. Employee dibuat sebagai user HR (izin berlaku).
 

@@ -9,6 +9,7 @@ Aturan yang dijalankan kode saat dokumen Quotation (Quotation) disimpan, di-subm
 - **QuotationMakeSalesOrderAction**: Aksi "Create sales order" dari penawaran Accepted.
 - **QuotationHook**: Penawaran: data dari opportunity, masa berlaku default, harga dari daftar harga, PPN default; diterima → opportunity Menang.
 - **QuotationMakeInvoiceAction**: Aksi "Buat Faktur" dari penawaran yang diterima (role Finance, karena Sales tidak membuat faktur).
+- **ErpWorkflowApprovalNotifier**: Unified Inbox workflow notifications for all ERP workflow DocTypes outside the 7 self-service/shift-swap requests already handled by EssApprovalNotifier and ShiftSwapRequestHook. Resolves the next decision-makers directly from the compiled workflow transitions and notifies the requester/owner on final outcome.
 
 ## Tombol aksi gagal: Saat tombol aksi diklik
 
