@@ -7,6 +7,7 @@
 @inject Framework.Reports.AdHocReportService AdHoc
 @inject IJSRuntime JS
 @inject NavigationManager Nav
+@implements IDisposable
 @using Microsoft.AspNetCore.WebUtilities
 
 <PageTitle>Reports · FrogFrame</PageTitle>
@@ -145,9 +146,24 @@ else if (error is not null)
     private string ExportUrl => $"/api/reports/{ReportName}/export.csv?" + string.Join("&", filters.Where(f => !string.IsNullOrEmpty(f.Value)).Select(f => $"{f.Key}={Uri.EscapeDataString(f.Value!)}"));
 
     // Blazor memanggil OnParametersSet setiap kali layout induk dirender ulang (mis. jumlah notifikasi berubah).
-    // Muat ulang hanya bila parameter rute benar-benar berubah, agar isian/draft pengguna tidak hilang.
+    // Muat ulang hanya bila URI (termasuk query string) benar-benar berubah, agar filter drill-down selalu terbaca.
     private string? loadedKey = "\0";
-    protected override async Task OnParametersSetAsync()
+
+    protected override void OnInitialized() => Nav.LocationChanged += OnLocationChanged;
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        if (e.Location == loadedKey) return;
+        _ = InvokeAsync(async () =>
+        {
+            await LoadFromUriAsync();
+            StateHasChanged();
+        });
+    }
+
+    protected override Task OnParametersSetAsync() => LoadFromUriAsync();
+
+    private async Task LoadFromUriAsync()
     {
         var key = Nav.Uri;
         if (key == loadedKey) return;
@@ -168,6 +184,8 @@ else if (error is not null)
         }
         catch (Exception ex) when (ex is DocumentNotFoundException or PermissionDeniedException) { error = ex.Message; report = null; }
     }
+
+    public void Dispose() => Nav.LocationChanged -= OnLocationChanged;
 
     private Task Set(string key, string? value) { filters[key] = string.IsNullOrEmpty(value) ? null : value; return Run(); }
 
