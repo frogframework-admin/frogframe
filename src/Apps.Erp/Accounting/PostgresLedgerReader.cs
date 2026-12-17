@@ -58,6 +58,29 @@ public sealed class PostgresLedgerReader(NpgsqlDataSource db) : ILedgerReader
         return list;
     }
 
+    public async Task<IReadOnlyList<LedgerEntry>> GetEntriesAsync(string tenantId, string? account, DateOnly? from, DateOnly to, CancellationToken ct = default)
+    {
+        var conditions = new List<string> { "tenant_id = $1", "posting_date <= $2" };
+        await using var cmd = db.CreateCommand();
+        cmd.Parameters.AddWithValue(tenantId);
+        cmd.Parameters.AddWithValue(to);
+        if (!string.IsNullOrEmpty(account))
+        {
+            conditions.Add($"account_id = ${cmd.Parameters.Count + 1}");
+            cmd.Parameters.AddWithValue(account);
+        }
+        if (from is { } f)
+        {
+            conditions.Add($"posting_date >= ${cmd.Parameters.Count + 1}");
+            cmd.Parameters.AddWithValue(f);
+        }
+        cmd.CommandText = $"SELECT {Cols} FROM frogframe_gl_entries WHERE {string.Join(" AND ", conditions)} ORDER BY posting_date, seq";
+        var list = new List<LedgerEntry>();
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        while (await r.ReadAsync(ct)) list.Add(Read(r));
+        return list;
+    }
+
     public async Task<ChainBreak?> VerifyChainAsync(string tenantId, CancellationToken ct = default)
     {
         await using var cmd = db.CreateCommand($"SELECT {Cols} FROM frogframe_gl_entries WHERE tenant_id = $1 ORDER BY seq");

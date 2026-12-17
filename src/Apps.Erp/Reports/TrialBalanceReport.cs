@@ -42,11 +42,25 @@ public sealed class TrialBalanceReport(ILedgerReader ledger, IDocumentStore stor
             var acc = accounts.GetValueOrDefault(code);
             decimal od = Math.Max(openNet, 0), oc = Math.Max(-openNet, 0), cd = Math.Max(closeNet, 0), cc = Math.Max(-closeNet, 0);
             tod += od; toc += oc; tpd += p.Dr; tpc += p.Cr; tcd += cd; tcc += cc;
-            rows.Add(Rpt.Row(("account", code), ("account_name", acc?.Data.Str("account_name")), ("root_type", acc?.Data.Str("root_type")),
-                ("opening_debit", od), ("opening_credit", oc), ("debit", p.Dr), ("credit", p.Cr), ("closing_debit", cd), ("closing_credit", cc)));
+            var enc = Uri.EscapeDataString(code);
+            var periodUrl = $"/reports/erp-general-ledger?account={enc}&from={D.Iso(from)}&to={D.Iso(to)}";
+            var openingUrl = $"/reports/erp-general-ledger?account={enc}&to={D.Iso(from.AddDays(-1))}";
+            var row = Rpt.Row(("account", code), ("account_name", acc?.Data.Str("account_name")), ("root_type", acc?.Data.Str("root_type")),
+                ("opening_debit", od), ("opening_credit", oc), ("debit", p.Dr), ("credit", p.Cr), ("closing_debit", cd), ("closing_credit", cc));
+            row["__link:account"] = periodUrl;
+            row["__link:account_name"] = periodUrl;
+            row["__link:opening_debit"] = openingUrl;
+            row["__link:opening_credit"] = openingUrl;
+            row["__link:debit"] = periodUrl;
+            row["__link:credit"] = periodUrl;
+            row["__link:closing_debit"] = periodUrl;
+            row["__link:closing_credit"] = periodUrl;
+            rows.Add(row);
         }
-        rows.Add(Rpt.Row(("account", "Total"), ("account_name", tcd == tcc ? "Balanced" : $"Out of balance {tcd - tcc:N2}"), ("root_type", null),
-            ("opening_debit", tod), ("opening_credit", toc), ("debit", tpd), ("credit", tpc), ("closing_debit", tcd), ("closing_credit", tcc)));
+        var totalRow = Rpt.Row(("account", "Total"), ("account_name", tcd == tcc ? "Balanced" : $"Out of balance {tcd - tcc:N2}"), ("root_type", null),
+            ("opening_debit", tod), ("opening_credit", toc), ("debit", tpd), ("credit", tpc), ("closing_debit", tcd), ("closing_credit", tcc));
+        totalRow["__row_class"] = "report-summary-total";
+        rows.Add(totalRow);
         return new ReportResult(
         [
             new("account", "Account"), new("account_name", "Account name"), new("root_type", "Root type"),

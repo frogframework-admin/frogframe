@@ -5,6 +5,9 @@
 @inject IPermissionService Perms
 @inject IMetadataProvider Metadata
 @inject Framework.Reports.AdHocReportService AdHoc
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+@using Microsoft.AspNetCore.WebUtilities
 
 <PageTitle>Reports · FrogFrame</PageTitle>
 
@@ -66,10 +69,14 @@ else if (report is not null)
                     <BbSelect TValue="string" Value="@(filters.GetValueOrDefault(key) ?? "")" ValueChanged="v => Set(key, v)" AriaLabel="@f.Label"
                               Options="@(opts.Select(o => new SelectOption<string>(o, o)).Prepend(new SelectOption<string>("", "All")))" />
                 }
+                else if (f.Type == "Date")
+                {
+                    <BbDatePicker Value="@(filters.GetValueOrDefault(key) is { } d && DateTime.TryParse(d, out var dt) ? dt : null)" DateFormat="d MMM yyyy" Placeholder="All"
+                                  ValueChanged="v => Set(key, v?.ToString(DateFmt))" AriaLabel="@f.Label" />
+                }
                 else
                 {
-                    <BbDatePicker Value="@(filters.GetValueOrDefault(key) is { } d ? DateTime.Parse(d) : null)" DateFormat="d MMM yyyy" Placeholder="All"
-                                  ValueChanged="v => Set(key, v?.ToString(DateFmt))" AriaLabel="@f.Label" />
+                    <BbInput Value="@(filters.GetValueOrDefault(key) ?? "")" ValueChanged="v => Set(key, v)" Placeholder="All" AriaLabel="@f.Label" />
                 }
             </div>
         }
@@ -83,17 +90,33 @@ else if (report is not null)
         }
         else
         {
-            <div class="table-wrap">
-                <table class="data">
+            <div class="table-wrap" @key="ReportName">
+                <table class="data" @ref="tableRef">
                     <thead><tr>@foreach (var c in result.Columns) { <th class="@(IsNum(c) ? "num" : "")">@c.Label</th> }</tr></thead>
                     <tbody>
                         @foreach (var row in result.Rows)
                         {
-                            <tr>@foreach (var c in result.Columns)
+                            var rowClass = row.GetValueOrDefault("__row_class") as string;
+                            <tr class="@rowClass">
+                                @foreach (var c in result.Columns)
                                 {
                                     var v = row.GetValueOrDefault(c.Key);
-                                    <td class="@(IsNum(c) ? "num" : "")">@(c.Type == "Currency" ? "Rp" + Convert.ToDecimal(v ?? 0m).ToString("#,0", Fmt.Id) : Fmt.Value(null, v))</td>
-                                }</tr>
+                                    var text = c.Type == "Currency"
+                                        ? (v is null ? "" : "Rp" + Convert.ToDecimal(v).ToString("#,0", Fmt.Id))
+                                        : Fmt.Value(null, v);
+                                    var href = row.GetValueOrDefault($"__link:{c.Key}") as string;
+                                    <td class="@(IsNum(c) ? "num" : "")" title="@(string.IsNullOrEmpty(text) ? null : text)">
+                                        @if (!string.IsNullOrEmpty(href) && !string.IsNullOrEmpty(text))
+                                        {
+                                            <a class="doc-link" href="@href">@text</a>
+                                        }
+                                        else
+                                        {
+                                            @text
+                                        }
+                                    </td>
+                                }
+                            </tr>
                         }
                     </tbody>
                 </table>
@@ -116,6 +139,7 @@ else if (error is not null)
     private bool canExport;
     private readonly Dictionary<string, string?> filters = new();
     private IReadOnlyList<Framework.Reports.SavedAdHocReport> savedReports = [];
+    private ElementReference tableRef;
 
     private static bool IsNum(ReportColumn c) => c.Type is "Currency" or "Int";
     private string ExportUrl => $"/api/reports/{ReportName}/export.csv?" + string.Join("&", filters.Where(f => !string.IsNullOrEmpty(f.Value)).Select(f => $"{f.Key}={Uri.EscapeDataString(f.Value!)}"));
@@ -125,14 +149,21 @@ else if (error is not null)
     private string? loadedKey = "\0";
     protected override async Task OnParametersSetAsync()
     {
-        var key = ReportName;
+        var key = Nav.Uri;
         if (key == loadedKey) return;
         loadedKey = key;
-        if (ReportName is null) { savedReports = await AdHoc.ListAsync(Current.Required); return; }
+        filters.Clear();
+        if (ReportName is null) { report = null; result = null; error = null; savedReports = await AdHoc.ListAsync(Current.Required); return; }
         try
         {
             report = Reports.Get(ReportName);
             canExport = Perms.Can(Current.Required, Metadata.Current.Get(report.DocType), DocActions.Export);
+            var query = QueryHelpers.ParseQuery(Nav.ToAbsoluteUri(Nav.Uri).Query);
+            foreach (var f in report.Filters)
+            {
+                if (query.TryGetValue(f.Key, out var val) && !string.IsNullOrWhiteSpace(val.ToString()))
+                    filters[f.Key] = val.ToString();
+            }
             await Run();
         }
         catch (Exception ex) when (ex is DocumentNotFoundException or PermissionDeniedException) { error = ex.Message; report = null; }
@@ -144,5 +175,13 @@ else if (error is not null)
     {
         try { error = null; result = await Reports.RunAsync(Current.Required, ReportName!, filters); }
         catch (Exception ex) when (ex is PermissionDeniedException or InvalidPayloadException) { error = ex.Message; result = null; }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (result is { Rows.Count: > 0 } && !string.IsNullOrEmpty(ReportName))
+        {
+            await JS.InvokeVoidAsync("frogframe.initResizableTable", tableRef, $"ff-report-{ReportName}-cols-v1");
+        }
     }
 }

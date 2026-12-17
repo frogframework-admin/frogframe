@@ -48,9 +48,18 @@ public sealed class ProfitAndLossReport(ILedgerReader ledger, IDocumentStore sto
                 var expense = g.Where(kv => Root(kv.Key.Account) == "Expense").Sum(kv => kv.Value);
                 if (income == 0 && expense == 0) continue;
                 ti += income; te += expense;
-                rows.Add(Rpt.Row(("label", g.Key), ("income", income), ("expense", expense), ("net", income - expense)));
+                var encCc = Uri.EscapeDataString(g.Key);
+                var row = Rpt.Row(("label", g.Key), ("income", income), ("expense", expense), ("net", income - expense));
+                row["__link:label"] = $"/reports/erp-general-ledger?cost_center={encCc}&from={D.Iso(from)}&to={D.Iso(to)}&exclude_closing=true";
+                row["__link:income"] = $"/reports/erp-general-ledger?cost_center={encCc}&root_type=Income&from={D.Iso(from)}&to={D.Iso(to)}&exclude_closing=true";
+                row["__link:expense"] = $"/reports/erp-general-ledger?cost_center={encCc}&root_type=Expense&from={D.Iso(from)}&to={D.Iso(to)}&exclude_closing=true";
+                rows.Add(row);
             }
-            rows.Add(Rpt.Row(("label", "Net profit (loss)"), ("income", ti), ("expense", te), ("net", ti - te)));
+            var ccTotalRow = Rpt.Row(("label", "Net profit (loss)"), ("income", ti), ("expense", te), ("net", ti - te));
+            ccTotalRow["__link:income"] = $"/reports/erp-general-ledger?root_type=Income&from={D.Iso(from)}&to={D.Iso(to)}&exclude_closing=true";
+            ccTotalRow["__link:expense"] = $"/reports/erp-general-ledger?root_type=Expense&from={D.Iso(from)}&to={D.Iso(to)}&exclude_closing=true";
+            ccTotalRow["__row_class"] = "report-summary-total";
+            rows.Add(ccTotalRow);
             return new ReportResult([new("label", "Cost center"), new("income", "Income", "Currency"), new("expense", "Expense", "Currency"), new("net", "Net", "Currency")], rows);
         }
 
@@ -58,7 +67,11 @@ public sealed class ProfitAndLossReport(ILedgerReader ledger, IDocumentStore sto
         decimal totalIncome = 0, totalExpense = 0;
         foreach (var root in new[] { "Income", "Expense" })
         {
-            rows.Add(Rpt.Row(("label", root.ToUpperInvariant()), ("amount", null)));
+            var rootUrl = $"/reports/erp-general-ledger?root_type={Uri.EscapeDataString(root)}&from={D.Iso(from)}&to={D.Iso(to)}&exclude_closing=true";
+            var headerRow = Rpt.Row(("label", root.ToUpperInvariant()), ("amount", null));
+            headerRow["__link:label"] = rootUrl;
+            headerRow["__row_class"] = "report-summary";
+            rows.Add(headerRow);
             decimal sub = 0;
             foreach (var code in bal.Keys.Where(c => IsPl(c) && Root(c) == root).OrderBy(c => c, StringComparer.Ordinal))
             {
@@ -66,12 +79,22 @@ public sealed class ProfitAndLossReport(ILedgerReader ledger, IDocumentStore sto
                 var amount = root == "Income" ? cr - dr : dr - cr;
                 if (amount == 0) continue;
                 sub += amount;
-                rows.Add(Rpt.Row(("label", $"    {Rpt.AccountLabel(accounts, code)}"), ("amount", amount)));
+                var accUrl = $"/reports/erp-general-ledger?account={Uri.EscapeDataString(code)}&from={D.Iso(from)}&to={D.Iso(to)}&exclude_closing=true";
+                var row = Rpt.Row(("label", $"    {Rpt.AccountLabel(accounts, code)}"), ("amount", amount));
+                row["__link:label"] = accUrl;
+                row["__link:amount"] = accUrl;
+                rows.Add(row);
             }
-            rows.Add(Rpt.Row(("label", $"Total {root.ToLowerInvariant()}"), ("amount", sub)));
+            var subRow = Rpt.Row(("label", $"Total {root.ToLowerInvariant()}"), ("amount", sub));
+            subRow["__link:label"] = rootUrl;
+            subRow["__link:amount"] = rootUrl;
+            subRow["__row_class"] = "report-summary";
+            rows.Add(subRow);
             if (root == "Income") totalIncome = sub; else totalExpense = sub;
         }
-        rows.Add(Rpt.Row(("label", "Net profit (loss)"), ("amount", totalIncome - totalExpense)));
+        var netRow = Rpt.Row(("label", "Net profit (loss)"), ("amount", totalIncome - totalExpense));
+        netRow["__row_class"] = "report-summary-total";
+        rows.Add(netRow);
         return new ReportResult([new("label", "Account"), new("amount", "Amount", "Currency")], rows);
     }
 }

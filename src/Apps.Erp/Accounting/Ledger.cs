@@ -39,6 +39,7 @@ public interface ILedgerReader
     Task<bool> AccountUsedAsync(string tenantId, string account, CancellationToken ct = default);
     Task<IReadOnlyList<LedgerEntry>> GetAgainstAsync(string tenantId, string againstType, string againstName, CancellationToken ct = default);
     Task<IReadOnlyList<LedgerBalance>> GetBalancesAsync(string tenantId, DateOnly? from, DateOnly to, CancellationToken ct = default);
+    Task<IReadOnlyList<LedgerEntry>> GetEntriesAsync(string tenantId, string? account, DateOnly? from, DateOnly to, CancellationToken ct = default);
 }
 
 public sealed class LedgerException(string message) : Exception(message);

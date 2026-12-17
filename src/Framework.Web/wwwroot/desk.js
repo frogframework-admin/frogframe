@@ -493,19 +493,33 @@ window.frogframe = window.frogframe || {};
     };
 
     window.frogframe.initResizableTable = function (table, storageKey) {
-        if (!table || table.dataset.ffResizable === '1') return;
+        if (!table) return;
         var theadRow = table.querySelector('thead tr');
         if (!theadRow) return;
         var ths = Array.from(theadRow.children);
         if (ths.length === 0) return;
-        table.dataset.ffResizable = '1';
 
-        var colgroup = table.querySelector('colgroup');
-        if (!colgroup) {
-            colgroup = document.createElement('colgroup');
-            ths.forEach(function () { colgroup.appendChild(document.createElement('col')); });
-            table.insertBefore(colgroup, table.firstChild);
+        var keyStr = storageKey || '';
+        var colSig = ths.map(function (th) { return (th.textContent || '').trim(); }).join('\u001f');
+        var handlesPresent = ths.every(function (th) { return !!th.querySelector(':scope > [data-resize-handle]'); });
+        if (table.dataset.ffResizable === '1'
+            && table.dataset.ffResizeKey === keyStr
+            && table.dataset.ffResizeCols === colSig
+            && handlesPresent) {
+            return;
         }
+
+        table.dataset.ffResizable = '1';
+        table.dataset.ffResizeKey = keyStr;
+        table.dataset.ffResizeCols = colSig;
+
+        var oldColgroup = table.querySelector('colgroup');
+        if (oldColgroup) oldColgroup.remove();
+        table.style.width = '';
+
+        var colgroup = document.createElement('colgroup');
+        ths.forEach(function () { colgroup.appendChild(document.createElement('col')); });
+        table.insertBefore(colgroup, table.firstChild);
         var cols = Array.from(colgroup.children);
 
         var saveWidths = function () {
@@ -534,6 +548,7 @@ window.frogframe = window.frogframe || {};
         }
 
         ths.forEach(function (th, index) {
+            th.querySelectorAll(':scope > [data-resize-handle]').forEach(function (el) { el.remove(); });
             if (!th.hasAttribute('data-column-id')) {
                 th.setAttribute('data-column-id', 'col-' + index);
             }

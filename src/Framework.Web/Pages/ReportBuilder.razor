@@ -195,7 +195,7 @@ else
                 @if (result.SkippedFields.Count > 0) { <span class="rb-warn"> @T.Format("Left out (no permission): {0}.", string.Join(", ", result.SkippedFields))</span> }
             </p>
             <div class="table-wrap">
-                <table class="data">
+                <table class="data" @ref="tableRef">
                     <thead><tr>@foreach (var c in result.Columns) { <th class="@(IsNum(c) ? "num" : "")">@T[c.Label]</th> }</tr></thead>
                     <tbody>
                         @foreach (var r in result.Rows)
@@ -275,6 +275,7 @@ else
     private string? error, fatal;
     private bool busy, canExport;
     private Guid? loadedId = Guid.Empty;
+    private ElementReference tableRef;
 
     private UserContext User => Current.Required;
 
@@ -398,6 +399,17 @@ else
             "Int" or "Float" or "Currency" or "Percent" => "0",
             _ => T["Value"],
         };
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (result is not null)
+        {
+            var key = saved is not null
+                ? $"ff-report-builder-{saved.Id}-cols-v1"
+                : $"ff-report-builder-{docTypeRun ?? "adhoc"}-cols-v1";
+            await JS.InvokeVoidAsync("frogframe.initResizableTable", tableRef, key);
+        }
     }
 
     private Task RunAsync() => RunCoreAsync(savedRun: false);

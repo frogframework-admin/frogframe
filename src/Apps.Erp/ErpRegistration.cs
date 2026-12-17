@@ -419,6 +419,7 @@ public static class ErpRegistration
 
         // Laporan (menu Reports; izin 'report' mengikuti DocType sumber tiap laporan)
         services.AddReport<TrialBalanceReport>();
+        services.AddReport<GeneralLedgerReport>();
         services.AddReport<ProfitAndLossReport>();
         services.AddReport<BalanceSheetReport>();
         services.AddReport<ReceivableAgingReport>();

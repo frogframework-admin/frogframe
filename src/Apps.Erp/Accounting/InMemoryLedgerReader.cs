@@ -31,4 +31,11 @@ public sealed class InMemoryLedgerReader(IDocumentStore store) : ILedgerReader
             .OrderBy(g => g.Key.Account, StringComparer.Ordinal)
             .Select(g => new LedgerBalance(g.Key.Account, g.Key.Department, g.Sum(e => e.Debit), g.Sum(e => e.Credit)))
             .ToList();
+
+    public async Task<IReadOnlyList<LedgerEntry>> GetEntriesAsync(string tenantId, string? account, DateOnly? from, DateOnly to, CancellationToken ct = default) =>
+        (await EntriesAsync(tenantId, ct))
+            .Where(e => e.PostingDate <= to && (from is null || e.PostingDate >= from) && (string.IsNullOrEmpty(account) || e.Account == account))
+            .OrderBy(e => e.PostingDate)
+            .ThenBy(e => e.Seq)
+            .ToList();
 }

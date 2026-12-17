@@ -203,4 +203,198 @@ sealed partial class Tests
             "piutang default harus akun kontrol");
         Assert.True(bad.Errors.Any(x => x.Path == "default_receivable_account"), string.Join("; ", bad.Errors));
     }
+
+    [Test]
+    public async Task Trial_balance_dan_general_ledger_drill_down_konsisten()
+    {
+        await SeedLedgerAsync();
+        var admin = U("admin");
+        var dewi = U("dewi");
+        await Docs.InsertAsync(admin, Ledger.PeriodDocType, P(("period_name", "2026-10"),
+            ("start_date", "2026-10-01"), ("end_date", "2026-10-31"), ("status", "Terbuka")));
+
+        var jeOpen = await DraftJe("2026-10-15", ("1100", 500m, 0), ("4000", 0, 500m));
+        await Docs.RunActionAsync(dewi, JE, jeOpen.Name, DocActions.Submit, jeOpen.Version, null);
+
+        var je1 = await DraftJe("2026-11-05", ("1100", 300m, 0), ("4000", 0, 300m));
+        await Docs.RunActionAsync(dewi, JE, je1.Name, DocActions.Submit, je1.Version, null);
+
+        var je2 = await DraftJe("2026-11-10", ("4000", 100m, 0), ("1100", 0, 100m));
+        await Docs.RunActionAsync(dewi, JE, je2.Name, DocActions.Submit, je2.Version, null);
+
+        var store = sp.GetRequiredService<IDocumentStore>();
+        var tb = new Apps.Erp.Reports.TrialBalanceReport(LedgerReader, store, TimeProvider.System);
+        var tbRes = await tb.RunAsync(dewi, new Dictionary<string, string?> { ["from"] = "2026-11-01", ["to"] = "2026-11-30" }, Docs, default);
+        var row1100 = tbRes.Rows.First(r => Equals(r["account"], "1100"));
+        Assert.Equal(500m, Convert.ToDecimal(row1100["opening_debit"]), "TB opening_debit");
+        Assert.Equal(300m, Convert.ToDecimal(row1100["debit"]), "TB debit");
+        Assert.Equal(100m, Convert.ToDecimal(row1100["credit"]), "TB credit");
+        Assert.Equal(700m, Convert.ToDecimal(row1100["closing_debit"]), "TB closing_debit");
+        Assert.Equal("/reports/erp-general-ledger?account=1100&from=2026-11-01&to=2026-11-30", row1100["__link:account"] as string, "TB account link");
+        Assert.Equal("/reports/erp-general-ledger?account=1100&to=2026-10-31", row1100["__link:opening_debit"] as string, "TB opening link");
+        Assert.Equal("/reports/erp-general-ledger?account=1100&from=2026-11-01&to=2026-11-30", row1100["__link:debit"] as string, "TB debit link");
+
+        var gl = new Apps.Erp.Reports.GeneralLedgerReport(LedgerReader, store, TimeProvider.System);
+        var glRes = await gl.RunAsync(dewi, new Dictionary<string, string?> { ["account"] = "1100", ["from"] = "2026-11-01", ["to"] = "2026-11-30" }, Docs, default);
+        Assert.Equal(5, glRes.Rows.Count, "GL row count");
+        Assert.Equal("Opening Balance", glRes.Rows[0]["voucher_type"] as string, "GL opening row");
+        Assert.Equal(500m, Convert.ToDecimal(glRes.Rows[0]["running_balance"]), "GL opening balance");
+        Assert.Equal(je1.Name, glRes.Rows[1]["voucher_no"] as string, "GL row 1 voucher");
+        Assert.Equal($"/app/JournalEntry/{je1.Name}", glRes.Rows[1]["__link:voucher_no"] as string, "GL row 1 link");
+        Assert.Equal(800m, Convert.ToDecimal(glRes.Rows[1]["running_balance"]), "GL row 1 running");
+        Assert.True((glRes.Rows[1]["against"] as string)?.Contains("4000") == true, "contra account shown");
+        Assert.Equal(je2.Name, glRes.Rows[2]["voucher_no"] as string, "GL row 2 voucher");
+        Assert.Equal(700m, Convert.ToDecimal(glRes.Rows[2]["running_balance"]), "GL row 2 running");
+        Assert.Equal("Total Period Movement", glRes.Rows[3]["voucher_type"] as string, "GL total row");
+        Assert.Equal(300m, Convert.ToDecimal(glRes.Rows[3]["debit"]), "GL total debit");
+        Assert.Equal(100m, Convert.ToDecimal(glRes.Rows[3]["credit"]), "GL total credit");
+        Assert.Equal("Closing Balance", glRes.Rows[4]["voucher_type"] as string, "GL closing row");
+        Assert.Equal(700m, Convert.ToDecimal(glRes.Rows[4]["debit"]), "GL closing debit");
+        Assert.Equal(700m, Convert.ToDecimal(glRes.Rows[4]["running_balance"]), "GL closing running");
+
+        var glOpen = await gl.RunAsync(dewi, new Dictionary<string, string?> { ["account"] = "1100", ["to"] = "2026-10-31" }, Docs, default);
+        Assert.Equal(4, glOpen.Rows.Count, "GL opening drill-down count");
+        Assert.Equal(jeOpen.Name, glOpen.Rows[1]["voucher_no"] as string, "GL opening drill-down voucher");
+        Assert.Equal(500m, Convert.ToDecimal(glOpen.Rows[3]["debit"]), "GL opening drill-down closing debit");
+    }
+
+    [Test]
+    public async Task Profit_and_loss_drill_down_ke_general_ledger_konsisten()
+    {
+        await using var provider = BuildErpProvider();
+        var (docs, _, _) = await MatrixSetupAsync(provider);
+        var sys = Framework.Security.UserContext.System("acme");
+        var ledger = provider.GetRequiredService<ILedgerReader>();
+        var store = provider.GetRequiredService<IDocumentStore>();
+
+        await docs.InsertAsync(sys, "Account", P(("account_code", "1100"), ("account_name", "Cash"), ("root_type", "Asset"),
+            ("report_type", "Balance Sheet"), ("normal_balance", "Debit"), ("is_group", false), ("is_active", true)));
+        await docs.InsertAsync(sys, "Account", P(("account_code", "4100"), ("account_name", "Sales Income"), ("root_type", "Income"),
+            ("report_type", "Profit and Loss"), ("normal_balance", "Credit"), ("is_group", false), ("is_active", true)));
+        await docs.InsertAsync(sys, "Account", P(("account_code", "6400"), ("account_name", "Travel Expense"), ("root_type", "Expense"),
+            ("report_type", "Profit and Loss"), ("normal_balance", "Debit"), ("is_group", false), ("is_active", true)));
+        await docs.InsertAsync(sys, "CostCenter", P(("cost_center_code", "CC-OPS"), ("cost_center_name", "Operations"), ("company", "ACME"), ("is_group", false)));
+        await docs.InsertAsync(sys, "FiscalYear", P(("fiscal_year_name", "2026"), ("start_date", "2026-01-01"), ("end_date", "2026-12-31"), ("status", "Open")));
+        await docs.InsertAsync(sys, "AccountingPeriod", P(("period_name", "2026-11"), ("fiscal_year", "2026"), ("start_date", "2026-11-01"), ("end_date", "2026-11-30"), ("status", "Open")));
+
+        var jeInc = await docs.InsertAsync(sys, "JournalEntry", P(("company", "ACME"), ("posting_date", "2026-11-03"), ("remarks", "Service revenue"),
+            ("accounts", new List<Dictionary<string, object?>>
+            {
+                new() { ["account"] = "1100", ["debit"] = 1_000m, ["credit"] = 0m },
+                new() { ["account"] = "4100", ["debit"] = 0m, ["credit"] = 1_000m, ["cost_center"] = "CC-OPS" },
+            })));
+        await docs.RunActionAsync(sys, "JournalEntry", jeInc.Name, DocActions.Submit, jeInc.Version, null);
+
+        var jeExp = await docs.InsertAsync(sys, "JournalEntry", P(("company", "ACME"), ("posting_date", "2026-11-08"), ("remarks", "Travel claim"),
+            ("accounts", new List<Dictionary<string, object?>>
+            {
+                new() { ["account"] = "6400", ["debit"] = 370m, ["credit"] = 0m, ["cost_center"] = "CC-OPS" },
+                new() { ["account"] = "1100", ["debit"] = 0m, ["credit"] = 370m },
+            })));
+        await docs.RunActionAsync(sys, "JournalEntry", jeExp.Name, DocActions.Submit, jeExp.Version, null);
+
+        var pnl = new Apps.Erp.Reports.ProfitAndLossReport(ledger, store, TimeProvider.System);
+        var pnlRes = await pnl.RunAsync(sys, new Dictionary<string, string?> { ["from"] = "2026-11-01", ["to"] = "2026-11-30" }, docs, default);
+
+        var expRow = pnlRes.Rows.First(r => (r["label"] as string)?.Contains("6400") == true);
+        Assert.Equal(370m, Convert.ToDecimal(expRow["amount"]), "P&L 6400 amount");
+        Assert.Equal("/reports/erp-general-ledger?account=6400&from=2026-11-01&to=2026-11-30&exclude_closing=true", expRow["__link:label"] as string, "P&L 6400 label link");
+        Assert.Equal("/reports/erp-general-ledger?account=6400&from=2026-11-01&to=2026-11-30&exclude_closing=true", expRow["__link:amount"] as string, "P&L 6400 amount link");
+
+        var totalExpRow = pnlRes.Rows.First(r => Equals(r["label"], "Total expense"));
+        Assert.Equal("/reports/erp-general-ledger?root_type=Expense&from=2026-11-01&to=2026-11-30&exclude_closing=true", totalExpRow["__link:amount"] as string, "P&L Total expense link");
+
+        var netRow = pnlRes.Rows.First(r => Equals(r["label"], "Net profit (loss)"));
+        Assert.Equal(630m, Convert.ToDecimal(netRow["amount"]), "P&L Net profit");
+        Assert.True(!netRow.ContainsKey("__link:amount") && !netRow.ContainsKey("__link:label"), "Net profit row is not clickable");
+
+        var pnlCc = await pnl.RunAsync(sys, new Dictionary<string, string?> { ["from"] = "2026-11-01", ["to"] = "2026-11-30", ["group_by"] = "Cost center" }, docs, default);
+        var ccRow = pnlCc.Rows.First(r => Equals(r["label"], "CC-OPS"));
+        Assert.Equal("/reports/erp-general-ledger?cost_center=CC-OPS&root_type=Expense&from=2026-11-01&to=2026-11-30&exclude_closing=true", ccRow["__link:expense"] as string, "P&L CC expense link");
+
+        var gl = new Apps.Erp.Reports.GeneralLedgerReport(ledger, store, TimeProvider.System);
+        var glExp = await gl.RunAsync(sys, new Dictionary<string, string?>
+        {
+            ["account"] = "6400", ["cost_center"] = "CC-OPS", ["from"] = "2026-11-01", ["to"] = "2026-11-30", ["exclude_closing"] = "true"
+        }, docs, default);
+        Assert.Equal(2, glExp.Rows.Count, "P&L GL drill-down has 1 entry + 1 Total row");
+        Assert.Equal(jeExp.Name, glExp.Rows[0]["voucher_no"] as string, "P&L GL entry voucher");
+        Assert.Equal("CC-OPS", glExp.Rows[0]["cost_center"] as string, "P&L GL entry cost_center");
+        Assert.Equal(370m, Convert.ToDecimal(glExp.Rows[0]["net_amount"]), "P&L GL entry net_amount");
+        Assert.Equal("Total", glExp.Rows[1]["voucher_type"] as string, "P&L GL Total row");
+        Assert.Equal(370m, Convert.ToDecimal(glExp.Rows[1]["net_amount"]), "P&L GL Total net_amount matches P&L");
+
+        var glInc = await gl.RunAsync(sys, new Dictionary<string, string?>
+        {
+            ["root_type"] = "Income", ["from"] = "2026-11-01", ["to"] = "2026-11-30", ["exclude_closing"] = "true"
+        }, docs, default);
+        Assert.Equal(2, glInc.Rows.Count, "P&L Income root_type drill-down");
+        Assert.Equal(1_000m, Convert.ToDecimal(glInc.Rows[1]["net_amount"]), "P&L Income Total net_amount = Cr - Dr");
+    }
+
+    [Test]
+    public async Task Balance_sheet_drill_down_konsisten()
+    {
+        await using var provider = BuildErpProvider();
+        var (docs, _, _) = await MatrixSetupAsync(provider);
+        var sys = Framework.Security.UserContext.System("acme");
+        var ledger = provider.GetRequiredService<ILedgerReader>();
+        var store = provider.GetRequiredService<IDocumentStore>();
+
+        await docs.InsertAsync(sys, "Account", P(("account_code", "1100"), ("account_name", "Cash"), ("root_type", "Asset"),
+            ("report_type", "Balance Sheet"), ("normal_balance", "Debit"), ("is_group", false), ("is_active", true)));
+        await docs.InsertAsync(sys, "Account", P(("account_code", "2110"), ("account_name", "Accounts Payable"), ("root_type", "Liability"),
+            ("report_type", "Balance Sheet"), ("normal_balance", "Credit"), ("is_group", false), ("is_active", true)));
+        await docs.InsertAsync(sys, "Account", P(("account_code", "4100"), ("account_name", "Sales Income"), ("root_type", "Income"),
+            ("report_type", "Profit and Loss"), ("normal_balance", "Credit"), ("is_group", false), ("is_active", true)));
+        await docs.InsertAsync(sys, "Account", P(("account_code", "6400"), ("account_name", "Travel Expense"), ("root_type", "Expense"),
+            ("report_type", "Profit and Loss"), ("normal_balance", "Debit"), ("is_group", false), ("is_active", true)));
+        await docs.InsertAsync(sys, "CostCenter", P(("cost_center_code", "CC-OPS"), ("cost_center_name", "Operations"), ("company", "ACME"), ("is_group", false)));
+        await docs.InsertAsync(sys, "FiscalYear", P(("fiscal_year_name", "2026"), ("start_date", "2026-01-01"), ("end_date", "2026-12-31"), ("status", "Open")));
+        await docs.InsertAsync(sys, "AccountingPeriod", P(("period_name", "2026-10"), ("fiscal_year", "2026"), ("start_date", "2026-10-01"), ("end_date", "2026-10-31"), ("status", "Open")));
+        await docs.InsertAsync(sys, "AccountingPeriod", P(("period_name", "2026-11"), ("fiscal_year", "2026"), ("start_date", "2026-11-01"), ("end_date", "2026-11-30"), ("status", "Open")));
+
+        var je1 = await docs.InsertAsync(sys, "JournalEntry", P(("company", "ACME"), ("posting_date", "2026-10-15"), ("remarks", "Oct revenue"),
+            ("accounts", new List<Dictionary<string, object?>>
+            {
+                new() { ["account"] = "1100", ["debit"] = 500m, ["credit"] = 0m },
+                new() { ["account"] = "4100", ["debit"] = 0m, ["credit"] = 500m, ["cost_center"] = "CC-OPS" },
+            })));
+        await docs.RunActionAsync(sys, "JournalEntry", je1.Name, DocActions.Submit, je1.Version, null);
+
+        var je2 = await docs.InsertAsync(sys, "JournalEntry", P(("company", "ACME"), ("posting_date", "2026-11-10"), ("remarks", "Nov travel"),
+            ("accounts", new List<Dictionary<string, object?>>
+            {
+                new() { ["account"] = "6400", ["debit"] = 200m, ["credit"] = 0m, ["cost_center"] = "CC-OPS" },
+                new() { ["account"] = "2110", ["debit"] = 0m, ["credit"] = 200m },
+            })));
+        await docs.RunActionAsync(sys, "JournalEntry", je2.Name, DocActions.Submit, je2.Version, null);
+
+        var bs = new Apps.Erp.Reports.BalanceSheetReport(ledger, store, TimeProvider.System);
+        var bsRes = await bs.RunAsync(sys, new Dictionary<string, string?> { ["as_of"] = "2026-11-30" }, docs, default);
+
+        var cashRow = bsRes.Rows.First(r => (r["label"] as string)?.Contains("1100") == true);
+        Assert.Equal(500m, Convert.ToDecimal(cashRow["amount"]), "BS Cash amount");
+        Assert.Equal("/reports/erp-general-ledger?account=1100&to=2026-11-30", cashRow["__link:label"] as string, "BS Cash label link");
+        Assert.Equal("/reports/erp-general-ledger?account=1100&to=2026-11-30", cashRow["__link:amount"] as string, "BS Cash amount link");
+
+        var apRow = bsRes.Rows.First(r => (r["label"] as string)?.Contains("2110") == true);
+        Assert.Equal(200m, Convert.ToDecimal(apRow["amount"]), "BS AP amount");
+        Assert.Equal("/reports/erp-general-ledger?account=2110&to=2026-11-30", apRow["__link:amount"] as string, "BS AP amount link");
+
+        var cyeRow = bsRes.Rows.First(r => (r["label"] as string)?.Contains("Current year earnings") == true);
+        Assert.Equal(300m, Convert.ToDecimal(cyeRow["amount"]), "BS Current year earnings");
+        Assert.Equal("/reports/erp-profit-and-loss?from=2026-01-01&to=2026-11-30", cyeRow["__link:amount"] as string, "BS CYE links to P&L");
+
+        var totalAssetRow = bsRes.Rows.First(r => Equals(r["label"], "Total asset"));
+        Assert.Equal("/reports/erp-general-ledger?root_type=Asset&to=2026-11-30", totalAssetRow["__link:amount"] as string, "BS Total asset link");
+
+        var totalLeRow = bsRes.Rows.First(r => Equals(r["label"], "Total liabilities and equity"));
+        Assert.True(!totalLeRow.ContainsKey("__link:amount") && !totalLeRow.ContainsKey("__link:label"), "Total L&E is not clickable");
+
+        var gl = new Apps.Erp.Reports.GeneralLedgerReport(ledger, store, TimeProvider.System);
+        var glCash = await gl.RunAsync(sys, new Dictionary<string, string?> { ["account"] = "1100", ["to"] = "2026-11-30" }, docs, default);
+        Assert.Equal(4, glCash.Rows.Count, "BS Cash GL drill-down has Opening + 1 entry + Total + Closing");
+        Assert.Equal(500m, Convert.ToDecimal(glCash.Rows[3]["debit"]), "BS Cash GL Closing debit matches BS");
+    }
 }

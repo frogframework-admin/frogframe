@@ -691,8 +691,33 @@ public sealed class AiAssistantTools(
     /// <summary>One filter of <see cref="ListDocumentsAsync"/>; <c>Value</c> is text (for <c>in</c>: comma-separated values).</summary>
     public sealed record AiListFilter(
         [property: Description("Field name, e.g. 'date_of_birth' or 'status'")] string Field,
-        [property: Description("One of: = != > >= < <= like startswith in")] string Op,
-        [property: Description("Value as text; dates as yyyy-MM-dd; for 'in' a comma-separated list")] string? Value);
+        [property: Description("One of: = != > >= < <= like startswith in. 'like' is case-insensitive substring contains (do NOT add % wildcards); 'startswith' is case-sensitive prefix (do NOT add %).")] string Op,
+        [property: Description("Plain text value (never wrap with % wildcards for like/startswith); dates as yyyy-MM-dd; for 'in' a comma-separated list")] string? Value);
+
+    /// <summary>
+    /// Normalizes AI-supplied filter operators and strips SQL <c>%</c> wildcards from <c>like</c>/<c>startswith</c>
+    /// values, since the backend wraps them with <c>%</c> automatically and escapes literal <c>%</c>.
+    /// </summary>
+    private static (string Op, string? Value) NormalizeAiFilter(string op, string? value)
+    {
+        var normalizedOp = op.Trim().ToLowerInvariant() switch
+        {
+            "ilike" or "contains" => "like",
+            var o => o,
+        };
+        if (value is null) return (normalizedOp, null);
+        if (normalizedOp == "like")
+        {
+            var stripped = value.Trim('%');
+            return (normalizedOp, stripped.Length > 0 ? stripped : value);
+        }
+        if (normalizedOp == "startswith")
+        {
+            var stripped = value.TrimEnd('%');
+            return (normalizedOp, stripped.Length > 0 ? stripped : value);
+        }
+        return (normalizedOp, value);
+    }
 
     public async Task<string> ListDocumentsAsync(
         [Description("DocType name, e.g. 'Employee'")] string docType,
@@ -713,11 +738,12 @@ public sealed class AiAssistantTools(
         {
             if (string.IsNullOrWhiteSpace(f.Field) || string.IsNullOrWhiteSpace(f.Op))
                 return Serialize(new { Error = "Every filter needs a field and an operator." });
-            object? value = f.Value;
-            if (f.Op == "in")
-                value = (f.Value ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            var (op, rawValue) = NormalizeAiFilter(f.Op, f.Value);
+            object? value = rawValue;
+            if (op == "in")
+                value = (rawValue ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                     .Cast<object?>().ToList();
-            clauses.Add(new FilterClause(f.Field.Trim(), f.Op.Trim(), value));
+            clauses.Add(new FilterClause(f.Field.Trim(), op, value));
         }
 
         var requested = (fields ?? "")
@@ -841,7 +867,11 @@ public sealed class AiAssistantTools(
                 DocType = meta.Name,
                 GroupBy = (groupBy ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList(),
                 Aggregates = aggs,
-                Filters = (filters ?? []).Take(8).Select(f => new AdHocFilter(f.Field, f.Op, f.Value)).ToList(),
+                Filters = (filters ?? []).Take(8).Select(f =>
+                {
+                    var (op, val) = NormalizeAiFilter(f.Op ?? "", f.Value);
+                    return new AdHocFilter((f.Field ?? "").Trim(), op, val);
+                }).ToList(),
                 SortBy = string.IsNullOrWhiteSpace(sortBy) ? null : sortBy.Trim(),
                 SortDescending = descending,
                 Limit = MaxToolRows,

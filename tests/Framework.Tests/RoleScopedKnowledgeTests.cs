@@ -127,6 +127,41 @@ sealed partial class Tests
     }
 
     [Test]
+    public async Task AiAssistantTools_like_and_startswith_filters_strip_sql_percent_wildcards()
+    {
+        var admin = AiAssistantTools.ForUser(sp, U("admin"));
+
+        using var plain = JsonDocument.Parse(await admin.ListDocumentsAsync("Vendor",
+            [new AiAssistantTools.AiListFilter("name", "like", "VND-")], take: 5));
+        var expectedTotal = plain.RootElement.GetProperty("total").GetInt32();
+        Assert.True(expectedTotal > 0, "baseline like filter finds vendors");
+
+        using var wrapped = JsonDocument.Parse(await admin.ListDocumentsAsync("Vendor",
+            [new AiAssistantTools.AiListFilter("name", "like", "%VND-%")], take: 5));
+        Assert.Equal(expectedTotal, wrapped.RootElement.GetProperty("total").GetInt32(),
+            "like filter strips surrounding % wildcards");
+
+        using var ilike = JsonDocument.Parse(await admin.ListDocumentsAsync("Vendor",
+            [new AiAssistantTools.AiListFilter("name", "ILIKE", "%vnd-%")], take: 5));
+        Assert.Equal(expectedTotal, ilike.RootElement.GetProperty("total").GetInt32(),
+            "ILIKE alias normalizes to case-insensitive like");
+
+        using var startsWithPercent = JsonDocument.Parse(await admin.ListDocumentsAsync("Vendor",
+            [new AiAssistantTools.AiListFilter("name", "startswith", "VND-%")], take: 5));
+        Assert.Equal(expectedTotal, startsWithPercent.RootElement.GetProperty("total").GetInt32(),
+            "startswith filter strips trailing % wildcard");
+
+        var reportJson = await admin.RunReportAsync(
+            docType: "Vendor",
+            aggregates: "count",
+            filters: [new AiAssistantTools.AiListFilter("name", "like", "%VND-%")]);
+        using var report = JsonDocument.Parse(reportJson);
+        Assert.True(report.RootElement.TryGetProperty("header", out var header), $"header expected in: {reportJson}");
+        Assert.Equal(expectedTotal, header.GetProperty("sourceRows").GetInt32(),
+            "run_report ad-hoc filter strips surrounding % wildcards");
+    }
+
+    [Test]
     public async Task AiAssistantTools_business_logic_vault_is_role_gated_and_hides_internals_from_non_admins()
     {
         var vault = sp.GetRequiredService<AiLogicVault>();
