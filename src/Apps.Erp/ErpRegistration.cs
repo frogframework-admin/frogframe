@@ -237,6 +237,9 @@ public static class ErpRegistration
         services.AddDocHook<Asset, AssetHook>();
         services.AddDocHook<DepreciationRun, DepreciationRunHook>();
         services.AddDocHook<AssetDisposal, AssetDisposalHook>();
+        // ACCOUNTING: deferred revenue & expense
+        services.AddDocHook<DeferredSchedule, DeferredScheduleHook>();
+        services.AddDocHook<DeferredRecognitionRun, DeferredRecognitionRunHook>();
         // FINANCE: karyawan
         services.AddDocHook<ExpenseClaim, ExpenseClaimHook>();
         services.AddDocHook<EmployeeAdvance, EmployeeAdvanceHook>();
@@ -422,6 +425,8 @@ public static class ErpRegistration
         services.AddReport<GeneralLedgerReport>();
         services.AddReport<ProfitAndLossReport>();
         services.AddReport<BalanceSheetReport>();
+        services.AddReport<CashFlowReport>();
+        services.AddReport<ChangesInEquityReport>();
         services.AddReport<ReceivableAgingReport>();
         services.AddReport<PayableAgingReport>();
         services.AddReport<VatRegisterReport>();

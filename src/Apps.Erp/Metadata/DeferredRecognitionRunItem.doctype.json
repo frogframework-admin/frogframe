@@ -1,0 +1,47 @@
+{
+  "name": "DeferredRecognitionRunItem",
+  "version": 1,
+  "title": "Deferred Recognition Run Item",
+  "module": "ACCOUNTING",
+  "isChild": true,
+  "fields": [
+    {
+      "name": "deferred_schedule",
+      "type": "Link",
+      "label": "Deferred schedule",
+      "linkTo": "DeferredSchedule",
+      "requiredWhen": "true"
+    },
+    {
+      "name": "schedule_type",
+      "type": "Data",
+      "label": "Type",
+      "description": "Set by hook"
+    },
+    {
+      "name": "title",
+      "type": "Data",
+      "label": "Description",
+      "description": "Set by hook"
+    },
+    {
+      "name": "schedule_date",
+      "type": "Date",
+      "label": "Schedule date",
+      "requiredWhen": "true"
+    },
+    {
+      "name": "cost_center",
+      "type": "Link",
+      "label": "Cost center",
+      "linkTo": "CostCenter"
+    },
+    {
+      "name": "amount",
+      "type": "Currency",
+      "label": "Amount",
+      "requiredWhen": "true",
+      "min": 0
+    }
+  ]
+}

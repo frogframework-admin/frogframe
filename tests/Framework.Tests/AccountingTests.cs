@@ -397,4 +397,226 @@ sealed partial class Tests
         Assert.Equal(4, glCash.Rows.Count, "BS Cash GL drill-down has Opening + 1 entry + Total + Closing");
         Assert.Equal(500m, Convert.ToDecimal(glCash.Rows[3]["debit"]), "BS Cash GL Closing debit matches BS");
     }
+
+    [Test]
+    public async Task Cash_flow_indirect_method_reconciles_and_drills_down()
+    {
+        await using var provider = BuildErpProvider();
+        var (docs, _, _) = await MatrixSetupAsync(provider);
+        var sys = Framework.Security.UserContext.System("acme");
+        var ledger = provider.GetRequiredService<ILedgerReader>();
+        var store = provider.GetRequiredService<IDocumentStore>();
+
+        await docs.InsertAsync(sys, "Account", P(("account_code", "1100"), ("account_name", "Cash"), ("root_type", "Asset"),
+            ("report_type", "Balance Sheet"), ("normal_balance", "Debit"), ("account_type", "Cash"), ("is_group", false), ("is_active", true)));
+        await docs.InsertAsync(sys, "Account", P(("account_code", "1200"), ("account_name", "Accounts Receivable"), ("root_type", "Asset"),
+            ("report_type", "Balance Sheet"), ("normal_balance", "Debit"), ("account_type", "Receivable"), ("is_control_account", true), ("is_group", false), ("is_active", true)));
+        await docs.InsertAsync(sys, "Account", P(("account_code", "1500"), ("account_name", "Equipment"), ("root_type", "Asset"),
+            ("report_type", "Balance Sheet"), ("normal_balance", "Debit"), ("account_type", "Fixed Asset"), ("is_group", false), ("is_active", true)));
+        await docs.InsertAsync(sys, "Account", P(("account_code", "1590"), ("account_name", "Accumulated Depreciation"), ("root_type", "Asset"),
+            ("report_type", "Balance Sheet"), ("normal_balance", "Credit"), ("account_type", "Accumulated Depreciation"), ("is_group", false), ("is_active", true)));
+        await docs.InsertAsync(sys, "Account", P(("account_code", "2200"), ("account_name", "Bank Loan"), ("root_type", "Liability"),
+            ("report_type", "Balance Sheet"), ("normal_balance", "Credit"), ("cash_flow_section", "Financing"), ("cash_flow_group", "Proceeds from Bank Loans"), ("is_group", false), ("is_active", true)));
+        await docs.InsertAsync(sys, "Account", P(("account_code", "4100"), ("account_name", "Sales Income"), ("root_type", "Income"),
+            ("report_type", "Profit and Loss"), ("normal_balance", "Credit"), ("is_group", false), ("is_active", true)));
+        await docs.InsertAsync(sys, "Account", P(("account_code", "6500"), ("account_name", "Depreciation Expense"), ("root_type", "Expense"),
+            ("report_type", "Profit and Loss"), ("normal_balance", "Debit"), ("account_type", "Depreciation Expense"), ("is_group", false), ("is_active", true)));
+
+        await docs.InsertAsync(sys, "CostCenter", P(("cost_center_code", "CC-OPS"), ("cost_center_name", "Operations"), ("company", "ACME"), ("is_group", false)));
+        await docs.InsertAsync(sys, "FiscalYear", P(("fiscal_year_name", "2026"), ("start_date", "2026-01-01"), ("end_date", "2026-12-31"), ("status", "Open")));
+        await docs.InsertAsync(sys, "AccountingPeriod", P(("period_name", "2026-10"), ("fiscal_year", "2026"), ("start_date", "2026-10-01"), ("end_date", "2026-10-31"), ("status", "Open")));
+        await docs.InsertAsync(sys, "AccountingPeriod", P(("period_name", "2026-11"), ("fiscal_year", "2026"), ("start_date", "2026-11-01"), ("end_date", "2026-11-30"), ("status", "Open")));
+
+        // Opening cash di Oktober: Dr Cash 1000, Cr Bank Loan 1000
+        var jeOpen = await docs.InsertAsync(sys, "JournalEntry", P(("company", "ACME"), ("posting_date", "2026-10-20"), ("remarks", "Initial loan"),
+            ("accounts", new List<Dictionary<string, object?>>
+            {
+                new() { ["account"] = "1100", ["debit"] = 1_000m, ["credit"] = 0m },
+                new() { ["account"] = "2200", ["debit"] = 0m, ["credit"] = 1_000m },
+            })));
+        await docs.RunActionAsync(sys, "JournalEntry", jeOpen.Name, DocActions.Submit, jeOpen.Version, null);
+
+        // November: Penjualan 600 (400 kas + 200 piutang), Penyusutan 100, Beli aset 300 (kas), Tambahan pinjaman 200 (kas)
+        var jeNov = await docs.InsertAsync(sys, "JournalEntry", P(("company", "ACME"), ("posting_date", "2026-11-15"), ("remarks", "Nov activities"),
+            ("accounts", new List<Dictionary<string, object?>>
+            {
+                new() { ["account"] = "1100", ["debit"] = 400m, ["credit"] = 0m },
+                new() { ["account"] = "1200", ["debit"] = 200m, ["credit"] = 0m },
+                new() { ["account"] = "4100", ["debit"] = 0m, ["credit"] = 600m, ["cost_center"] = "CC-OPS" },
+                new() { ["account"] = "6500", ["debit"] = 100m, ["credit"] = 0m, ["cost_center"] = "CC-OPS" },
+                new() { ["account"] = "1590", ["debit"] = 0m, ["credit"] = 100m },
+                new() { ["account"] = "1500", ["debit"] = 300m, ["credit"] = 0m },
+                new() { ["account"] = "1100", ["debit"] = 0m, ["credit"] = 300m },
+                new() { ["account"] = "1100", ["debit"] = 200m, ["credit"] = 0m },
+                new() { ["account"] = "2200", ["debit"] = 0m, ["credit"] = 200m },
+            })));
+        await docs.RunActionAsync(sys, "JournalEntry", jeNov.Name, DocActions.Submit, jeNov.Version, null);
+
+        var cf = new Apps.Erp.Reports.CashFlowReport(ledger, store, TimeProvider.System);
+        var res = await cf.RunAsync(sys, new Dictionary<string, string?> { ["from"] = "2026-11-01", ["to"] = "2026-11-30" }, docs, default);
+
+        // Operating = Net Profit (600 - 100 = 500) + Depr (100) - AR increase (200) = 400
+        Assert.Equal(400m, Convert.ToDecimal(res.Rows.First(r => Equals(r["label"], "Net cash from operating activities"))["amount"]), "Operating cash flow");
+        // Investing = -300
+        Assert.Equal(-300m, Convert.ToDecimal(res.Rows.First(r => Equals(r["label"], "Net cash from investing activities"))["amount"]), "Investing cash flow");
+        // Financing = +200
+        Assert.Equal(200m, Convert.ToDecimal(res.Rows.First(r => Equals(r["label"], "Net cash from financing activities"))["amount"]), "Financing cash flow");
+        // Net Change = 400 - 300 + 200 = 300; Opening = 1000; Ending = 1300; Variance = 0
+        Assert.Equal(300m, Convert.ToDecimal(res.Rows.First(r => Equals(r["label"], "Net increase (decrease) in cash and equivalents"))["amount"]), "Net cash change");
+        Assert.Equal(1_000m, Convert.ToDecimal(res.Rows.First(r => (r["label"] as string)?.StartsWith("Cash and equivalents at beginning") == true)["amount"]), "Opening cash");
+        Assert.Equal(1_300m, Convert.ToDecimal(res.Rows.First(r => (r["label"] as string)?.StartsWith("Cash and equivalents at end") == true)["amount"]), "Ending cash");
+        Assert.Equal(0m, Convert.ToDecimal(res.Rows.First(r => (r["label"] as string)?.StartsWith("Check:") == true)["amount"]), "Cash flow reconciliation variance");
+
+        var netProfitRow = res.Rows.First(r => (r["label"] as string)?.Contains("Net profit (loss)") == true);
+        Assert.Equal("/reports/erp-profit-and-loss?from=2026-11-01&to=2026-11-30", netProfitRow["__link:amount"] as string, "Net profit drills down to P&L");
+    }
+
+    [Test]
+    public async Task Statement_of_changes_in_equity_reconciles_with_balance_sheet()
+    {
+        await using var provider = BuildErpProvider();
+        var (docs, _, _) = await MatrixSetupAsync(provider);
+        var sys = Framework.Security.UserContext.System("acme");
+        var ledger = provider.GetRequiredService<ILedgerReader>();
+        var store = provider.GetRequiredService<IDocumentStore>();
+
+        await docs.InsertAsync(sys, "Account", P(("account_code", "1100"), ("account_name", "Cash"), ("root_type", "Asset"),
+            ("report_type", "Balance Sheet"), ("normal_balance", "Debit"), ("account_type", "Cash"), ("is_group", false), ("is_active", true)));
+        await docs.InsertAsync(sys, "Account", P(("account_code", "3100"), ("account_name", "Share Capital"), ("root_type", "Equity"),
+            ("report_type", "Balance Sheet"), ("normal_balance", "Credit"), ("account_type", "Capital"), ("is_group", false), ("is_active", true)));
+        await docs.InsertAsync(sys, "Account", P(("account_code", "3200"), ("account_name", "Retained Earnings"), ("root_type", "Equity"),
+            ("report_type", "Balance Sheet"), ("normal_balance", "Credit"), ("account_type", "Retained Earnings"), ("is_group", false), ("is_active", true)));
+        await docs.InsertAsync(sys, "Account", P(("account_code", "3400"), ("account_name", "Revaluation Reserve"), ("root_type", "Equity"),
+            ("report_type", "Balance Sheet"), ("normal_balance", "Credit"), ("is_group", false), ("is_active", true)));
+        await docs.InsertAsync(sys, "Account", P(("account_code", "4100"), ("account_name", "Sales Income"), ("root_type", "Income"),
+            ("report_type", "Profit and Loss"), ("normal_balance", "Credit"), ("is_group", false), ("is_active", true)));
+        await docs.InsertAsync(sys, "Account", P(("account_code", "6100"), ("account_name", "Operating Expense"), ("root_type", "Expense"),
+            ("report_type", "Profit and Loss"), ("normal_balance", "Debit"), ("is_group", false), ("is_active", true)));
+
+        await docs.InsertAsync(sys, "CostCenter", P(("cost_center_code", "CC-OPS"), ("cost_center_name", "Operations"), ("company", "ACME"), ("is_group", false)));
+        await docs.InsertAsync(sys, "FiscalYear", P(("fiscal_year_name", "2026"), ("start_date", "2026-01-01"), ("end_date", "2026-12-31"), ("status", "Open")));
+        await docs.InsertAsync(sys, "AccountingPeriod", P(("period_name", "2026-10"), ("fiscal_year", "2026"), ("start_date", "2026-10-01"), ("end_date", "2026-10-31"), ("status", "Open")));
+        await docs.InsertAsync(sys, "AccountingPeriod", P(("period_name", "2026-11"), ("fiscal_year", "2026"), ("start_date", "2026-11-01"), ("end_date", "2026-11-30"), ("status", "Open")));
+
+        // Oktober (sebelum periode laporan): Setoran modal awal 1000 + laba belum ditutup 200
+        var jeOct = await docs.InsertAsync(sys, "JournalEntry", P(("company", "ACME"), ("posting_date", "2026-10-15"), ("remarks", "Opening capital & Oct profit"),
+            ("accounts", new List<Dictionary<string, object?>>
+            {
+                new() { ["account"] = "1100", ["debit"] = 1_200m, ["credit"] = 0m },
+                new() { ["account"] = "3100", ["debit"] = 0m, ["credit"] = 1_000m },
+                new() { ["account"] = "4100", ["debit"] = 0m, ["credit"] = 200m, ["cost_center"] = "CC-OPS" },
+            })));
+        await docs.RunActionAsync(sys, "JournalEntry", jeOct.Name, DocActions.Submit, jeOct.Version, null);
+
+        // November (periode laporan): Tambahan modal 500, Laba Nov 300 (500 - 200), Dividen -100, Cadangan revaluasi +150
+        var jeNov = await docs.InsertAsync(sys, "JournalEntry", P(("company", "ACME"), ("posting_date", "2026-11-20"), ("remarks", "Nov equity movements"),
+            ("accounts", new List<Dictionary<string, object?>>
+            {
+                new() { ["account"] = "1100", ["debit"] = 500m, ["credit"] = 0m },
+                new() { ["account"] = "3100", ["debit"] = 0m, ["credit"] = 500m },
+                new() { ["account"] = "1100", ["debit"] = 500m, ["credit"] = 0m },
+                new() { ["account"] = "4100", ["debit"] = 0m, ["credit"] = 500m, ["cost_center"] = "CC-OPS" },
+                new() { ["account"] = "6100", ["debit"] = 200m, ["credit"] = 0m, ["cost_center"] = "CC-OPS" },
+                new() { ["account"] = "1100", ["debit"] = 0m, ["credit"] = 200m },
+                new() { ["account"] = "3200", ["debit"] = 100m, ["credit"] = 0m },
+                new() { ["account"] = "1100", ["debit"] = 0m, ["credit"] = 100m },
+                new() { ["account"] = "1100", ["debit"] = 150m, ["credit"] = 0m },
+                new() { ["account"] = "3400", ["debit"] = 0m, ["credit"] = 150m },
+            })));
+        await docs.RunActionAsync(sys, "JournalEntry", jeNov.Name, DocActions.Submit, jeNov.Version, null);
+
+        var eq = new Apps.Erp.Reports.ChangesInEquityReport(ledger, store, TimeProvider.System);
+        var res = await eq.RunAsync(sys, new Dictionary<string, string?> { ["from"] = "2026-11-01", ["to"] = "2026-11-30" }, docs, default);
+
+        var openRow = res.Rows.First(r => (r["label"] as string)?.StartsWith("Opening balance") == true);
+        Assert.Equal(1_000m, Convert.ToDecimal(openRow["share_capital"]), "Opening Share Capital");
+        Assert.Equal(200m, Convert.ToDecimal(openRow["retained_earnings"]), "Opening Retained Earnings includes prior unclosed profit");
+        Assert.Equal(1_200m, Convert.ToDecimal(openRow["total_equity"]), "Opening Total Equity");
+
+        var profitRow = res.Rows.First(r => (r["label"] as string)?.Contains("Profit (loss) for the period") == true);
+        Assert.Equal(300m, Convert.ToDecimal(profitRow["retained_earnings"]), "Period Net Profit");
+        Assert.Equal("/reports/erp-profit-and-loss?from=2026-11-01&to=2026-11-30", profitRow["__link:total_equity"] as string, "Profit drills down to P&L");
+
+        var closeRow = res.Rows.First(r => (r["label"] as string)?.StartsWith("Closing balance") == true);
+        Assert.Equal(1_500m, Convert.ToDecimal(closeRow["share_capital"]), "Closing Share Capital");
+        Assert.Equal(400m, Convert.ToDecimal(closeRow["retained_earnings"]), "Closing Retained Earnings (200 + 300 - 100)");
+        Assert.Equal(150m, Convert.ToDecimal(closeRow["other_equity"]), "Closing Other Equity");
+        Assert.Equal(2_050m, Convert.ToDecimal(closeRow["total_equity"]), "Closing Total Equity");
+        Assert.Equal("/reports/erp-balance-sheet?as_of=2026-11-30", closeRow["__link:total_equity"] as string, "Closing Equity links to Balance Sheet");
+
+        var checkRow = res.Rows.First(r => (r["label"] as string)?.StartsWith("Check:") == true);
+        Assert.Equal(0m, Convert.ToDecimal(checkRow["total_equity"]), "Reconciled to Balance Sheet Total Equity");
+    }
+
+    [Test]
+    public async Task Deferred_revenue_and_expense_schedule_posts_and_reverses()
+    {
+        await using var provider = BuildErpProvider();
+        var (docs, _, _) = await MatrixSetupAsync(provider);
+        var sys = Framework.Security.UserContext.System("acme");
+        var ledger = provider.GetRequiredService<ILedgerReader>();
+
+        await docs.InsertAsync(sys, "Account", P(("account_code", "1140"), ("account_name", "Prepaid Insurance"), ("root_type", "Asset"),
+            ("report_type", "Balance Sheet"), ("normal_balance", "Debit"), ("account_type", "Prepaid Expense"), ("is_group", false), ("is_active", true)));
+        await docs.InsertAsync(sys, "Account", P(("account_code", "2150"), ("account_name", "Unearned SaaS Revenue"), ("root_type", "Liability"),
+            ("report_type", "Balance Sheet"), ("normal_balance", "Credit"), ("account_type", "Unearned Revenue"), ("is_group", false), ("is_active", true)));
+        await docs.InsertAsync(sys, "Account", P(("account_code", "4110"), ("account_name", "Subscription Income"), ("root_type", "Income"),
+            ("report_type", "Profit and Loss"), ("normal_balance", "Credit"), ("is_group", false), ("is_active", true)));
+        await docs.InsertAsync(sys, "Account", P(("account_code", "6210"), ("account_name", "Insurance Expense"), ("root_type", "Expense"),
+            ("report_type", "Profit and Loss"), ("normal_balance", "Debit"), ("is_group", false), ("is_active", true)));
+
+        await docs.InsertAsync(sys, "CostCenter", P(("cost_center_code", "CC-OPS"), ("cost_center_name", "Operations"), ("company", "ACME"), ("is_group", false)));
+        await docs.InsertAsync(sys, "FiscalYear", P(("fiscal_year_name", "2026"), ("start_date", "2026-01-01"), ("end_date", "2026-12-31"), ("status", "Open")));
+        await docs.InsertAsync(sys, "AccountingPeriod", P(("period_name", "2026-10"), ("fiscal_year", "2026"), ("start_date", "2026-10-01"), ("end_date", "2026-10-31"), ("status", "Open")));
+        await docs.InsertAsync(sys, "AccountingPeriod", P(("period_name", "2026-11"), ("fiscal_year", "2026"), ("start_date", "2026-11-01"), ("end_date", "2026-11-30"), ("status", "Open")));
+        await docs.InsertAsync(sys, "AccountingPeriod", P(("period_name", "2026-12"), ("fiscal_year", "2026"), ("start_date", "2026-12-01"), ("end_date", "2026-12-31"), ("status", "Open")));
+
+        // 1. Deferred Revenue: 3 bulan straight-line (1000 / 3 = 333.33 + 333.33 + 333.34 = 1000.00)
+        var defRev = await docs.InsertAsync(sys, "DeferredSchedule", P(
+            ("company", "ACME"), ("schedule_type", "Deferred Revenue"), ("title", "Q4 SaaS Plan"),
+            ("deferred_account", "2150"), ("recognition_account", "4110"), ("cost_center", "CC-OPS"),
+            ("total_amount", 1_000m), ("start_date", "2026-10-01"), ("end_date", "2026-12-31"),
+            ("recognition_method", "Monthly Straight Line")));
+        var revLines = (List<Dictionary<string, object?>>)defRev.Data["schedule"]!;
+        Assert.Equal(3, revLines.Count, "Deferred revenue generates 3 monthly lines");
+        Assert.Equal(1_000m, revLines.Sum(r => Convert.ToDecimal(r["amount"])), "Straight-line schedule sums exactly to total");
+        defRev = await docs.RunActionAsync(sys, "DeferredSchedule", defRev.Name, DocActions.Submit, defRev.Version, null);
+
+        // 2. Deferred Expense: 2 bulan daily pro-rata (Okt 31 hari + Nov 30 hari = 61 hari)
+        var defExp = await docs.InsertAsync(sys, "DeferredSchedule", P(
+            ("company", "ACME"), ("schedule_type", "Deferred Expense"), ("title", "Office Insurance"),
+            ("deferred_account", "1140"), ("recognition_account", "6210"), ("cost_center", "CC-OPS"),
+            ("total_amount", 610m), ("start_date", "2026-10-01"), ("end_date", "2026-11-30"),
+            ("recognition_method", "Daily Pro-Rata")));
+        var expLines = (List<Dictionary<string, object?>>)defExp.Data["schedule"]!;
+        Assert.Equal(2, expLines.Count, "Deferred expense generates 2 monthly lines");
+        Assert.Equal(310m, Convert.ToDecimal(expLines[0]["amount"]), "Oct daily pro-rata = 31/61 * 610 = 310");
+        Assert.Equal(300m, Convert.ToDecimal(expLines[1]["amount"]), "Nov daily pro-rata = 30/61 * 610 = 300");
+        defExp = await docs.RunActionAsync(sys, "DeferredSchedule", defExp.Name, DocActions.Submit, defExp.Version, null);
+
+        // 3. Jalankan DeferredRecognitionRun untuk Oktober (harus menarik 1 baris revenue + 1 baris expense)
+        var runOct = await docs.InsertAsync(sys, "DeferredRecognitionRun", P(
+            ("company", "ACME"), ("accounting_period", "2026-10"), ("schedule_type", "All")));
+        runOct = await docs.RunActionAsync(sys, "DeferredRecognitionRun", runOct.Name, DocActions.Submit, runOct.Version, null);
+
+        var octEntries = await ledger.GetVoucherAsync("acme", "DeferredRecognitionRun", runOct.Name);
+        Assert.Equal(4, octEntries.Count, "Oct run posts 2 Dr + 2 Cr GL lines");
+        Assert.Equal(333.33m, octEntries.Single(e => e.Account == "2150").Debit, "Dr Unearned Revenue");
+        Assert.Equal(333.33m, octEntries.Single(e => e.Account == "4110").Credit, "Cr Subscription Income");
+        Assert.Equal(310m, octEntries.Single(e => e.Account == "6210").Debit, "Dr Insurance Expense");
+        Assert.Equal(310m, octEntries.Single(e => e.Account == "1140").Credit, "Cr Prepaid Insurance");
+
+        // 4. Reload DeferredSchedule: recognized_amount ter-update & tidak bisa di-cancel sebelum run dibatalkan
+        var loadedRev = await docs.GetAsync(sys, "DeferredSchedule", defRev.Name);
+        Assert.Equal(333.33m, Convert.ToDecimal(loadedRev!.Data["recognized_amount"]), "OnLoad computes recognized_amount");
+        Assert.Equal(666.67m, Convert.ToDecimal(loadedRev.Data["remaining_amount"]), "OnLoad computes remaining_amount");
+        await Assert.Throws<ValidationFailedException>(
+            () => docs.RunActionAsync(sys, "DeferredSchedule", defRev.Name, DocActions.Cancel, loadedRev.Version, null),
+            "Cannot cancel schedule with posted recognition run");
+
+        // 5. Cancel run membalik jurnal GL & membuka kembali jadwal
+        await docs.RunActionAsync(sys, "DeferredRecognitionRun", runOct.Name, DocActions.Cancel, runOct.Version, null);
+        var revAfterCancel = await docs.GetAsync(sys, "DeferredSchedule", defRev.Name);
+        Assert.Equal(0m, Convert.ToDecimal(revAfterCancel!.Data["recognized_amount"]), "Recognized resets to 0 after run cancel");
+    }
 }

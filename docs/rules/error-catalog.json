@@ -2,27 +2,12 @@
  "generatedBy": "tools/generate_ai_rules.py",
  "entries": [
   {
-   "id": "Ledger.cs:64",
+   "id": "Ledger.cs:65",
    "kind": "Error",
    "message": "Akun wajib diisi",
    "pattern": "Akun\\s+wajib\\s+diisi",
    "field": "{p}",
    "condition": "string.IsNullOrWhiteSpace(l.Account)",
-   "docTypes": [],
-   "event": "Pemeriksaan ValidateShape",
-   "className": "LedgerException",
-   "method": "ValidateShape",
-   "file": "src/Apps.Erp/Accounting/Ledger.cs",
-   "line": 64,
-   "shared": true
-  },
-  {
-   "id": "Ledger.cs:65",
-   "kind": "Error",
-   "message": "Debit dan kredit tidak boleh negatif",
-   "pattern": "Debit\\s+dan\\s+kredit\\s+tidak\\s+boleh\\s+negatif",
-   "field": "{p}",
-   "condition": "l.Debit < 0 || l.Credit < 0",
    "docTypes": [],
    "event": "Pemeriksaan ValidateShape",
    "className": "LedgerException",
@@ -34,10 +19,10 @@
   {
    "id": "Ledger.cs:66",
    "kind": "Error",
-   "message": "Setiap baris harus berisi debit ATAU kredit (tidak boleh keduanya atau kosong)",
-   "pattern": "Setiap\\s+baris\\s+harus\\s+berisi\\s+debit\\s+ATAU\\s+kredit\\s+\\(tidak\\s+boleh\\s+keduanya\\s+atau\\s+kosong\\)",
+   "message": "Debit dan kredit tidak boleh negatif",
+   "pattern": "Debit\\s+dan\\s+kredit\\s+tidak\\s+boleh\\s+negatif",
    "field": "{p}",
-   "condition": "(l.Debit > 0) == (l.Credit > 0)",
+   "condition": "l.Debit < 0 || l.Credit < 0",
    "docTypes": [],
    "event": "Pemeriksaan ValidateShape",
    "className": "LedgerException",
@@ -49,10 +34,10 @@
   {
    "id": "Ledger.cs:67",
    "kind": "Error",
-   "message": "Nilai maksimal 2 desimal",
-   "pattern": "Nilai\\s+maksimal\\s+2\\s+desimal",
+   "message": "Setiap baris harus berisi debit ATAU kredit (tidak boleh keduanya atau kosong)",
+   "pattern": "Setiap\\s+baris\\s+harus\\s+berisi\\s+debit\\s+ATAU\\s+kredit\\s+\\(tidak\\s+boleh\\s+keduanya\\s+atau\\s+kosong\\)",
    "field": "{p}",
-   "condition": "decimal.Round(l.Debit, 2) != l.Debit || decimal.Round(l.Credit, 2) != l.Credit",
+   "condition": "(l.Debit > 0) == (l.Credit > 0)",
    "docTypes": [],
    "event": "Pemeriksaan ValidateShape",
    "className": "LedgerException",
@@ -62,7 +47,22 @@
    "shared": true
   },
   {
-   "id": "Ledger.cs:72",
+   "id": "Ledger.cs:68",
+   "kind": "Error",
+   "message": "Nilai maksimal 2 desimal",
+   "pattern": "Nilai\\s+maksimal\\s+2\\s+desimal",
+   "field": "{p}",
+   "condition": "decimal.Round(l.Debit, 2) != l.Debit || decimal.Round(l.Credit, 2) != l.Credit",
+   "docTypes": [],
+   "event": "Pemeriksaan ValidateShape",
+   "className": "LedgerException",
+   "method": "ValidateShape",
+   "file": "src/Apps.Erp/Accounting/Ledger.cs",
+   "line": 68,
+   "shared": true
+  },
+  {
+   "id": "Ledger.cs:73",
    "kind": "Error",
    "message": "Jurnal {g.Key.DocType} {g.Key.Name} tidak seimbang: debit {d} ≠ kredit {c}",
    "pattern": "Jurnal\\s+.+?\\s+.+?\\s+tidak\\s+seimbang:\\s+debit\\s+.+?\\s+≠\\s+kredit\\s+.+?",
@@ -73,7 +73,7 @@
    "className": "LedgerException",
    "method": "ValidateShape",
    "file": "src/Apps.Erp/Accounting/Ledger.cs",
-   "line": 72,
+   "line": 73,
    "shared": true
   },
   {
@@ -1964,12 +1964,12 @@
    "shared": false
   },
   {
-   "id": "Common.cs:143",
+   "id": "Common.cs:145",
    "kind": "Error",
    "message": "{label} '{name}' not found",
    "pattern": ".+?\\s+'.+?'\\s+not\\s+found",
    "field": "{path}",
-   "condition": "nama DocType (DocHookRegistration memakai typeof(TDoc).Name). // --------------------------------------------------------------------------------------------- public sealed class Account { } public sealed class AccountingPeriod { } public sealed class FiscalYear { } public sealed class JournalEntry { } public sealed class SalesInvoice { } public sealed class SalesCreditNote { } public sealed class PurchaseInvoice { } public sealed class PurchaseDebitNote { } public sealed class PaymentEntry { } public sealed class CurrencyExchangeRate { } public sealed class Address { } public sealed class Contact { } public sealed class PeriodClosingVoucher { } public sealed class TaxInvoice { } public sealed class WithholdingCertificate { } public sealed class Asset { } public sealed class DepreciationRun { } public sealed class AssetDisposal { } public sealed class ExpenseClaim { } public sealed class EmployeeAdvance { } public sealed class BankStatement { } public sealed class BankReconciliation { } public sealed class PaymentReconciliation { } public sealed class Employee { } public sealed class Position { } public sealed class OrganizationUnit { } public sealed class OrganizationUnitType { } public sealed class EmployeeAssignment { } public sealed class JobChange { } public sealed class EmployeeSeparation { } public sealed class OnboardingList { } public sealed class OffboardingList { } public sealed class ProbationEvaluation { } public sealed class EmploymentContract { } public sealed class LeaveAllocation { } public sealed class LeaveApplication { } public sealed class ShiftGroup { } public sealed class ShiftPattern { } public sealed class ShiftAssignment { } public sealed class EmployeeDailySchedule { } public sealed class ScheduleGeneration { } public sealed class WorkScheduleRule { } public sealed class ShiftOverride { } public sealed class ShiftSwapRequest { } public sealed class ShiftRequirement { } public sealed class ShiftPreference { } public sealed class ScheduleOptimization { } public sealed class Project { } public sealed class Lead { } public sealed class Opportunity { } public sealed class Quotation { } /// <summary>Akses aman ke Document.Data (nilai sudah dinormalisasi framework: decimal, bool, \"yyyy-MM-dd\", List&lt;Dictionary&gt;).</summary> internal static class D { public static string? Str(this IDictionary<string, object?> d, string key) => d.TryGetValue(key, out var v) && v is string { Length: > 0 } s ? s : null; public static decimal Dec(this IDictionary<string, object?> d, string key) => d.TryGetValue(key, out var v) ? ToDec(v) : 0m; public static bool Bool(this IDictionary<string, object?> d, string key) => d.TryGetValue(key, out var v) && v is true; public static DateOnly? Date(this IDictionary<string, object?> d, string key) => d.TryGetValue(key, out var v) ? ToDate(v) : null; public static List<Dictionary<string, object?>> Rows(this IDictionary<string, object?> d, string key) => d.TryGetValue(key, out var v) && v is IEnumerable<Dictionary<string, object?>> rows ? rows.ToList() : []; public static decimal ToDec(object? v) => v switch { null => 0m, decimal x => x, long x => x, int x => x, double x => (decimal)x, string s when decimal.TryParse(s, NumberStyles.Number, CultureInfo.InvariantCulture, out var r) => r, _ => 0m, }; public static DateOnly? ToDate(object? v) => v switch { DateOnly x => x, string s when DateOnly.TryParseExact(s, \"yyyy-MM-dd\", CultureInfo.InvariantCulture, DateTimeStyles.None, out var r) => r, _ => null, }; /// <summary>Isi nilai bila field belum ada/kosong. (Jangan memakai d[key] ??= v: getter Dictionary melempar bila key belum ada.)</summary> public static void SetIfEmpty(this IDictionary<string, object?> d, string key, object? value) { if (value is null) return; if (!d.TryGetValue(key, out var current) || current is null || current is string { Length: 0 }) d[key] = value; } public static string Iso(DateOnly d) => d.ToString(\"yyyy-MM-dd\", CultureInfo.InvariantCulture); /// <summary>Sama dengan fungsi round() di ekspresi metadata (AwayFromZero).</summary> public static decimal R2(decimal v) => Math.Round(v, 2, MidpointRounding.AwayFromZero); } /// <summary>Pengumpul error per field; dilempar sekaligus agar pengguna melihat semua masalah.</summary> internal sealed class Errors { private readonly List<FieldError> _list = []; public void Add(string path, string message) => _list.Add(new FieldError(path, message)); public bool Any => _list.Count > 0; public void ThrowIfAny() { if (_list.Count > 0) throw new ValidationFailedException(_list); } public static Exception One(string path, string message) => new ValidationFailedException([new FieldError(path, message)]); } /// <summary> /// Pembaca master langsung dari store (dibatasi tenant, tidak dibatasi role user). Hook harus bisa membaca Account/Company/TaxCode /// walaupun user yang menyimpan dokumen (mis. Sales, Employee) tidak punya izin baca master tersebut. Di-cache per operasi. /// </summary> internal sealed class Masters(IDocumentStore store, string tenant) { private readonly Dictionary<(string, string), Document?> _cache = new(); public string Tenant => tenant; public IDocumentStore Store => store; public async Task<Document?> GetAsync(string docType, string? name, CancellationToken ct) { if (string.IsNullOrEmpty(name)) return null; if (_cache.TryGetValue((docType, name), out var hit)) return hit; var doc = await store.GetAsync(tenant, docType, name, ct); _cache[(docType, name)] = doc; return doc; } public async Task<Document> RequireAsync(string docType, string? name, string path, string label, CancellationToken ct) => await GetAsync(docType, name, ct) tidak ditemukan/kosong",
+   "condition": "nama DocType (DocHookRegistration memakai typeof(TDoc).Name). // --------------------------------------------------------------------------------------------- public sealed class Account { } public sealed class AccountingPeriod { } public sealed class FiscalYear { } public sealed class JournalEntry { } public sealed class SalesInvoice { } public sealed class SalesCreditNote { } public sealed class PurchaseInvoice { } public sealed class PurchaseDebitNote { } public sealed class PaymentEntry { } public sealed class CurrencyExchangeRate { } public sealed class Address { } public sealed class Contact { } public sealed class PeriodClosingVoucher { } public sealed class TaxInvoice { } public sealed class WithholdingCertificate { } public sealed class Asset { } public sealed class DepreciationRun { } public sealed class AssetDisposal { } public sealed class DeferredSchedule { } public sealed class DeferredRecognitionRun { } public sealed class ExpenseClaim { } public sealed class EmployeeAdvance { } public sealed class BankStatement { } public sealed class BankReconciliation { } public sealed class PaymentReconciliation { } public sealed class Employee { } public sealed class Position { } public sealed class OrganizationUnit { } public sealed class OrganizationUnitType { } public sealed class EmployeeAssignment { } public sealed class JobChange { } public sealed class EmployeeSeparation { } public sealed class OnboardingList { } public sealed class OffboardingList { } public sealed class ProbationEvaluation { } public sealed class EmploymentContract { } public sealed class LeaveAllocation { } public sealed class LeaveApplication { } public sealed class ShiftGroup { } public sealed class ShiftPattern { } public sealed class ShiftAssignment { } public sealed class EmployeeDailySchedule { } public sealed class ScheduleGeneration { } public sealed class WorkScheduleRule { } public sealed class ShiftOverride { } public sealed class ShiftSwapRequest { } public sealed class ShiftRequirement { } public sealed class ShiftPreference { } public sealed class ScheduleOptimization { } public sealed class Project { } public sealed class Lead { } public sealed class Opportunity { } public sealed class Quotation { } /// <summary>Akses aman ke Document.Data (nilai sudah dinormalisasi framework: decimal, bool, \"yyyy-MM-dd\", List&lt;Dictionary&gt;).</summary> internal static class D { public static string? Str(this IDictionary<string, object?> d, string key) => d.TryGetValue(key, out var v) && v is string { Length: > 0 } s ? s : null; public static decimal Dec(this IDictionary<string, object?> d, string key) => d.TryGetValue(key, out var v) ? ToDec(v) : 0m; public static bool Bool(this IDictionary<string, object?> d, string key) => d.TryGetValue(key, out var v) && v is true; public static DateOnly? Date(this IDictionary<string, object?> d, string key) => d.TryGetValue(key, out var v) ? ToDate(v) : null; public static List<Dictionary<string, object?>> Rows(this IDictionary<string, object?> d, string key) => d.TryGetValue(key, out var v) && v is IEnumerable<Dictionary<string, object?>> rows ? rows.ToList() : []; public static decimal ToDec(object? v) => v switch { null => 0m, decimal x => x, long x => x, int x => x, double x => (decimal)x, string s when decimal.TryParse(s, NumberStyles.Number, CultureInfo.InvariantCulture, out var r) => r, _ => 0m, }; public static DateOnly? ToDate(object? v) => v switch { DateOnly x => x, string s when DateOnly.TryParseExact(s, \"yyyy-MM-dd\", CultureInfo.InvariantCulture, DateTimeStyles.None, out var r) => r, _ => null, }; /// <summary>Isi nilai bila field belum ada/kosong. (Jangan memakai d[key] ??= v: getter Dictionary melempar bila key belum ada.)</summary> public static void SetIfEmpty(this IDictionary<string, object?> d, string key, object? value) { if (value is null) return; if (!d.TryGetValue(key, out var current) || current is null || current is string { Length: 0 }) d[key] = value; } public static string Iso(DateOnly d) => d.ToString(\"yyyy-MM-dd\", CultureInfo.InvariantCulture); /// <summary>Sama dengan fungsi round() di ekspresi metadata (AwayFromZero).</summary> public static decimal R2(decimal v) => Math.Round(v, 2, MidpointRounding.AwayFromZero); } /// <summary>Pengumpul error per field; dilempar sekaligus agar pengguna melihat semua masalah.</summary> internal sealed class Errors { private readonly List<FieldError> _list = []; public void Add(string path, string message) => _list.Add(new FieldError(path, message)); public bool Any => _list.Count > 0; public void ThrowIfAny() { if (_list.Count > 0) throw new ValidationFailedException(_list); } public static Exception One(string path, string message) => new ValidationFailedException([new FieldError(path, message)]); } /// <summary> /// Pembaca master langsung dari store (dibatasi tenant, tidak dibatasi role user). Hook harus bisa membaca Account/Company/TaxCode /// walaupun user yang menyimpan dokumen (mis. Sales, Employee) tidak punya izin baca master tersebut. Di-cache per operasi. /// </summary> internal sealed class Masters(IDocumentStore store, string tenant) { private readonly Dictionary<(string, string), Document?> _cache = new(); public string Tenant => tenant; public IDocumentStore Store => store; public async Task<Document?> GetAsync(string docType, string? name, CancellationToken ct) { if (string.IsNullOrEmpty(name)) return null; if (_cache.TryGetValue((docType, name), out var hit)) return hit; var doc = await store.GetAsync(tenant, docType, name, ct); _cache[(docType, name)] = doc; return doc; } public async Task<Document> RequireAsync(string docType, string? name, string path, string label, CancellationToken ct) => await GetAsync(docType, name, ct) tidak ditemukan/kosong",
    "docTypes": [
     "Account",
     "AccountingPeriod",
@@ -1995,6 +1995,8 @@
     "Contact",
     "CurrencyExchangeRate",
     "CustomerContract",
+    "DeferredRecognitionRun",
+    "DeferredSchedule",
     "DepreciationRun",
     "DevelopmentPlan",
     "DisciplinaryAction",
@@ -2075,11 +2077,11 @@
    "className": "Masters",
    "method": "RequireAsync",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 143,
+   "line": 145,
    "shared": true
   },
   {
-   "id": "Common.cs:191",
+   "id": "Common.cs:193",
    "kind": "Error",
    "message": "No {rateType} exchange rate {from}→{to} for {day}. Add a Currency Exchange Rate or type the rate manually.",
    "pattern": "No\\s+.+?\\s+exchange\\s+rate\\s+.+?→.+?\\s+for\\s+.+?\\.\\s+Add\\s+a\\s+Currency\\s+Exchange\\s+Rate\\s+or\\s+type\\s+the\\s+rate\\s+manually\\.",
@@ -2098,11 +2100,11 @@
    "className": "Rates",
    "method": "Find",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 191,
+   "line": 193,
    "shared": true
   },
   {
-   "id": "Common.cs:219",
+   "id": "Common.cs:221",
    "kind": "Error",
    "message": "No accounting period exists for {D.Iso(date)}",
    "pattern": "No\\s+accounting\\s+period\\s+exists\\s+for\\s+.+?",
@@ -2111,6 +2113,7 @@
    "docTypes": [
     "AssetDisposal",
     "CommissionStatement",
+    "DeferredRecognitionRun",
     "DepreciationRun",
     "EmployeeAdvance",
     "ExpenseClaim",
@@ -2131,11 +2134,11 @@
    "className": "Periods",
    "method": "CheckAsync",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 219,
+   "line": 221,
    "shared": true
   },
   {
-   "id": "Common.cs:220",
+   "id": "Common.cs:222",
    "kind": "Error",
    "message": "Period {period.Name} is closed",
    "pattern": "Period\\s+.+?\\s+is\\s+closed",
@@ -2144,39 +2147,7 @@
    "docTypes": [
     "AssetDisposal",
     "CommissionStatement",
-    "DepreciationRun",
-    "EmployeeAdvance",
-    "ExpenseClaim",
-    "GoodsReceipt",
-    "JournalEntry",
-    "PaymentEntry",
-    "PaymentReconciliation",
-    "PayrollRun",
-    "PeriodClosingVoucher",
-    "PurchaseDebitNote",
-    "PurchaseInvoice",
-    "SalesCreditNote",
-    "SalesInvoice",
-    "StockEntry",
-    "StockReconciliation"
-   ],
-   "event": "Pemeriksaan CheckAsync",
-   "className": "Periods",
-   "method": "CheckAsync",
-   "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 220,
-   "shared": true
-  },
-  {
-   "id": "Common.cs:222",
-   "kind": "Error",
-   "message": "Period {period.Name} is locked for this transaction (subledger close)",
-   "pattern": "Period\\s+.+?\\s+is\\s+locked\\s+for\\s+this\\s+transaction\\s+\\(subledger\\s+close\\)",
-   "field": "{path}",
-   "condition": "lockField is not null && period.Data.Bool(lockField) && !user.IsAdmin",
-   "docTypes": [
-    "AssetDisposal",
-    "CommissionStatement",
+    "DeferredRecognitionRun",
     "DepreciationRun",
     "EmployeeAdvance",
     "ExpenseClaim",
@@ -2201,15 +2172,16 @@
    "shared": true
   },
   {
-   "id": "Common.cs:226",
+   "id": "Common.cs:224",
    "kind": "Error",
-   "message": "Books are frozen until {D.Iso(frozen)}",
-   "pattern": "Books\\s+are\\s+frozen\\s+until\\s+.+?",
+   "message": "Period {period.Name} is locked for this transaction (subledger close)",
+   "pattern": "Period\\s+.+?\\s+is\\s+locked\\s+for\\s+this\\s+transaction\\s+\\(subledger\\s+close\\)",
    "field": "{path}",
-   "condition": "settings.Date(\"books_frozen_until\") is { } frozen && date <= frozen && !user.IsAdmin",
+   "condition": "lockField is not null && period.Data.Bool(lockField) && !user.IsAdmin",
    "docTypes": [
     "AssetDisposal",
     "CommissionStatement",
+    "DeferredRecognitionRun",
     "DepreciationRun",
     "EmployeeAdvance",
     "ExpenseClaim",
@@ -2230,11 +2202,45 @@
    "className": "Periods",
    "method": "CheckAsync",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 226,
+   "line": 224,
    "shared": true
   },
   {
-   "id": "Common.cs:232",
+   "id": "Common.cs:228",
+   "kind": "Error",
+   "message": "Books are frozen until {D.Iso(frozen)}",
+   "pattern": "Books\\s+are\\s+frozen\\s+until\\s+.+?",
+   "field": "{path}",
+   "condition": "settings.Date(\"books_frozen_until\") is { } frozen && date <= frozen && !user.IsAdmin",
+   "docTypes": [
+    "AssetDisposal",
+    "CommissionStatement",
+    "DeferredRecognitionRun",
+    "DepreciationRun",
+    "EmployeeAdvance",
+    "ExpenseClaim",
+    "GoodsReceipt",
+    "JournalEntry",
+    "PaymentEntry",
+    "PaymentReconciliation",
+    "PayrollRun",
+    "PeriodClosingVoucher",
+    "PurchaseDebitNote",
+    "PurchaseInvoice",
+    "SalesCreditNote",
+    "SalesInvoice",
+    "StockEntry",
+    "StockReconciliation"
+   ],
+   "event": "Pemeriksaan CheckAsync",
+   "className": "Periods",
+   "method": "CheckAsync",
+   "file": "src/Apps.Erp/Hooks/Common.cs",
+   "line": 228,
+   "shared": true
+  },
+  {
+   "id": "Common.cs:234",
    "kind": "Error",
    "message": "The posting date cannot be in the future (see Accounting Settings)",
    "pattern": "The\\s+posting\\s+date\\s+cannot\\s+be\\s+in\\s+the\\s+future\\s+\\(see\\s+Accounting\\s+Settings\\)",
@@ -2243,6 +2249,7 @@
    "docTypes": [
     "AssetDisposal",
     "CommissionStatement",
+    "DeferredRecognitionRun",
     "DepreciationRun",
     "EmployeeAdvance",
     "ExpenseClaim",
@@ -2263,11 +2270,11 @@
    "className": "Periods",
    "method": "CheckFutureAsync",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 232,
+   "line": 234,
    "shared": true
   },
   {
-   "id": "Common.cs:271",
+   "id": "Common.cs:273",
    "kind": "Error",
    "message": "Entry is out of balance by {diff} (exceeds the {what} tolerance of {tolerance})",
    "pattern": "Entry\\s+is\\s+out\\s+of\\s+balance\\s+by\\s+.+?\\s+\\(exceeds\\s+the\\s+.+?\\s+tolerance\\s+of\\s+.+?\\)",
@@ -2276,39 +2283,7 @@
    "docTypes": [
     "AssetDisposal",
     "CommissionStatement",
-    "DepreciationRun",
-    "EmployeeAdvance",
-    "ExpenseClaim",
-    "GoodsReceipt",
-    "JournalEntry",
-    "PaymentEntry",
-    "PaymentReconciliation",
-    "PayrollRun",
-    "PeriodClosingVoucher",
-    "PurchaseDebitNote",
-    "PurchaseInvoice",
-    "SalesCreditNote",
-    "SalesInvoice",
-    "StockEntry",
-    "StockReconciliation"
-   ],
-   "event": "Pemeriksaan Balance",
-   "className": "Posting",
-   "method": "Balance",
-   "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 271,
-   "shared": true
-  },
-  {
-   "id": "Common.cs:273",
-   "kind": "Error",
-   "message": "There is a {what} difference of {diff}; set the {what} account on the Company",
-   "pattern": "There\\s+is\\s+a\\s+.+?\\s+difference\\s+of\\s+.+?;\\s+set\\s+the\\s+.+?\\s+account\\s+on\\s+the\\s+Company",
-   "field": "company",
-   "condition": "!(diff == 0) && account is null",
-   "docTypes": [
-    "AssetDisposal",
-    "CommissionStatement",
+    "DeferredRecognitionRun",
     "DepreciationRun",
     "EmployeeAdvance",
     "ExpenseClaim",
@@ -2333,7 +2308,41 @@
    "shared": true
   },
   {
-   "id": "Common.cs:281",
+   "id": "Common.cs:275",
+   "kind": "Error",
+   "message": "There is a {what} difference of {diff}; set the {what} account on the Company",
+   "pattern": "There\\s+is\\s+a\\s+.+?\\s+difference\\s+of\\s+.+?;\\s+set\\s+the\\s+.+?\\s+account\\s+on\\s+the\\s+Company",
+   "field": "company",
+   "condition": "!(diff == 0) && account is null",
+   "docTypes": [
+    "AssetDisposal",
+    "CommissionStatement",
+    "DeferredRecognitionRun",
+    "DepreciationRun",
+    "EmployeeAdvance",
+    "ExpenseClaim",
+    "GoodsReceipt",
+    "JournalEntry",
+    "PaymentEntry",
+    "PaymentReconciliation",
+    "PayrollRun",
+    "PeriodClosingVoucher",
+    "PurchaseDebitNote",
+    "PurchaseInvoice",
+    "SalesCreditNote",
+    "SalesInvoice",
+    "StockEntry",
+    "StockReconciliation"
+   ],
+   "event": "Pemeriksaan Balance",
+   "className": "Posting",
+   "method": "Balance",
+   "file": "src/Apps.Erp/Hooks/Common.cs",
+   "line": 275,
+   "shared": true
+  },
+  {
+   "id": "Common.cs:283",
    "kind": "Error",
    "message": "A posting needs at least 2 lines",
    "pattern": "A\\s+posting\\s+needs\\s+at\\s+least\\s+2\\s+lines",
@@ -2342,6 +2351,7 @@
    "docTypes": [
     "AssetDisposal",
     "CommissionStatement",
+    "DeferredRecognitionRun",
     "DepreciationRun",
     "EmployeeAdvance",
     "ExpenseClaim",
@@ -2362,65 +2372,18 @@
    "className": "Posting",
    "method": "Build",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 281,
+   "line": 283,
    "shared": true
   },
   {
-   "id": "Common.cs:466",
+   "id": "Common.cs:468",
    "kind": "Error",
    "message": "Account {acc.Name} is a group account",
    "pattern": "Account\\s+.+?\\s+is\\s+a\\s+group\\s+account",
    "field": "{path}",
    "condition": "acc.Data.Bool(\"is_group\")",
    "docTypes": [
-    "EmployeeAdvance",
-    "ExpenseClaim",
-    "JournalEntry",
-    "PaymentEntry",
-    "PurchaseDebitNote",
-    "PurchaseInvoice",
-    "SalesCreditNote",
-    "SalesInvoice"
-   ],
-   "event": "Pemeriksaan RequirePostableAsync",
-   "className": "Accounts",
-   "method": "RequirePostableAsync",
-   "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 466,
-   "shared": true
-  },
-  {
-   "id": "Common.cs:467",
-   "kind": "Error",
-   "message": "Account {acc.Name} is inactive",
-   "pattern": "Account\\s+.+?\\s+is\\s+inactive",
-   "field": "{path}",
-   "condition": "acc.Data.TryGetValue(\"is_active\", out var active) && active is false",
-   "docTypes": [
-    "EmployeeAdvance",
-    "ExpenseClaim",
-    "JournalEntry",
-    "PaymentEntry",
-    "PurchaseDebitNote",
-    "PurchaseInvoice",
-    "SalesCreditNote",
-    "SalesInvoice"
-   ],
-   "event": "Pemeriksaan RequirePostableAsync",
-   "className": "Accounts",
-   "method": "RequirePostableAsync",
-   "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 467,
-   "shared": true
-  },
-  {
-   "id": "Common.cs:468",
-   "kind": "Error",
-   "message": "Account {acc.Name} is frozen",
-   "pattern": "Account\\s+.+?\\s+is\\s+frozen",
-   "field": "{path}",
-   "condition": "acc.Data.Bool(\"is_frozen\") && !user.IsAdmin",
-   "docTypes": [
+    "DeferredRecognitionRun",
     "EmployeeAdvance",
     "ExpenseClaim",
     "JournalEntry",
@@ -2435,6 +2398,56 @@
    "method": "RequirePostableAsync",
    "file": "src/Apps.Erp/Hooks/Common.cs",
    "line": 468,
+   "shared": true
+  },
+  {
+   "id": "Common.cs:469",
+   "kind": "Error",
+   "message": "Account {acc.Name} is inactive",
+   "pattern": "Account\\s+.+?\\s+is\\s+inactive",
+   "field": "{path}",
+   "condition": "acc.Data.TryGetValue(\"is_active\", out var active) && active is false",
+   "docTypes": [
+    "DeferredRecognitionRun",
+    "EmployeeAdvance",
+    "ExpenseClaim",
+    "JournalEntry",
+    "PaymentEntry",
+    "PurchaseDebitNote",
+    "PurchaseInvoice",
+    "SalesCreditNote",
+    "SalesInvoice"
+   ],
+   "event": "Pemeriksaan RequirePostableAsync",
+   "className": "Accounts",
+   "method": "RequirePostableAsync",
+   "file": "src/Apps.Erp/Hooks/Common.cs",
+   "line": 469,
+   "shared": true
+  },
+  {
+   "id": "Common.cs:470",
+   "kind": "Error",
+   "message": "Account {acc.Name} is frozen",
+   "pattern": "Account\\s+.+?\\s+is\\s+frozen",
+   "field": "{path}",
+   "condition": "acc.Data.Bool(\"is_frozen\") && !user.IsAdmin",
+   "docTypes": [
+    "DeferredRecognitionRun",
+    "EmployeeAdvance",
+    "ExpenseClaim",
+    "JournalEntry",
+    "PaymentEntry",
+    "PurchaseDebitNote",
+    "PurchaseInvoice",
+    "SalesCreditNote",
+    "SalesInvoice"
+   ],
+   "event": "Pemeriksaan RequirePostableAsync",
+   "className": "Accounts",
+   "method": "RequirePostableAsync",
+   "file": "src/Apps.Erp/Hooks/Common.cs",
+   "line": 470,
    "shared": true
   },
   {
@@ -3234,6 +3247,227 @@
    "method": "ExecuteAsync",
    "file": "src/Apps.Erp/Hooks/CrmHooks.cs",
    "line": 269,
+   "shared": false
+  },
+  {
+   "id": "DeferredAccountingHooks.cs:113",
+   "kind": "Error",
+   "message": "Deferred Revenue requires a Liability account (got {root})",
+   "pattern": "Deferred\\s+Revenue\\s+requires\\s+a\\s+Liability\\s+account\\s+\\(got\\s+.+?\\)",
+   "field": "deferred_account",
+   "condition": "type == \"Deferred Revenue\" && root != \"Liability\"",
+   "docTypes": [
+    "DeferredSchedule"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "DeferredScheduleHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/DeferredAccountingHooks.cs",
+   "line": 113,
+   "shared": false
+  },
+  {
+   "id": "DeferredAccountingHooks.cs:115",
+   "kind": "Error",
+   "message": "Deferred Expense requires an Asset account (got {root})",
+   "pattern": "Deferred\\s+Expense\\s+requires\\s+an\\s+Asset\\s+account\\s+\\(got\\s+.+?\\)",
+   "field": "deferred_account",
+   "condition": "type == \"Deferred Expense\" && root != \"Asset\"",
+   "docTypes": [
+    "DeferredSchedule"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "DeferredScheduleHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/DeferredAccountingHooks.cs",
+   "line": 115,
+   "shared": false
+  },
+  {
+   "id": "DeferredAccountingHooks.cs:123",
+   "kind": "Error",
+   "message": "Deferred Revenue recognition requires an Income account (got {root})",
+   "pattern": "Deferred\\s+Revenue\\s+recognition\\s+requires\\s+an\\s+Income\\s+account\\s+\\(got\\s+.+?\\)",
+   "field": "recognition_account",
+   "condition": "type == \"Deferred Revenue\" && root != \"Income\"",
+   "docTypes": [
+    "DeferredSchedule"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "DeferredScheduleHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/DeferredAccountingHooks.cs",
+   "line": 123,
+   "shared": false
+  },
+  {
+   "id": "DeferredAccountingHooks.cs:125",
+   "kind": "Error",
+   "message": "Deferred Expense recognition requires an Expense account (got {root})",
+   "pattern": "Deferred\\s+Expense\\s+recognition\\s+requires\\s+an\\s+Expense\\s+account\\s+\\(got\\s+.+?\\)",
+   "field": "recognition_account",
+   "condition": "type == \"Deferred Expense\" && root != \"Expense\"",
+   "docTypes": [
+    "DeferredSchedule"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "DeferredScheduleHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/DeferredAccountingHooks.cs",
+   "line": 125,
+   "shared": false
+  },
+  {
+   "id": "DeferredAccountingHooks.cs:132",
+   "kind": "Error",
+   "message": "{srcType} {srcDoc} does not exist or is not submitted",
+   "pattern": ".+?\\s+.+?\\s+does\\s+not\\s+exist\\s+or\\s+is\\s+not\\s+submitted",
+   "field": "source_document",
+   "condition": "source is null || source.DocStatus != DocStatus.Submitted",
+   "docTypes": [
+    "DeferredSchedule"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "DeferredScheduleHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/DeferredAccountingHooks.cs",
+   "line": 132,
+   "shared": false
+  },
+  {
+   "id": "DeferredAccountingHooks.cs:136",
+   "kind": "Error",
+   "message": "Service end date must be on or after start date",
+   "pattern": "Service\\s+end\\s+date\\s+must\\s+be\\s+on\\s+or\\s+after\\s+start\\s+date",
+   "field": "end_date",
+   "condition": "start is not null && end is not null && end < start",
+   "docTypes": [
+    "DeferredSchedule"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "DeferredScheduleHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/DeferredAccountingHooks.cs",
+   "line": 136,
+   "shared": false
+  },
+  {
+   "id": "DeferredAccountingHooks.cs:152",
+   "kind": "Error",
+   "message": "The deferred recognition schedule is empty",
+   "pattern": "The\\s+deferred\\s+recognition\\s+schedule\\s+is\\s+empty",
+   "field": "schedule",
+   "condition": "c.Doc.Data.Rows(\"schedule\").Count == 0",
+   "docTypes": [
+    "DeferredSchedule"
+   ],
+   "event": "Setelah simpan/submit (posting, efek ke dokumen lain)",
+   "className": "DeferredScheduleHook",
+   "method": "AfterSaveAsync",
+   "file": "src/Apps.Erp/Hooks/DeferredAccountingHooks.cs",
+   "line": 152,
+   "shared": false
+  },
+  {
+   "id": "DeferredAccountingHooks.cs:155",
+   "kind": "Warning",
+   "message": "This deferred schedule is not linked to a source invoice or journal; make sure the initial deferred balance has been booked.",
+   "pattern": "This\\s+deferred\\s+schedule\\s+is\\s+not\\s+linked\\s+to\\s+a\\s+source\\s+invoice\\s+or\\s+journal;\\s+make\\s+sure\\s+the\\s+initial\\s+deferred\\s+balance\\s+has\\s+been\\s+booked\\.",
+   "field": null,
+   "condition": "!(c.Doc.Data.Rows(\"schedule\").Count == 0) && c.Doc.Data.Str(\"source_document\") is null",
+   "docTypes": [
+    "DeferredSchedule"
+   ],
+   "event": "Setelah simpan/submit (posting, efek ke dokumen lain)",
+   "className": "DeferredScheduleHook",
+   "method": "AfterSaveAsync",
+   "file": "src/Apps.Erp/Hooks/DeferredAccountingHooks.cs",
+   "line": 155,
+   "shared": false
+  },
+  {
+   "id": "DeferredAccountingHooks.cs:166",
+   "kind": "Error",
+   "message": "Schedule {c.Doc.Name} already has recognition posted by {posted[0].Run}; cancel that run first",
+   "pattern": "Schedule\\s+.+?\\s+already\\s+has\\s+recognition\\s+posted\\s+by\\s+.+?;\\s+cancel\\s+that\\s+run\\s+first",
+   "field": "name",
+   "condition": "posted.Count > 0",
+   "docTypes": [
+    "DeferredSchedule"
+   ],
+   "event": "Saat cancel",
+   "className": "DeferredScheduleHook",
+   "method": "OnCancelAsync",
+   "file": "src/Apps.Erp/Hooks/DeferredAccountingHooks.cs",
+   "line": 166,
+   "shared": false
+  },
+  {
+   "id": "DeferredAccountingHooks.cs:256",
+   "kind": "Error",
+   "message": "No deferred recognition entries are due up to {D.Iso(date)}",
+   "pattern": "No\\s+deferred\\s+recognition\\s+entries\\s+are\\s+due\\s+up\\s+to\\s+.+?",
+   "field": "items",
+   "condition": "d.Rows(\"items\").Count == 0",
+   "docTypes": [
+    "DeferredRecognitionRun"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "DeferredRecognitionRunHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/DeferredAccountingHooks.cs",
+   "line": 256,
+   "shared": false
+  },
+  {
+   "id": "DeferredAccountingHooks.cs:284",
+   "kind": "Error",
+   "message": "Deferred schedule {schedName} is not active",
+   "pattern": "Deferred\\s+schedule\\s+.+?\\s+is\\s+not\\s+active",
+   "field": "items[{i}].deferred_schedule",
+   "condition": "sched is null || sched.DocStatus != DocStatus.Submitted",
+   "docTypes": [
+    "DeferredRecognitionRun"
+   ],
+   "event": "Setelah simpan/submit (posting, efek ke dokumen lain)",
+   "className": "DeferredRecognitionRunHook",
+   "method": "AfterSaveAsync",
+   "file": "src/Apps.Erp/Hooks/DeferredAccountingHooks.cs",
+   "line": 284,
+   "shared": false
+  },
+  {
+   "id": "DeferredAccountingHooks.cs:291",
+   "kind": "Error",
+   "message": "Recognition for {sched.Name} on {schedDate} is already posted",
+   "pattern": "Recognition\\s+for\\s+.+?\\s+on\\s+.+?\\s+is\\s+already\\s+posted",
+   "field": "items[{i}].deferred_schedule",
+   "condition": "posted.Contains((sched.Name, schedDate))",
+   "docTypes": [
+    "DeferredRecognitionRun"
+   ],
+   "event": "Setelah simpan/submit (posting, efek ke dokumen lain)",
+   "className": "DeferredRecognitionRunHook",
+   "method": "AfterSaveAsync",
+   "file": "src/Apps.Erp/Hooks/DeferredAccountingHooks.cs",
+   "line": 291,
+   "shared": false
+  },
+  {
+   "id": "DeferredAccountingHooks.cs:299",
+   "kind": "Error",
+   "message": "Accounts are incomplete on {sched.Name}",
+   "pattern": "Accounts\\s+are\\s+incomplete\\s+on\\s+.+?",
+   "field": "items[{i}].deferred_schedule",
+   "condition": "defAcc is null || recAcc is null",
+   "docTypes": [
+    "DeferredRecognitionRun"
+   ],
+   "event": "Setelah simpan/submit (posting, efek ke dokumen lain)",
+   "className": "DeferredRecognitionRunHook",
+   "method": "AfterSaveAsync",
+   "file": "src/Apps.Erp/Hooks/DeferredAccountingHooks.cs",
+   "line": 299,
    "shared": false
   },
   {

@@ -1,0 +1,197 @@
+{
+  "name": "DeferredRecognitionRun",
+  "version": 1,
+  "title": "Deferred Recognition Run",
+  "module": "ACCOUNTING",
+  "description": "Batch posting voucher per period that recognizes due Deferred Revenue and Deferred Expense schedule lines.",
+  "naming": {
+    "pattern": "DRR-{YYYY}-{#####}"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": true,
+    "allowCancel": true,
+    "allowAmend": true,
+    "allowDelete": true
+  },
+  "fields": [
+    {
+      "name": "company",
+      "type": "Link",
+      "label": "Company",
+      "linkTo": "Company",
+      "requiredWhen": "true",
+      "inListView": true
+    },
+    {
+      "name": "accounting_period",
+      "type": "Link",
+      "label": "Period",
+      "linkTo": "AccountingPeriod",
+      "requiredWhen": "true",
+      "linkFilters": [
+        {
+          "field": "status",
+          "op": "=",
+          "value": "Open"
+        }
+      ],
+      "inListView": true
+    },
+    {
+      "name": "posting_date",
+      "type": "Date",
+      "label": "Posting date",
+      "requiredWhen": "true",
+      "inListView": true,
+      "column": 2,
+      "description": "Defaults to the accounting period end date"
+    },
+    {
+      "name": "schedule_type",
+      "type": "Select",
+      "label": "Schedule type filter",
+      "options": [
+        "All",
+        "Deferred Revenue",
+        "Deferred Expense"
+      ],
+      "default": "All",
+      "inListView": true,
+      "column": 2
+    },
+    {
+      "name": "items",
+      "type": "Table",
+      "label": "Recognition entries",
+      "childDocType": "DeferredRecognitionRunItem",
+      "description": "Populated automatically on validate with unposted schedule lines due up to the posting date"
+    },
+    {
+      "name": "total_amount",
+      "type": "Currency",
+      "label": "Total recognized",
+      "compute": "sum(items.amount)",
+      "inListView": true
+    },
+    {
+      "name": "item_count",
+      "type": "Int",
+      "label": "Line count",
+      "compute": "len(items)",
+      "column": 2
+    }
+  ],
+  "permissions": [
+    {
+      "role": "Finance-Admin",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-Admin",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-General-Ledger",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-Closing",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-Audit",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Manager",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "titleField": "accounting_period",
+    "searchFields": [
+      "name"
+    ],
+    "filters": [
+      "company",
+      "accounting_period",
+      "schedule_type"
+    ],
+    "defaultSort": [
+      {
+        "field": "posting_date",
+        "direction": "desc"
+      }
+    ]
+  },
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update",
+      "action"
+    ]
+  }
+}

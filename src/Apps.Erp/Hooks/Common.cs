@@ -29,6 +29,8 @@ public sealed class WithholdingCertificate { }
 public sealed class Asset { }
 public sealed class DepreciationRun { }
 public sealed class AssetDisposal { }
+public sealed class DeferredSchedule { }
+public sealed class DeferredRecognitionRun { }
 public sealed class ExpenseClaim { }
 public sealed class EmployeeAdvance { }
 public sealed class BankStatement { }

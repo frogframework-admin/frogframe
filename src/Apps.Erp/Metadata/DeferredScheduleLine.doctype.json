@@ -1,0 +1,40 @@
+{
+  "name": "DeferredScheduleLine",
+  "version": 1,
+  "title": "Deferred Schedule Line",
+  "module": "ACCOUNTING",
+  "isChild": true,
+  "fields": [
+    {
+      "name": "schedule_date",
+      "type": "Date",
+      "label": "Recognition date",
+      "requiredWhen": "true"
+    },
+    {
+      "name": "amount",
+      "type": "Currency",
+      "label": "Amount",
+      "requiredWhen": "true",
+      "min": 0
+    },
+    {
+      "name": "cumulative_amount",
+      "type": "Currency",
+      "label": "Cumulative"
+    },
+    {
+      "name": "recognition_run",
+      "type": "Link",
+      "label": "Posted by",
+      "linkTo": "DeferredRecognitionRun",
+      "ignoreLinks": true
+    },
+    {
+      "name": "is_posted",
+      "type": "Check",
+      "label": "Posted",
+      "default": false
+    }
+  ]
+}

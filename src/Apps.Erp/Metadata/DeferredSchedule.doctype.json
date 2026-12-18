@@ -1,0 +1,349 @@
+{
+  "name": "DeferredSchedule",
+  "version": 1,
+  "title": "Deferred Schedule",
+  "module": "ACCOUNTING",
+  "description": "Amortization schedule for Deferred Revenue (Unearned Revenue) or Deferred Expense (Prepaid Expense).",
+  "naming": {
+    "pattern": "DEF-{YYYY}-{#####}"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": true,
+    "allowCancel": true,
+    "allowAmend": true,
+    "allowDelete": true
+  },
+  "fields": [
+    {
+      "name": "company",
+      "type": "Link",
+      "label": "Company",
+      "linkTo": "Company",
+      "requiredWhen": "true",
+      "inListView": true,
+      "section": "General"
+    },
+    {
+      "name": "schedule_type",
+      "type": "Select",
+      "label": "Schedule type",
+      "options": [
+        "Deferred Revenue",
+        "Deferred Expense"
+      ],
+      "requiredWhen": "true",
+      "inListView": true,
+      "section": "General"
+    },
+    {
+      "name": "title",
+      "type": "Data",
+      "label": "Title / Description",
+      "requiredWhen": "true",
+      "maxLength": 140,
+      "inListView": true,
+      "section": "General"
+    },
+    {
+      "name": "status",
+      "type": "Select",
+      "label": "Status",
+      "options": [
+        "Draft",
+        "Active",
+        "Completed"
+      ],
+      "default": "Draft",
+      "inListView": true,
+      "section": "General",
+      "column": 2,
+      "description": "Updated automatically based on posted recognition runs"
+    },
+    {
+      "name": "source_doctype",
+      "type": "Select",
+      "label": "Source document type",
+      "options": [
+        "SalesInvoice",
+        "PurchaseInvoice",
+        "JournalEntry"
+      ],
+      "section": "General",
+      "column": 2
+    },
+    {
+      "name": "source_document",
+      "type": "Data",
+      "label": "Source document",
+      "maxLength": 60,
+      "section": "General",
+      "column": 2,
+      "description": "Optional link to the invoice or journal that booked the initial deferred balance"
+    },
+    {
+      "name": "party_type",
+      "type": "Select",
+      "label": "Party type",
+      "options": [
+        "Customer",
+        "Vendor"
+      ],
+      "section": "Accounts"
+    },
+    {
+      "name": "party",
+      "type": "Data",
+      "label": "Party",
+      "maxLength": 80,
+      "section": "Accounts"
+    },
+    {
+      "name": "deferred_account",
+      "type": "Link",
+      "label": "Deferred account (Balance Sheet)",
+      "linkTo": "Account",
+      "linkFilters": [
+        {
+          "field": "is_group",
+          "op": "=",
+          "value": false
+        },
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "lookupDialog": true,
+      "requiredWhen": "true",
+      "section": "Accounts",
+      "description": "Liability (Unearned Revenue) for Deferred Revenue, or Asset (Prepaid Expense) for Deferred Expense"
+    },
+    {
+      "name": "recognition_account",
+      "type": "Link",
+      "label": "Recognition account (P&L)",
+      "linkTo": "Account",
+      "linkFilters": [
+        {
+          "field": "is_group",
+          "op": "=",
+          "value": false
+        },
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "lookupDialog": true,
+      "requiredWhen": "true",
+      "section": "Accounts",
+      "column": 2,
+      "description": "Income account for Deferred Revenue, or Expense account for Deferred Expense"
+    },
+    {
+      "name": "cost_center",
+      "type": "Link",
+      "label": "Cost center",
+      "linkTo": "CostCenter",
+      "linkFilters": [
+        {
+          "field": "is_group",
+          "op": "=",
+          "value": false
+        }
+      ],
+      "section": "Accounts",
+      "column": 2
+    },
+    {
+      "name": "total_amount",
+      "type": "Currency",
+      "label": "Total deferred amount",
+      "requiredWhen": "true",
+      "min": 0.01,
+      "inListView": true,
+      "section": "Schedule"
+    },
+    {
+      "name": "start_date",
+      "type": "Date",
+      "label": "Service start date",
+      "requiredWhen": "true",
+      "inListView": true,
+      "section": "Schedule"
+    },
+    {
+      "name": "end_date",
+      "type": "Date",
+      "label": "Service end date",
+      "requiredWhen": "true",
+      "inListView": true,
+      "section": "Schedule"
+    },
+    {
+      "name": "recognition_method",
+      "type": "Select",
+      "label": "Recognition method",
+      "options": [
+        "Monthly Straight Line",
+        "Daily Pro-Rata"
+      ],
+      "default": "Monthly Straight Line",
+      "requiredWhen": "true",
+      "section": "Schedule",
+      "column": 2
+    },
+    {
+      "name": "recognized_amount",
+      "type": "Currency",
+      "label": "Recognized to date",
+      "default": 0,
+      "section": "Schedule",
+      "column": 2,
+      "description": "Computed on load from submitted Deferred Recognition Runs"
+    },
+    {
+      "name": "remaining_amount",
+      "type": "Currency",
+      "label": "Remaining deferred",
+      "default": 0,
+      "section": "Schedule",
+      "column": 2,
+      "description": "Computed on load (Total - Recognized)"
+    },
+    {
+      "name": "schedule",
+      "type": "Table",
+      "label": "Recognition schedule",
+      "childDocType": "DeferredScheduleLine",
+      "section": "Schedule",
+      "description": "Generated automatically on validate"
+    }
+  ],
+  "rules": [
+    {
+      "name": "end_on_or_after_start",
+      "expr": "empty(start_date) || empty(end_date) || end_date >= start_date",
+      "message": "Service end date must be on or after start date",
+      "field": "end_date"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "Finance-Admin",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-Admin",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-General-Ledger",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-Closing",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-Audit",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Manager",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "titleField": "title",
+    "searchFields": [
+      "name",
+      "title",
+      "source_document",
+      "party"
+    ],
+    "filters": [
+      "company",
+      "schedule_type",
+      "status"
+    ],
+    "defaultSort": [
+      {
+        "field": "start_date",
+        "direction": "desc"
+      }
+    ]
+  },
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update",
+      "action"
+    ]
+  }
+}

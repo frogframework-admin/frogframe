@@ -2,12 +2,12 @@
 
 # Aturan bersama Periods
 
-Dipakai oleh: AssetDisposal, CommissionStatement, DepreciationRun, EmployeeAdvance, ExpenseClaim, GoodsReceipt, JournalEntry, PaymentEntry, PaymentReconciliation, PayrollRun, PeriodClosingVoucher, PurchaseDebitNote, PurchaseInvoice, SalesCreditNote, SalesInvoice, StockEntry, StockReconciliation.
+Dipakai oleh: AssetDisposal, CommissionStatement, DeferredRecognitionRun, DepreciationRun, EmployeeAdvance, ExpenseClaim, GoodsReceipt, JournalEntry, PaymentEntry, PaymentReconciliation, PayrollRun, PeriodClosingVoucher, PurchaseDebitNote, PurchaseInvoice, SalesCreditNote, SalesInvoice, StockEntry, StockReconciliation.
 
 ## Validasi (dokumen ditolak)
 
-- `{path}`: "No accounting period exists for {D.Iso(date)}" — terjadi bila `period is null` (Periods, Common.cs:219)
-- `{path}`: "Period {period.Name} is closed" — terjadi bila `period.Data.Str("status") != "Open"` (Periods, Common.cs:220)
-- `{path}`: "Period {period.Name} is locked for this transaction (subledger close)" — terjadi bila `lockField is not null && period.Data.Bool(lockField) && !user.IsAdmin` (Periods, Common.cs:222)
-- `{path}`: "Books are frozen until {D.Iso(frozen)}" — terjadi bila `settings.Date("books_frozen_until") is { } frozen && date <= frozen && !user.IsAdmin` (Periods, Common.cs:226)
-- `{path}`: "The posting date cannot be in the future (see Accounting Settings)" — terjadi bila `date > today && !(await m.SingleAsync("AccountingSettings", ct)).Bool("allow_future_posting")` (Periods, Common.cs:232)
+- `{path}`: "No accounting period exists for {D.Iso(date)}" — terjadi bila `period is null` (Periods, Common.cs:221)
+- `{path}`: "Period {period.Name} is closed" — terjadi bila `period.Data.Str("status") != "Open"` (Periods, Common.cs:222)
+- `{path}`: "Period {period.Name} is locked for this transaction (subledger close)" — terjadi bila `lockField is not null && period.Data.Bool(lockField) && !user.IsAdmin` (Periods, Common.cs:224)
+- `{path}`: "Books are frozen until {D.Iso(frozen)}" — terjadi bila `settings.Date("books_frozen_until") is { } frozen && date <= frozen && !user.IsAdmin` (Periods, Common.cs:228)
+- `{path}`: "The posting date cannot be in the future (see Accounting Settings)" — terjadi bila `date > today && !(await m.SingleAsync("AccountingSettings", ct)).Bool("allow_future_posting")` (Periods, Common.cs:234)

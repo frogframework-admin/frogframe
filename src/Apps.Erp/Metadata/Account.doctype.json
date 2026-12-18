@@ -145,6 +145,31 @@
       "description": "Empty = company functional currency"
     },
     {
+      "name": "cash_flow_section",
+      "type": "Select",
+      "label": "Cash flow section",
+      "options": [
+        "Cash and Equivalents",
+        "Operating - Non-Cash",
+        "Operating - Working Capital",
+        "Investing",
+        "Financing",
+        "Excluded"
+      ],
+      "section": "Classification",
+      "column": 2,
+      "description": "Optional override for Indirect Cash Flow Statement. When blank, inferred automatically from Account type."
+    },
+    {
+      "name": "cash_flow_group",
+      "type": "Data",
+      "label": "Cash flow line group",
+      "maxLength": 80,
+      "section": "Classification",
+      "column": 2,
+      "description": "Groups multiple accounts into one line on the Cash Flow Statement (e.g. Changes in Receivables)"
+    },
+    {
       "name": "is_control_account",
       "type": "Check",
       "label": "Control account",
@@ -203,6 +228,18 @@
       "expr": "!is_group || empty(account_type)",
       "message": "A group account cannot have an account type",
       "field": "account_type"
+    },
+    {
+      "name": "cash_flow_only_balance_sheet",
+      "expr": "(root_type in ['Asset', 'Liability', 'Equity']) || empty(cash_flow_section)",
+      "message": "Cash flow section applies only to Balance Sheet accounts (Asset, Liability, Equity)",
+      "field": "cash_flow_section"
+    },
+    {
+      "name": "group_without_cash_flow_section",
+      "expr": "!is_group || empty(cash_flow_section)",
+      "message": "A group account cannot have a cash flow section",
+      "field": "cash_flow_section"
     }
   ],
   "permissions": [
@@ -345,6 +382,7 @@
     "filters": [
       "root_type",
       "account_type",
+      "cash_flow_section",
       "is_group",
       "is_active"
     ],
