@@ -194,18 +194,20 @@ else
                                 </BbField>
                                 <BbField>
                                     <BbFieldLabel>Roles permitted to execute</BbFieldLabel>
-                                    <BbMultiSelect TValue="string"
-                                                   Values="@st.AllowedRoles"
-                                                   ValuesChanged="@(v => SetAllowedRoles(st, v))"
-                                                   Options="RoleOptions"
-                                                   Placeholder="Select roles…"
-                                                   SearchPlaceholder="Search roles…"
-                                                   EmptyMessage="No matching roles found"
-                                                   ShowSelectAll="false"
-                                                   MaxDisplayTags="4"
-                                                   MatchTriggerWidth="true"
-                                                   Class="w-full"
-                                                   AriaLabel="Roles permitted to execute" />
+                                    <div class="fill-trigger wf-roles-select">
+                                        <BbMultiSelect TValue="string"
+                                                       Values="@st.AllowedRoles"
+                                                       ValuesChanged="@(v => SetAllowedRoles(st, v))"
+                                                       Options="RoleOptions"
+                                                       Placeholder="Select roles…"
+                                                       SearchPlaceholder="Search roles…"
+                                                       EmptyMessage="No matching roles found"
+                                                       ShowSelectAll="false"
+                                                       MaxDisplayTags="4"
+                                                       MatchTriggerWidth="true"
+                                                       Class="bb:w-full"
+                                                       AriaLabel="Roles permitted to execute" />
+                                    </div>
                                 </BbField>
                                 <BbField>
                                     <BbFieldLabel>Condition (optional)</BbFieldLabel>
@@ -289,18 +291,20 @@ else
                                 </BbField>
                                 <BbField>
                                     <BbFieldLabel>Roles permitted to execute</BbFieldLabel>
-                                    <BbMultiSelect TValue="string"
-                                                   Values="@t.AllowedRoles"
-                                                   ValuesChanged="@(v => SetAllowedRoles(t, v))"
-                                                   Options="RoleOptions"
-                                                   Placeholder="Select roles…"
-                                                   SearchPlaceholder="Search roles…"
-                                                   EmptyMessage="No matching roles found"
-                                                   ShowSelectAll="false"
-                                                   MaxDisplayTags="6"
-                                                   MatchTriggerWidth="true"
-                                                   Class="w-full"
-                                                   AriaLabel="Roles permitted to execute" />
+                                    <div class="fill-trigger wf-roles-select">
+                                        <BbMultiSelect TValue="string"
+                                                       Values="@t.AllowedRoles"
+                                                       ValuesChanged="@(v => SetAllowedRoles(t, v))"
+                                                       Options="RoleOptions"
+                                                       Placeholder="Select roles…"
+                                                       SearchPlaceholder="Search roles…"
+                                                       EmptyMessage="No matching roles found"
+                                                       ShowSelectAll="false"
+                                                       MaxDisplayTags="6"
+                                                       MatchTriggerWidth="true"
+                                                       Class="bb:w-full"
+                                                       AriaLabel="Roles permitted to execute" />
+                                    </div>
                                 </BbField>
                                 <BbField IsInvalid="@(condErr is not null)">
                                     <BbFieldLabel>Condition (optional)</BbFieldLabel>

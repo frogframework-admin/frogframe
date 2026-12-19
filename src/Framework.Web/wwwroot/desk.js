@@ -22,6 +22,7 @@ window.frogframe = window.frogframe || {};
         window.frogframe._shortcutHandler = function (e) {
             var isCtrlK = (e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K');
             var isAltQ = e.altKey && (e.key === 'q' || e.key === 'Q');
+            var isAiToggle = (e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'a' || e.key === 'A');
 
             if (isCtrlK || isAltQ) {
                 e.preventDefault();
@@ -29,11 +30,70 @@ window.frogframe = window.frogframe || {};
                 if (globalDotNetHelper) {
                     globalDotNetHelper.invokeMethodAsync('OpenAwesomebarFromJs');
                 }
+            } else if (isAiToggle) {
+                e.preventDefault();
+                e.stopPropagation();
+                if (globalDotNetHelper) {
+                    globalDotNetHelper.invokeMethodAsync('ToggleAiAssistantFromJs');
+                }
             }
         };
 
         window.addEventListener('keydown', window.frogframe._shortcutHandler);
     };
+
+    window.frogframe.getAiPaneInitialOpen = function () {
+        try {
+            var savedWidth = parseInt(localStorage.getItem('ff-ai-pane-width') || '', 10);
+            if (!isNaN(savedWidth) && savedWidth >= 320 && savedWidth <= 640) {
+                document.documentElement.style.setProperty('--ai-pane-width', savedWidth + 'px');
+            }
+            return window.innerWidth >= 1280 && localStorage.getItem('ff-ai-pane-open') === '1';
+        } catch (e) {
+            return false;
+        }
+    };
+
+    window.frogframe.setAiPaneOpen = function (isOpen) {
+        try {
+            localStorage.setItem('ff-ai-pane-open', isOpen ? '1' : '0');
+        } catch (e) {}
+    };
+
+    window.frogframe.initAiPaneResizer = function () {
+        var handle = document.querySelector('[data-ai-resizer]');
+        if (!handle || handle.dataset.bound === '1') return;
+        handle.dataset.bound = '1';
+
+        handle.addEventListener('mousedown', function (e) {
+            if (window.innerWidth < 1280) return;
+            e.preventDefault();
+            handle.classList.add('is-resizing');
+            document.body.style.userSelect = 'none';
+            document.body.style.cursor = 'col-resize';
+
+            function onMove(ev) {
+                var width = Math.min(640, Math.max(320, window.innerWidth - ev.clientX));
+                document.documentElement.style.setProperty('--ai-pane-width', width + 'px');
+            }
+
+            function onUp() {
+                handle.classList.remove('is-resizing');
+                document.body.style.userSelect = '';
+                document.body.style.cursor = '';
+                window.removeEventListener('mousemove', onMove);
+                window.removeEventListener('mouseup', onUp);
+                try {
+                    var current = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--ai-pane-width'), 10);
+                    if (!isNaN(current)) localStorage.setItem('ff-ai-pane-width', String(current));
+                } catch (err) {}
+            }
+
+            window.addEventListener('mousemove', onMove);
+            window.addEventListener('mouseup', onUp);
+        });
+    };
+
 
     window.frogframe.focusInput = function (selector) {
         setTimeout(function () {

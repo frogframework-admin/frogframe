@@ -9,34 +9,43 @@
 @inject NavigationManager Nav
 @inject Microsoft.JSInterop.IJSRuntime JS
 
-<BbDrawer Open="@Open" OpenChanged="OnOpenChanged" Direction="DrawerDirection.Right">
-    <BbDrawerContent Class="ai-assistant-drawer" TrapFocus="false">
-        <BbDrawerHeader Class="ai-assistant-header">
+@if (Open)
+{
+    <div class="ai-copilot-backdrop" @onclick="Close" aria-hidden="true"></div>
+    <aside class="ai-copilot-pane" role="complementary" aria-label="FrogFrame Assistant">
+        <div class="ai-copilot-resizer" data-ai-resizer title="Drag to resize"></div>
+        <header class="ai-assistant-header">
             <div class="ai-assistant-heading">
-                <span class="ai-assistant-heading-icon"><LucideIcon Name="sparkles" Size="18" /></span>
-                <div>
-                    <BbDrawerTitle>FrogFrame Assistant</BbDrawerTitle>
-                    <BbDrawerDescription>Help for your workspace. Changes always need your confirmation.</BbDrawerDescription>
+                <span class="ai-assistant-heading-icon"><LucideIcon Name="sparkles" Size="16" /></span>
+                <div class="ai-assistant-heading-text">
+                    <h2 class="ai-assistant-title">FrogFrame Assistant</h2>
+                    <p class="ai-assistant-subtitle">Copilot for your workspace · changes need confirmation</p>
                 </div>
             </div>
             <div class="ai-assistant-header-actions">
                 @if (Assistant.HasConversationStore)
                 {
-                    <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon" OnClick="ToggleRecentAsync" Disabled="@busy" AriaLabel="Recent chats">
-                        <LucideIcon Name="history" Size="16" />
+                    <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon" OnClick="ToggleRecentAsync" Disabled="@busy" AriaLabel="Recent chats" AdditionalAttributes="@(new Dictionary<string, object> { ["title"] = "Recent chats" })">
+                        <LucideIcon Name="history" Size="15" />
                     </BbButton>
-                    <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon" OnClick="DeleteChatAsync" Disabled="@(busy || conversationId is null)" AriaLabel="Delete this chat">
-                        <LucideIcon Name="trash-2" Size="16" />
+                    <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon" OnClick="DeleteChatAsync" Disabled="@(busy || conversationId is null)" AriaLabel="Delete this chat" AdditionalAttributes="@(new Dictionary<string, object> { ["title"] = "Delete this chat" })">
+                        <LucideIcon Name="trash-2" Size="15" />
                     </BbButton>
                 }
-                <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon" OnClick="NewChat" Disabled="@busy" AriaLabel="Start a new chat">
-                    <LucideIcon Name="message-square-plus" Size="16" />
+                <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon" OnClick="NewChat" Disabled="@busy" AriaLabel="Start a new chat" AdditionalAttributes="@(new Dictionary<string, object> { ["title"] = "New chat" })">
+                    <LucideIcon Name="message-square-plus" Size="15" />
                 </BbButton>
-                <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon" OnClick="Close" AriaLabel="Close assistant">
-                    <LucideIcon Name="x" Size="16" />
+                <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon" OnClick="Close" AriaLabel="Close assistant" AdditionalAttributes="@(new Dictionary<string, object> { ["title"] = "Close (Ctrl+Shift+A)" })">
+                    <LucideIcon Name="x" Size="15" />
                 </BbButton>
             </div>
-        </BbDrawerHeader>
+        </header>
+
+        <div class="ai-context-bar" title="@CurrentRoute">
+            <LucideIcon Name="compass" Size="13" />
+            <span class="ai-context-label">Context:</span>
+            <span class="ai-context-value">@ContextLabel</span>
+        </div>
 
         <div class="ai-assistant-body">
             @if (showRecent)
@@ -199,8 +208,8 @@
                 </div>
             </div>
         </div>
-    </BbDrawerContent>
-</BbDrawer>
+    </aside>
+}
 
 @code {
     private readonly List<UiMessage> messages = [];
@@ -223,6 +232,38 @@
 
     [Parameter] public bool Open { get; set; }
     [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+
+    private bool resizerBound;
+    private string CurrentRoute => "/" + Nav.ToBaseRelativePath(Nav.Uri).Split('?')[0].Trim('/');
+
+    private string ContextLabel
+    {
+        get
+        {
+            var rel = Nav.ToBaseRelativePath(Nav.Uri).Split('?')[0].Trim('/');
+            if (string.IsNullOrEmpty(rel)) return "Home";
+            var segs = rel.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            if (segs.Length >= 3 && string.Equals(segs[0], "app", StringComparison.OrdinalIgnoreCase))
+                return $"{Uri.UnescapeDataString(segs[1])} · {Uri.UnescapeDataString(segs[2])}";
+            if (segs.Length >= 2 && string.Equals(segs[0], "app", StringComparison.OrdinalIgnoreCase))
+                return Uri.UnescapeDataString(segs[1]);
+            if (segs.Length >= 2 && string.Equals(segs[0], "reports", StringComparison.OrdinalIgnoreCase))
+                return $"Report · {Uri.UnescapeDataString(segs[1])}";
+            if (segs.Length >= 3 && string.Equals(segs[0], "admin", StringComparison.OrdinalIgnoreCase))
+                return $"{Uri.UnescapeDataString(segs[1])} · {Uri.UnescapeDataString(segs[2])}";
+            return string.Join(" / ", segs.Select(Uri.UnescapeDataString));
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        Nav.LocationChanged += OnLocationChanged;
+    }
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        if (Open) _ = InvokeAsync(StateHasChanged);
+    }
 
     private async Task SendAsync()
     {
@@ -432,6 +473,22 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (!Open)
+        {
+            resizerBound = false;
+            return;
+        }
+        if (!resizerBound)
+        {
+            resizerBound = true;
+            try
+            {
+                await JS.InvokeVoidAsync("frogframe.initAiPaneResizer");
+            }
+            catch (JSDisconnectedException) { }
+            catch (OperationCanceledException) { }
+            catch (JSException) { }
+        }
         if (!shouldScroll)
             return;
         shouldScroll = false;
@@ -448,6 +505,7 @@
 
     public void Dispose()
     {
+        Nav.LocationChanged -= OnLocationChanged;
         cts?.Cancel();
         cts?.Dispose();
     }
