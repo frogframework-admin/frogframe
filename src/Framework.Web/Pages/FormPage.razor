@@ -198,6 +198,10 @@ else if (meta is not null && doc is not null)
                 <span class="muted small">@T.Format("Document is locked with status {0}.", T.State(doc.WorkflowState, doc.DocStatus))</span>
             }
         }
+        <div class="density-toggle" role="group" aria-label="@T["Form density"]">
+            <button type="button" class="@(compactDensity ? "is-active" : null)" @onclick="() => compactDensity = true">@T["Compact"]</button>
+            <button type="button" class="@(!compactDensity ? "is-active" : null)" @onclick="() => compactDensity = false">@T["Standard"]</button>
+        </div>
     </div>
 
     @if (!IsNew && !meta.Def.IsSingle && pendingApproval is { HasWorkflow: true } wfInfo)
@@ -344,12 +348,29 @@ else if (meta is not null && doc is not null)
         @foreach (var tab in meta.Layout.Where(TabVisible))
         {
             <BbTabsContent Value="@tab.Title">
-                <div class="stack" style="margin-top:.75rem" @oninput="MarkDirtyOnInput">
+                <div class="stack form-d365 @(compactDensity ? "form-density-compact" : "form-density-comfortable")" style="margin-top:.65rem" @oninput="MarkDirtyOnInput">
                     @foreach (var sec in tab.Sections.Where(SectionVisible).Select(T.Section))
                     {
-                        <BbCard>
-                            @if (sec.Title is not null) { <BbCardHeader><BbCardTitle Class="card-title">@sec.Title</BbCardTitle></BbCardHeader> }
-                            <BbCardContent Style="@(sec.Title is null ? "padding-top:1.5rem" : null)">
+                        var secKey = $"{tab.Title}::{sec.Title ?? "default"}";
+                        var isCollapsed = sec.Title is not null && IsSectionCollapsed(secKey);
+                        <section class="d365-fasttab @(isCollapsed ? "is-collapsed" : null)">
+                            @if (sec.Title is not null)
+                            {
+                                <button type="button" class="d365-fasttab-head" aria-expanded="@(!isCollapsed)" @onclick="() => ToggleSection(secKey)">
+                                    <LucideIcon Name="@(isCollapsed ? "chevron-right" : "chevron-down")" Size="15" />
+                                    <span class="d365-fasttab-title">@sec.Title</span>
+                                    @if (isCollapsed)
+                                    {
+                                        <span class="d365-fasttab-summary">
+                                            @foreach (var chip in SectionSummaryChips(sec))
+                                            {
+                                                <span class="d365-fasttab-chip">@chip</span>
+                                            }
+                                        </span>
+                                    }
+                                </button>
+                            }
+                            <div class="d365-fasttab-body">
                                 @if (sec.SubTab is not null)
                                 {
                                     @* Tabs inside the section: only the selected inner tab's fields are rendered below. *@
@@ -374,7 +395,6 @@ else if (meta is not null && doc is not null)
                                                             <BbFieldLabel For="@f.Name">
                                                                 <span class="label-row">
                                                                     @f.Label@if (st.Required && !ro) { <span class="req" aria-label="required">*</span> }
-                                                                    @if (f.IsDerived) { <BbBadge Variant="BadgeVariant.Soft">@(f.Compute is not null ? "computed" : $"from {f.FetchFrom!.Value.LinkField}")</BbBadge> }
                                                                     @if (f.Def.PermLevel > 0) { <BbBadge Variant="BadgeVariant.Outline">restricted</BbBadge> }
                                                                 </span>
                                                             </BbFieldLabel>
@@ -398,8 +418,8 @@ else if (meta is not null && doc is not null)
                                         </div>
                                     }
                                 </div>
-                            </BbCardContent>
-                        </BbCard>
+                            </div>
+                        </section>
                     }
                 </div>
             </BbTabsContent>
@@ -1171,6 +1191,40 @@ else if (meta is not null && doc is not null)
             ? st.ReadOnly
             : !Editable || st.ReadOnly || !Perms.CanWriteField(User, meta!, f)
               || (!IsNew && meta!.Def.Naming.Pattern == $"field:{f.Name}"); // kode = nomor dokumen, tetap setelah disimpan
+    private bool compactDensity = true;
+    private readonly HashSet<string> collapsedSections = new(StringComparer.Ordinal);
+
+    private bool IsSectionCollapsed(string key) => collapsedSections.Contains(key);
+
+    private void ToggleSection(string key)
+    {
+        if (!collapsedSections.Add(key))
+            collapsedSections.Remove(key);
+    }
+
+    private IEnumerable<string> SectionSummaryChips(LayoutSection sec)
+    {
+        var count = 0;
+        foreach (var col in sec.Columns)
+        {
+            foreach (var f in col.Fields.Where(Readable))
+            {
+                if (count >= 4) yield break;
+                if (f.Def.Type == "Table")
+                {
+                    var n = Rows(f).Count;
+                    yield return $"{n} {(n == 1 ? T["row"] : T["rows"])}";
+                    count++;
+                    continue;
+                }
+                var val = model.GetValueOrDefault(f.Name);
+                if (val is null || (val is string s && string.IsNullOrWhiteSpace(s))) continue;
+                yield return $"{f.Label}: {Fmt.Value(f, val)}";
+                count++;
+            }
+        }
+    }
+
     private bool SectionVisible(LayoutSection s) => FieldsVisible(s) && (s.SubTab is null || s.SubTab == ActiveSubTab(s));
     private bool FieldsVisible(LayoutSection s) => s.Columns.SelectMany(c => c.Fields).Any(f => Readable(f) && State(f).Visible);
 

@@ -25,29 +25,24 @@
       "default": "$employee",
       "lookupDialog": true,
       "inListView": true,
-      "section": "Request"
+      "section": "General",
+      "column": 1
     },
     {
       "name": "employee_name",
       "type": "Data",
       "label": "Requester name",
       "fetchFrom": "requested_by.full_name",
-      "section": "Request"
-    },
-    {
-      "name": "approver",
-      "type": "Data",
-      "label": "Approver",
-      "readOnlyWhen": "true",
-      "section": "Request",
-      "description": "Set when the draft is saved: the employee's line approver, or the Acting (Plt.) holder while that approver is on approved leave or the post is vacant"
+      "section": "General",
+      "column": 1
     },
     {
       "name": "organization_unit",
       "type": "Data",
       "label": "Unit",
       "fetchFrom": "requested_by.organization_unit",
-      "section": "Request"
+      "section": "General",
+      "column": 1
     },
     {
       "name": "company",
@@ -55,7 +50,7 @@
       "label": "Company",
       "linkTo": "Company",
       "requiredWhen": "true",
-      "section": "Request",
+      "section": "General",
       "column": 2
     },
     {
@@ -63,9 +58,9 @@
       "type": "Link",
       "label": "Cost center",
       "linkTo": "CostCenter",
-      "section": "Request",
+      "section": "General",
       "column": 2,
-      "description": "Empty = the requester's cost center (hook)"
+      "description": "Defaults to the requester's cost center when left blank"
     },
     {
       "name": "project",
@@ -73,25 +68,15 @@
       "label": "Project",
       "linkTo": "Project",
       "lookupDialog": true,
-      "section": "Request",
+      "section": "General",
       "column": 2
-    },
-    {
-      "name": "project_approver",
-      "type": "Link",
-      "label": "Project approver (Dotted-line)",
-      "linkTo": "Employee",
-      "readOnlyWhen": "true",
-      "section": "Request",
-      "column": 2,
-      "description": "Resolved automatically from dotted-line EmployeeAssignment or Project Manager"
     },
     {
       "name": "required_by",
       "type": "Date",
       "label": "Required by",
-      "section": "Request",
-      "column": 2
+      "section": "General",
+      "column": 3
     },
     {
       "name": "suggested_vendor",
@@ -105,15 +90,50 @@
           "value": true
         }
       ],
-      "section": "Request",
-      "column": 2
+      "section": "General",
+      "column": 3
+    },
+    {
+      "name": "order_status",
+      "type": "Select",
+      "label": "Order status",
+      "options": [
+        "Not ordered",
+        "Partly ordered",
+        "Ordered"
+      ],
+      "readOnlyWhen": "true",
+      "inListView": true,
+      "section": "General",
+      "column": 3,
+      "description": "Updated automatically from submitted purchase orders"
     },
     {
       "name": "purpose",
       "type": "Text",
       "label": "Purpose",
       "requiredWhen": "true",
-      "section": "Request"
+      "section": "Purpose & Approval",
+      "column": 1
+    },
+    {
+      "name": "approver",
+      "type": "Data",
+      "label": "Approver",
+      "readOnlyWhen": "true",
+      "section": "Purpose & Approval",
+      "column": 2,
+      "description": "Resolved automatically when the draft is saved (line manager or acting holder)"
+    },
+    {
+      "name": "project_approver",
+      "type": "Link",
+      "label": "Project approver (Dotted-line)",
+      "linkTo": "Employee",
+      "readOnlyWhen": "true",
+      "section": "Purpose & Approval",
+      "column": 2,
+      "description": "Resolved automatically from dotted-line assignment or project manager"
     },
     {
       "name": "items",
@@ -129,7 +149,7 @@
           "uom": "uom"
         },
         "multiple": true,
-        "buttonLabel": "Add item"
+        "buttonLabel": "Add from catalog"
       }
     },
     {
@@ -139,21 +159,6 @@
       "compute": "sum(items.amount)",
       "inListView": true,
       "section": "Items"
-    },
-    {
-      "name": "order_status",
-      "type": "Select",
-      "label": "Order status",
-      "options": [
-        "Not ordered",
-        "Partly ordered",
-        "Ordered"
-      ],
-      "readOnlyWhen": "true",
-      "inListView": true,
-      "section": "Items",
-      "column": 2,
-      "description": "Computed when opened from submitted purchase orders"
     }
   ],
   "permissions": [

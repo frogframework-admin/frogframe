@@ -9599,3 +9599,171 @@ a.admin-signal:hover { border-color: color-mix(in oklch, var(--brand) 45%, var(-
 .ai-feedback button { border: 0; background: transparent; cursor: pointer; color: var(--muted-foreground); padding: .1rem .25rem; }
 .ai-feedback button.on { color: var(--primary); }
 .ai-saved-cards { margin: .4rem 0 0; padding-left: 1.1rem; font-size: .8rem; }
+
+/* ============================================================================
+   Dynamics 365 / Fluent UI 2 Form Density, Collapsible FastTabs & Date Trigger
+   ============================================================================ */
+
+/* DatePicker / DateTimePicker: keep calendar icon and date text together on the left */
+.fill-trigger.date-trigger button[aria-haspopup],
+.fill-trigger.date-trigger > button {
+  justify-content: flex-start !important;
+  gap: 0.5rem;
+}
+
+/* Density toggle in the FormPage toolbar */
+.density-toggle {
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 2px;
+  background: var(--muted);
+  gap: 2px;
+}
+
+.density-toggle button {
+  all: unset;
+  cursor: pointer;
+  font-size: 0.75rem;
+  font-weight: 500;
+  padding: 0.25rem 0.6rem;
+  border-radius: 4px;
+  color: var(--muted-foreground);
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.density-toggle button.is-active {
+  background: var(--background);
+  color: var(--foreground);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+/* Collapsible FastTab container (Dynamics 365 style) */
+.d365-fasttab {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+}
+
+.d365-fasttab-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 1rem;
+  background: color-mix(in oklch, var(--muted) 55%, var(--card));
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  text-align: left;
+  color: var(--foreground);
+  transition: background-color 0.12s ease;
+}
+
+.d365-fasttab-head:hover {
+  background: color-mix(in oklch, var(--muted) 85%, var(--card));
+}
+
+.d365-fasttab.is-collapsed .d365-fasttab-head {
+  border-bottom: 0;
+}
+
+.d365-fasttab-title {
+  font-size: 0.88rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+}
+
+.d365-fasttab-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-inline-start: 0.5rem;
+  overflow: hidden;
+}
+
+.d365-fasttab-chip {
+  font-size: 0.72rem;
+  padding: 0.12rem 0.5rem;
+  border-radius: 4px;
+  background: var(--muted);
+  color: var(--foreground);
+  white-space: nowrap;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.d365-fasttab-body {
+  padding: 0.9rem 1.15rem 1.05rem;
+}
+
+.d365-fasttab.is-collapsed .d365-fasttab-body {
+  display: none;
+}
+
+/* Compact density mode (default) — scoped away from table.grid so ChildTable ghost inputs remain intact */
+.form-density-compact {
+  gap: 0.75rem !important;
+}
+
+.form-density-compact .form-cols {
+  gap: 0 1.25rem;
+}
+
+.form-density-compact .form-col {
+  gap: 0.65rem;
+}
+
+.form-density-compact label,
+.form-density-compact [data-slot="field-label"] {
+  font-size: 0.75rem !important;
+  font-weight: 600 !important;
+  color: var(--muted-foreground);
+  margin-bottom: 0.2rem !important;
+}
+
+.form-density-compact .form-col input:not([type="checkbox"]):not([type="radio"]):not(table.grid input),
+.form-density-compact .form-col select:not(table.grid select),
+.form-density-compact .form-col button[role="combobox"]:not(table.grid button),
+.form-density-compact .form-col .fill-trigger button[aria-haspopup]:not(table.grid button) {
+  min-height: 2rem;
+  height: 2rem;
+  padding-top: 0.25rem;
+  padding-bottom: 0.25rem;
+  font-size: 0.8125rem;
+  border-radius: calc(var(--radius) - 2px);
+}
+
+.form-density-compact .form-col textarea:not(table.grid textarea) {
+  font-size: 0.8125rem;
+  border-radius: calc(var(--radius) - 2px);
+  padding: 0.4rem 0.6rem;
+}
+
+/* Clean read-only fields without heavy grey box (D365 style); excludes ChildTable cells */
+.form-density-compact .field-static:not(table.grid .field-static) {
+  min-height: 2rem;
+  padding: 0.25rem 0.15rem;
+  background-color: transparent;
+  border: 0;
+  border-bottom: 1px dashed var(--border);
+  border-radius: 0;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--foreground);
+}
+
+/* Responsive: drop 3 columns to 2 on narrower viewports */
+@media (max-width: 1200px) {
+  .form-cols.cols-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
