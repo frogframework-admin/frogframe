@@ -1972,26 +1972,32 @@ nav[role="navigation"] button {
   color: inherit;
 }
 
-/* ---------- Child table ---------- */
-.grid-wrap {
-  overflow-x: auto;
+/* ---------- Child table (global spreadsheet-style polish) ---------- */
+.grid-card {
   border: 1px solid var(--border);
   border-radius: var(--radius);
+  background: var(--card);
+  overflow: hidden;
+}
+
+.grid-wrap {
+  overflow-x: auto;
 }
 
 table.grid {
   width: 100%;
   border-collapse: collapse;
-  font-size: .875rem;
+  font-size: .84rem;
   font-variant-numeric: tabular-nums;
 }
 
 table.grid th {
   position: relative;
-  background: var(--muted);
+  background: color-mix(in oklch, var(--muted) 72%, var(--card));
   text-align: left;
-  font-size: .75rem;
-  font-weight: 500;
+  font-size: .72rem;
+  font-weight: 600;
+  letter-spacing: .01em;
   color: var(--muted-foreground);
   padding: .45rem .5rem;
   border-bottom: 1px solid var(--border);
@@ -2004,7 +2010,7 @@ table.grid th.sortable {
 }
 
 table.grid th.sortable:hover {
-  background: color-mix(in srgb, #000 7%, var(--muted));
+  background: color-mix(in srgb, #000 6%, var(--muted));
 }
 
 .dark table.grid th.sortable:hover {
@@ -2019,13 +2025,17 @@ table.grid th.sortable:hover {
   align-items: center;
   gap: .25rem;
   width: 100%;
-  padding: .45rem .65rem .45rem .5rem;
+  padding: .5rem .65rem .5rem .55rem;
   color: inherit;
   font: inherit;
 }
 
 table.grid th.num .grid-sort-btn {
   justify-content: flex-end;
+}
+
+table.grid th.col-check .grid-sort-btn {
+  justify-content: center;
 }
 
 .grid-sort-btn:focus-visible {
@@ -2055,15 +2065,159 @@ table.grid th.num .grid-sort-btn {
   background-color: var(--brand-icon, var(--primary)) !important;
 }
 
-table.grid td {
-  padding: .35rem .4rem;
-  border-bottom: 1px solid var(--border);
-  vertical-align: top;
-  min-width: 7rem;
+table.grid tbody tr {
+  transition: background-color .1s ease;
 }
 
-table.grid tbody tr:last-child td {
-  border-bottom: 0;
+table.grid tbody tr:hover {
+  background: color-mix(in oklch, var(--muted) 36%, transparent);
+}
+
+.dark table.grid tbody tr:hover {
+  background: color-mix(in oklch, var(--muted) 48%, transparent);
+}
+
+table.grid td {
+  padding: .22rem .28rem;
+  border-bottom: 1px solid color-mix(in oklch, var(--border) 78%, transparent);
+  vertical-align: middle;
+  min-width: 6.5rem;
+}
+
+table.grid td.has-error {
+  vertical-align: top;
+}
+
+/* Type-aware column proportions */
+table.grid th.col-check,
+table.grid td.col-check {
+  width: 3rem;
+  min-width: 3rem;
+  text-align: center;
+}
+
+table.grid td.col-check .label-row {
+  justify-content: center;
+}
+
+table.grid th.col-qty,
+table.grid td.col-qty {
+  width: 5.75rem;
+  min-width: 5rem;
+}
+
+table.grid th.col-num,
+table.grid td.col-num {
+  width: 6.75rem;
+  min-width: 5.5rem;
+}
+
+table.grid th.col-money,
+table.grid td.col-money {
+  width: 8.5rem;
+  min-width: 7.25rem;
+}
+
+table.grid th.col-short-link,
+table.grid td.col-short-link {
+  width: 6.75rem;
+  min-width: 5.75rem;
+}
+
+table.grid th.col-date,
+table.grid td.col-date {
+  width: 8.75rem;
+  min-width: 8rem;
+}
+
+table.grid th.col-datetime,
+table.grid td.col-datetime {
+  width: 10.75rem;
+  min-width: 9.75rem;
+}
+
+table.grid th.col-select,
+table.grid td.col-select {
+  min-width: 8rem;
+}
+
+table.grid th.col-link,
+table.grid td.col-link {
+  min-width: 11.5rem;
+}
+
+table.grid th.col-text,
+table.grid td.col-text,
+table.grid td.wide {
+  min-width: 11.5rem;
+}
+
+table.grid th.col-default,
+table.grid td.col-default {
+  min-width: 8rem;
+}
+
+/* Ghost/borderless cell controls at rest; reveal border & fill on hover/focus */
+table.grid td input:not([type="checkbox"]):not([type="radio"]),
+table.grid td textarea,
+table.grid td .fill-trigger button[role="combobox"],
+table.grid td .fill-trigger button[aria-haspopup],
+table.grid td .fill-trigger > button {
+  height: 2rem;
+  min-height: 2rem;
+  font-size: .84rem;
+  padding-inline: .45rem;
+  padding-block: .25rem;
+  border-color: transparent;
+  background-color: transparent;
+  box-shadow: none;
+  transition: border-color .12s ease, background-color .12s ease, box-shadow .12s ease;
+}
+
+table.grid td textarea {
+  height: auto;
+  min-height: 2rem;
+  resize: vertical;
+}
+
+table.grid td:not(.is-readonly):hover input:not([type="checkbox"]):not([type="radio"]):not([aria-invalid="true"]),
+table.grid td:not(.is-readonly):hover textarea:not([aria-invalid="true"]),
+table.grid td:not(.is-readonly):hover .fill-trigger button[role="combobox"],
+table.grid td:not(.is-readonly):hover .fill-trigger button[aria-haspopup],
+table.grid td:not(.is-readonly):hover .fill-trigger > button {
+  border-color: var(--input);
+  background-color: var(--background);
+}
+
+table.grid td input:not([type="checkbox"]):not([type="radio"]):focus-visible,
+table.grid td textarea:focus-visible,
+table.grid td .fill-trigger button[role="combobox"]:focus-visible,
+table.grid td .fill-trigger button[aria-haspopup]:focus-visible,
+table.grid td .fill-trigger > button:focus-visible,
+table.grid td .fill-trigger button[aria-expanded="true"] {
+  border-color: var(--ring, var(--primary));
+  background-color: var(--background);
+}
+
+table.grid td input[aria-invalid="true"],
+table.grid td textarea[aria-invalid="true"] {
+  border-color: var(--destructive);
+  background-color: color-mix(in oklch, var(--destructive) 5%, var(--background));
+}
+
+table.grid td .field-static {
+  min-height: 2rem;
+  padding: .25rem .45rem;
+  background: transparent;
+  border: 0;
+  border-radius: calc(var(--radius) - 2px);
+  font-size: .84rem;
+}
+
+table.grid td.is-computed .field-static,
+table.grid td.col-money .field-static.num {
+  font-weight: 500;
+  color: var(--foreground);
 }
 
 table.grid .idx {
@@ -2071,29 +2225,109 @@ table.grid .idx {
   min-width: 2.25rem;
   color: var(--muted-foreground);
   text-align: center;
-  padding-top: .7rem;
+  font-size: .78rem;
 }
 
 table.grid .row-act {
-  width: 2.75rem;
-  min-width: 2.75rem;
+  width: 2.5rem;
+  min-width: 2.5rem;
+  text-align: center;
+  padding-inline: .15rem;
 }
 
-table.grid td.wide {
-  min-width: 14rem;
+table.grid .grid-row-del {
+  width: 1.85rem;
+  height: 1.85rem;
+  color: var(--muted-foreground);
+  opacity: .65;
+  transition: opacity .12s ease, color .12s ease, background-color .12s ease;
+}
+
+table.grid tbody tr:hover .grid-row-del,
+table.grid .grid-row-del:focus-visible {
+  opacity: 1;
+}
+
+table.grid .grid-row-del:hover {
+  color: var(--destructive);
+  background-color: color-mix(in oklch, var(--destructive) 10%, transparent);
+}
+
+table.grid tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* Inline totals footer row */
+table.grid tfoot .grid-total-row td {
+  border-top: 1px solid var(--border);
+  border-bottom: 0;
+  background: color-mix(in oklch, var(--muted) 45%, var(--card));
+  padding: .48rem .5rem;
+  font-size: .84rem;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+table.grid tfoot .grid-total-label {
+  text-align: right;
+  font-size: .76rem;
+  font-weight: 600;
+  letter-spacing: .02em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+  padding-right: .65rem;
+}
+
+table.grid tfoot .grid-total-cell {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  padding-right: .55rem;
+}
+
+/* Attached action & row-count footer bar */
+.grid-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .5rem;
+  padding: .5rem .65rem;
+  border-top: 1px solid var(--border);
+  background: color-mix(in oklch, var(--muted) 32%, var(--card));
+}
+
+.grid-footer-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .4rem;
+}
+
+.grid-footer-count {
+  font-size: .75rem;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  padding-inline: .25rem;
 }
 
 .cell-error {
   display: block;
   font-size: .72rem;
   color: var(--destructive);
-  padding: .2rem .15rem 0;
+  padding: .2rem .4rem 0;
 }
 
 .grid-empty {
   color: var(--muted-foreground);
   text-align: center;
-  padding: 1.25rem !important;
+  padding: 1.5rem 1rem !important;
+}
+
+.grid-empty-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  font-size: .84rem;
 }
 
 /* ---------- Riwayat ---------- */
