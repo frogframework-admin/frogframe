@@ -6,7 +6,7 @@ Aturan yang dijalankan kode saat dokumen Depreciation Run (DepreciationRun) disi
 
 ## Ringkasan perilaku
 
-- **DepreciationRunHook**: Satu dokumen per periode: memposting semua jadwal penyusutan yang jatuh tempo dan belum diposting.
+- **DepreciationRunHook**: One document per period: posts all due and unposted depreciation schedule lines.
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 

@@ -6,7 +6,7 @@ Aturan yang dijalankan kode saat dokumen Asset Disposal (AssetDisposal) disimpan
 
 ## Ringkasan perilaku
 
-- **AssetDisposalHook**: Pelepasan aset: Dr akumulasi + Dr laba/rugi pelepasan (nilai buku) / Cr harga perolehan. Hasil penjualan dicatat lewat Faktur Penjualan dengan akun pendapatan = akun laba/rugi pelepasan kategori, sehingga saldo akun itu = harga jual − nilai buku.
+- **AssetDisposalHook**: Asset disposal: Dr accumulated depreciation + Dr disposal gain/loss (book value) / Cr gross purchase amount. Sale proceeds are recorded via Sales Invoice with income account = the category's disposal gain/loss account, so that account's balance = sale price − book value.
 
 ## Validasi (dokumen ditolak): Pemeriksaan ValueAsync
 

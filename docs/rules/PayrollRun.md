@@ -6,9 +6,9 @@ Aturan yang dijalankan kode saat dokumen Payroll Run (PayrollRun) disimpan, di-s
 
 ## Ringkasan perilaku
 
-- **PayrollRunHook**: Payroll Run: total dari payslip yang sudah submit; satu run aktif per (perusahaan, periode, unit). Submit: semua payslip run harus sudah submit, lalu satu jurnal: Dr beban gaji per komponen & cost center, Dr beban BPJS pemberi kerja; Cr utang gaji per karyawan (against = run, dibayar lewat Payment Entry), Cr utang PPh 21 (setelah DTP), Cr utang BPJS TK & Kesehatan, Cr akun komponen potongan (pihak = karyawan).
-- **PayrollRunCreatePayslipsAction**: Aksi "Create payslips": draft payslip untuk setiap karyawan aktif perusahaan (dan unit) yang punya penugasan gaji. Idempoten.
-- **PayrollRunSubmitPayslipsAction**: Aksi "Submit payslips": submit semua payslip draft run ini sebelum run di-submit.
+- **PayrollRunHook**: Payroll Run: totals from submitted payslips; one active run per (company, period, unit). Submit: all run payslips must be submitted, then one journal: Dr salary expense per component &amp; cost center, Dr employer BPJS expense; Cr salary payable per employee (against = run, paid via Payment Entry), Cr PPh 21 payable (after DTP), Cr BPJS TK &amp; Kesehatan payable, Cr deduction component accounts (party = employee).
+- **PayrollRunCreatePayslipsAction**: "Create payslips" action: draft payslip for each active employee of the company (and unit) who has a salary assignment. Idempotent.
+- **PayrollRunSubmitPayslipsAction**: "Submit payslips" action: submits all draft payslips of this run before the run is submitted.
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 
@@ -30,11 +30,11 @@ Aturan yang dijalankan kode saat dokumen Payroll Run (PayrollRun) disimpan, di-s
 
 ## Tombol aksi: Create payslips
 
-Tombol **Create payslips** di form Payroll Run hanya tampil bila `doc.DocStatus == DocStatus.Draft && user.HasRole(ErpRoles.HrPayroll)` (WorkflowState = state workflow, DocStatus = Draft/Submitted, HasRole = peran user). Aksi "Create payslips": draft payslip untuk setiap karyawan aktif perusahaan (dan unit) yang punya penugasan gaji. Idempoten.
+Tombol **Create payslips** di form Payroll Run hanya tampil bila `doc.DocStatus == DocStatus.Draft && user.HasRole(ErpRoles.HrPayroll)` (WorkflowState = state workflow, DocStatus = Draft/Submitted, HasRole = peran user). "Create payslips" action: draft payslip for each active employee of the company (and unit) who has a salary assignment. Idempotent.
 
 ## Tombol aksi: Submit payslips
 
-Tombol **Submit payslips** di form Payroll Run hanya tampil bila `doc.DocStatus == DocStatus.Draft && user.HasRole(ErpRoles.HrPayroll)` (WorkflowState = state workflow, DocStatus = Draft/Submitted, HasRole = peran user). Aksi "Submit payslips": submit semua payslip draft run ini sebelum run di-submit.
+Tombol **Submit payslips** di form Payroll Run hanya tampil bila `doc.DocStatus == DocStatus.Draft && user.HasRole(ErpRoles.HrPayroll)` (WorkflowState = state workflow, DocStatus = Draft/Submitted, HasRole = peran user). "Submit payslips" action: submits all draft payslips of this run before the run is submitted.
 
 ## Aturan bersama yang juga berlaku
 

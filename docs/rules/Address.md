@@ -6,7 +6,7 @@ Aturan yang dijalankan kode saat dokumen Address (Address) disimpan, di-submit, 
 
 ## Ringkasan perilaku
 
-- **PartyPrimaryHook**: Hanya satu Address/Contact "utama" per pihak yang ditautkan (child PartyLink).
+- **PartyPrimaryHook**: Only one primary Address/Contact per linked party (PartyLink child).
 
 ## Validasi (dokumen ditolak): Pemeriksaan CheckAsync
 

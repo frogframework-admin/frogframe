@@ -6,7 +6,7 @@ Aturan yang dijalankan kode saat dokumen Fiscal Year (FiscalYear) disimpan, di-s
 
 ## Ringkasan perilaku
 
-- **FiscalYearRulesHook**: Tahun buku tidak tumpang tindih.
+- **FiscalYearRulesHook**: Fiscal years must not overlap.
 
 ## Validasi (dokumen ditolak): Pemeriksaan CheckAsync
 

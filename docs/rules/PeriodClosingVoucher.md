@@ -6,7 +6,7 @@ Aturan yang dijalankan kode saat dokumen Period Closing Voucher (PeriodClosingVo
 
 ## Ringkasan perilaku
 
-- **PeriodClosingVoucherHook**: Tutup buku tahunan: saldo semua akun Laba Rugi tahun buku itu dinolkan ke akun laba ditahan; laba bersih dicatat di dokumen; tahun buku ditandai Ditutup (lewat event). Satu PCV aktif per tahun buku.
+- **PeriodClosingVoucherHook**: Year-end closing: zeroes out all Profit and Loss account balances for that fiscal year into the retained earnings account; net profit is recorded on the document; the fiscal year is marked Closed (via event). One active PCV per fiscal year.
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 

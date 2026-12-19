@@ -16,7 +16,7 @@ internal static class Crm
         (await m.QueryAsync("SalesStage", [new FilterClause("stage_type", "=", stageType)], ct, "sequence", "asc", 50))
             .FirstOrDefault(s => !(s.Data.TryGetValue("is_active", out var a) && a is false));
 
-    /// <summary>Isi nama/satuan baris dari Item; harga dari ItemPrice bila masih 0 (khusus pelanggan dulu, lalu umum; berlaku pada tanggal).</summary>
+    /// <summary>Populates line item name/UOM from Item; price from ItemPrice if still 0 (customer-specific first, then general; valid on date).</summary>
     public static async Task FillLinesAsync(Masters m, List<Dictionary<string, object?>> rows, string? priceList, string? customer, DateOnly date, CancellationToken ct)
     {
         foreach (var r in rows)
@@ -37,7 +37,7 @@ internal static class Crm
     public static decimal LineAmount(Dictionary<string, object?> r) => D.R2(r.Dec("qty") * r.Dec("rate") * (1 - r.Dec("discount_percent") / 100m));
 }
 
-/// <summary>Lead: peringatan duplikat saat dibuat; hasil konversi (pelanggan, kontak, opportunity) diisi dari dokumen yang menunjuk lead ini.</summary>
+/// <summary>Lead: duplicate warning on creation; conversion results (customer, contact, opportunity) are populated from documents referencing this lead.</summary>
 public sealed class LeadHook(IDocumentStore store, TimeProvider clock) : IBeforeInsert<Lead>, IBeforeValidate<Lead>
 {
     public async Task BeforeInsertAsync(HookContext c, CancellationToken ct)
@@ -61,7 +61,7 @@ public sealed class LeadHook(IDocumentStore store, TimeProvider clock) : IBefore
         if (d.Str("status") != Crm.Converted || d.Str("converted_customer") is not null) return;
         var m = new Masters(store, c.Doc.TenantId);
         var customer = (await m.QueryAsync("Customer", [new FilterClause("lead", "=", c.Doc.Name)], ct, take: 1)).FirstOrDefault();
-        if (customer is null) return; // aturan metadata menolak status Dikonversi tanpa pelanggan
+        if (customer is null) return; // metadata rules reject Converted status without a customer
         d["converted_customer"] = customer.Name;
         d["converted_contact"] = customer.Data.Str("primary_contact");
         d["converted_opportunity"] = (await m.QueryAsync("Opportunity", [new FilterClause("lead", "=", c.Doc.Name)], ct, take: 1)).FirstOrDefault()?.Name;
@@ -70,10 +70,10 @@ public sealed class LeadHook(IDocumentStore store, TimeProvider clock) : IBefore
 }
 
 /// <summary>
-/// Aksi "Convert to customer": Customer (+ lead), Contact (tertaut ke Customer), Opportunity opsional, lalu Lead → Converted.
-/// Berjalan sebagai user yang menekan tombol (izin & scope Sales berlaku). Framework tidak punya transaksi multi-dokumen dari form action,
-/// jadi bila gagal di tengah dipakai kompensasi: dokumen yang sudah dibuat dihapus lagi (urutan terbalik, sebagai user sistem).
-/// Bila penghapusan itu sendiri gagal, pesan menyebutkan dokumen yang tertinggal.
+/// "Convert to customer" action: creates Customer (+ lead), Contact (linked to Customer), optional Opportunity, then sets Lead → Converted.
+/// Runs as the user clicking the button (Sales permissions &amp; scope apply). The framework has no multi-document transaction from a form action,
+/// so if a step fails midway, compensation deletes the already-created documents (in reverse order, as the system user).
+/// If deletion itself fails, the message lists the remaining documents.
 /// </summary>
 public sealed class LeadConvertAction(IDocumentStore store, TimeProvider clock) : IFormAction<Lead>
 {
@@ -143,12 +143,12 @@ public sealed class LeadConvertAction(IDocumentStore store, TimeProvider clock) 
         }
     }
 
-    /// <summary>Kompensasi: hapus dokumen yang sudah dibuat (terbalik). Mengembalikan dokumen yang gagal dihapus.</summary>
+    /// <summary>Compensation: deletes already-created documents (in reverse order). Returns documents that failed to delete.</summary>
     private static async Task<List<string>> RollbackAsync(DocumentService docs, string tenant, List<(string DocType, string Name)> created, CancellationToken ct)
     {
         var sys = UserContext.System(tenant);
         var left = new List<string>();
-        // Customer.primary_contact menunjuk Contact; lepaskan dulu agar Contact bisa dihapus (framework menolak hapus dokumen yang masih ditautkan).
+        // Customer.primary_contact points to Contact; unlink it first so Contact can be deleted (framework rejects deleting linked documents).
         if (created.FirstOrDefault(x => x.DocType == "Customer") is { Name: { } cust })
         {
             try
@@ -173,7 +173,7 @@ public sealed class LeadConvertAction(IDocumentStore store, TimeProvider clock) 
     }
 }
 
-/// <summary>Opportunity: nilai dari total produk bila ada baris; tanggal closing saat tahap Menang/Kalah.</summary>
+/// <summary>Opportunity: value from product total when lines exist; closing date set when stage is Won/Lost.</summary>
 public sealed class OpportunityHook(IDocumentStore store, TimeProvider clock) : IBeforeValidate<Opportunity>
 {
     public async Task BeforeValidateAsync(HookContext c, CancellationToken ct)
@@ -193,7 +193,7 @@ public sealed class OpportunityHook(IDocumentStore store, TimeProvider clock) : 
     }
 }
 
-/// <summary>Penawaran: data dari opportunity, masa berlaku default, harga dari daftar harga, PPN default; diterima → opportunity Menang.</summary>
+/// <summary>Quotation: data from opportunity, default validity period, price from price list, default VAT; accepted → opportunity Won.</summary>
 public sealed class QuotationHook(IDocumentStore store) : IBeforeValidate<Quotation>, IAfterSave<Quotation>
 {
     public async Task BeforeValidateAsync(HookContext c, CancellationToken ct)
@@ -234,7 +234,7 @@ public sealed class QuotationHook(IDocumentStore store) : IBeforeValidate<Quotat
     }
 }
 
-/// <summary>Aksi "Buat Faktur" dari penawaran yang diterima (role Finance, karena Sales tidak membuat faktur).</summary>
+/// <summary>"Create Invoice" action from an accepted quotation (Finance role, since Sales does not create invoices).</summary>
 public sealed class QuotationMakeInvoiceAction(TimeProvider clock) : IFormAction<Quotation>
 {
     public string ActionId => "erp.quotation.make_invoice";

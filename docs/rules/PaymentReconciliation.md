@@ -6,7 +6,7 @@ Aturan yang dijalankan kode saat dokumen Payment Reconciliation (PaymentReconcil
 
 ## Ringkasan perilaku
 
-- **PaymentReconciliationHook**: Payment Reconciliation (alokasi uang muka pihak ke faktur, tanpa mutasi kas). Simpan: tiap baris dicek (pembayaran & faktur sudah submit, milik pihak & perusahaan yang sama, akun kontrol sama, mata uang fungsional), sisa uang muka & sisa tagihan diisi dari buku besar, total per pembayaran/faktur tidak boleh lebih. Submit: akun kontrol yang sama di-Dr/Cr dua kali: sisi pembayaran (against = PaymentEntry) menutup uang muka, sisi faktur (against = faktur) mengurangi sisa tagihan. Pelanggan: Dr vs pembayaran, Cr vs faktur; pemasok: kebalikannya. Cancel: baris pembalik standar.
+- **PaymentReconciliationHook**: Payment Reconciliation (allocates party advances to invoices, with no cash movement). Save: each row is checked (payment &amp; invoice submitted, same party &amp; company, same control account, functional currency), remaining advance &amp; outstanding invoice amounts are populated from the ledger, total per payment/invoice cannot exceed them. Submit: the same control account is Dr/Cr twice: payment side (against = PaymentEntry) closes the advance, invoice side (against = invoice) reduces the outstanding amount. Customer: Dr vs payment, Cr vs invoice; supplier: the reverse. Cancel: standard reversal lines.
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 

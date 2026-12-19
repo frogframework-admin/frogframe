@@ -7,8 +7,8 @@ Aturan yang dijalankan kode saat dokumen Purchase Order (PurchaseOrder) disimpan
 ## Ringkasan perilaku
 
 - **ErpWorkflowApprovalNotifier**: Unified Inbox workflow notifications for all ERP workflow DocTypes outside the 7 self-service/shift-swap requests already handled by EssApprovalNotifier and ShiftSwapRequestHook. Resolves the next decision-makers directly from the compiled workflow transitions and notifies the requester/owner on final outcome.
-- **PurchaseOrderHook**: Purchase Order: dari purchase request yang disetujui; termin & PPN masukan default; status terima & tagih dihitung saat dibuka.
-- **PurchaseOrderReceiveAction**: Aksi "Receive" pada PO: draft goods receipt berisi semua sisa qty.
+- **PurchaseOrderHook**: Purchase Order: from an approved purchase request; default payment terms &amp; input VAT; receipt &amp; billing status computed on load.
+- **PurchaseOrderReceiveAction**: "Receive" action on a PO: draft goods receipt containing all remaining quantities.
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 
@@ -25,7 +25,7 @@ Aturan yang dijalankan kode saat dokumen Purchase Order (PurchaseOrder) disimpan
 
 ## Tombol aksi: Receive
 
-Tombol **Receive** di form Purchase Order hanya tampil bila `doc.DocStatus == DocStatus.Submitted && (doc.WorkflowState is null || doc.WorkflowState == Approval.Approved) && doc.Data.Str("receipt_status") != "Fully received" && (user.HasRole(ErpRoles.ProcurementReceiving) || user.HasRole(ErpRoles.StockKeeper))` (WorkflowState = state workflow, DocStatus = Draft/Submitted, HasRole = peran user). Aksi "Receive" pada PO: draft goods receipt berisi semua sisa qty.
+Tombol **Receive** di form Purchase Order hanya tampil bila `doc.DocStatus == DocStatus.Submitted && (doc.WorkflowState is null || doc.WorkflowState == Approval.Approved) && doc.Data.Str("receipt_status") != "Fully received" && (user.HasRole(ErpRoles.ProcurementReceiving) || user.HasRole(ErpRoles.StockKeeper))` (WorkflowState = state workflow, DocStatus = Draft/Submitted, HasRole = peran user). "Receive" action on a PO: draft goods receipt containing all remaining quantities.
 
 ## Aturan bersama yang juga berlaku
 

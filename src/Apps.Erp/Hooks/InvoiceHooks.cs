@@ -6,7 +6,7 @@ using Framework.Security;
 
 namespace Apps.Erp.Hooks;
 
-/// <summary>Perbedaan empat dokumen faktur: arah (jual/beli) dan apakah dokumen retur (nota) atas faktur asal.</summary>
+/// <summary>Differences among the four invoice documents: direction (sales/purchase) and whether it is a return note against an original invoice.</summary>
 internal sealed record InvoiceKind(
     string DocType, bool IsSales, bool IsReturn, string PartyField, string PartyType,
     string PartyAccountField, string LineAccountField, string ControlType, string LockField)
@@ -25,7 +25,7 @@ internal sealed record InvoiceKind(
     public static readonly InvoiceKind PurchaseReturn = Purchase with { DocType = "PurchaseDebitNote", IsReturn = true };
 }
 
-/// <summary>Total faktur, dihitung persis seperti compute metadata (lihat gen_fin.py) agar hook dan form selalu sama.</summary>
+/// <summary>Invoice totals, computed identically to metadata compute (see gen_fin.py) so hooks and forms always match.</summary>
 internal sealed record InvoiceTotals(decimal Total, decimal TaxBase, decimal Vat, decimal WhtBase, decimal Wht, decimal GrandTotal, decimal Payable)
 {
     public static InvoiceTotals From(IDictionary<string, object?> d, decimal vatRate, decimal dppFactor, decimal whtRate)
@@ -34,7 +34,7 @@ internal sealed record InvoiceTotals(decimal Total, decimal TaxBase, decimal Vat
         foreach (var r in d.Rows("items"))
         {
             var amount = D.R2(r.Dec("qty") * r.Dec("rate") * (1 - r.Dec("discount_percent") / 100m));
-            r["amount"] = amount; // samakan nilai baris sebelum compute berjalan
+            r["amount"] = amount; // align line amount before compute runs
             total += amount;
             if (r.Bool("is_vat_applicable")) taxable += amount;
             if (r.Bool("is_wht_applicable")) whtBase += amount;
@@ -47,12 +47,12 @@ internal sealed record InvoiceTotals(decimal Total, decimal TaxBase, decimal Vat
     }
 }
 
-/// <summary>Logika bersama SalesInvoice, SalesCreditNote, PurchaseInvoice, PurchaseDebitNote.</summary>
+/// <summary>Shared logic for SalesInvoice, SalesCreditNote, PurchaseInvoice, PurchaseDebitNote.</summary>
 internal static class InvoiceCore
 {
     public static DateOnly Today(TimeProvider clock) => DateOnly.FromDateTime(clock.GetLocalNow().Date);
 
-    /// <summary>Simpan draft: isi default dari master, hitung total & jadwal jatuh tempo, validasi lintas dokumen.</summary>
+    /// <summary>Save draft: populate defaults from masters, compute totals &amp; payment schedule, validate cross-document rules.</summary>
     public static async Task PrepareAsync(InvoiceKind k, HookContext c, IDocumentStore store, TimeProvider clock, CancellationToken ct)
     {
         var m = new Masters(store, c.Doc.TenantId);
@@ -65,7 +65,7 @@ internal static class InvoiceCore
         if (party.Data.TryGetValue("is_active", out var active) && active is false)
             errors.Add(k.PartyField, $"{party.Name} nonaktif");
 
-        // Nota: mengikuti faktur asal (pihak, mata uang, kurs, PPN, jatuh tempo).
+        // Return note: inherits from the original invoice (party, currency, exchange rate, VAT, due date).
         Document? origin = null;
         if (k.IsReturn)
         {
@@ -82,7 +82,7 @@ internal static class InvoiceCore
         }
         else await Rates.ApplyAsync(m, d, company, date, ct);
 
-        // Akun piutang/utang: dokumen → pihak → grup pihak → default perusahaan.
+        // Receivable/payable account: document → party → party group → company default.
         var partyAccount = d.Str(k.PartyAccountField)
             ?? party.Data.Str(k.PartyAccountOnParty)
             ?? await m.StrAsync(k.GroupDocType, party.Data.Str(k.GroupField), k.PartyAccountOnParty, ct)
@@ -96,7 +96,7 @@ internal static class InvoiceCore
                 errors.Add(k.PartyAccountField, $"Account {partyAccount} is not a {k.ControlType} account");
         }
 
-        // PPN default: penjualan bila perusahaan PKP; pembelian bila pemasok PKP.
+        // Default VAT: sales when the company is PKP; purchase when the supplier is PKP.
         if (d.Str("vat_code") is null && !k.IsReturn)
         {
             var fs = await m.SingleAsync("FinanceSettings", ct);
@@ -108,7 +108,7 @@ internal static class InvoiceCore
         if (k.IsSales && !k.IsReturn && d.Str("payment_term") is null)
             d["payment_term"] = party.Data.Str("payment_term") ?? await m.StrAsync("CustomerGroup", party.Data.Str("customer_group"), "default_payment_term", ct);
 
-        // Baris: data item, akun, cost center, proyek (fetchFrom tidak berjalan di child table).
+        // Lines: item data, account, cost center, project (fetchFrom does not run in child tables).
         var rows = d.Rows("items");
         if (rows.Count == 0) errors.Add("items", "At least one item line is required");
         for (var i = 0; i < rows.Count; i++)
@@ -125,7 +125,7 @@ internal static class InvoiceCore
             }
             if (!k.IsSales && r.Str("asset_category") is { } assetCategory)
             {
-                // Kapitalisasi: baris aset dibukukan ke akun aset tetap kategori; Asset draft dibuat saat faktur di-submit.
+                // Capitalization: asset lines are posted to the category's fixed asset account; a draft Asset is created when the invoice is submitted.
                 var fa = await m.StrAsync("AssetCategory", assetCategory, "fixed_asset_account", ct);
                 if (fa is null) errors.Add($"{p}.asset_category", $"The fixed asset account of category {assetCategory} is not set");
                 else r[k.LineAccountField] = fa;
@@ -165,7 +165,7 @@ internal static class InvoiceCore
         return (vat?.Data.Dec("rate") ?? 0m, dpp, wht?.Data.Dec("rate") ?? 0m);
     }
 
-    /// <summary>Jadwal jatuh tempo dari termin; baris terakhir menampung sisa pembulatan; due_date header = jatuh tempo terakhir.</summary>
+    /// <summary>Due-date schedule from payment terms; the last row absorbs rounding remainder; header due_date = last due date.</summary>
     private static async Task BuildScheduleAsync(Masters m, IDictionary<string, object?> d, DateOnly date, decimal amount, CancellationToken ct)
     {
         var term = await m.GetAsync("PaymentTerm", d.Str("payment_term"), ct);
@@ -192,7 +192,7 @@ internal static class InvoiceCore
         if (schedule.Count > 0) d["due_date"] = schedule.Max(x => (string)x["due_date"]!);
     }
 
-    /// <summary>Submit: posting ke buku besar. Nota = kebalikan faktur dan melunasi faktur asal (against = faktur asal).</summary>
+    /// <summary>Submit: post to the general ledger. Return note = reverses the invoice and settles the original invoice (against = original invoice).</summary>
     public static async Task PostAsync(InvoiceKind k, HookContext c, IDocumentStore store, TimeProvider clock, ILedgerReader ledger, CancellationToken ct)
     {
         var m = new Masters(store, c.Doc.TenantId);
@@ -214,8 +214,8 @@ internal static class InvoiceCore
         if (t.Vat != 0 && vatAccount is null) throw Errors.One("vat_code", "The VAT account is not set on the tax code");
         if (t.Wht != 0 && whtAccount is null) throw Errors.One("wht_code", "The withholding tax account is not set on the tax code");
 
-        // Arah: faktur penjualan = Dr piutang / Cr pendapatan; pembelian = Dr beban / Cr utang. Nota membalik arah.
-        var sign = (k.IsSales ? 1 : -1) * (k.IsReturn ? -1 : 1); // +1 = pihak di debit
+        // Direction: sales invoice = Dr receivable / Cr revenue; purchase = Dr expense / Cr payable. Return note reverses direction.
+        var sign = (k.IsSales ? 1 : -1) * (k.IsReturn ? -1 : 1); // +1 = party on debit side
         var posting = new Posting(date, $"{c.Meta.Def.Title} {c.Doc.Name}");
         void PartySide(string acc, decimal amt) { if (sign > 0) posting.Dr(acc, amt, k.PartyType, party, against.Item1, against.Item2); else posting.Cr(acc, amt, k.PartyType, party, against.Item1, against.Item2); }
         void OtherSide(string acc, decimal amt, string? cc = null) { if (sign > 0) posting.Cr(acc, amt, costCenter: cc); else posting.Dr(acc, amt, costCenter: cc); }
@@ -228,7 +228,7 @@ internal static class InvoiceCore
             OtherSide(g.Key.Acc, B(g.Sum(r => r.Dec("amount"))), g.Key.Cc);
         }
         if (t.Vat != 0) OtherSide(vatAccount!, B(t.Vat));
-        if (t.Wht != 0) SameSideAsParty(whtAccount!, B(t.Wht)); // pembelian: utang PPh di kredit bersama utang usaha
+        if (t.Wht != 0) SameSideAsParty(whtAccount!, B(t.Wht)); // purchase: WHT payable on credit side alongside accounts payable
 
         posting.Balance(company.Default("round_off_account"), company.Default("round_off_cost_center"), 1m, "round-off");
         var lines = posting.Build();
@@ -257,7 +257,7 @@ internal static class InvoiceCore
         c.Messages.Add(msg);
     }
 
-    /// <summary>Dibuka (OnLoad): sisa tagihan & status bayar dari buku besar, dalam mata uang dokumen. Tidak disimpan.</summary>
+    /// <summary>OnLoad: outstanding amount &amp; payment status from the ledger, in document currency. Not persisted.</summary>
     public static async Task FillOutstandingAsync(InvoiceKind k, HookContext c, ILedgerReader ledger, CancellationToken ct)
     {
         if (k.IsReturn || c.Doc.DocStatus != DocStatus.Submitted) return;
@@ -314,7 +314,7 @@ public sealed class SalesCreditNoteHook(ILedgerReader ledger, IDocumentStore sto
     {
         if (c.Doc.DocStatus != DocStatus.Submitted || c.Previous?.DocStatus != DocStatus.Draft) return;
         await InvoiceCore.PostAsync(K, c, store, clock, ledger, ct);
-        // Retur PPN: nota kredit ber-PPN juga dibuatkan draft Faktur Pajak (retur) yang menunjuk faktur pajak asal.
+        // VAT return: a credit note with VAT also gets a draft Tax Invoice (return) referencing the original tax invoice.
         var fs = await new Masters(store, c.Doc.TenantId).SingleAsync("FinanceSettings", ct);
         if (c.Doc.Data.Dec("vat_amount") > 0 && (!fs.ContainsKey("auto_create_tax_invoice") || fs.Bool("auto_create_tax_invoice")))
             ErpEvents.Emit(c, ErpEvents.TaxInvoiceCreate, new());

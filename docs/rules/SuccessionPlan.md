@@ -6,7 +6,7 @@ Aturan yang dijalankan kode saat dokumen Succession Plan (SuccessionPlan) disimp
 
 ## Ringkasan perilaku
 
-- **SuccessionPlanHook**: Succession Plan: satu rencana aktif per posisi; kandidat unik dan bukan pemegang jabatan saat ini.
+- **SuccessionPlanHook**: Succession Plan: one active plan per position; candidates must be unique and not the current incumbent.
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 

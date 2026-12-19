@@ -7,7 +7,7 @@ using Framework.Persistence;
 
 namespace Apps.Erp.Hooks;
 
-/// <summary>Kurs unik per (tanggal, jenis, dari, ke).</summary>
+/// <summary>Exchange rate is unique per (date, type, from, to).</summary>
 public sealed class CurrencyExchangeRateRulesHook(IDocumentStore store) : IBeforeInsert<CurrencyExchangeRate>, IBeforeUpdate<CurrencyExchangeRate>
 {
     private async Task CheckAsync(HookContext c, CancellationToken ct)
@@ -23,7 +23,7 @@ public sealed class CurrencyExchangeRateRulesHook(IDocumentStore store) : IBefor
     public Task BeforeUpdateAsync(HookContext c, IReadOnlyList<FieldChange> changes, CancellationToken ct) => CheckAsync(c, ct);
 }
 
-/// <summary>Hanya satu Address/Contact "utama" per pihak yang ditautkan (child PartyLink).</summary>
+/// <summary>Only one primary Address/Contact per linked party (PartyLink child).</summary>
 public sealed class PartyPrimaryHook(IDocumentStore store)
     : IBeforeInsert<Address>, IBeforeUpdate<Address>, IBeforeInsert<Contact>, IBeforeUpdate<Contact>
 {
@@ -44,8 +44,8 @@ public sealed class PartyPrimaryHook(IDocumentStore store)
 }
 
 /// <summary>
-/// Tutup buku tahunan: saldo semua akun Laba Rugi tahun buku itu dinolkan ke akun laba ditahan; laba bersih dicatat
-/// di dokumen; tahun buku ditandai Ditutup (lewat event). Satu PCV aktif per tahun buku.
+/// Year-end closing: zeroes out all Profit and Loss account balances for that fiscal year into the retained earnings account;
+/// net profit is recorded on the document; the fiscal year is marked Closed (via event). One active PCV per fiscal year.
 /// </summary>
 public sealed class PeriodClosingVoucherHook(ILedgerReader ledger, IDocumentStore store, TimeProvider clock)
     : IBeforeValidate<PeriodClosingVoucher>, IAfterSave<PeriodClosingVoucher>, IOnCancel<PeriodClosingVoucher>
@@ -82,15 +82,15 @@ public sealed class PeriodClosingVoucherHook(ILedgerReader ledger, IDocumentStor
         {
             var acc = await m.GetAsync("Account", b.Account, ct);
             if (acc?.Data.Str("report_type") != "Profit and Loss") continue;
-            // Nolkan saldo akun (per cost center) dengan sisi berlawanan.
+            // Zero out the account balance (per cost center) on the opposite side.
             if (b.Net > 0) posting.Cr(b.Account, b.Net, costCenter: b.Department); else posting.Dr(b.Account, -b.Net, costCenter: b.Department);
-            profit -= b.Net; // pendapatan bersaldo kredit (net negatif) menambah laba
+            profit -= b.Net; // credit-balance income (negative net) increases profit
         }
         if (profit > 0) posting.Cr(closing, profit); else posting.Dr(closing, -profit);
         d["net_profit"] = profit;
         if (posting.Difference != 0) throw Errors.One("name", "The closing entry is out of balance");
         try { c.AddLedgers(posting.Build()); }
-        catch (ValidationFailedException) { /* tidak ada saldo laba rugi: tetap tutup tahun buku tanpa jurnal */ }
+        catch (ValidationFailedException) { /* no profit and loss balance: still close the fiscal year without a journal entry */ }
         ErpEvents.Emit(c, ErpEvents.FiscalYearStatus, new() { ["fiscal_year"] = fy.Name, ["status"] = "Closed" });
     }
 
@@ -102,8 +102,8 @@ public sealed class PeriodClosingVoucherHook(ILedgerReader ledger, IDocumentStor
 }
 
 /// <summary>
-/// Harian: jurnal dengan auto_reverse yang sudah lewat reversal_date dibuatkan jurnal pembalik (debit/kredit ditukar) lalu di-submit.
-/// Idempoten: jurnal yang sudah punya pembalik (reversal_of) dilewati.
+/// Daily: journals with auto_reverse past their reversal_date get a reversal journal (debit/credit swapped) and are submitted.
+/// Idempotent: journals that already have a reversal (reversal_of) are skipped.
 /// </summary>
 public sealed class JournalAutoReverseJob : IScheduledJob
 {

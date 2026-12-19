@@ -6,7 +6,7 @@ Aturan yang dijalankan kode saat dokumen Bank Statement (BankStatement) disimpan
 
 ## Ringkasan perilaku
 
-- **BankStatementHook**: Rekening koran: cocokkan otomatis baris ke Payment Entry (jumlah sama, arah sama, tanggal ±3 hari, utamakan nomor referensi).
+- **BankStatementHook**: Bank Statement: automatically matches lines to Payment Entries (same amount, same direction, date ±3 days, prioritizing reference number).
 
 ## Aturan bersama yang juga berlaku
 

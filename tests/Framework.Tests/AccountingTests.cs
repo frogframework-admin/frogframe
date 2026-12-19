@@ -619,4 +619,85 @@ sealed partial class Tests
         var revAfterCancel = await docs.GetAsync(sys, "DeferredSchedule", defRev.Name);
         Assert.Equal(0m, Convert.ToDecimal(revAfterCancel!.Data["recognized_amount"]), "Recognized resets to 0 after run cancel");
     }
+
+    [Test]
+    public async Task Cash_flow_multi_account_drill_down_and_opening_balance_separation()
+    {
+        await using var provider = BuildErpProvider();
+        var (docs, _, _) = await MatrixSetupAsync(provider);
+        var sys = Framework.Security.UserContext.System("acme");
+        var ledger = provider.GetRequiredService<ILedgerReader>();
+        var store = provider.GetRequiredService<IDocumentStore>();
+
+        await docs.InsertAsync(sys, "Account", P(("account_code", "1100"), ("account_name", "Cash"), ("root_type", "Asset"),
+            ("report_type", "Balance Sheet"), ("normal_balance", "Debit"), ("account_type", "Cash"), ("is_group", false), ("is_active", true)));
+        await docs.InsertAsync(sys, "Account", P(("account_code", "1110"), ("account_name", "Bank BCA"), ("root_type", "Asset"),
+            ("report_type", "Balance Sheet"), ("normal_balance", "Debit"), ("account_type", "Bank"), ("is_group", false), ("is_active", true)));
+        await docs.InsertAsync(sys, "Account", P(("account_code", "1200"), ("account_name", "AR Domestic"), ("root_type", "Asset"),
+            ("report_type", "Balance Sheet"), ("normal_balance", "Debit"), ("cash_flow_section", "Operating - Working Capital"), ("cash_flow_group", "Change in Accounts Receivable"), ("is_group", false), ("is_active", true)));
+        await docs.InsertAsync(sys, "Account", P(("account_code", "1210"), ("account_name", "AR Export"), ("root_type", "Asset"),
+            ("report_type", "Balance Sheet"), ("normal_balance", "Debit"), ("cash_flow_section", "Operating - Working Capital"), ("cash_flow_group", "Change in Accounts Receivable"), ("is_group", false), ("is_active", true)));
+        await docs.InsertAsync(sys, "Account", P(("account_code", "3100"), ("account_name", "Share Capital"), ("root_type", "Equity"),
+            ("report_type", "Balance Sheet"), ("normal_balance", "Credit"), ("account_type", "Capital"), ("is_group", false), ("is_active", true)));
+        await docs.InsertAsync(sys, "Account", P(("account_code", "4100"), ("account_name", "Sales Income"), ("root_type", "Income"),
+            ("report_type", "Profit and Loss"), ("normal_balance", "Credit"), ("is_group", false), ("is_active", true)));
+
+        await docs.InsertAsync(sys, "CostCenter", P(("cost_center_code", "CC-OPS"), ("cost_center_name", "Operations"), ("company", "ACME"), ("is_group", false)));
+        await docs.InsertAsync(sys, "FiscalYear", P(("fiscal_year_name", "2026"), ("start_date", "2026-01-01"), ("end_date", "2026-12-31"), ("status", "Open")));
+        await docs.InsertAsync(sys, "AccountingPeriod", P(("period_name", "2026-01"), ("fiscal_year", "2026"), ("start_date", "2026-01-01"), ("end_date", "2026-01-31"), ("status", "Open")));
+
+        // Opening Balance JE on 2026-01-01: Dr Cash 300, Dr Bank 700, Cr Share Capital 1000
+        var jeOpen = await docs.InsertAsync(sys, "JournalEntry", P(("company", "ACME"), ("voucher_type", "Opening Balance"), ("posting_date", "2026-01-01"), ("remarks", "Opening 2026"),
+            ("accounts", new List<Dictionary<string, object?>>
+            {
+                new() { ["account"] = "1100", ["debit"] = 300m, ["credit"] = 0m },
+                new() { ["account"] = "1110", ["debit"] = 700m, ["credit"] = 0m },
+                new() { ["account"] = "3100", ["debit"] = 0m, ["credit"] = 1_000m },
+            })));
+        await docs.RunActionAsync(sys, "JournalEntry", jeOpen.Name, DocActions.Submit, jeOpen.Version, null);
+
+        // January movements: credit sales to 2 different AR accounts (1200: 150, 1210: 250) + cash sales 100
+        var jeSales = await docs.InsertAsync(sys, "JournalEntry", P(("company", "ACME"), ("voucher_type", "Journal Entry"), ("posting_date", "2026-01-15"), ("remarks", "Jan sales"),
+            ("accounts", new List<Dictionary<string, object?>>
+            {
+                new() { ["account"] = "1100", ["debit"] = 100m, ["credit"] = 0m },
+                new() { ["account"] = "1200", ["debit"] = 150m, ["credit"] = 0m },
+                new() { ["account"] = "1210", ["debit"] = 250m, ["credit"] = 0m },
+                new() { ["account"] = "4100", ["debit"] = 0m, ["credit"] = 500m, ["cost_center"] = "CC-OPS" },
+            })));
+        await docs.RunActionAsync(sys, "JournalEntry", jeSales.Name, DocActions.Submit, jeSales.Version, null);
+
+        var cf = new Apps.Erp.Reports.CashFlowReport(ledger, store, TimeProvider.System);
+        var res = await cf.RunAsync(sys, new Dictionary<string, string?> { ["from"] = "2026-01-01", ["to"] = "2026-01-31" }, docs, default);
+
+        // Opening Balance JE is excluded from Financing (Financing = 0) and included in Opening Cash (1000)
+        Assert.Equal(0m, Convert.ToDecimal(res.Rows.First(r => Equals(r["label"], "Net cash from financing activities"))["amount"]), "Opening Balance JE excluded from Financing");
+        Assert.Equal(1_000m, Convert.ToDecimal(res.Rows.First(r => (r["label"] as string)?.StartsWith("Cash and equivalents at beginning") == true)["amount"]), "Opening Cash includes Opening Balance JE");
+        Assert.Equal(100m, Convert.ToDecimal(res.Rows.First(r => Equals(r["label"], "Net cash from operating activities"))["amount"]), "Operating = 500 profit - 400 AR = 100");
+        Assert.Equal(1_100m, Convert.ToDecimal(res.Rows.First(r => (r["label"] as string)?.StartsWith("Cash and equivalents at end") == true)["amount"]), "Ending Cash = 1100");
+        Assert.Equal(0m, Convert.ToDecimal(res.Rows.First(r => (r["label"] as string)?.StartsWith("Check:") == true)["amount"]), "Reconciled with variance = 0");
+
+        // Grouped AR row (2 accounts) now has a multi-account drill-down link
+        var arRow = res.Rows.First(r => (r["label"] as string)?.Contains("Change in Accounts Receivable") == true);
+        Assert.Equal(-400m, Convert.ToDecimal(arRow["amount"]), "Combined AR cash impact");
+        var arLink = arRow["__link:amount"] as string;
+        Assert.Equal("/reports/erp-general-ledger?accounts=1200%2C1210&from=2026-01-01&to=2026-01-31&exclude_closing=true&exclude_opening=true", arLink, "Multi-account AR drill-down link");
+
+        // Opening & Ending Cash rows link to the multi-account Cash & Bank GL
+        var closeCashRow = res.Rows.First(r => (r["label"] as string)?.StartsWith("Cash and equivalents at end") == true);
+        Assert.Equal("/reports/erp-general-ledger?accounts=1100%2C1110&to=2026-01-31", closeCashRow["__link:amount"] as string, "Ending Cash drills down to Cash & Bank GL");
+
+        // Verify GeneralLedgerReport accepts accounts=1200,1210 and exclude_opening=true filters
+        var gl = new Apps.Erp.Reports.GeneralLedgerReport(ledger, store, TimeProvider.System);
+        var glAr = await gl.RunAsync(sys, new Dictionary<string, string?>
+        {
+            ["accounts"] = "1200,1210",
+            ["from"] = "2026-01-01",
+            ["to"] = "2026-01-31",
+            ["exclude_closing"] = "true",
+            ["exclude_opening"] = "true",
+        }, docs, default);
+        Assert.Equal(3, glAr.Rows.Count, "Multi-account GL returns 2 AR entries + 1 Total row");
+        Assert.Equal(400m, Convert.ToDecimal(glAr.Rows[2]["debit"]), "Multi-account GL total debit = 150 + 250");
+    }
 }

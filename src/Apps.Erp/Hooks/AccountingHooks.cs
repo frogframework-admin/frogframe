@@ -7,8 +7,8 @@ using Framework.Persistence;
 namespace Apps.Erp.Hooks;
 
 /// <summary>
-/// Akun: kelompok sama dengan induk; kode tidak bisa diubah; akun yang sudah dipakai buku besar terkunci sifatnya
-/// dan tidak bisa dihapus; akun grup yang masih punya anak tidak bisa dijadikan akun posting.
+/// Account: root type must match parent; code cannot be changed; accounts already used in the ledger have locked
+/// properties and cannot be deleted; group accounts with children cannot be converted to posting accounts.
 /// </summary>
 public sealed class AccountRulesHook(ILedgerReader ledger, IDocumentStore store)
     : IBeforeInsert<Account>, IBeforeUpdate<Account>, IBeforeDelete<Account>
@@ -53,13 +53,13 @@ public sealed class AccountRulesHook(ILedgerReader ledger, IDocumentStore store)
     }
 }
 
-/// <summary>Tahun buku tidak tumpang tindih.</summary>
+/// <summary>Fiscal years must not overlap.</summary>
 public sealed class FiscalYearRulesHook(IDocumentStore store) : IBeforeInsert<FiscalYear>, IBeforeUpdate<FiscalYear>
 {
     private async Task CheckAsync(HookContext c, CancellationToken ct)
     {
         var start = c.Doc.Data.Date("start_date"); var end = c.Doc.Data.Date("end_date");
-        if (start is null || end is null) return; // wajib diisi dicek metadata
+        if (start is null || end is null) return; // required check is handled by metadata
         foreach (var y in await new Masters(store, c.Doc.TenantId).QueryAsync("FiscalYear", [], ct))
         {
             if (y.Name == c.Doc.Name) continue;
@@ -72,8 +72,8 @@ public sealed class FiscalYearRulesHook(IDocumentStore store) : IBeforeInsert<Fi
 }
 
 /// <summary>
-/// Periode: tidak tumpang tindih, berada di dalam tahun bukunya, jejak penutupan dicatat, dan membuka kembali
-/// periode yang sudah ditutup hanya oleh System Manager.
+/// Accounting Period: must not overlap, must fall within its fiscal year, closing audit trail is recorded,
+/// and reopening a closed period is restricted to System Manager.
 /// </summary>
 public sealed class AccountingPeriodRulesHook(IDocumentStore store, TimeProvider clock)
     : IBeforeInsert<AccountingPeriod>, IBeforeUpdate<AccountingPeriod>
@@ -114,10 +114,10 @@ public sealed class AccountingPeriodRulesHook(IDocumentStore store, TimeProvider
 }
 
 /// <summary>
-/// Jurnal Umum. Simpan: isi kurs & nama akun, validasi akun kontrol/pihak/cost center.
-/// Submit: posting baris dalam mata uang fungsional (base_debit/base_credit hasil compute metadata).
-/// Akun kontrol hanya untuk "Opening Balance" dan menjadi open item (against = jurnal ini) sehingga bisa dilunasi Payment Entry.
-/// Cancel: ditolak bila open item-nya sudah dilunasi; selain itu baris pembalik.
+/// Journal Entry. Save: populate exchange rate & account name, validate control/party/cost center rules.
+/// Submit: post lines in functional currency (base_debit/base_credit computed by metadata).
+/// Control accounts are only allowed for "Opening Balance" and become open items (against = this journal) so they can be settled by Payment Entry.
+/// Cancel: rejected if its open item has already been settled; otherwise posts reversal lines.
 /// </summary>
 public sealed class JournalEntryHook(ILedgerReader ledger, IDocumentStore store, TimeProvider clock)
     : IBeforeValidate<JournalEntry>, IAfterSave<JournalEntry>, IOnCancel<JournalEntry>

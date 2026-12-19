@@ -6,7 +6,7 @@ Aturan yang dijalankan kode saat dokumen Account (Account) disimpan, di-submit, 
 
 ## Ringkasan perilaku
 
-- **AccountRulesHook**: Akun: kelompok sama dengan induk; kode tidak bisa diubah; akun yang sudah dipakai buku besar terkunci sifatnya dan tidak bisa dihapus; akun grup yang masih punya anak tidak bisa dijadikan akun posting.
+- **AccountRulesHook**: Account: root type must match parent; code cannot be changed; accounts already used in the ledger have locked properties and cannot be deleted; group accounts with children cannot be converted to posting accounts.
 
 ## Validasi (dokumen ditolak): Pemeriksaan CheckParentAsync
 

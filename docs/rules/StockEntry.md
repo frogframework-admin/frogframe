@@ -6,7 +6,7 @@ Aturan yang dijalankan kode saat dokumen Stock Entry (StockEntry) disimpan, di-s
 
 ## Ringkasan perilaku
 
-- **StockEntryHook**: Stock Entry: penerimaan, pengeluaran, transfer. Submit: valuasi + jurnal persediaan.
+- **StockEntryHook**: Stock Entry: receipt, issue, transfer. Submit: valuation + inventory journal.
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 

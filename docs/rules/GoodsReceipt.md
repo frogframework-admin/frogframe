@@ -6,8 +6,8 @@ Aturan yang dijalankan kode saat dokumen Goods Receipt (GoodsReceipt) disimpan, 
 
 ## Ringkasan perilaku
 
-- **GoodsReceiptHook**: Goods Receipt: baris dari sisa PO bila kosong; qty diterima tidak boleh melebihi sisa per baris.
-- **GoodsReceiptStockHook**: Goods Receipt untuk item stok: masuk gudang pada harga netto PO (dikonversi ke mata uang fungsional); Dr persediaan / Cr barang diterima belum ditagih.
+- **GoodsReceiptHook**: Goods Receipt: lines from remaining PO quantities when empty; received qty cannot exceed remaining qty per line.
+- **GoodsReceiptStockHook**: Goods Receipt for stock items: enters warehouse at PO net price (converted to functional currency); Dr inventory / Cr goods received not billed.
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 

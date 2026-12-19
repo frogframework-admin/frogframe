@@ -6,7 +6,7 @@ Aturan yang dijalankan kode saat dokumen Commission Statement (CommissionStateme
 
 ## Ringkasan perilaku
 
-- **CommissionStatementHook**: Laporan komisi per sales rep per bulan: Σ (total sebelum PPN × kurs) faktur penjualan submit milik sales rep − nota kredit atas faktur miliknya, × tarif rencana (atau tarif khusus rep). Submit: Dr beban komisi / Cr utang komisi (pihak = karyawan, against = statement).
+- **CommissionStatementHook**: Monthly commission statement per sales rep: Σ (pre-VAT total × exchange rate) of submitted sales invoices for the sales rep − credit notes against their invoices, × plan rate (or rep-specific rate). Submit: Dr commission expense / Cr commission payable (party = employee, against = statement).
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 

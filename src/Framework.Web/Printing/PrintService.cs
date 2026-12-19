@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 namespace Framework.Web.Printing;
@@ -610,5 +611,61 @@ public sealed class PrintHtmlRenderer(IServiceScopeFactory scopes, ILoggerFactor
                 ParameterView.FromDictionary(new Dictionary<string, object?> { [nameof(PrintHtmlDocument.Model)] = model }));
             return "<!DOCTYPE html>" + output.ToHtmlString();
         });
+    }
+}
+
+/// <summary>
+/// Pre-warms <see cref="PrintHtmlRenderer"/> (Blazor HtmlRenderer JIT) and <see cref="IPdfRenderer"/>
+/// (Chrome/Edge OS page cache) in the background after startup so the first user PDF request is fast.
+/// </summary>
+public sealed class PrintWarmupWorker(
+    PrintHtmlRenderer htmlRenderer,
+    IPdfRenderer pdfRenderer,
+    IConfiguration config,
+    IHostEnvironment env,
+    ILogger<PrintWarmupWorker> log) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        if (env.IsEnvironment("Testing") || !config.GetValue("Print:WarmupOnStartup", true))
+            return;
+
+        try
+        {
+            // Yield briefly so Kestrel finishes binding before spawning headless Chrome.
+            await Task.Delay(TimeSpan.FromSeconds(1), stoppingToken);
+
+            var sw = Stopwatch.StartNew();
+            var warmupModel = new PrintModel
+            {
+                Letterhead = new Letterhead("Warmup"),
+                Title = "Warmup",
+                DocName = "WARMUP-0001",
+                DocType = "Warmup",
+                StateTone = "neutral",
+                Created = DateTimeOffset.UtcNow,
+                Sections = [],
+                Tables = [],
+                Totals = [],
+                Signatures = [],
+                PrintedBy = "system",
+                PrintedAt = DateTimeOffset.UtcNow,
+                VerificationCode = "0000",
+                Version = 1,
+            };
+
+            var html = await htmlRenderer.RenderAsync(warmupModel);
+            await pdfRenderer.RenderAsync(html, stoppingToken);
+            log.LogInformation("Print PDF engine warmed up in {ElapsedMs} ms", sw.ElapsedMilliseconds);
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { }
+        catch (PdfUnavailableException ex)
+        {
+            log.LogDebug("Skipping PDF warm-up: {Message}", ex.Message);
+        }
+        catch (Exception ex)
+        {
+            log.LogDebug(ex, "Print PDF warm-up failed (non-fatal)");
+        }
     }
 }

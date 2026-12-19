@@ -4,7 +4,7 @@
 
 Dipakai oleh: GoodsReceipt, PurchaseDebitNote, PurchaseInvoice, SalesCreditNote, SalesInvoice, StockEntry, StockReconciliation.
 
-Perencana valuasi untuk satu dokumen yang sedang di-submit: cek stok cukup & tanggal mundur, hitung nilai keluar rata-rata bergerak.
+Valuation planner for a document being submitted: checks sufficient stock &amp; backdating, computes moving-average outgoing value.
 
 ## Validasi (dokumen ditolak)
 

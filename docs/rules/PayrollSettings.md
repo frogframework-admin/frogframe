@@ -6,7 +6,7 @@ Aturan yang dijalankan kode saat dokumen Payroll Settings (PayrollSettings) disi
 
 ## Ringkasan perilaku
 
-- **PayrollSettingsHook**: Payroll Settings: tabel PTKP, Pasal 17, dan TER diisi otomatis bila kosong; tiap kategori TER wajib punya baris tanpa batas. Komponen gaji pokok (dipakai offer/job change) dan tunjangan pajak harus berperhitungan Fixed; tunjangan pajak harus earning kena pajak di luar dasar BPJS.
+- **PayrollSettingsHook**: Payroll Settings: PTKP, Article 17, and TER tables are seeded automatically when empty; each TER category must have an unbounded row. Basic salary components (used by offer/job change) and tax allowance must use Fixed calculation; tax allowance must be a taxable earning outside the BPJS base.
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 

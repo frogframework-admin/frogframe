@@ -4,7 +4,7 @@
 
 Dipakai oleh: CommissionStatement, ExpenseClaim, JournalEntry, PayrollRun, PurchaseDebitNote, PurchaseInvoice, SalesCreditNote, SalesInvoice, StockEntry.
 
-Kontrol anggaran saat posting beban: untuk tiap (akun, cost center) yang bertambah di sisi debit, realisasi tahun buku (dari buku besar) + posting ini dibandingkan dengan anggaran yang di-submit (seluruh tahun, atau year-to-date = tahunan × bulan berjalan / 12). Warn = pesan, Stop = ditolak. Dipanggil dari posting faktur pembelian/penjualan, jurnal, klaim biaya, dan payroll.
+Budget control on expense posting: for each (account, cost center) increasing on the debit side, fiscal-year actuals (from the general ledger) + this posting are compared against the submitted budget (full year, or year-to-date = annual × elapsed months / 12). Warn = message, Stop = rejected. Called from purchase/sales invoice, journal entry, expense claim, and payroll postings.
 
 ## Validasi (dokumen ditolak)
 

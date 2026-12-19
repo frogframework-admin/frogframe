@@ -6,7 +6,7 @@ Aturan yang dijalankan kode saat dokumen Payment (PaymentEntry) disimpan, di-sub
 
 ## Ringkasan perilaku
 
-- **PaymentEntryHook**: Payment Entry (Terima / Bayar / Transfer Internal). Simpan: validasi rekening & pihak, isi sisa tagihan tiap referensi dari buku besar, akun pihak default. Submit: Terima = Dr bank + Dr potongan / Cr piutang per referensi (against = referensi) + Cr uang muka (against = pembayaran ini). Bayar = kebalikannya. Transfer = Dr rekening tujuan / Cr rekening sumber. Valas: referensi dilunasi pada kurs aslinya, selisih ke akun laba/rugi selisih kurs perusahaan. Batas: nota kredit/debit melunasi faktur asal, bukan dibayar langsung. Uang muka pelanggan/pemasok dialokasikan ke faktur berikutnya lewat Payment Reconciliation.
+- **PaymentEntryHook**: Payment Entry (Receive / Pay / Internal Transfer). Save: validate bank/cash accounts &amp; party, populate each reference's outstanding amount from the ledger, default party account. Submit: Receive = Dr bank + Dr deductions / Cr receivable per reference (against = reference) + Cr advance (against = this payment). Pay = the reverse. Transfer = Dr target account / Cr source account. Foreign currency: references are settled at their original exchange rate; difference goes to the company's FX gain/loss account. Limits: credit/debit notes settle the original invoice rather than being paid directly. Customer/supplier advances are allocated to future invoices via Payment Reconciliation.
 
 ## Validasi (dokumen ditolak): Pemeriksaan ResolveAsync
 

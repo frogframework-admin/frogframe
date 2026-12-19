@@ -6,7 +6,7 @@ Aturan yang dijalankan kode saat dokumen Bank Reconciliation (BankReconciliation
 
 ## Ringkasan perilaku
 
-- **BankReconciliationHook**: Rekonsiliasi bank: saldo buku dari ledger (GetBalancesAsync) per tanggal; daftar voucher bank (Payment Entry & Jurnal) yang belum kliring di rekonsiliasi sebelumnya; ditandai kliring bila sudah dicocokkan di rekening koran s.d. tanggal itu. Submit hanya bila selisih = 0. Rekonsiliasi valas belum didukung (ledger dalam mata uang fungsional).
+- **BankReconciliationHook**: Bank Reconciliation: book balance from the ledger (GetBalancesAsync) as of the date; lists bank vouchers (Payment Entry &amp; Journal Entry) not yet cleared in previous reconciliations; marked cleared when matched on a bank statement up to that date. Submit only when difference = 0. Foreign-currency reconciliation is not yet supported (ledger is in functional currency).
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 

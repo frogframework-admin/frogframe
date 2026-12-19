@@ -6,7 +6,7 @@ Aturan yang dijalankan kode saat dokumen Withholding Tax Certificate (Withholdin
 
 ## Ringkasan perilaku
 
-- **WithholdingCertificateHook**: Bukti potong: kode PPh, dasar, pihak, dan masa pajak dari dokumen sumber bila diisi.
+- **WithholdingCertificateHook**: Withholding Tax Slip (Bukti Potong): WHT code, tax base, party, and tax period from the source document when provided.
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 

@@ -11,7 +11,7 @@ public sealed class Warehouse { }
 public sealed class StockEntry { }
 public sealed class StockReconciliation { }
 
-/// <summary>Satu mutasi stok (masuk positif, keluar negatif) beserta nilainya dalam mata uang fungsional.</summary>
+/// <summary>One stock movement (inbound positive, outbound negative) along with its value in functional currency.</summary>
 internal sealed record Movement(string Item, string Warehouse, DateOnly Date, DateTimeOffset Created, string DocType, string DocName, decimal Qty, decimal Value);
 
 internal sealed class Bin
@@ -22,10 +22,10 @@ internal sealed class Bin
 }
 
 /// <summary>
-/// Persediaan perpetual dengan rata-rata bergerak (PSAK 14 rata-rata tertimbang). Tidak ada tabel buku stok terpisah: saldo dihitung dari
-/// dokumen mutasi yang sudah submit (Stock Entry, Goods Receipt, faktur/nota dengan Update stock, Stock Opname). Nilai tiap baris dikunci
-/// di dokumennya saat submit. Agar nilai rata-rata tidak perlu dihitung ulang: posting mundur sebelum mutasi terakhir item-gudang ditolak,
-/// dan pembatalan hanya boleh bila belum ada mutasi sesudahnya.
+/// Perpetual inventory with moving average (PSAK 14 weighted average). There is no separate stock ledger table: balances are computed from
+/// submitted movement documents (Stock Entry, Goods Receipt, invoices/notes with Update stock, Stock Opname). Each line's value is locked
+/// on its document upon submit. So moving-average values never need recomputing: backdated posting before an item-warehouse's last movement is rejected,
+/// and cancellation is only allowed when no subsequent movement exists.
 /// </summary>
 internal static class Stock
 {
@@ -36,7 +36,7 @@ internal static class Stock
     public static DateOnly DateOf(Document d) =>
         d.Data.Date("posting_date") ?? d.Data.Date("receipt_date") ?? DateOnly.FromDateTime(d.Created.UtcDateTime);
 
-    /// <summary>Mutasi yang tercatat di satu dokumen (dari nilai yang dikunci saat submit).</summary>
+    /// <summary>Movements recorded on a single document (from values locked on submit).</summary>
     public static IEnumerable<Movement> Extract(Document doc)
     {
         var d = doc.Data; var date = DateOf(doc);
@@ -72,7 +72,7 @@ internal static class Stock
         }
     }
 
-    /// <summary>Semua mutasi dari dokumen submit (kecuali satu dokumen), urut tanggal lalu waktu dibuat.</summary>
+    /// <summary>All movements from submitted documents (excluding one document), ordered by date then creation time.</summary>
     public static async Task<List<Movement>> AllAsync(Masters m, string? exceptType, string? exceptName, CancellationToken ct)
     {
         var all = new List<Movement>();
@@ -115,7 +115,7 @@ internal static class Stock
         return doc;
     }
 
-    /// <summary>Batal hanya bila tidak ada mutasi item-gudang yang sama sesudah dokumen ini.</summary>
+    /// <summary>Cancel only when there is no movement for the same item-warehouse after this document.</summary>
     public static async Task CheckCancelAsync(Masters m, Document doc, CancellationToken ct)
     {
         var mine = Extract(doc).Select(x => (x.Item, x.Warehouse)).ToHashSet();
@@ -128,7 +128,7 @@ internal static class Stock
     }
 }
 
-/// <summary>Perencana valuasi untuk satu dokumen yang sedang di-submit: cek stok cukup & tanggal mundur, hitung nilai keluar rata-rata bergerak.</summary>
+/// <summary>Valuation planner for a document being submitted: checks sufficient stock &amp; backdating, computes moving-average outgoing value.</summary>
 internal sealed class StockPlan
 {
     private readonly Dictionary<(string, string), Bin> _bins;
@@ -151,7 +151,7 @@ internal sealed class StockPlan
         return true;
     }
 
-    /// <summary>Keluarkan qty; nilai = qty × rata-rata (saldo habis = seluruh nilai sisa). Mengembalikan nilai positif.</summary>
+    /// <summary>Issue qty; value = qty × moving average (zeroing balance = entire remaining value). Returns a positive value.</summary>
     public decimal Out(string item, string wh, decimal qty, string path)
     {
         if (qty <= 0 || Backdated(item, wh, path)) return 0m;
@@ -170,7 +170,7 @@ internal sealed class StockPlan
     }
 }
 
-/// <summary>Posting sederhana untuk stok: abaikan bila semua baris bersih nol (mis. transfer dalam akun persediaan yang sama).</summary>
+/// <summary>Simple stock posting: skips if all lines net to zero (e.g., transfer within the same inventory account).</summary>
 internal static class StockPosting
 {
     public static IReadOnlyList<LedgerLine> Build(Posting p)
@@ -180,7 +180,7 @@ internal static class StockPosting
     }
 }
 
-/// <summary>Stock Entry: penerimaan, pengeluaran, transfer. Submit: valuasi + jurnal persediaan.</summary>
+/// <summary>Stock Entry: receipt, issue, transfer. Submit: valuation + inventory journal.</summary>
 public sealed class StockEntryHook(ILedgerReader ledger, IDocumentStore store, TimeProvider clock)
     : IBeforeValidate<StockEntry>, IAfterSave<StockEntry>, IOnCancel<StockEntry>
 {
@@ -252,7 +252,7 @@ public sealed class StockEntryHook(ILedgerReader ledger, IDocumentStore store, T
     }
 }
 
-/// <summary>Stock Opname: qty & nilai sistem per item (dihitung ulang tiap simpan), selisih ke hitungan fisik; submit membukukan selisih nilai.</summary>
+/// <summary>Stock Opname: system qty &amp; value per item (recomputed on every save), variance against physical count; submit posts the value variance.</summary>
 public sealed class StockReconciliationHook(ILedgerReader ledger, IDocumentStore store, TimeProvider clock)
     : IBeforeValidate<StockReconciliation>, IAfterSave<StockReconciliation>, IOnCancel<StockReconciliation>
 {
@@ -295,14 +295,14 @@ public sealed class StockReconciliationHook(ILedgerReader ledger, IDocumentStore
         await Periods.CheckAsync(m, c.User, date, null, "posting_date", ct);
         var plan = await StockPlan.CreateAsync(m, c.Doc, ct);
         var rows = d.Rows("items");
-        for (var i = 0; i < rows.Count; i++) plan.In(rows[i].Str("item")!, wh, 0, 0, $"items[{i}].item"); // hanya cek tanggal mundur
+        for (var i = 0; i < rows.Count; i++) plan.In(rows[i].Str("item")!, wh, 0, 0, $"items[{i}].item"); // only check backdating
         plan.Errors.ThrowIfAny();
         var total = rows.Sum(r => r.Dec("amount_difference"));
         if (total == 0) return;
         var inventory = await Stock.InventoryAccountAsync(m, wh, ct);
         var diffAccount = d.Str("difference_account") ?? await Stock.SettingAccountAsync(m, "stock_adjustment_account", "Stock adjustment", ct);
         var posting = new Posting(date, d.Str("remarks") ?? $"Stock count {wh} {c.Doc.Name}");
-        posting.Dr(inventory, total); posting.Cr(diffAccount, total); // negatif otomatis dibalik oleh Posting
+        posting.Dr(inventory, total); posting.Cr(diffAccount, total); // negative amounts are automatically flipped by Posting
         c.AddLedgers(StockPosting.Build(posting));
     }
 
@@ -314,7 +314,7 @@ public sealed class StockReconciliationHook(ILedgerReader ledger, IDocumentStore
     }
 }
 
-/// <summary>Aksi "Fetch items" stock opname: semua item yang punya saldo di gudang, qty hitung = qty sistem.</summary>
+/// <summary>Stock Opname "Fetch items" action: all items with a balance in the warehouse, counted qty = system qty.</summary>
 public sealed class StockReconciliationFetchAction(IDocumentStore store) : IFormAction<StockReconciliation>
 {
     public string ActionId => "erp.stockopname.fetch";
@@ -335,7 +335,7 @@ public sealed class StockReconciliationFetchAction(IDocumentStore store) : IForm
     }
 }
 
-/// <summary>Goods Receipt untuk item stok: masuk gudang pada harga netto PO (dikonversi ke mata uang fungsional); Dr persediaan / Cr barang diterima belum ditagih.</summary>
+/// <summary>Goods Receipt for stock items: enters warehouse at PO net price (converted to functional currency); Dr inventory / Cr goods received not billed.</summary>
 public sealed class GoodsReceiptStockHook(ILedgerReader ledger, IDocumentStore store, TimeProvider clock)
     : IBeforeValidate<GoodsReceipt>, IAfterSave<GoodsReceipt>, IOnCancel<GoodsReceipt>
 {
@@ -404,8 +404,8 @@ public sealed class GoodsReceiptStockHook(ILedgerReader ledger, IDocumentStore s
 }
 
 /// <summary>
-/// Faktur & nota penjualan dengan Update stock: barang keluar (faktur) / kembali (nota) pada rata-rata bergerak gudang;
-/// Dr HPP / Cr persediaan (nota: kebalikannya). Pembalikan saat batal ikut jurnal faktur (Reversal hook faktur).
+/// Sales invoices &amp; credit notes with Update stock: goods issued (invoice) / returned (credit note) at warehouse moving average;
+/// Dr COGS / Cr inventory (credit note: the reverse). Reversal on cancel follows the invoice journal (invoice Reversal hook).
 /// </summary>
 public sealed class SalesStockHook(IDocumentStore store) : IBeforeValidate<SalesInvoice>, IAfterSave<SalesInvoice>, IOnCancel<SalesInvoice>,
     IBeforeValidate<SalesCreditNote>, IAfterSave<SalesCreditNote>, IOnCancel<SalesCreditNote>
@@ -441,7 +441,7 @@ public sealed class SalesStockHook(IDocumentStore store) : IBeforeValidate<Sales
             if (!isReturn) value = plan.Out(item.Name, wh, qty, $"items[{i}].qty");
             else
             {
-                // Retur dinilai dengan HPP faktur asal bila ada, selain itu rata-rata gudang saat ini.
+                // Returns are valued at the original invoice's COGS if available, otherwise at the current warehouse moving average.
                 var origRate = original?.Data.Rows("items").FirstOrDefault(x => x.Str("item") == item.Name && Stock.HasStock(x))?.Dec("valuation_rate");
                 value = D.R2(qty * (origRate is > 0m ? origRate.Value : plan.Get(item.Name, wh).Rate));
                 plan.In(item.Name, wh, qty, value, $"items[{i}].qty");
@@ -465,10 +465,10 @@ public sealed class SalesStockHook(IDocumentStore store) : IBeforeValidate<Sales
 }
 
 /// <summary>
-/// Faktur pembelian & item stok. Update stock: baris stok dibukukan ke akun persediaan gudang (barang masuk pada nilai baris × kurs).
-/// Dengan PO tanpa Update stock: baris stok ke akun barang diterima belum ditagih (penerimaannya lewat Goods Receipt).
-/// Nota debit (retur ke pemasok) tidak mengubah stok: keluarkan barang lewat Stock Entry Material Issue.
-/// Didaftarkan sebelum PurchaseInvoiceHook agar akun baris sudah terisi saat hook faktur melengkapi akun lainnya.
+/// Purchase invoices &amp; stock items. Update stock: stock lines are posted to the warehouse inventory account (inbound at line amount × exchange rate).
+/// With PO and without Update stock: stock lines go to the goods-received-not-billed account (receipt is via Goods Receipt).
+/// Debit notes (return to supplier) do not change stock: issue goods via Stock Entry Material Issue.
+/// Registered before PurchaseInvoiceHook so line accounts are populated when the invoice hook fills in the remaining accounts.
 /// </summary>
 public sealed class PurchaseStockHook(IDocumentStore store) : IBeforeValidate<PurchaseInvoice>, IAfterSave<PurchaseInvoice>, IOnCancel<PurchaseInvoice>,
     IBeforeValidate<PurchaseDebitNote>
@@ -511,7 +511,7 @@ public sealed class PurchaseStockHook(IDocumentStore store) : IBeforeValidate<Pu
         {
             var r = rows[i];
             if ((await m.GetAsync("Item", r.Str("item"), ct))?.Data.Bool("is_stock_item") != true) continue;
-            var value = D.R2(r.Dec("amount") * fx); // sama dengan nilai yang didebit ke akun persediaan oleh jurnal faktur
+            var value = D.R2(r.Dec("amount") * fx); // matches the amount debited to the inventory account by the invoice journal
             r["stock_amount"] = value;
             r["valuation_rate"] = r.Dec("qty") > 0 ? Math.Round(value / r.Dec("qty"), 4) : 0m;
             plan.In(r.Str("item")!, wh, r.Dec("qty"), value, $"items[{i}].qty");

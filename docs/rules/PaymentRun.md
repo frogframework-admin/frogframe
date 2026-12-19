@@ -7,8 +7,8 @@ Aturan yang dijalankan kode saat dokumen Payment Run (PaymentRun) disimpan, di-s
 ## Ringkasan perilaku
 
 - **ErpWorkflowApprovalNotifier**: Unified Inbox workflow notifications for all ERP workflow DocTypes outside the 7 self-service/shift-swap requests already handled by EssApprovalNotifier and ShiftSwapRequestHook. Resolves the next decision-makers directly from the compiled workflow transitions and notifies the requester/owner on final outcome.
-- **PaymentRunHook**: Payment Run (pembayaran batch). Simpan: tiap baris dicek (dokumen submit/disetujui, milik pihak, tidak ditahan, mata uang rekening, jumlah ≤ sisa utang dari buku besar) dan rekening tujuan diisi dari data pihak. Submit: event membuat satu Payment Entry per pihak (tipe Pay, referensi = baris run) lalu men-submit-nya; buku besar ditulis oleh Payment Entry, bukan oleh run.
-- **PaymentRunGetItemsAction**: Aksi "Get open items": utang jatuh tempo per pemilihan run (faktur pemasok, klaim & uang muka disetujui, gaji dari Payroll Run).
+- **PaymentRunHook**: Payment Run (batch payment). Save: each row is checked (document submitted/approved, belongs to party, not on hold, bank account currency, amount ≤ outstanding payable from the ledger) and destination bank account is populated from party data. Submit: event creates one Payment Entry per party (type Pay, references = run rows) and submits it; the ledger is written by Payment Entry, not by the run.
+- **PaymentRunGetItemsAction**: "Get open items" action: due payables per run selection (purchase invoices, approved claims &amp; advances, salaries from Payroll Run).
 
 ## Validasi (dokumen ditolak): Saat cancel
 
@@ -36,7 +36,7 @@ Aturan yang dijalankan kode saat dokumen Payment Run (PaymentRun) disimpan, di-s
 
 ## Tombol aksi: Get open items
 
-Tombol **Get open items** di form Payment Run hanya tampil bila `doc.DocStatus == DocStatus.Draft && user.HasRole(ErpRoles.FinanceTreasury)` (WorkflowState = state workflow, DocStatus = Draft/Submitted, HasRole = peran user). Aksi "Get open items": utang jatuh tempo per pemilihan run (faktur pemasok, klaim & uang muka disetujui, gaji dari Payroll Run).
+Tombol **Get open items** di form Payment Run hanya tampil bila `doc.DocStatus == DocStatus.Draft && user.HasRole(ErpRoles.FinanceTreasury)` (WorkflowState = state workflow, DocStatus = Draft/Submitted, HasRole = peran user). "Get open items" action: due payables per run selection (purchase invoices, approved claims &amp; advances, salaries from Payroll Run).
 
 ## Aturan bersama yang juga berlaku
 

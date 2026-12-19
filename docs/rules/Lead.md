@@ -6,8 +6,8 @@ Aturan yang dijalankan kode saat dokumen Lead (Lead) disimpan, di-submit, dibata
 
 ## Ringkasan perilaku
 
-- **LeadHook**: Lead: peringatan duplikat saat dibuat; hasil konversi (pelanggan, kontak, opportunity) diisi dari dokumen yang menunjuk lead ini.
-- **LeadConvertAction**: Aksi "Convert to customer": Customer (+ lead), Contact (tertaut ke Customer), Opportunity opsional, lalu Lead → Converted. Berjalan sebagai user yang menekan tombol (izin & scope Sales berlaku). Framework tidak punya transaksi multi-dokumen dari form action, jadi bila gagal di tengah dipakai kompensasi: dokumen yang sudah dibuat dihapus lagi (urutan terbalik, sebagai user sistem). Bila penghapusan itu sendiri gagal, pesan menyebutkan dokumen yang tertinggal.
+- **LeadHook**: Lead: duplicate warning on creation; conversion results (customer, contact, opportunity) are populated from documents referencing this lead.
+- **LeadConvertAction**: "Convert to customer" action: creates Customer (+ lead), Contact (linked to Customer), optional Opportunity, then sets Lead → Converted. Runs as the user clicking the button (Sales permissions &amp; scope apply). The framework has no multi-document transaction from a form action, so if a step fails midway, compensation deletes the already-created documents (in reverse order, as the system user). If deletion itself fails, the message lists the remaining documents.
 
 ## Validasi (dokumen ditolak): Saat tombol aksi diklik
 
@@ -24,7 +24,7 @@ Aturan yang dijalankan kode saat dokumen Lead (Lead) disimpan, di-submit, dibata
 
 ## Tombol aksi: Convert to customer
 
-Tombol **Convert to customer** di form Lead hanya tampil bila `doc.Data.Str("status") is not (Crm.Converted or "Unqualified") && (user.HasRole(ErpRoles.CrmLeadManagement) || user.HasRole(ErpRoles.CrmSales) || user.HasRole(ErpRoles.Manager))` (WorkflowState = state workflow, DocStatus = Draft/Submitted, HasRole = peran user). Aksi "Convert to customer": Customer (+ lead), Contact (tertaut ke Customer), Opportunity opsional, lalu Lead → Converted. Berjalan sebagai user yang menekan tombol (izin & scope Sales berlaku). Framework tidak punya transaksi multi-dokumen dari form action, jadi bila gagal di tengah dipakai kompensasi: dokumen yang sudah dibuat dihapus lagi (urutan terbalik, sebagai user sistem). Bila penghapusan itu sendiri gagal, pesan menyebutkan dokumen yang tertinggal.
+Tombol **Convert to customer** di form Lead hanya tampil bila `doc.Data.Str("status") is not (Crm.Converted or "Unqualified") && (user.HasRole(ErpRoles.CrmLeadManagement) || user.HasRole(ErpRoles.CrmSales) || user.HasRole(ErpRoles.Manager))` (WorkflowState = state workflow, DocStatus = Draft/Submitted, HasRole = peran user). "Convert to customer" action: creates Customer (+ lead), Contact (linked to Customer), optional Opportunity, then sets Lead → Converted. Runs as the user clicking the button (Sales permissions &amp; scope apply). The framework has no multi-document transaction from a form action, so if a step fails midway, compensation deletes the already-created documents (in reverse order, as the system user). If deletion itself fails, the message lists the remaining documents.
 
 ## Aturan bersama yang juga berlaku
 

@@ -4,7 +4,7 @@
 
 Dipakai oleh: AssetDisposal, CommissionStatement, DeferredRecognitionRun, DepreciationRun, EmployeeAdvance, ExpenseClaim, GoodsReceipt, JournalEntry, PaymentEntry, PaymentReconciliation, PayrollRun, PeriodClosingVoucher, PurchaseDebitNote, PurchaseInvoice, SalesCreditNote, SalesInvoice, StockEntry, StockReconciliation.
 
-Penyusun baris buku besar dalam mata uang fungsional. Menggabungkan baris berkunci sama, membuang nol, dan menyeimbangkan selisih pembulatan/kurs ke akun yang ditentukan. Dimensi: cost center dikirim sebagai LedgerLine.Department sampai LedgerLine punya dimensi generik.
+Ledger line builder in functional currency. Merges lines with the same key, drops zeroes, and balances rounding/exchange-rate differences to the specified account. Dimensions: cost center is passed as LedgerLine.Department until LedgerLine supports generic dimensions.
 
 ## Validasi (dokumen ditolak)
 

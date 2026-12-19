@@ -6,8 +6,8 @@ Aturan yang dijalankan kode saat dokumen Opportunity (Opportunity) disimpan, di-
 
 ## Ringkasan perilaku
 
-- **OpportunityTerritoryHook**: Opportunity & Lead: territory dari customer bila kosong.
-- **OpportunityHook**: Opportunity: nilai dari total produk bila ada baris; tanggal closing saat tahap Menang/Kalah.
+- **OpportunityTerritoryHook**: Opportunity &amp; Lead: territory from customer when empty.
+- **OpportunityHook**: Opportunity: value from product total when lines exist; closing date set when stage is Won/Lost.
 
 ## Aturan bersama yang juga berlaku
 

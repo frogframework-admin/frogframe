@@ -11,6 +11,7 @@ namespace Apps.Erp.Reports;
 /// Laporan Arus Kas metode tidak langsung (PSAK 2 / IAS 7):
 /// Laba bersih + penyesuaian non-kas + perubahan modal kerja + aktivitas investasi + pendanaan,
 /// disertai rekonsiliasi saldo awal dan akhir Kas &amp; Setara Kas.
+/// Journal entries of type "Opening Balance" within the period range are automatically shifted to the opening balance.
 /// </summary>
 public sealed class CashFlowReport(ILedgerReader ledger, IDocumentStore store, TimeProvider clock) : IReportProvider
 {
@@ -37,6 +38,12 @@ public sealed class CashFlowReport(ILedgerReader ledger, IDocumentStore store, T
         var periodBal = await Rpt.BalancesAsync(ledger, m, user.TenantId, from, to, excludeClosing: true, ct);
         var openBal = await Rpt.BalancesAsync(ledger, m, user.TenantId, null, from.AddDays(-1), excludeClosing: false, ct);
         var closeBal = await Rpt.BalancesAsync(ledger, m, user.TenantId, null, to, excludeClosing: false, ct);
+
+        // Shift "Opening Balance" journal entries within [from, to] to opening balance so they are not counted as cash flow movements
+        var openingJeBal = await Rpt.OpeningJournalBalancesAsync(ledger, m, user.TenantId, from, to, ct);
+        var hasOpeningJeInPeriod = openingJeBal.Values.Any(v => v.Dr != 0m || v.Cr != 0m);
+        if (hasOpeningJeInPeriod)
+            Rpt.ShiftOpeningBalances(openBal, periodBal, openingJeBal);
 
         string Root(string code) => accounts.TryGetValue(code, out var a) ? a.Data.Str("root_type") ?? "" : "";
 
@@ -91,6 +98,11 @@ public sealed class CashFlowReport(ILedgerReader ledger, IDocumentStore store, T
 
         var openingCash = openBal.Where(kv => IsCashAccount(kv.Key)).Sum(kv => kv.Value.Dr - kv.Value.Cr);
         var endingCash = closeBal.Where(kv => IsCashAccount(kv.Key)).Sum(kv => kv.Value.Dr - kv.Value.Cr);
+        var cashCodes = openBal.Keys.Concat(closeBal.Keys)
+            .Where(IsCashAccount)
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(c => c, StringComparer.Ordinal)
+            .ToList();
 
         var rows = new List<Dictionary<string, object?>>();
 
@@ -133,10 +145,18 @@ public sealed class CashFlowReport(ILedgerReader ledger, IDocumentStore store, T
         netChangeRow["__row_class"] = "report-summary-total";
         rows.Add(netChangeRow);
 
-        var openRow = Rpt.Row(("label", $"Cash and equivalents at beginning of period ({D.Iso(from.AddDays(-1))})"), ("amount", openingCash));
+        var openAsOf = hasOpeningJeInPeriod ? from : from.AddDays(-1);
+        var openLabel = hasOpeningJeInPeriod
+            ? $"Cash and equivalents at beginning of period ({D.Iso(from)} incl. opening entries)"
+            : $"Cash and equivalents at beginning of period ({D.Iso(from.AddDays(-1))})";
+        var openRow = Rpt.Row(("label", openLabel), ("amount", openingCash));
+        openRow["__link:label"] = $"/reports/erp-balance-sheet?as_of={D.Iso(openAsOf)}";
+        openRow["__link:amount"] = CashGlUrl(cashCodes, openAsOf) ?? $"/reports/erp-balance-sheet?as_of={D.Iso(openAsOf)}";
         rows.Add(openRow);
 
         var closeRow = Rpt.Row(("label", $"Cash and equivalents at end of period ({D.Iso(to)})"), ("amount", endingCash));
+        closeRow["__link:label"] = $"/reports/erp-balance-sheet?as_of={D.Iso(to)}";
+        closeRow["__link:amount"] = CashGlUrl(cashCodes, to) ?? $"/reports/erp-balance-sheet?as_of={D.Iso(to)}";
         closeRow["__row_class"] = "report-summary-total";
         rows.Add(closeRow);
 
@@ -148,6 +168,17 @@ public sealed class CashFlowReport(ILedgerReader ledger, IDocumentStore store, T
 
         return new ReportResult([new("label", "Cash Flow Activity"), new("amount", "Amount", "Currency")], rows);
     }
+
+    private static string? CashGlUrl(List<string> cashCodes, DateOnly asOf) => cashCodes.Count switch
+    {
+        0 => null,
+        1 => $"/reports/erp-general-ledger?account={Uri.EscapeDataString(cashCodes[0])}&to={D.Iso(asOf)}",
+        _ => $"/reports/erp-general-ledger?accounts={Uri.EscapeDataString(string.Join(",", cashCodes))}&to={D.Iso(asOf)}",
+    };
+
+    private static string PeriodGlUrl(List<string> codes, DateOnly from, DateOnly to) => codes.Count == 1
+        ? $"/reports/erp-general-ledger?account={Uri.EscapeDataString(codes[0])}&from={D.Iso(from)}&to={D.Iso(to)}&exclude_closing=true&exclude_opening=true"
+        : $"/reports/erp-general-ledger?accounts={Uri.EscapeDataString(string.Join(",", codes))}&from={D.Iso(from)}&to={D.Iso(to)}&exclude_closing=true&exclude_opening=true";
 
     private static decimal AppendLines(
         List<Dictionary<string, object?>> rows,
@@ -163,7 +194,7 @@ public sealed class CashFlowReport(ILedgerReader ledger, IDocumentStore store, T
             foreach (var item in items.OrderBy(i => i.Code, StringComparer.Ordinal))
             {
                 total += item.Amount;
-                var url = $"/reports/erp-general-ledger?account={Uri.EscapeDataString(item.Code)}&from={D.Iso(from)}&to={D.Iso(to)}&exclude_closing=true";
+                var url = PeriodGlUrl([item.Code], from, to);
                 var row = Rpt.Row(("label", $"    {Rpt.AccountLabel(accounts, item.Code)}"), ("amount", item.Amount));
                 row["__link:label"] = url;
                 row["__link:amount"] = url;
@@ -177,14 +208,11 @@ public sealed class CashFlowReport(ILedgerReader ledger, IDocumentStore store, T
             var sum = g.Sum(x => x.Amount);
             if (sum == 0m) continue;
             total += sum;
+            var codes = g.Select(x => x.Code).Distinct(StringComparer.Ordinal).OrderBy(c => c, StringComparer.Ordinal).ToList();
+            var url = PeriodGlUrl(codes, from, to);
             var row = Rpt.Row(("label", $"    {g.Key}"), ("amount", sum));
-            var codes = g.Select(x => x.Code).Distinct(StringComparer.Ordinal).ToList();
-            if (codes.Count == 1)
-            {
-                var url = $"/reports/erp-general-ledger?account={Uri.EscapeDataString(codes[0])}&from={D.Iso(from)}&to={D.Iso(to)}&exclude_closing=true";
-                row["__link:label"] = url;
-                row["__link:amount"] = url;
-            }
+            row["__link:label"] = url;
+            row["__link:amount"] = url;
             rows.Add(row);
         }
         return total;

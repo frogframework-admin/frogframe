@@ -6,7 +6,7 @@ Aturan yang dijalankan kode saat dokumen Deferred Recognition Run (DeferredRecog
 
 ## Ringkasan perilaku
 
-- **DeferredRecognitionRunHook**: Batch posting per periode: menarik seluruh baris jadwal Deferred Revenue / Deferred Expense yang jatuh tempo s.d. tanggal posting dan belum diposting, lalu membuat jurnal pengakuan ke buku besar.
+- **DeferredRecognitionRunHook**: Batch posting per period: pulls all due and unposted Deferred Revenue / Deferred Expense schedule lines up to the posting date, then posts recognition entries to the general ledger.
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 

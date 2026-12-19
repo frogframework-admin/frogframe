@@ -6,9 +6,9 @@ using Framework.Persistence;
 namespace Apps.Erp.Hooks;
 
 /// <summary>
-/// Buku pengakuan pendapatan/beban ditangguhkan (Deferred Revenue &amp; Deferred Expense).
-/// Jadwal yang sudah di-submit bersifat immutable; status "sudah diakui" diturunkan langsung
-/// dari dokumen DeferredRecognitionRun yang berstatus Submitted.
+/// Deferred revenue &amp; deferred expense recognition book.
+/// Submitted schedules are immutable; "recognized" status is derived directly
+/// from submitted DeferredRecognitionRun documents.
 /// </summary>
 internal static class DeferredBook
 {
@@ -30,9 +30,9 @@ internal static class DeferredBook
     public static DateOnly MonthEnd(DateOnly d) => new(d.Year, d.Month, DateTime.DaysInMonth(d.Year, d.Month));
 
     /// <summary>
-    /// Menyusun jadwal pengakuan bulanan (akhir bulan) antara start dan end.
-    /// - Monthly Straight Line: dibagi rata per bulan, sisa pembulatan masuk bulan terakhir.
-    /// - Daily Pro-Rata: proporsional jumlah hari kalender aktif di tiap bulan, sisa pembulatan masuk bulan terakhir.
+    /// Builds a monthly recognition schedule (month-end) between start and end.
+    /// - Monthly Straight Line: divided evenly per month, rounding remainder in the last month.
+    /// - Daily Pro-Rata: proportional to active calendar days in each month, rounding remainder in the last month.
     /// </summary>
     public static List<Dictionary<string, object?>> BuildSchedule(string method, DateOnly start, DateOnly end, decimal totalAmount)
     {
@@ -86,8 +86,8 @@ internal static class DeferredBook
 }
 
 /// <summary>
-/// Validasi akun &amp; sumber transaksi, generate jadwal amortisasi otomatis, cegah pembatalan bila sudah ada periode
-/// yang diposting, dan hitung status + saldo diakui secara dinamis saat dokumen dimuat.
+/// Validates accounts &amp; source transaction, generates the amortization schedule automatically, prevents cancellation if any period
+/// has been posted, and computes status + recognized balance dynamically on load.
 /// </summary>
 public sealed class DeferredScheduleHook(IDocumentStore store)
     : IBeforeValidate<DeferredSchedule>, IAfterSave<DeferredSchedule>, IOnCancel<DeferredSchedule>, IOnLoad<DeferredSchedule>
@@ -195,8 +195,8 @@ public sealed class DeferredScheduleHook(IDocumentStore store)
 }
 
 /// <summary>
-/// Batch posting per periode: menarik seluruh baris jadwal Deferred Revenue / Deferred Expense yang jatuh tempo
-/// s.d. tanggal posting dan belum diposting, lalu membuat jurnal pengakuan ke buku besar.
+/// Batch posting per period: pulls all due and unposted Deferred Revenue / Deferred Expense schedule lines
+/// up to the posting date, then posts recognition entries to the general ledger.
 /// </summary>
 public sealed class DeferredRecognitionRunHook(ILedgerReader ledger, IDocumentStore store, TimeProvider clock)
     : IBeforeValidate<DeferredRecognitionRun>, IAfterSave<DeferredRecognitionRun>, IOnCancel<DeferredRecognitionRun>

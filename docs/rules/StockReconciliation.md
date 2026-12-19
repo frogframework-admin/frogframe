@@ -6,8 +6,8 @@ Aturan yang dijalankan kode saat dokumen Stock Opname (StockReconciliation) disi
 
 ## Ringkasan perilaku
 
-- **StockReconciliationHook**: Stock Opname: qty & nilai sistem per item (dihitung ulang tiap simpan), selisih ke hitungan fisik; submit membukukan selisih nilai.
-- **StockReconciliationFetchAction**: Aksi "Fetch items" stock opname: semua item yang punya saldo di gudang, qty hitung = qty sistem.
+- **StockReconciliationHook**: Stock Opname: system qty &amp; value per item (recomputed on every save), variance against physical count; submit posts the value variance.
+- **StockReconciliationFetchAction**: Stock Opname "Fetch items" action: all items with a balance in the warehouse, counted qty = system qty.
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 
@@ -20,7 +20,7 @@ Aturan yang dijalankan kode saat dokumen Stock Opname (StockReconciliation) disi
 
 ## Tombol aksi: Fetch items
 
-Tombol **Fetch items** di form Stock Opname hanya tampil bila `doc.DocStatus == DocStatus.Draft` (WorkflowState = state workflow, DocStatus = Draft/Submitted, HasRole = peran user). Aksi "Fetch items" stock opname: semua item yang punya saldo di gudang, qty hitung = qty sistem.
+Tombol **Fetch items** di form Stock Opname hanya tampil bila `doc.DocStatus == DocStatus.Draft` (WorkflowState = state workflow, DocStatus = Draft/Submitted, HasRole = peran user). Stock Opname "Fetch items" action: all items with a balance in the warehouse, counted qty = system qty.
 
 ## Aturan bersama yang juga berlaku
 

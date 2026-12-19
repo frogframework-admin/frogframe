@@ -91,7 +91,7 @@
                                         }
                                         else
                                         {
-                                            @((MarkupString)RenderMarkdown(message.Content))
+                                            <div class="ai-assistant-markdown">@((MarkupString)RenderMarkdown(message.Content))</div>
                                         }
                                     </BbBubbleContent>
                                 </BbBubble>
@@ -133,7 +133,7 @@
                                 <BbBubbleContent>
                                     @if (!string.IsNullOrEmpty(streamingText))
                                     {
-                                        @((MarkupString)RenderMarkdown(streamingText))
+                                        <div class="ai-assistant-markdown">@((MarkupString)RenderMarkdown(streamingText))</div>
                                     }
                                     else
                                     {

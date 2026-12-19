@@ -18,11 +18,11 @@ public sealed class Payslip { }
 public sealed class PayrollRun { }
 
 /// <summary>
-/// Tabel ketentuan yang diisikan ke Payroll Settings saat tabelnya masih kosong. Setelah itu yang dipakai adalah isi Payroll Settings
-/// (bisa diubah pengguna), bukan konstanta ini. Sumber (diperiksa November 2026):
-/// - PTKP: PMK 101/PMK.010/2016. Kategori TER: PP 58/2023 Pasal 2 (A: TK/0, TK/1, K/0; B: TK/2, TK/3, K/1, K/2; C: K/3).
-/// - TER bulanan: Lampiran PP 58/2023, sebagaimana dimuat di buku DJP "PPh Pasal 21/26 Cermat Pemotongan" (Januari 2024), tabel 6.2–6.4.
-/// - Tarif Pasal 17 ayat (1) huruf a UU PPh sebagaimana diubah UU HPP: 5% s.d. 60 jt, 15% s.d. 250 jt, 25% s.d. 500 jt, 30% s.d. 5 M, 35%.
+/// Statutory tables seeded into Payroll Settings when the tables are empty. After that, Payroll Settings
+/// (user-editable) is used instead of these constants. Sources (checked November 2026):
+/// - PTKP: PMK 101/PMK.010/2016. TER categories: PP 58/2023 Article 2 (A: TK/0, TK/1, K/0; B: TK/2, TK/3, K/1, K/2; C: K/3).
+/// - Monthly TER: PP 58/2023 Appendix, as published in DJP book "PPh Pasal 21/26 Cermat Pemotongan" (January 2024), tables 6.2–6.4.
+/// - Article 17(1)(a) Income Tax Law rates as amended by HPP Law: 5% up to 60M, 15% up to 250M, 25% up to 500M, 30% up to 5B, 35%.
 /// </summary>
 internal static class PayrollDefaults
 {
@@ -35,7 +35,7 @@ internal static class PayrollDefaults
     public static readonly (decimal UpTo, decimal Rate)[] Article17 =
         [(60_000_000, 5), (250_000_000, 15), (500_000_000, 25), (5_000_000_000, 30), (0, 35)];
 
-    // (batas atas penghasilan bruto bulanan, tarif %); batas 0 = baris terakhir tanpa batas atas.
+    // (monthly gross income upper bound, rate %); bound 0 = last row with no upper bound.
     public static readonly (decimal UpTo, decimal Rate)[] TerA =
     [
         (5_400_000, 0), (5_650_000, 0.25m), (5_950_000, 0.5m), (6_300_000, 0.75m), (6_750_000, 1), (7_500_000, 1.25m), (8_550_000, 1.5m),
@@ -68,12 +68,12 @@ internal static class PayrollDefaults
     ];
 }
 
-/// <summary>Mesin hitung payroll (murni, tanpa I/O) supaya bisa diuji terpisah.</summary>
+/// <summary>Payroll calculation engine (pure, I/O-free) so it can be unit-tested independently.</summary>
 internal static class PayrollCalc
 {
     public static decimal Rupiah(decimal v) => Math.Round(v, 0, MidpointRounding.AwayFromZero);
 
-    /// <summary>Tarif dari tabel bertingkat (batas atas naik; batas 0/kosong = tanpa batas).</summary>
+    /// <summary>Rate from tiered table (ascending upper bounds; bound 0/empty = no upper bound).</summary>
     public static decimal TerRate(IEnumerable<(decimal UpTo, decimal Rate)> table, decimal gross)
     {
         foreach (var (upTo, rate) in table.OrderBy(t => t.UpTo == 0 ? decimal.MaxValue : t.UpTo))
@@ -81,7 +81,7 @@ internal static class PayrollCalc
         return 0m;
     }
 
-    /// <summary>PPh setahun dengan tarif progresif Pasal 17.</summary>
+    /// <summary>Annual PPh using Article 17 progressive rates.</summary>
     public static decimal Article17(IEnumerable<(decimal UpTo, decimal Rate)> brackets, decimal pkp)
     {
         decimal tax = 0, lower = 0;
@@ -95,13 +95,13 @@ internal static class PayrollCalc
         return Math.Floor(tax);
     }
 
-    /// <summary>PKP dibulatkan ke bawah ke ribuan penuh, minimal 0.</summary>
+    /// <summary>Taxable income (PKP) rounded down to full thousands, minimum 0.</summary>
     public static decimal Pkp(decimal netto, decimal ptkp) => Math.Max(0m, Math.Floor((netto - ptkp) / 1000m) * 1000m);
 }
 
 /// <summary>
-/// Payroll Settings: tabel PTKP, Pasal 17, dan TER diisi otomatis bila kosong; tiap kategori TER wajib punya baris tanpa batas.
-/// Komponen gaji pokok (dipakai offer/job change) dan tunjangan pajak harus berperhitungan Fixed; tunjangan pajak harus earning kena pajak di luar dasar BPJS.
+/// Payroll Settings: PTKP, Article 17, and TER tables are seeded automatically when empty; each TER category must have an unbounded row.
+/// Basic salary components (used by offer/job change) and tax allowance must use Fixed calculation; tax allowance must be a taxable earning outside the BPJS base.
 /// </summary>
 public sealed class PayrollSettingsHook(IDocumentStore store) : IBeforeValidate<PayrollSettings>
 {
@@ -137,8 +137,8 @@ public sealed class PayrollSettingsHook(IDocumentStore store) : IBeforeValidate<
 }
 
 /// <summary>
-/// Penugasan gaji: komponen di tabel pendapatan harus Earning, di tabel potongan harus Deduction; satu per (karyawan, tanggal berlaku).
-/// Komponen formula dan komponen tunjangan pajak dihitung di payslip, jadi tidak boleh diketik di sini.
+/// Salary Assignment: components in the earnings table must be Earning, in deductions table must be Deduction; one per (employee, effective date).
+/// Formula components and tax allowance components are computed on the payslip, so they cannot be entered here.
 /// </summary>
 public sealed class SalaryAssignmentHook(IDocumentStore store) : IBeforeValidate<SalaryAssignment>
 {
@@ -353,7 +353,7 @@ internal static class Payroll
         return start.AddMonths(1).AddDays(-1);
     }
 
-    /// <summary>Penugasan gaji aktif &amp; tersubmit dengan tanggal berlaku terakhir ≤ akhir periode.</summary>
+    /// <summary>Active &amp; submitted salary assignment with the latest effective date ≤ period end.</summary>
     public static async Task<Document?> AssignmentAsync(Masters m, string employee, DateOnly periodEnd, CancellationToken ct) =>
         (await m.QueryAsync("SalaryAssignment", [new FilterClause("employee", "=", employee)], ct, take: 200))
             .Where(a => a.DocStatus == DocStatus.Submitted && a.Data.Bool("is_active") && a.Data.Date("from_date") <= periodEnd)
@@ -362,23 +362,23 @@ internal static class Payroll
     public static List<Dictionary<string, object?>> CopyRows(IEnumerable<Dictionary<string, object?>> rows) =>
         rows.Select(r => new Dictionary<string, object?> { ["salary_component"] = r.Str("salary_component"), ["amount"] = r.Dec("amount") }).ToList();
 
-    /// <summary>Angka opsional: null bila field kosong (bukan 0), untuk batas rentang tabel tarif.</summary>
+    /// <summary>Optional number: null when field is empty (not 0), for rate table range bounds.</summary>
     public static decimal? OptDec(IDictionary<string, object?> r, string field) =>
         r.TryGetValue(field, out var v) && v is not null && v is not string { Length: 0 } ? D.ToDec(v) : null;
 }
 
 /// <summary>
-/// Payslip: semua angka dihitung hook setiap simpan.
-/// - Saat dibuat: baris tetap disalin dari penugasan gaji, komponen formula dihitung (docs/guides/payroll-formulas.md), lembur
-///   ditambahkan, lalu pendapatan regular diproporsikan. Setelah itu nominal boleh diubah manual; hook tidak menghitung ulang formula.
-/// - Potongan bertanda "pay cut" (mis. potongan absen) mengurangi bruto PPh 21 / pendapatan regular / dasar BPJS sesuai tandanya.
-/// - Tunjangan pajak (gross-up, metode PPh 21 di penugasan gaji): dihitung ulang setiap simpan sampai sama dengan PPh 21-nya.
-/// - BPJS: dasar upah = komponen bertanda "BPJS base"; JP dibatasi batas upah JP, Kesehatan dibatasi plafon (dan minimal UMK bila diisi).
-/// - PPh 21 masa Januari–November: bruto (pendapatan kena pajak + JKK + JKM + BPJS Kesehatan pemberi kerja) × TER kategori PTKP.
-/// - Masa terakhir (Desember, atau bulan karyawan keluar): bruto setahun − biaya jabatan − JHT/JP pegawai − PTKP → PKP dibulatkan ke
-///   bawah ribuan → tarif Pasal 17 → dikurangi PPh 21 yang sudah dipotong (termasuk bagian DTP). Hasil negatif dikembalikan ke pegawai.
-///   Pegawai yang mulai bekerja di tengah tahun tidak disetahunkan (penghasilan riil setahun dari payslip yang ada).
-/// - DTP (PMK 105/2025): bila diaktifkan dan karyawan memenuhi syarat, PPh 21 masa itu dibayarkan tunai ke karyawan (tidak dipotong).
+/// Payslip: all figures are computed by the hook on every save.
+/// - On creation: fixed lines are copied from the salary assignment, formula components are evaluated (docs/guides/payroll-formulas.md), overtime
+///   is added, then regular earnings are prorated. Afterwards amounts may be edited manually; the hook does not re-evaluate formulas.
+/// - Deductions marked "pay cut" (e.g., absence deduction) reduce PPh 21 gross / regular earnings / BPJS base according to their flags.
+/// - Tax allowance (gross-up, PPh 21 method in salary assignment): recomputed on every save until it equals its PPh 21.
+/// - BPJS: wage base = components marked "BPJS base"; JP is capped at the JP wage cap, Kesehatan at the ceiling (and minimum UMK if set).
+/// - PPh 21 January–November periods: gross (taxable earnings + JKK + JKM + employer BPJS Kesehatan) × PTKP category TER.
+/// - Final period (December, or employee's separation month): annual gross − occupational expense − employee JHT/JP − PTKP → PKP rounded
+///   down to thousands → Article 17 rates → minus PPh 21 already withheld (including DTP portion). Negative result is refunded to the employee.
+///   Employees who joined mid-year are not annualized (actual annual income from existing payslips).
+/// - DTP (PMK 105/2025): when enabled and the employee is eligible, that period's PPh 21 is paid in cash to the employee (not withheld).
 /// </summary>
 public sealed class PayslipHook(IDocumentStore store) : IBeforeValidate<Payslip>, IOnCancel<Payslip>, IOnLoad<Payslip>
 {
@@ -481,7 +481,7 @@ public sealed class PayslipHook(IDocumentStore store) : IBeforeValidate<Payslip>
             }
         }
 
-        // Tunjangan pajak (gross-up) dihitung ulang setiap simpan: barisnya dibuang dulu, lalu ditambahkan lagi setelah PPh 21 dihitung.
+        // Tax allowance (gross-up) is recomputed on every save: its row is removed first, then re-added after PPh 21 is calculated.
         var grossUp = assignment.Data.Str("tax_method") == "Gross-up";
         var taxComponentName = s.Data.Str("tax_allowance_component");
         Document? taxComponent = null;
@@ -495,8 +495,8 @@ public sealed class PayslipHook(IDocumentStore store) : IBeforeValidate<Payslip>
         if (taxComponentName is not null)
             d["earnings"] = d.Rows("earnings").Where(r => r.Str("salary_component") != taxComponentName).ToList();
 
-        // Komponen: tanda pajak/regular/BPJS dan akun dari master. Potongan bertanda "pay cut" mengurangi bruto/dasar BPJS sesuai tandanya.
-        // Benefit: muncul di payslip (dan menambah bruto PPh 21 bila Taxable), tetapi tidak menambah gross_earnings atau net_pay.
+        // Components: tax/regular/BPJS flags and accounts from master. Deductions marked "pay cut" reduce gross/BPJS base according to their flags.
+        // Benefit: appears on the payslip (and adds to PPh 21 gross if Taxable), but does not add to gross_earnings or net_pay.
         decimal gross = 0, taxable = 0, regular = 0, bpjsBase = 0, other = 0, totalBenefits = 0;
         foreach (var (table, type) in new[] { ("earnings", "Earning"), ("deductions", "Deduction"), ("benefits", "Benefit") })
         {
@@ -594,7 +594,7 @@ public sealed class PayslipHook(IDocumentStore store) : IBeforeValidate<Payslip>
                 .ToList();
         }
 
-        // PPh 21 untuk pendapatan kena pajak tertentu; record = tulis rincian ke payslip (dipanggil berulang saat gross-up).
+        // PPh 21 for a given taxable income; record = write breakdown to payslip (called repeatedly during gross-up).
         decimal Pph21(decimal taxableEarnings, bool record)
         {
             var bruto = taxableEarnings + jkk + jkm + kesEr;
@@ -649,7 +649,7 @@ public sealed class PayslipHook(IDocumentStore store) : IBeforeValidate<Payslip>
         d["tax_allowance"] = taxAllowance;
         d["pph21"] = pph;
 
-        // DTP: diusulkan saat payslip dibuat; setelah itu mengikuti centang pengguna.
+        // DTP: suggested when the payslip is created; afterwards follows the user's checkbox.
         var dtpOn = s.Data.Bool("dtp_enabled") && (s.Data.Date("dtp_valid_until") is not { } until || periodEnd <= until);
         if (c.Previous is null) d["dtp_eligible"] = dtpOn && regular <= s.Data.Dec("dtp_gross_limit") && (emp.Data.Str("npwp") ?? emp.Data.Str("nik")) is not null;
         var dtp = dtpOn && d.Bool("dtp_eligible") ? Math.Max(pph, 0m) : 0m;
@@ -665,8 +665,8 @@ public sealed class PayslipHook(IDocumentStore store) : IBeforeValidate<Payslip>
     }
 
     /// <summary>
-    /// Komponen formula (Salary Component dengan perhitungan "Formula", aktif, perusahaan kosong atau sama): dihitung berurutan sesuai
-    /// rujukannya, dari nilai sebulan penuh, lalu ditambahkan sebagai baris pendapatan/potongan dengan catatan perhitungannya.
+    /// Formula components (Salary Component with "Formula" calculation, active, empty or matching company): evaluated in dependency
+    /// order from full-month values, then added as earning/deduction lines with their calculation notes.
     /// </summary>
     private static async Task ApplyFormulasAsync(HookContext c, Masters m, Payroll.Settings s, Document emp, IDictionary<string, object?> d,
         string? company, DateOnly periodEnd, CancellationToken ct)
@@ -683,7 +683,7 @@ public sealed class PayslipHook(IDocumentStore store) : IBeforeValidate<Payslip>
         var deductions = d.Rows("deductions").Where(r => !names.Contains(r.Str("salary_component") ?? "")).ToList();
         var benefits = d.Rows("benefits").Where(r => !names.Contains(r.Str("salary_component") ?? "")).ToList();
 
-        // Variabel: semua nama komponen yang sah (0 bila tidak ada di payslip), diisi jumlah baris yang ada.
+        // Variables: all valid component names (0 if absent from payslip), populated with the sum of existing rows.
         var byName = comps.ToDictionary(x => x.Name, StringComparer.Ordinal);
         var values = new Dictionary<string, decimal>(StringComparer.Ordinal);
         foreach (var x in comps)
@@ -728,7 +728,7 @@ public sealed class PayslipHook(IDocumentStore store) : IBeforeValidate<Payslip>
             c.Messages.Add("'Prorate for absence' (Payroll Settings) and a pay-cut formula are both on: check that absence is not deducted twice");
     }
 
-    /// <summary>emp.* untuk formula: field Employee (tanpa tabel) + grade_level, job_level, is_manager, masa kerja, umur, jumlah anak/tanggungan.</summary>
+    /// <summary>emp.* for formulas: Employee fields (excluding tables) + grade_level, job_level, is_manager, tenure, age, children/dependents count.</summary>
     internal static async Task<Dictionary<string, object?>> EmployeeScopeAsync(Masters m, Document emp, DateOnly periodEnd, CancellationToken ct)
     {
         var e = new Dictionary<string, object?>(StringComparer.Ordinal);
@@ -752,7 +752,7 @@ public sealed class PayslipHook(IDocumentStore store) : IBeforeValidate<Payslip>
         return e;
     }
 
-    /// <summary>att.* untuk formula: ringkasan kode absensi (att_*) dan hari kerja/dibayar payslip.</summary>
+    /// <summary>att.* for formulas: attendance code summary (att_*) and payslip working/paid days.</summary>
     private static Dictionary<string, object?> AttendanceScope(IDictionary<string, object?> d) =>
         PayrollFormulas.AttFields.ToDictionary(f => f,
             f => (object?)d.Dec(f is "working_days" or "payable_days" or "unpaid_leave_days" ? f : "att_" + f), StringComparer.Ordinal);
@@ -827,8 +827,8 @@ public sealed class PayslipHook(IDocumentStore store) : IBeforeValidate<Payslip>
     }
 
     /// <summary>
-    /// Hari kerja periode (kalender libur & libur mingguan karyawan), dibatasi tanggal masuk/keluar, dikurangi cuti tidak dibayar yang
-    /// disetujui dan (opsional) absensi Absent; juga mengisi ringkasan absensi. Null bila periode tidak punya hari kerja.
+    /// Period working days (holiday calendar &amp; employee weekly off days), bounded by hire/separation dates, minus approved unpaid leave
+    /// and (optionally) Absent attendance; also populates the attendance summary. Null if the period has no working days.
     /// </summary>
     private static async Task<(decimal Working, decimal Payable)?> AttendanceAsync(Masters m, Payroll.Settings s, Document emp, IDictionary<string, object?> d, string period, CancellationToken ct)
     {
@@ -860,8 +860,8 @@ public sealed class PayslipHook(IDocumentStore store) : IBeforeValidate<Payslip>
     }
 
     /// <summary>
-    /// Pendapatan regular dikali hari dibayar ÷ hari kerja (dijalankan setelah formula, jadi formula memakai nilai sebulan penuh).
-    /// Setelah payslip dibuat, nominal bisa diubah manual; hook tidak memproporsikan ulang.
+    /// Regular earnings multiplied by paid days ÷ working days (runs after formulas, so formulas use full-month values).
+    /// After the payslip is created, amounts may be edited manually; the hook does not re-prorate.
     /// </summary>
     private static async Task ProrateAsync(Masters m, IDictionary<string, object?> d, decimal payable, decimal working, CancellationToken ct)
     {
@@ -883,10 +883,10 @@ public sealed class PayslipHook(IDocumentStore store) : IBeforeValidate<Payslip>
 }
 
 /// <summary>
-/// Payroll Run: total dari payslip yang sudah submit; satu run aktif per (perusahaan, periode, unit).
-/// Submit: semua payslip run harus sudah submit, lalu satu jurnal: Dr beban gaji per komponen & cost center, Dr beban BPJS pemberi kerja;
-/// Cr utang gaji per karyawan (against = run, dibayar lewat Payment Entry), Cr utang PPh 21 (setelah DTP), Cr utang BPJS TK & Kesehatan,
-/// Cr akun komponen potongan (pihak = karyawan).
+/// Payroll Run: totals from submitted payslips; one active run per (company, period, unit).
+/// Submit: all run payslips must be submitted, then one journal: Dr salary expense per component &amp; cost center, Dr employer BPJS expense;
+/// Cr salary payable per employee (against = run, paid via Payment Entry), Cr PPh 21 payable (after DTP), Cr BPJS TK &amp; Kesehatan payable,
+/// Cr deduction component accounts (party = employee).
 /// </summary>
 public sealed class PayrollRunHook(ILedgerReader ledger, IDocumentStore store, TimeProvider clock)
     : IBeforeValidate<PayrollRun>, IAfterSave<PayrollRun>, IOnCancel<PayrollRun>
@@ -947,7 +947,7 @@ public sealed class PayrollRunHook(ILedgerReader ledger, IDocumentStore store, T
             tk += p.Dec("jht_employee") + p.Dec("jht_employer") + p.Dec("jp_employee") + p.Dec("jp_employer") + p.Dec("jkk") + p.Dec("jkm");
             kes += p.Dec("kes_employee") + p.Dec("kes_employer");
         }
-        if (pph != 0) posting.Cr(Acc("pph21_payable_account", "PPh 21 payable"), pph); // negatif (lebih bayar Desember) = debit
+        if (pph != 0) posting.Cr(Acc("pph21_payable_account", "PPh 21 payable"), pph); // negative (December overpayment) = debit
         if (tk != 0) posting.Cr(Acc("bpjs_employment_payable_account", "BPJS Employment payable"), tk);
         if (kes != 0) posting.Cr(Acc("bpjs_health_payable_account", "BPJS Health payable"), kes);
         if (posting.Difference != 0) throw Errors.One("name", $"Payroll entry is out of balance by {posting.Difference:N2}");
@@ -959,7 +959,7 @@ public sealed class PayrollRunHook(ILedgerReader ledger, IDocumentStore store, T
     public Task OnCancelAsync(HookContext c, CancellationToken ct) => Reversal.ApplyAsync(c, ledger, new Masters(store, c.Doc.TenantId), clock, ct);
 }
 
-/// <summary>Aksi "Create payslips": draft payslip untuk setiap karyawan aktif perusahaan (dan unit) yang punya penugasan gaji. Idempoten.</summary>
+/// <summary>"Create payslips" action: draft payslip for each active employee of the company (and unit) who has a salary assignment. Idempotent.</summary>
 public sealed class PayrollRunCreatePayslipsAction(IDocumentStore store) : IFormAction<PayrollRun>
 {
     public string ActionId => "erp.payroll.create_payslips";
@@ -1016,7 +1016,7 @@ public sealed class PayrollRunCreatePayslipsAction(IDocumentStore store) : IForm
     }
 }
 
-/// <summary>Aksi "Submit payslips": submit semua payslip draft run ini sebelum run di-submit.</summary>
+/// <summary>"Submit payslips" action: submits all draft payslips of this run before the run is submitted.</summary>
 public sealed class PayrollRunSubmitPayslipsAction(IDocumentStore store) : IFormAction<PayrollRun>
 {
     public string ActionId => "erp.payroll.submit_payslips";
@@ -1037,7 +1037,7 @@ public sealed class PayrollRunSubmitPayslipsAction(IDocumentStore store) : IForm
             catch (Exception ex) when (ex is ValidationFailedException or PermissionDeniedException or InvalidStateException or ConcurrencyException)
             { failed.Add($"{s.Name}: {ex.Message}"); }
         }
-        // Run disentuh agar totalnya dihitung ulang dari payslip yang sudah submit.
+        // Touch the run so its totals are recomputed from submitted payslips.
         var fresh = await ctx.Docs.GetAsync(ctx.User, "PayrollRun", ctx.Doc.Name, ct);
         await ctx.Docs.UpdateAsync(ctx.User, "PayrollRun", ctx.Doc.Name, fresh.Version, new Dictionary<string, object?>(), ct);
         var msg = $"{done} payslips submitted.";

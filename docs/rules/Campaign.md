@@ -6,7 +6,7 @@ Aturan yang dijalankan kode saat dokumen Campaign (Campaign) disimpan, di-submit
 
 ## Ringkasan perilaku
 
-- **CampaignHook**: Campaign: jumlah lead, opportunity, dan nilai menang dihitung saat dibuka (ROI kampanye).
+- **CampaignHook**: Campaign: lead count, opportunity count, and won value are computed on load (campaign ROI).
 
 ## Aturan bersama yang juga berlaku
 

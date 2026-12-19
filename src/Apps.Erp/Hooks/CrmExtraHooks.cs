@@ -22,14 +22,14 @@ internal static class CrmLines
         }).ToList();
 }
 
-/// <summary>Opportunity & Lead: territory dari customer bila kosong.</summary>
+/// <summary>Opportunity &amp; Lead: territory from customer when empty.</summary>
 public sealed class OpportunityTerritoryHook(IDocumentStore store) : IBeforeValidate<Opportunity>
 {
     public async Task BeforeValidateAsync(HookContext c, CancellationToken ct) =>
         c.Doc.Data.SetIfEmpty("territory", await new Masters(store, c.Doc.TenantId).StrAsync("Customer", c.Doc.Data.Str("customer"), "territory", ct));
 }
 
-/// <summary>Campaign: jumlah lead, opportunity, dan nilai menang dihitung saat dibuka (ROI kampanye).</summary>
+/// <summary>Campaign: lead count, opportunity count, and won value are computed on load (campaign ROI).</summary>
 public sealed class CampaignHook(IDocumentStore store) : IOnLoad<Campaign>
 {
     public async Task OnLoadAsync(HookContext c, CancellationToken ct)
@@ -42,7 +42,7 @@ public sealed class CampaignHook(IDocumentStore store) : IOnLoad<Campaign>
     }
 }
 
-/// <summary>Sales Order: isi dari penawaran Accepted, harga dari daftar harga, PPN default; status penagihan dihitung saat dibuka.</summary>
+/// <summary>Sales Order: populated from an Accepted quotation, price from price list, default VAT; billing status is computed on load.</summary>
 public sealed class SalesOrderHook(IDocumentStore store) : IBeforeValidate<SalesOrder>, IOnLoad<SalesOrder>
 {
     public async Task BeforeValidateAsync(HookContext c, CancellationToken ct)
@@ -83,7 +83,7 @@ public sealed class SalesOrderHook(IDocumentStore store) : IBeforeValidate<Sales
     }
 }
 
-/// <summary>Faktur penjualan: sales rep (dasar komisi) dari sales order → penawaran → account owner pelanggan; sales order harus milik pelanggan yang sama.</summary>
+/// <summary>Sales Invoice: sales rep (commission basis) from sales order → quotation → customer account owner; sales order must belong to the same customer.</summary>
 public sealed class SalesInvoiceSalesRepHook(IDocumentStore store) : IBeforeValidate<SalesInvoice>
 {
     public async Task BeforeValidateAsync(HookContext c, CancellationToken ct)
@@ -101,7 +101,7 @@ public sealed class SalesInvoiceSalesRepHook(IDocumentStore store) : IBeforeVali
     }
 }
 
-/// <summary>Aksi "Create sales order" dari penawaran Accepted.</summary>
+/// <summary>"Create sales order" action from an Accepted quotation.</summary>
 public sealed class QuotationMakeSalesOrderAction : IFormAction<Quotation>
 {
     public string ActionId => "erp.quotation.make_sales_order";
@@ -128,7 +128,7 @@ public sealed class QuotationMakeSalesOrderAction : IFormAction<Quotation>
     }
 }
 
-/// <summary>Aksi "Create Sales Invoice" dari sales order (sisa yang belum ditagih ditagih penuh; ubah qty di draft untuk tagihan sebagian).</summary>
+/// <summary>"Create Sales Invoice" action from a sales order (remaining unbilled quantity is billed in full; adjust qty in draft for partial billing).</summary>
 public sealed class SalesOrderMakeInvoiceAction(TimeProvider clock) : IFormAction<SalesOrder>
 {
     public string ActionId => "erp.salesorder.make_invoice";
@@ -161,7 +161,7 @@ public sealed class SalesOrderMakeInvoiceAction(TimeProvider clock) : IFormActio
     }
 }
 
-/// <summary>Kontrak pelanggan: perpanjangan harus pelanggan yang sama; status dihitung saat dibuka.</summary>
+/// <summary>Customer contract: renewal must belong to the same customer; status is computed on load.</summary>
 public sealed class CustomerContractHook(IDocumentStore store, TimeProvider clock) : IBeforeValidate<CustomerContract>, IOnLoad<CustomerContract>
 {
     public async Task BeforeValidateAsync(HookContext c, CancellationToken ct)
@@ -189,8 +189,8 @@ public sealed class CustomerContractHook(IDocumentStore store, TimeProvider cloc
 }
 
 /// <summary>
-/// Laporan komisi per sales rep per bulan: Σ (total sebelum PPN × kurs) faktur penjualan submit milik sales rep − nota kredit atas faktur
-/// miliknya, × tarif rencana (atau tarif khusus rep). Submit: Dr beban komisi / Cr utang komisi (pihak = karyawan, against = statement).
+/// Monthly commission statement per sales rep: Σ (pre-VAT total × exchange rate) of submitted sales invoices for the sales rep − credit notes
+/// against their invoices, × plan rate (or rep-specific rate). Submit: Dr commission expense / Cr commission payable (party = employee, against = statement).
 /// </summary>
 public sealed class CommissionStatementHook(ILedgerReader ledger, IDocumentStore store, TimeProvider clock)
     : IBeforeValidate<CommissionStatement>, IAfterSave<CommissionStatement>, IOnCancel<CommissionStatement>
@@ -245,7 +245,7 @@ public sealed class CommissionStatementHook(ILedgerReader ledger, IDocumentStore
         var m = new Masters(store, c.Doc.TenantId);
         var d = c.Doc.Data;
         var total = d.Dec("total_commission");
-        if (total == 0) return; // tidak ada komisi: tidak ada jurnal
+        if (total == 0) return; // no commission: no journal entry
         if (total < 0) throw Errors.One("total_commission", "Commission is negative (credit notes exceed invoices); carry it to the next period instead");
         var plan = await m.RequireAsync("CommissionPlan", d.Str("commission_plan"), "commission_plan", "Commission plan", ct);
         var expense = plan.Data.Str("expense_account") ?? throw Errors.One("commission_plan", $"Set the commission expense account on {plan.Name}");

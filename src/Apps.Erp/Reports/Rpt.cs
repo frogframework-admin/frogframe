@@ -47,6 +47,55 @@ internal static class Rpt
         return map;
     }
 
+    /// <summary>
+    /// Names of JournalEntry documents of type "Opening Balance" (excluding Draft).
+    /// Used to separate opening balances from current-period movements in Cash Flow, Changes in Equity, and GL drill-down.
+    /// </summary>
+    public static async Task<HashSet<string>> OpeningVoucherNamesAsync(Masters m, CancellationToken ct)
+    {
+        var jes = await m.QueryAsync("JournalEntry", [new FilterClause("voucher_type", "=", "Opening Balance")], ct, take: 1000);
+        return jes.Where(j => j.DocStatus != DocStatus.Draft)
+            .Select(j => j.Name)
+            .ToHashSet(StringComparer.Ordinal);
+    }
+
+    /// <summary>
+    /// Ledger movements from JournalEntry documents of type "Opening Balance" falling within [from, to].
+    /// In Cash Flow and Changes in Equity, these balances are shifted from period movements to the opening balance.
+    /// </summary>
+    public static async Task<Dictionary<string, (decimal Dr, decimal Cr)>> OpeningJournalBalancesAsync(
+        ILedgerReader ledger, Masters m, string tenant, DateOnly from, DateOnly to, CancellationToken ct)
+    {
+        var map = new Dictionary<string, (decimal Dr, decimal Cr)>(StringComparer.Ordinal);
+        foreach (var name in await OpeningVoucherNamesAsync(m, ct))
+        {
+            foreach (var e in await ledger.GetVoucherAsync(tenant, "JournalEntry", name, ct))
+            {
+                if (e.PostingDate < from || e.PostingDate > to) continue;
+                var cur = map.GetValueOrDefault(e.Account);
+                map[e.Account] = (cur.Dr + e.Debit, cur.Cr + e.Credit);
+            }
+        }
+        return map;
+    }
+
+    /// <summary>Shifts Opening Balance JE amounts from periodBal to openBal in a balanced manner.</summary>
+    public static void ShiftOpeningBalances(
+        Dictionary<string, (decimal Dr, decimal Cr)> openBal,
+        Dictionary<string, (decimal Dr, decimal Cr)> periodBal,
+        Dictionary<string, (decimal Dr, decimal Cr)> openingJeBal)
+    {
+        foreach (var (acc, (dr, cr)) in openingJeBal)
+        {
+            if (dr == 0m && cr == 0m) continue;
+            var o = openBal.GetValueOrDefault(acc);
+            openBal[acc] = (o.Dr + dr, o.Cr + cr);
+
+            var p = periodBal.GetValueOrDefault(acc);
+            periodBal[acc] = (p.Dr - dr, p.Cr - cr);
+        }
+    }
+
     public static string AccountLabel(Dictionary<string, Document> accounts, string code) =>
         accounts.TryGetValue(code, out var a) && a.Data.Str("account_name") is { } n ? $"{code} {n}" : code;
 }

@@ -11,8 +11,8 @@ using Microsoft.Extensions.Logging;
 namespace Apps.Erp.Hooks;
 
 /// <summary>
-/// Efek lintas dokumen dari hook ERP. Diproses setelah transaksi asal commit (outbox, dengan retry), jadi setiap cabang
-/// harus idempoten: periksa dulu apakah efeknya sudah ada. DocumentService di-resolve lambat untuk menghindari siklus DI.
+/// Cross-document effects from ERP hooks. Processed after the originating transaction commits (outbox, with retry), so each branch
+/// must be idempotent: check first whether the effect already exists. DocumentService is resolved lazily to avoid DI cycles.
 /// </summary>
 public sealed class ErpEventHandler(IServiceProvider services, IDocumentStore store) : IEventHandler
 {
@@ -30,7 +30,7 @@ public sealed class ErpEventHandler(IServiceProvider services, IDocumentStore st
         {
             case ErpEvents.PositionSync:
                 foreach (var pos in new[] { p.GetValueOrDefault("old_position"), p.GetValueOrDefault("new_position") }.OfType<string>().Distinct())
-                    await sys.TouchAsync("Position", pos, ct); // PositionHook menghitung pemangku & status
+                    await sys.TouchAsync("Position", pos, ct); // PositionHook computes incumbents & status
                 break;
 
             case ErpEvents.OrgManagerChanged:
@@ -41,7 +41,7 @@ public sealed class ErpEventHandler(IServiceProvider services, IDocumentStore st
                          .Where(e => e.Data.Str("status") != Hr.Left && e.Name != newBoss))
                 {
                     var current = emp.Data.Str("reports_to");
-                    if (current is not null && current != oldBoss) continue; // atasan diatur khusus: jangan ditimpa
+                    if (current is not null && current != oldBoss) continue; // custom manager set: do not overwrite
                     var patch = new Dictionary<string, object?> { ["reports_to"] = newBoss };
                     foreach (var f in new[] { "leave_approver", "expense_approver" })
                         if (emp.Data.Str(f) is null || emp.Data.Str(f) == oldBoss) patch[f] = newBoss;
@@ -271,7 +271,7 @@ public sealed class ErpEventHandler(IServiceProvider services, IDocumentStore st
     }
 }
 
-/// <summary>Harian: Perubahan Jabatan dan Pemberhentian yang tanggal efektifnya sudah tiba.</summary>
+/// <summary>Daily: Job Transfers and Separations whose effective date has arrived.</summary>
 public sealed class HrEffectiveDateJob : IScheduledJob
 {
     public string Name => "Erp.HrEffectiveDate";
@@ -304,8 +304,8 @@ public sealed class HrEffectiveDateJob : IScheduledJob
 }
 
 /// <summary>
-/// Harian: alokasi cuti periode berjalan untuk karyawan aktif dari kebijakan cutinya (dengan syarat masa kerja & sisa periode lalu).
-/// Idempoten: dilewati bila sudah ada alokasi (aktif) yang mencakup hari ini.
+/// Daily: current-period leave allocations for active employees from their leave policies (subject to tenure &amp; prior-period carry-forward).
+/// Idempotent: skipped if an (active) allocation covering today already exists.
 /// </summary>
 public sealed class LeaveAllocationJob : IScheduledJob
 {
@@ -360,7 +360,7 @@ public sealed class LeaveAllocationJob : IScheduledJob
         }
     }
 
-    /// <summary>Periode cuti yang memuat hari ini: tahun kalender, atau tahun berjalan sejak ulang tahun tanggal masuk.</summary>
+    /// <summary>Leave period containing today: calendar year, or current year starting from the hire-date anniversary.</summary>
     internal static (DateOnly From, DateOnly To) Window(DateOnly today, DateOnly hire, bool byHireDate)
     {
         if (!byHireDate) return (new DateOnly(today.Year, 1, 1), new DateOnly(today.Year, 12, 31));
@@ -371,7 +371,7 @@ public sealed class LeaveAllocationJob : IScheduledJob
     }
 }
 
-/// <summary>Harian: pengingat kontrak PKWT yang akan berakhir (ke HR dan atasan), sekali per kontrak.</summary>
+/// <summary>Daily: expiring fixed-term (PKWT) contract reminders (to HR and manager), once per contract.</summary>
 public sealed class ContractExpiryReminderJob : IScheduledJob
 {
     public string Name => "Erp.ContractExpiryReminder";
@@ -584,7 +584,7 @@ public sealed class ApplicantRetentionJob : IScheduledJob
     }
 }
 
-/// <summary>Harian: penawaran Terkirim yang lewat masa berlaku → Kedaluwarsa; opportunity terbuka tanpa aktivitas → pengingat ke pemiliknya.</summary>
+/// <summary>Daily: Sent quotations past their validity date → Expired; open opportunities without activity → reminder to owner.</summary>
 public sealed class CrmDailyJob : IScheduledJob
 {
     public string Name => "Erp.CrmDaily";
@@ -618,7 +618,7 @@ public sealed class CrmDailyJob : IScheduledJob
                 "Log the next activity or update its stage.", "Opportunity", opp.Name, $"stale|{opp.Name}|{today.Year}-{week}", ct);
         }
 
-        // Kontrak pelanggan yang akan berakhir: satu notifikasi per kontrak ke pemiliknya.
+        // Expiring customer contracts: one notification per contract to its owner.
         foreach (var k in (await m.QueryAsync("CustomerContract", [], ct, take: 50000)).Where(k => k.DocStatus == DocStatus.Submitted))
         {
             if (await CustomerContractHook.StatusAsync(m, k, today, ct) != "Expiring soon") continue;

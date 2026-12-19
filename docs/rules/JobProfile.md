@@ -6,7 +6,7 @@ Aturan yang dijalankan kode saat dokumen Job Profile (JobProfile) disimpan, di-s
 
 ## Ringkasan perilaku
 
-- **JobProfileHook**: Job Profile: isi nama dan kategori kompetensi di child table JobProfileCompetency.
+- **JobProfileHook**: Job Profile: populates competency name and category in the JobProfileCompetency child table.
 
 ## Aturan bersama yang juga berlaku
 

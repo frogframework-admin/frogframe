@@ -6,7 +6,7 @@ Aturan yang dijalankan kode saat dokumen Training Event (TrainingEvent) disimpan
 
 ## Ringkasan perilaku
 
-- **TrainingEventHook**: Pelatihan: peserta unik, nama peserta, jumlah hadir, auto-fill dari Training Program, dan sinkron kompetensi saat selesai.
+- **TrainingEventHook**: Training Event: unique participants, participant names, attendance count, auto-fill from Training Program, and sync competencies upon completion.
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 

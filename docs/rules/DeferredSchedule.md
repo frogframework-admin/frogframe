@@ -6,7 +6,7 @@ Aturan yang dijalankan kode saat dokumen Deferred Schedule (DeferredSchedule) di
 
 ## Ringkasan perilaku
 
-- **DeferredScheduleHook**: Validasi akun &amp; sumber transaksi, generate jadwal amortisasi otomatis, cegah pembatalan bila sudah ada periode yang diposting, dan hitung status + saldo diakui secara dinamis saat dokumen dimuat.
+- **DeferredScheduleHook**: Validates accounts &amp; source transaction, generates the amortization schedule automatically, prevents cancellation if any period has been posted, and computes status + recognized balance dynamically on load.
 
 ## Validasi (dokumen ditolak): Saat cancel
 

@@ -210,8 +210,32 @@ public static class EssMobileEndpoints
         g.MapGet("/expense-claims", (Func<HttpContext, Task<IResult>>)(http => EssEndpoints.Ess(http, async (user, emp, sp, ct) =>
             Results.Ok(new { items = (await sp.GetRequiredService<EssClaimService>().MineAsync(user, emp, 100, ct)).Select(ClaimDto) }))));
 
+        g.MapGet("/expense-claims/settleable-advances", (Func<HttpContext, Task<IResult>>)(http => EssEndpoints.Ess(http, async (user, emp, sp, ct) =>
+        {
+            var open = await sp.GetRequiredService<EssClaimService>().SettleableAdvancesAsync(user, emp, ct);
+            return Results.Ok(new
+            {
+                items = open.Select(a => new
+                {
+                    name = a.Name, purpose = a.Purpose, postingDate = a.PostingDate, settleByDate = a.SettleByDate,
+                    advanceAmount = a.AdvanceAmount, paidAmount = a.PaidAmount, settledAmount = a.SettledAmount,
+                    returnedAmount = a.ReturnedAmount, openBalance = a.OpenBalance,
+                }),
+            });
+        })));
+
         g.MapGet("/expense-claims/{name}", (HttpContext http, string name) => EssEndpoints.Ess(http, async (user, emp, sp, ct) =>
-            Results.Ok(ClaimDto(await sp.GetRequiredService<EssClaimService>().GetOwnAsync(user, emp, name, ct)))));
+        {
+            var doc = await sp.GetRequiredService<EssClaimService>().GetOwnAsync(user, emp, name, ct);
+            var tracking = await sp.GetRequiredService<EssPaymentTrackerService>().TrackClaimAsync(user, doc, ct);
+            return Results.Ok(ClaimDetailDto(doc, tracking));
+        }));
+
+        g.MapGet("/expense-claims/{name}/payments", (HttpContext http, string name) => EssEndpoints.Ess(http, async (user, emp, sp, ct) =>
+        {
+            var doc = await sp.GetRequiredService<EssClaimService>().GetOwnAsync(user, emp, name, ct);
+            return Results.Ok(PaymentTrackingDto(await sp.GetRequiredService<EssPaymentTrackerService>().TrackClaimAsync(user, doc, ct)));
+        }));
 
         g.MapPost("/expense-claims", (HttpContext http, EssClaimRequest body) => EssEndpoints.Ess(http, async (user, emp, sp, ct) =>
             Results.Json(ClaimDto(await sp.GetRequiredService<EssClaimService>().CreateAsync(user, emp, body, ct)), statusCode: StatusCodes.Status201Created)));
@@ -219,17 +243,79 @@ public static class EssMobileEndpoints
         g.MapPost("/expense-claims/{name}/withdraw", (HttpContext http, string name) => EssEndpoints.Ess(http, async (user, emp, sp, ct) =>
             Results.Ok(ClaimDto(await sp.GetRequiredService<EssRequestService>().WithdrawAsync(user, "ExpenseClaim", "employee", emp, name, ct)))));
 
-        g.MapPost("/expense-claims/receipts", (HttpContext http) => EssEndpoints.Ess(http, async (user, emp, sp, ct) =>
+        g.MapPost("/expense-claims/receipts", (HttpContext http, bool? scan) => EssEndpoints.Ess(http, async (user, emp, sp, ct) =>
         {
             if (!http.Request.HasFormContentType)
                 throw new ValidationFailedException([new FieldError("file", "Send multipart/form-data with a 'file' field")]);
             var form = await http.Request.ReadFormAsync(ct);
             var file = form.Files.GetFile("file") ?? form.Files.FirstOrDefault()
                        ?? throw new ValidationFailedException([new FieldError("file", "Upload a file in the 'file' form field")]);
-            await using var stream = file.OpenReadStream();
-            var id = await sp.GetRequiredService<EssClaimService>().UploadReceiptAsync(user, file.FileName, stream, ct);
-            return Results.Json(new { fileId = id, fileName = file.FileName, size = file.Length }, statusCode: StatusCodes.Status201Created);
+            await using var rawStream = file.OpenReadStream();
+            using var ms = new MemoryStream();
+            await rawStream.CopyToAsync(ms, ct);
+            var bytes = ms.ToArray();
+            ms.Position = 0;
+            var id = await sp.GetRequiredService<EssClaimService>().UploadReceiptAsync(user, file.FileName, ms, ct);
+            var scanner = sp.GetService<EssReceiptScannerService>();
+            var outcome = scanner is not null
+                ? await scanner.ScanAndCheckAsync(user, emp, file.FileName, bytes, runOcr: scan ?? true, ct)
+                : null;
+            return Results.Json(new
+            {
+                fileId = id,
+                fileName = file.FileName,
+                size = bytes.Length,
+                ocr = outcome is null ? null : new
+                {
+                    status = outcome.Ocr.Status,
+                    expenseDate = outcome.Ocr.ExpenseDate,
+                    amount = outcome.Ocr.Amount,
+                    merchant = outcome.Ocr.Merchant,
+                    suggestedExpenseType = outcome.Ocr.SuggestedExpenseType,
+                    description = outcome.Ocr.Description,
+                    confidence = outcome.Ocr.Confidence,
+                    error = outcome.Ocr.Error,
+                },
+                duplicateCheck = outcome is null ? null : new
+                {
+                    isExactFileDuplicate = outcome.DuplicateCheck.IsExactFileDuplicate,
+                    possibleDuplicate = outcome.DuplicateCheck.PossibleDuplicate,
+                    matchedClaim = outcome.DuplicateCheck.MatchedClaim,
+                    reason = outcome.DuplicateCheck.Reason,
+                },
+            }, statusCode: StatusCodes.Status201Created);
         })).DisableAntiforgery();
+
+        // ---------------- Employee advances ----------------
+        g.MapGet("/advances", (Func<HttpContext, Task<IResult>>)(http => EssEndpoints.Ess(http, async (user, emp, sp, ct) =>
+        {
+            var mine = await sp.GetRequiredService<EssAdvanceService>().MineAsync(user, emp, 100, ct);
+            var summary = EssAdvanceService.Summarise(mine);
+            return Results.Ok(new
+            {
+                outstanding = summary.Outstanding, openAdvances = summary.OpenAdvances, pending = summary.Pending,
+                items = mine.Select(AdvanceDto),
+            });
+        })));
+
+        g.MapGet("/advances/{name}", (HttpContext http, string name) => EssEndpoints.Ess(http, async (user, emp, sp, ct) =>
+        {
+            var doc = await sp.GetRequiredService<EssAdvanceService>().GetOwnAsync(user, emp, name, ct);
+            var tracking = await sp.GetRequiredService<EssPaymentTrackerService>().TrackAdvanceAsync(user, doc, ct);
+            return Results.Ok(AdvanceDetailDto(doc, tracking));
+        }));
+
+        g.MapGet("/advances/{name}/payments", (HttpContext http, string name) => EssEndpoints.Ess(http, async (user, emp, sp, ct) =>
+        {
+            var doc = await sp.GetRequiredService<EssAdvanceService>().GetOwnAsync(user, emp, name, ct);
+            return Results.Ok(PaymentTrackingDto(await sp.GetRequiredService<EssPaymentTrackerService>().TrackAdvanceAsync(user, doc, ct)));
+        }));
+
+        g.MapPost("/advances", (HttpContext http, EssAdvanceRequest body) => EssEndpoints.Ess(http, async (user, emp, sp, ct) =>
+            Results.Json(AdvanceDto(await sp.GetRequiredService<EssAdvanceService>().CreateAsync(user, emp, body, ct)), statusCode: StatusCodes.Status201Created)));
+
+        g.MapPost("/advances/{name}/withdraw", (HttpContext http, string name) => EssEndpoints.Ess(http, async (user, emp, sp, ct) =>
+            Results.Ok(AdvanceDto(await sp.GetRequiredService<EssRequestService>().WithdrawAsync(user, "EmployeeAdvance", "employee", emp, name, ct)))));
 
         return g;
     }
@@ -262,13 +348,76 @@ public static class EssMobileEndpoints
     internal static object ClaimDto(Document d) => new
     {
         name = d.Name, purpose = d.Data.Str("purpose"), project = d.Data.Str("project"), postingDate = d.Data.Str("posting_date"),
-        totalClaimed = d.Data.Dec("total_claimed"), advanceSettled = d.Data.Dec("advance_settled"), netPayable = d.Data.Dec("net_payable"),
+        totalClaimed = d.Data.Dec("total_claimed"), employeeAdvance = d.Data.Str("employee_advance"), advanceSettled = d.Data.Dec("advance_settled"), netPayable = d.Data.Dec("net_payable"),
         approver = d.Data.Str("expense_approver"), projectApprover = d.Data.Str("project_approver"), paymentStatus = d.Data.Str("payment_status"),
         state = d.WorkflowState ?? "Draft", docstatus = (int)d.DocStatus, created = d.Created, modified = d.Modified,
         items = d.Data.Rows("items").Select(r => new
         {
             expenseDate = r.Str("expense_date"), expenseType = r.Str("expense_type"), description = r.Str("description"), amount = r.Dec("amount"),
             receipt = r.Str("receipt"), receiptUrl = r.Str("receipt") is { } id ? $"/files/{Uri.EscapeDataString(id)}" : null,
+        }),
+    };
+
+    /// <summary>The advance; also the approver's view (<c>GET /approvals/EmployeeAdvance/{name}</c> details).</summary>
+    internal static object AdvanceDto(Document d) => new
+    {
+        name = d.Name, purpose = d.Data.Str("purpose"), postingDate = d.Data.Str("posting_date"), settleByDate = d.Data.Str("settle_by_date"),
+        amount = d.Data.Dec("advance_amount"), paidAmount = d.Data.Dec("paid_amount"), settledAmount = d.Data.Dec("settled_amount"),
+        returnedAmount = d.Data.Dec("returned_amount"), outstanding = EssAdvanceService.Outstanding(d), advanceStatus = d.Data.Str("advance_status"),
+        approver = d.Data.Str("expense_approver"), state = d.WorkflowState ?? "Draft", docstatus = (int)d.DocStatus, created = d.Created, modified = d.Modified,
+    };
+
+    private static object ClaimDetailDto(Document d, EssPaymentTracking tracking) => new
+    {
+        name = d.Name, purpose = d.Data.Str("purpose"), project = d.Data.Str("project"), postingDate = d.Data.Str("posting_date"),
+        totalClaimed = d.Data.Dec("total_claimed"), employeeAdvance = d.Data.Str("employee_advance"), advanceSettled = d.Data.Dec("advance_settled"), netPayable = d.Data.Dec("net_payable"),
+        approver = d.Data.Str("expense_approver"), projectApprover = d.Data.Str("project_approver"), paymentStatus = tracking.PaymentStatus,
+        state = d.WorkflowState ?? "Draft", docstatus = (int)d.DocStatus, created = d.Created, modified = d.Modified,
+        items = d.Data.Rows("items").Select(r => new
+        {
+            expenseDate = r.Str("expense_date"), expenseType = r.Str("expense_type"), description = r.Str("description"), amount = r.Dec("amount"),
+            receipt = r.Str("receipt"), receiptUrl = r.Str("receipt") is { } id ? $"/files/{Uri.EscapeDataString(id)}" : null,
+        }),
+        paymentTracking = PaymentTrackingDto(tracking),
+    };
+
+    private static object AdvanceDetailDto(Document d, EssPaymentTracking tracking) => new
+    {
+        name = d.Name, purpose = d.Data.Str("purpose"), postingDate = d.Data.Str("posting_date"), settleByDate = d.Data.Str("settle_by_date"),
+        amount = d.Data.Dec("advance_amount"), paidAmount = tracking.PaidAmount, settledAmount = tracking.SettledAmount,
+        returnedAmount = tracking.ReturnedAmount, outstanding = tracking.RemainingAmount, advanceStatus = tracking.PaymentStatus,
+        approver = d.Data.Str("expense_approver"), state = d.WorkflowState ?? "Draft", docstatus = (int)d.DocStatus, created = d.Created, modified = d.Modified,
+        paymentTracking = PaymentTrackingDto(tracking),
+    };
+
+    private static object PaymentTrackingDto(EssPaymentTracking t) => new
+    {
+        docType = t.DocType,
+        docName = t.DocName,
+        paymentStatus = t.PaymentStatus,
+        totalAmount = t.TotalAmount,
+        paidAmount = t.PaidAmount,
+        settledAmount = t.SettledAmount,
+        returnedAmount = t.ReturnedAmount,
+        remainingAmount = t.RemainingAmount,
+        payments = t.Payments.Select(p => new
+        {
+            paymentEntry = p.PaymentEntry,
+            paymentType = p.PaymentType,
+            postingDate = p.PostingDate,
+            amount = p.Amount,
+            modeOfPayment = p.ModeOfPayment,
+            referenceNo = p.ReferenceNo,
+            referenceDate = p.ReferenceDate,
+            remarks = p.Remarks,
+        }),
+        timeline = t.Timeline.Select(s => new
+        {
+            key = s.Key,
+            label = s.Label,
+            completed = s.Completed,
+            date = s.Date,
+            detail = s.Detail,
         }),
     };
 

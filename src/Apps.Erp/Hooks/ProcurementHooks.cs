@@ -17,7 +17,7 @@ internal static class Procure
     public static decimal LineNet(IDictionary<string, object?> r) => r.Dec("qty") * r.Dec("rate") * (1 - r.Dec("discount_percent") / 100m);
     public static decimal UnitNet(IDictionary<string, object?> r) => r.Dec("rate") * (1 - r.Dec("discount_percent") / 100m);
 
-    /// <summary>Qty diterima per baris PO (indeks 1-based) dari goods receipt yang sudah submit, kecuali satu dokumen.</summary>
+    /// <summary>Received quantity per PO line (1-based index) from submitted goods receipts, excluding one document.</summary>
     public static async Task<Dictionary<int, decimal>> ReceivedAsync(Masters m, string po, string? except, CancellationToken ct)
     {
         var map = new Dictionary<int, decimal>();
@@ -43,7 +43,7 @@ internal static class Procure
         done <= 0 ? none : done < total ? part : full;
 }
 
-/// <summary>Purchase Request: perusahaan & cost center dari pemohon; status pemesanan dihitung saat dibuka.</summary>
+/// <summary>Purchase Request: company &amp; cost center from requester; ordering status is computed on load.</summary>
 public sealed class PurchaseRequestHook(IDocumentStore store, TimeProvider clock) : IBeforeValidate<PurchaseRequest>, IOnLoad<PurchaseRequest>
 {
     public async Task BeforeValidateAsync(HookContext c, CancellationToken ct)
@@ -75,7 +75,7 @@ public sealed class PurchaseRequestHook(IDocumentStore store, TimeProvider clock
     }
 }
 
-/// <summary>Purchase Order: dari purchase request yang disetujui; termin & PPN masukan default; status terima & tagih dihitung saat dibuka.</summary>
+/// <summary>Purchase Order: from an approved purchase request; default payment terms &amp; input VAT; receipt &amp; billing status computed on load.</summary>
 public sealed class PurchaseOrderHook(IDocumentStore store) : IBeforeValidate<PurchaseOrder>, IOnLoad<PurchaseOrder>
 {
     public async Task BeforeValidateAsync(HookContext c, CancellationToken ct)
@@ -137,7 +137,7 @@ public sealed class PurchaseOrderHook(IDocumentStore store) : IBeforeValidate<Pu
     }
 }
 
-/// <summary>Goods Receipt: baris dari sisa PO bila kosong; qty diterima tidak boleh melebihi sisa per baris.</summary>
+/// <summary>Goods Receipt: lines from remaining PO quantities when empty; received qty cannot exceed remaining qty per line.</summary>
 public sealed class GoodsReceiptHook(IDocumentStore store) : IBeforeValidate<GoodsReceipt>
 {
     public async Task BeforeValidateAsync(HookContext c, CancellationToken ct)
@@ -170,7 +170,7 @@ public sealed class GoodsReceiptHook(IDocumentStore store) : IBeforeValidate<Goo
     }
 }
 
-/// <summary>Purchase Invoice dengan PO: pemasok harus sama, baris disalin dari PO bila kosong; saat submit dicek 3-way match (total tagihan ≤ nilai diterima).</summary>
+/// <summary>Purchase Invoice with PO: supplier must match, lines copied from PO when empty; 3-way match checked on submit (billed total ≤ received value).</summary>
 public sealed class PurchaseInvoicePoHook(IDocumentStore store) : IBeforeValidate<PurchaseInvoice>, IAfterSave<PurchaseInvoice>
 {
     public async Task BeforeValidateAsync(HookContext c, CancellationToken ct)
@@ -206,7 +206,7 @@ public sealed class PurchaseInvoicePoHook(IDocumentStore store) : IBeforeValidat
     }
 }
 
-/// <summary>Aksi "Create purchase order" dari purchase request yang disetujui (role Purchasing).</summary>
+/// <summary>"Create purchase order" action from an approved purchase request (Purchasing role).</summary>
 public sealed class PurchaseRequestMakeOrderAction : IFormAction<PurchaseRequest>
 {
     public string ActionId => "erp.purchaserequest.make_order";
@@ -234,7 +234,7 @@ public sealed class PurchaseRequestMakeOrderAction : IFormAction<PurchaseRequest
     }
 }
 
-/// <summary>Aksi "Receive" pada PO: draft goods receipt berisi semua sisa qty.</summary>
+/// <summary>"Receive" action on a PO: draft goods receipt containing all remaining quantities.</summary>
 public sealed class PurchaseOrderReceiveAction : IFormAction<PurchaseOrder>
 {
     public string ActionId => "erp.purchaseorder.receive";

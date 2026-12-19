@@ -9,7 +9,7 @@ internal static class Approval
 {
     public const string Approved = "Approved";
 
-    /// <summary>Transisi workflow tidak membawa ToState ke AfterSave: deteksi lewat perubahan workflow_state.</summary>
+    /// <summary>Workflow transitions do not carry ToState to AfterSave: detect via workflow_state changes.</summary>
     public static bool JustApproved(HookContext c) =>
         c.Doc.WorkflowState == Approved && c.Previous?.WorkflowState != Approved && c.Doc.DocStatus == DocStatus.Submitted;
 
@@ -22,8 +22,8 @@ internal static class Approval
 }
 
 /// <summary>
-/// Uang muka karyawan. Disetujui: Dr akun uang muka / Cr utang ke karyawan (keduanya open item milik dokumen ini).
-/// Payment Entry "Pay" melunasi utangnya; Expense Claim mempertanggungjawabkan uang muka; sisa dikembalikan lewat Payment Entry "Receive".
+/// Employee Advance. Approved: Dr advance account / Cr payable to employee (both are open items belonging to this document).
+/// Payment Entry "Pay" settles the payable; Expense Claim accounts for the advance; any remainder is returned via Payment Entry "Receive".
 /// </summary>
 public sealed class EmployeeAdvanceHook(ILedgerReader ledger, IDocumentStore store, TimeProvider clock)
     : IBeforeValidate<EmployeeAdvance>, IAfterSave<EmployeeAdvance>, IOnCancel<EmployeeAdvance>, IOnLoad<EmployeeAdvance>
@@ -93,8 +93,8 @@ public sealed class EmployeeAdvanceHook(ILedgerReader ledger, IDocumentStore sto
 }
 
 /// <summary>
-/// Klaim biaya. Simpan: akun & cost center baris dari jenis biaya/karyawan, batas & bukti, uang muka yang dipotong.
-/// Disetujui: Dr beban / Cr utang ke karyawan (net, open item klaim ini) / Cr uang muka (open item uang muka).
+/// Expense Claim. Save: line account &amp; cost center from expense type/employee, limits &amp; receipts, advance amount deducted.
+/// Approved: Dr expense / Cr payable to employee (net, open item of this claim) / Cr advance (open item of the advance).
 /// </summary>
 public sealed class ExpenseClaimHook(ILedgerReader ledger, IDocumentStore store, TimeProvider clock)
     : IBeforeValidate<ExpenseClaim>, IAfterSave<ExpenseClaim>, IOnCancel<ExpenseClaim>, IOnLoad<ExpenseClaim>

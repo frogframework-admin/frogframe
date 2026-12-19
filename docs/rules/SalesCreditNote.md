@@ -6,7 +6,7 @@ Aturan yang dijalankan kode saat dokumen Sales Credit Note (SalesCreditNote) dis
 
 ## Ringkasan perilaku
 
-- **SalesStockHook**: Faktur & nota penjualan dengan Update stock: barang keluar (faktur) / kembali (nota) pada rata-rata bergerak gudang; Dr HPP / Cr persediaan (nota: kebalikannya). Pembalikan saat batal ikut jurnal faktur (Reversal hook faktur).
+- **SalesStockHook**: Sales invoices &amp; credit notes with Update stock: goods issued (invoice) / returned (credit note) at warehouse moving average; Dr COGS / Cr inventory (credit note: the reverse). Reversal on cancel follows the invoice journal (invoice Reversal hook).
 
 ## Validasi (dokumen ditolak): Pemeriksaan PrepareAsync
 

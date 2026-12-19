@@ -6,7 +6,7 @@ Aturan yang dijalankan kode saat dokumen Tax Invoice (TaxInvoice) disimpan, di-s
 
 ## Ringkasan perilaku
 
-- **TaxInvoiceHook**: Faktur Pajak: nilai, pihak, dan masa pajak dari dokumen sumber; satu faktur pajak aktif per dokumen (kecuali pengganti).
+- **TaxInvoiceHook**: Tax Invoice (Faktur Pajak): amount, party, and tax period from the source document; one active tax invoice per document (except replacements).
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 

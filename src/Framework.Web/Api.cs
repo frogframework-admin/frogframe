@@ -20,6 +20,7 @@ using Framework.Observability;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Framework.Web;
@@ -604,8 +605,14 @@ public static class DocApi
         api.MapGet("/print/{doctype}/{name}/pdf", (HttpContext http, string doctype, string name, bool? inline, string? format) => Run(http, $"doc:{doctype}:read", async (user, sp) =>
         {
             var model = await sp.GetRequiredService<PrintService>().BuildAsync(user, doctype, name, format, http.RequestAborted);
-            var html = await sp.GetRequiredService<PrintHtmlRenderer>().RenderAsync(model);
-            var pdf = await sp.GetRequiredService<IPdfRenderer>().RenderAsync(html, http.RequestAborted);
+            var cache = sp.GetService<IMemoryCache>();
+            var cacheKey = ("print-pdf", user.TenantId, doctype, name, model.Version, model.VerificationCode, format ?? "", model.FormatName ?? "");
+            if (cache is null || !cache.TryGetValue(cacheKey, out byte[]? pdf) || pdf is null)
+            {
+                var html = await sp.GetRequiredService<PrintHtmlRenderer>().RenderAsync(model);
+                pdf = await sp.GetRequiredService<IPdfRenderer>().RenderAsync(html, http.RequestAborted);
+                cache?.Set(cacheKey, pdf, TimeSpan.FromMinutes(5));
+            }
             await Docs(sp).LogPrintAsync(user, doctype, name, "PDF", http.RequestAborted);
             return inline == true ? Results.File(pdf, "application/pdf") : Results.File(pdf, "application/pdf", $"{name}.pdf");
         }));

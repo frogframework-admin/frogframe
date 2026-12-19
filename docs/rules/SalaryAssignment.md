@@ -6,7 +6,7 @@ Aturan yang dijalankan kode saat dokumen Salary Assignment (SalaryAssignment) di
 
 ## Ringkasan perilaku
 
-- **SalaryAssignmentHook**: Penugasan gaji: komponen di tabel pendapatan harus Earning, di tabel potongan harus Deduction; satu per (karyawan, tanggal berlaku). Komponen formula dan komponen tunjangan pajak dihitung di payslip, jadi tidak boleh diketik di sini.
+- **SalaryAssignmentHook**: Salary Assignment: components in the earnings table must be Earning, in deductions table must be Deduction; one per (employee, effective date). Formula components and tax allowance components are computed on the payslip, so they cannot be entered here.
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 

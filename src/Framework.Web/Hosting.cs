@@ -472,6 +472,7 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<IPdfRenderer, ChromiumPdfRenderer>();
         services.AddSingleton<PrintService>();
         services.AddSingleton<PrintHtmlRenderer>();
+        services.AddHostedService<PrintWarmupWorker>();
         return services;
     }
 

@@ -6,8 +6,8 @@ Aturan yang dijalankan kode saat dokumen Sales Invoice (SalesInvoice) disimpan, 
 
 ## Ringkasan perilaku
 
-- **SalesInvoiceSalesRepHook**: Faktur penjualan: sales rep (dasar komisi) dari sales order → penawaran → account owner pelanggan; sales order harus milik pelanggan yang sama.
-- **SalesStockHook**: Faktur & nota penjualan dengan Update stock: barang keluar (faktur) / kembali (nota) pada rata-rata bergerak gudang; Dr HPP / Cr persediaan (nota: kebalikannya). Pembalikan saat batal ikut jurnal faktur (Reversal hook faktur).
+- **SalesInvoiceSalesRepHook**: Sales Invoice: sales rep (commission basis) from sales order → quotation → customer account owner; sales order must belong to the same customer.
+- **SalesStockHook**: Sales invoices &amp; credit notes with Update stock: goods issued (invoice) / returned (credit note) at warehouse moving average; Dr COGS / Cr inventory (credit note: the reverse). Reversal on cancel follows the invoice journal (invoice Reversal hook).
 
 ## Validasi (dokumen ditolak): Pemeriksaan PrepareAsync
 

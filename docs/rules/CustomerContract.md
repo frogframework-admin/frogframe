@@ -6,7 +6,7 @@ Aturan yang dijalankan kode saat dokumen Customer Contract (CustomerContract) di
 
 ## Ringkasan perilaku
 
-- **CustomerContractHook**: Kontrak pelanggan: perpanjangan harus pelanggan yang sama; status dihitung saat dibuka.
+- **CustomerContractHook**: Customer contract: renewal must belong to the same customer; status is computed on load.
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 

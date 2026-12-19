@@ -7,8 +7,8 @@ Aturan yang dijalankan kode saat dokumen Purchase Request (PurchaseRequest) disi
 ## Ringkasan perilaku
 
 - **ErpWorkflowApprovalNotifier**: Unified Inbox workflow notifications for all ERP workflow DocTypes outside the 7 self-service/shift-swap requests already handled by EssApprovalNotifier and ShiftSwapRequestHook. Resolves the next decision-makers directly from the compiled workflow transitions and notifies the requester/owner on final outcome.
-- **PurchaseRequestHook**: Purchase Request: perusahaan & cost center dari pemohon; status pemesanan dihitung saat dibuka.
-- **PurchaseRequestMakeOrderAction**: Aksi "Create purchase order" dari purchase request yang disetujui (role Purchasing).
+- **PurchaseRequestHook**: Purchase Request: company &amp; cost center from requester; ordering status is computed on load.
+- **PurchaseRequestMakeOrderAction**: "Create purchase order" action from an approved purchase request (Purchasing role).
 - **PurchaseRequestCreateRfqAction**: Action "Create RFQ" on an approved Purchase Request.
 
 ## Tombol aksi gagal: Saat tombol aksi diklik
@@ -20,7 +20,7 @@ Aturan yang dijalankan kode saat dokumen Purchase Request (PurchaseRequest) disi
 
 ## Tombol aksi: Create purchase order
 
-Tombol **Create purchase order** di form Purchase Request hanya tampil bila `doc.WorkflowState == Approval.Approved && user.HasRole(ErpRoles.ProcurementBuyer)` (WorkflowState = state workflow, DocStatus = Draft/Submitted, HasRole = peran user). Aksi "Create purchase order" dari purchase request yang disetujui (role Purchasing).
+Tombol **Create purchase order** di form Purchase Request hanya tampil bila `doc.WorkflowState == Approval.Approved && user.HasRole(ErpRoles.ProcurementBuyer)` (WorkflowState = state workflow, DocStatus = Draft/Submitted, HasRole = peran user). "Create purchase order" action from an approved purchase request (Purchasing role).
 
 ## Tombol aksi: Create RFQ
 

@@ -17,6 +17,7 @@ public sealed class GeneralLedgerReport(ILedgerReader ledger, IDocumentStore sto
     public IReadOnlyList<ReportFilterDef> Filters { get; } =
     [
         new("account", "Account", "Data"),
+        new("accounts", "Accounts (comma-separated)", "Data"),
         new("root_type", "Root type", "Select", ["Asset", "Liability", "Equity", "Income", "Expense"]),
         new("cost_center", "Cost center", "Data"),
         new("party_type", "Party type", "Select", ["Customer", "Vendor", "Employee"]),
@@ -24,6 +25,7 @@ public sealed class GeneralLedgerReport(ILedgerReader ledger, IDocumentStore sto
         new("from", "From date", "Date"),
         new("to", "To date", "Date"),
         new("exclude_closing", "Exclude closing", "Select", ["true", "false"]),
+        new("exclude_opening", "Exclude opening", "Select", ["true", "false"]),
     ];
 
     public async Task<ReportResult> RunAsync(UserContext user, IReadOnlyDictionary<string, string?> f, DocumentService documents, CancellationToken ct)
@@ -31,21 +33,36 @@ public sealed class GeneralLedgerReport(ILedgerReader ledger, IDocumentStore sto
         var m = new Masters(store, user.TenantId);
         var to = Rpt.DateOf(f, "to") ?? Rpt.Today(clock);
         var account = Rpt.Opt(f, "account")?.Trim();
+        var accountsParam = Rpt.Opt(f, "accounts")?.Trim();
+        HashSet<string>? accountSet = null;
+        if (!string.IsNullOrEmpty(accountsParam))
+        {
+            var parsed = accountsParam
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .ToHashSet(StringComparer.Ordinal);
+            if (parsed.Count == 1 && string.IsNullOrEmpty(account))
+                account = parsed.First();
+            else if (parsed.Count > 0)
+                accountSet = parsed;
+        }
+
         var rootType = Rpt.Opt(f, "root_type")?.Trim();
         var costCenter = Rpt.Opt(f, "cost_center")?.Trim();
         var partyType = Rpt.Opt(f, "party_type")?.Trim();
         var party = Rpt.Opt(f, "party")?.Trim();
         var excludeClosing = string.Equals(Rpt.Opt(f, "exclude_closing"), "true", StringComparison.OrdinalIgnoreCase);
+        var excludeOpening = string.Equals(Rpt.Opt(f, "exclude_opening"), "true", StringComparison.OrdinalIgnoreCase);
 
         var explicitFrom = Rpt.DateOf(f, "from");
         var from = explicitFrom;
-        if (from is null && string.IsNullOrEmpty(account) && string.IsNullOrEmpty(party))
+        if (from is null && string.IsNullOrEmpty(account) && accountSet is null && string.IsNullOrEmpty(party))
             from = new DateOnly(to.Year, to.Month, 1);
 
         var accounts = await Rpt.AccountsAsync(m, ct);
 
         bool MatchesAccountMeta(string code)
         {
+            if (accountSet is not null && !accountSet.Contains(code)) return false;
             if (string.IsNullOrEmpty(rootType)) return true;
             return accounts.TryGetValue(code, out var a) &&
                    string.Equals(a.Data.Str("root_type"), rootType, StringComparison.OrdinalIgnoreCase);
@@ -68,12 +85,17 @@ public sealed class GeneralLedgerReport(ILedgerReader ledger, IDocumentStore sto
                 .ToHashSet(StringComparer.Ordinal);
         }
 
-        bool IsExcludedClosing(LedgerEntry e) =>
-            closingVouchers is not null && e.VoucherType == "PeriodClosingVoucher" && closingVouchers.Contains(e.VoucherName);
+        HashSet<string>? openingVouchers = null;
+        if (excludeOpening)
+            openingVouchers = await Rpt.OpeningVoucherNamesAsync(m, ct);
+
+        bool IsExcludedVoucher(LedgerEntry e) =>
+            (closingVouchers is not null && e.VoucherType == "PeriodClosingVoucher" && closingVouchers.Contains(e.VoucherName)) ||
+            (openingVouchers is not null && e.VoucherType == "JournalEntry" && openingVouchers.Contains(e.VoucherName));
 
         var rawEntries = await ledger.GetEntriesAsync(user.TenantId, account, from, to, ct);
         var entries = rawEntries
-            .Where(e => MatchesAccountMeta(e.Account) && MatchesCostCenter(e.Department) && MatchesParty(e) && !IsExcludedClosing(e))
+            .Where(e => MatchesAccountMeta(e.Account) && MatchesCostCenter(e.Department) && MatchesParty(e) && !IsExcludedVoucher(e))
             .ToList();
 
         decimal openNet = 0m;
@@ -108,6 +130,7 @@ public sealed class GeneralLedgerReport(ILedgerReader ledger, IDocumentStore sto
             var url = $"/reports/erp-general-ledger?account={Uri.EscapeDataString(code)}&to={D.Iso(to)}";
             if (explicitFrom is { } ef) url += $"&from={D.Iso(ef)}";
             if (excludeClosing) url += "&exclude_closing=true";
+            if (excludeOpening) url += "&exclude_opening=true";
             return url;
         }
 
@@ -119,6 +142,7 @@ public sealed class GeneralLedgerReport(ILedgerReader ledger, IDocumentStore sto
                 if (!string.IsNullOrEmpty(e.PartyType)) url += $"&party_type={Uri.EscapeDataString(e.PartyType)}";
                 if (explicitFrom is { } ef) url += $"&from={D.Iso(ef)}";
                 if (excludeClosing) url += "&exclude_closing=true";
+                if (excludeOpening) url += "&exclude_opening=true";
                 return url;
             }
             var contra = ContraAccounts(e, voucherCache);

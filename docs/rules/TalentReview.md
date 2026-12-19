@@ -6,7 +6,7 @@ Aturan yang dijalankan kode saat dokumen Talent Review (TalentReview) disimpan, 
 
 ## Ringkasan perilaku
 
-- **TalentReviewHook**: Talent Review: satu per (karyawan, siklus); hitung posisi 9-Box Grid dari Performance vs Potential.
+- **TalentReviewHook**: Talent Review: one per (employee, cycle); computes 9-Box Grid position from Performance vs Potential.
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 

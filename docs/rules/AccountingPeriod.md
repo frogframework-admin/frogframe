@@ -6,7 +6,7 @@ Aturan yang dijalankan kode saat dokumen Accounting Period (AccountingPeriod) di
 
 ## Ringkasan perilaku
 
-- **AccountingPeriodRulesHook**: Periode: tidak tumpang tindih, berada di dalam tahun bukunya, jejak penutupan dicatat, dan membuka kembali periode yang sudah ditutup hanya oleh System Manager.
+- **AccountingPeriodRulesHook**: Accounting Period: must not overlap, must fall within its fiscal year, closing audit trail is recorded, and reopening a closed period is restricted to System Manager.
 
 ## Validasi (dokumen ditolak): Pemeriksaan CheckAsync
 

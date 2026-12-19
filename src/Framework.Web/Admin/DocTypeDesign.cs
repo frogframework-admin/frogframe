@@ -186,7 +186,7 @@ public sealed class DocTypeDesign
     /// <summary>Field baru dengan nilai awal yang lolos compiler untuk tipe tersebut.</summary>
     public FieldDef AddField(string type, DesignerSection section, int column, int? index, MetadataSnapshot snapshot)
     {
-        var f = new FieldDef { Name = UniqueName((NewFieldPrefix ?? "") + type.ToLowerInvariant() + "_field"), Label = $"{type} baru", Type = type };
+        var f = new FieldDef { Name = UniqueName((NewFieldPrefix ?? "") + type.ToLowerInvariant() + "_field"), Label = $"New {type}", Type = type };
         ApplyTypeDefaults(f, snapshot);
         Insert(f, section, column, index);
         return f;
@@ -194,7 +194,7 @@ public sealed class DocTypeDesign
 
     public void ApplyTypeDefaults(FieldDef f, MetadataSnapshot snapshot)
     {
-        if (f.Type == "Select" && f.Options is not { Count: > 0 }) f.Options = ["Opsi 1", "Opsi 2"];
+        if (f.Type == "Select" && f.Options is not { Count: > 0 }) f.Options = ["Option 1", "Option 2"];
         if (f.Type == "Link" && (f.LinkTo is null || !snapshot.TryGet(f.LinkTo, out _)))
             f.LinkTo = snapshot.DocTypes.Values.Where(d => !d.Def.IsChild && d.Name != _def.Name).Select(d => d.Name).Order().FirstOrDefault();
         if (f.Type == "Table" && f.ChildDocType is null)

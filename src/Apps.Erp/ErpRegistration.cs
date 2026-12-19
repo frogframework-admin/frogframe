@@ -31,6 +31,9 @@ public static class ErpRegistration
         services.TryAddSingleton<Ess.EssAttendanceService>();
         services.TryAddSingleton<Ess.EssRequestService>();
         services.TryAddSingleton<Ess.EssClaimService>();
+        services.TryAddSingleton<Ess.EssAdvanceService>();
+        services.TryAddSingleton<Ess.EssPaymentTrackerService>();
+        services.TryAddSingleton<Ess.EssReceiptScannerService>();
         services.TryAddSingleton<Ess.IEssDeviceStore>(sp => sp.GetService<NpgsqlDataSource>() is { } db
             ? new Ess.PostgresEssDeviceStore(db)
             : new Ess.InMemoryEssDeviceStore());
@@ -237,7 +240,7 @@ public static class ErpRegistration
         services.AddDocHook<Asset, AssetHook>();
         services.AddDocHook<DepreciationRun, DepreciationRunHook>();
         services.AddDocHook<AssetDisposal, AssetDisposalHook>();
-        // ACCOUNTING: deferred revenue & expense
+        // ACCOUNTING: pendapatan & beban ditangguhkan (deferred revenue/expense)
         services.AddDocHook<DeferredSchedule, DeferredScheduleHook>();
         services.AddDocHook<DeferredRecognitionRun, DeferredRecognitionRunHook>();
         // FINANCE: karyawan

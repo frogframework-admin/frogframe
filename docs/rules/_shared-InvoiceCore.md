@@ -4,7 +4,7 @@
 
 Dipakai oleh: PurchaseDebitNote, PurchaseInvoice, SalesCreditNote, SalesInvoice.
 
-Logika bersama SalesInvoice, SalesCreditNote, PurchaseInvoice, PurchaseDebitNote.
+Shared logic for SalesInvoice, SalesCreditNote, PurchaseInvoice, PurchaseDebitNote.
 
 ## Validasi (dokumen ditolak)
 

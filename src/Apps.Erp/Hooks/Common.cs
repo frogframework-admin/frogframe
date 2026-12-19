@@ -9,7 +9,7 @@ using Framework.Security;
 namespace Apps.Erp.Hooks;
 
 // ---------------------------------------------------------------------------------------------
-// Marker DocType: nama kelas = nama DocType (DocHookRegistration memakai typeof(TDoc).Name).
+// Marker DocType: class name = DocType name (DocHookRegistration uses typeof(TDoc).Name).
 // ---------------------------------------------------------------------------------------------
 public sealed class Account { }
 public sealed class AccountingPeriod { }
@@ -65,7 +65,7 @@ public sealed class Lead { }
 public sealed class Opportunity { }
 public sealed class Quotation { }
 
-/// <summary>Akses aman ke Document.Data (nilai sudah dinormalisasi framework: decimal, bool, "yyyy-MM-dd", List&lt;Dictionary&gt;).</summary>
+/// <summary>Safe access to Document.Data (values normalized by the framework: decimal, bool, "yyyy-MM-dd", List&lt;Dictionary&gt;).</summary>
 internal static class D
 {
     public static string? Str(this IDictionary<string, object?> d, string key) =>
@@ -99,7 +99,7 @@ internal static class D
         _ => null,
     };
 
-    /// <summary>Isi nilai bila field belum ada/kosong. (Jangan memakai d[key] ??= v: getter Dictionary melempar bila key belum ada.)</summary>
+    /// <summary>Sets the value if the field is missing/empty. (Do not use d[key] ??= v: Dictionary getter throws if the key does not exist.)</summary>
     public static void SetIfEmpty(this IDictionary<string, object?> d, string key, object? value)
     {
         if (value is null) return;
@@ -108,11 +108,11 @@ internal static class D
 
     public static string Iso(DateOnly d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
-    /// <summary>Sama dengan fungsi round() di ekspresi metadata (AwayFromZero).</summary>
+    /// <summary>Matches the round() function in metadata expressions (AwayFromZero).</summary>
     public static decimal R2(decimal v) => Math.Round(v, 2, MidpointRounding.AwayFromZero);
 }
 
-/// <summary>Pengumpul error per field; dilempar sekaligus agar pengguna melihat semua masalah.</summary>
+/// <summary>Per-field error collector; thrown all at once so the user sees every issue.</summary>
 internal sealed class Errors
 {
     private readonly List<FieldError> _list = [];
@@ -123,8 +123,8 @@ internal sealed class Errors
 }
 
 /// <summary>
-/// Pembaca master langsung dari store (dibatasi tenant, tidak dibatasi role user). Hook harus bisa membaca Account/Company/TaxCode
-/// walaupun user yang menyimpan dokumen (mis. Sales, Employee) tidak punya izin baca master tersebut. Di-cache per operasi.
+/// Direct master reader from store (scoped to tenant, not restricted by user role). Hooks must be able to read Account/Company/TaxCode
+/// even when the user saving a document (e.g., Sales, Employee) lacks read permission on those masters. Cached per operation.
 /// </summary>
 internal sealed class Masters(IDocumentStore store, string tenant)
 {
@@ -147,7 +147,7 @@ internal sealed class Masters(IDocumentStore store, string tenant)
     public async Task<string?> StrAsync(string docType, string? name, string field, CancellationToken ct) =>
         (await GetAsync(docType, name, ct))?.Data.Str(field);
 
-    /// <summary>Single DocType: nama dokumen = nama DocType. Belum diisi = kosong.</summary>
+    /// <summary>Single DocType: document name = DocType name. Not yet populated = empty.</summary>
     public async Task<IDictionary<string, object?>> SingleAsync(string docType, CancellationToken ct) =>
         (await GetAsync(docType, docType, ct))?.Data ?? new Dictionary<string, object?>();
 
@@ -161,7 +161,7 @@ internal sealed class Masters(IDocumentStore store, string tenant)
     }
 }
 
-/// <summary>Perusahaan: mata uang fungsional dan akun default.</summary>
+/// <summary>Company: functional currency and default accounts.</summary>
 internal sealed record CompanyInfo(string Name, string BaseCurrency, IDictionary<string, object?> Data)
 {
     public static async Task<CompanyInfo> LoadAsync(Masters m, string? company, CancellationToken ct)
@@ -175,7 +175,7 @@ internal sealed record CompanyInfo(string Name, string BaseCurrency, IDictionary
 
 internal static class Rates
 {
-    /// <summary>Kurs from→to terakhir pada/sebelum tanggal, untuk jenis kurs tertentu; mencoba pasangan terbalik bila perlu.</summary>
+    /// <summary>Latest from→to exchange rate on or before the date for a given rate type; tries the inverse pair if needed.</summary>
     public static async Task<decimal> GetAsync(Masters m, string from, string to, DateOnly date, string rateType, CancellationToken ct)
     {
         if (from == to) return 1m;
@@ -193,13 +193,13 @@ internal static class Rates
         throw Errors.One("exchange_rate", $"No {rateType} exchange rate {from}→{to} for {day}. Add a Currency Exchange Rate or type the rate manually.");
     }
 
-    /// <summary>Isi exchange_rate dokumen: 1 bila mata uang = mata uang fungsional; dari master kurs bila masih 1/kosong.</summary>
+    /// <summary>Populates document exchange_rate: 1 when currency = functional currency; from exchange rate master if still 1/empty.</summary>
     public static async Task ApplyAsync(Masters m, IDictionary<string, object?> d, CompanyInfo company, DateOnly date, CancellationToken ct)
     {
         var currency = d.Str("currency") ?? company.BaseCurrency;
         if (currency == company.BaseCurrency) { d["exchange_rate"] = 1m; return; }
         var current = d.Dec("exchange_rate");
-        if (current > 0 && current != 1m) return; // kurs diketik manual dihormati
+        if (current > 0 && current != 1m) return; // manually entered rate is respected
         var type = (await m.SingleAsync("AccountingSettings", ct)).Str("default_exchange_rate_type") ?? "BI Middle Rate";
         d["exchange_rate"] = await GetAsync(m, currency, company.BaseCurrency, date, type, ct);
     }
@@ -211,8 +211,8 @@ internal static class Periods
         LockPayroll = "lock_payroll";
 
     /// <summary>
-    /// Periode Terbuka yang memuat tanggal, plus kunci subledger dan tanggal beku pembukuan.
-    /// Framework juga memeriksa periode saat posting; pemeriksaan ini memberi pesan per field lebih awal.
+    /// Open period containing the date, plus subledger lock and accounting freeze date.
+    /// The framework also checks periods on posting; this check provides earlier per-field messages.
     /// </summary>
     public static async Task CheckAsync(Masters m, UserContext user, DateOnly date, string? lockField, string path, CancellationToken ct)
     {
@@ -236,9 +236,9 @@ internal static class Periods
 }
 
 /// <summary>
-/// Penyusun baris buku besar dalam mata uang fungsional. Menggabungkan baris berkunci sama, membuang nol,
-/// dan menyeimbangkan selisih pembulatan/kurs ke akun yang ditentukan.
-/// Dimensi: cost center dikirim sebagai LedgerLine.Department sampai LedgerLine punya dimensi generik.
+/// Ledger line builder in functional currency. Merges lines with the same key, drops zeroes,
+/// and balances rounding/exchange-rate differences to the specified account.
+/// Dimensions: cost center is passed as LedgerLine.Department until LedgerLine supports generic dimensions.
 /// </summary>
 internal sealed class Posting(DateOnly date, string? remarks)
 {
@@ -264,7 +264,7 @@ internal sealed class Posting(DateOnly date, string? remarks)
 
     public decimal Difference => _lines.Sum(l => l.Debit) - _lines.Sum(l => l.Credit);
 
-    /// <summary>Selisih (debit − kredit) dibukukan ke akun penyeimbang. Selisih di atas toleransi berarti bug perhitungan.</summary>
+    /// <summary>Difference (debit − credit) is posted to the balancing account. A difference above tolerance indicates a calculation bug.</summary>
     public void Balance(string? account, string? costCenter, decimal tolerance, string what)
     {
         var diff = Difference;
@@ -277,7 +277,7 @@ internal sealed class Posting(DateOnly date, string? remarks)
         else Dr(account, -diff, costCenter: costCenter, lineRemarks: $"{what} difference");
     }
 
-    /// <summary>Baris akhir: digabung per kunci lalu dinetokan ke satu sisi.</summary>
+    /// <summary>Final lines: merged per key and netted to one side.</summary>
     public IReadOnlyList<LedgerLine> Build()
     {
         if (_lines.Count < 2) throw Errors.One("name", "A posting needs at least 2 lines");
@@ -298,8 +298,8 @@ internal sealed class Posting(DateOnly date, string? remarks)
 internal static class Reversal
 {
     /// <summary>
-    /// Baris pembalik untuk voucher yang dibatalkan: tanggal asli bila periodenya masih Terbuka, selain itu tanggal pembatalan.
-    /// Sama dengan perilaku Apps.Sample (spesifikasi 4.7).
+    /// Reversal lines for a cancelled voucher: original date if its period is still Open, otherwise the cancellation date.
+    /// Matches Apps.Sample behavior (spec 4.7).
     /// </summary>
     public static async Task ApplyAsync(HookContext c, ILedgerReader ledger, Masters m, TimeProvider clock, CancellationToken ct)
     {
@@ -313,12 +313,12 @@ internal static class Reversal
     }
 }
 
-/// <summary>Open item dari buku besar: baris pihak yang menunjuk voucher sebagai "against".</summary>
+/// <summary>Open item from the ledger: party lines referencing the voucher as "against".</summary>
 internal static class OpenItems
 {
     public sealed record Item(string Account, decimal NetBase, IReadOnlyList<LedgerEntry> Rows);
 
-    /// <summary>Saldo terbuka (debit − kredit, mata uang fungsional) voucher untuk satu pihak, per akun kontrol milik voucher itu.</summary>
+    /// <summary>Open balance (debit − credit, functional currency) of a voucher for one party, per control account of that voucher.</summary>
     public static async Task<Item?> GetAsync(ILedgerReader ledger, string tenant, string voucherType, string voucherName,
         string? partyType, string? party, CancellationToken ct)
     {
@@ -331,8 +331,8 @@ internal static class OpenItems
     }
 
     /// <summary>
-    /// Open item voucher untuk satu pihak pada akun yang saldonya searah (positif = sisi debit/piutang, negatif = sisi kredit/utang).
-    /// Dipakai untuk voucher yang punya dua open item, mis. Uang Muka Karyawan (piutang uang muka + utang pencairan).
+    /// Voucher open item for one party on accounts with matching balance direction (positive = debit/receivable side, negative = credit/payable side).
+    /// Used for vouchers with two open items, e.g. Employee Advance (advance receivable + disbursement payable).
     /// </summary>
     public static async Task<Item?> GetForDirectionAsync(ILedgerReader ledger, string tenant, string voucherType, string voucherName,
         string partyType, string party, bool wantDebitBalance, CancellationToken ct)
@@ -348,7 +348,7 @@ internal static class OpenItems
         return null;
     }
 
-    /// <summary>Sudah ada pelunasan/nota dari voucher lain yang belum dibatalkan.</summary>
+    /// <summary>There is already a settlement/note from another non-cancelled voucher.</summary>
     public static async Task<bool> HasSettlementAsync(ILedgerReader ledger, string tenant, string voucherType, string voucherName, CancellationToken ct) =>
         (await ledger.GetAgainstAsync(tenant, voucherType, voucherName, ct))
             .Where(e => !(e.VoucherType == voucherType && e.VoucherName == voucherName))
@@ -356,7 +356,7 @@ internal static class OpenItems
             .Any(g => g.Sum(e => e.Debit - e.Credit) != 0);
 }
 
-/// <summary>Event outbox ERP (diproses ErpEventHandler setelah commit; harus idempoten).</summary>
+/// <summary>ERP outbox events (processed by ErpEventHandler after commit; must be idempotent).</summary>
 internal static class ErpEvents
 {
     public const string Prefix = "erp.";
@@ -380,9 +380,9 @@ internal static class ErpEvents
 }
 
 /// <summary>
-/// Operasi dokumen sebagai user sistem untuk handler event, job, dan aksi otomatis. Selalu lewat DocumentService
-/// (validasi, hook, audit, outbox tetap berjalan). Field readOnly tidak bisa dikirim lewat update; dokumen tujuan
-/// menghitungnya sendiri di hook-nya, jadi cukup "disentuh" (update tanpa perubahan).
+/// Document operations as the system user for event handlers, jobs, and automated actions. Always goes through DocumentService
+/// (validation, hooks, audit, and outbox still run). Read-only fields cannot be sent via update; the target document
+/// computes them itself in its hook, so it only needs to be "touched" (update without changes).
 /// </summary>
 internal sealed class SystemDocs(DocumentService docs, string tenant)
 {
@@ -398,7 +398,7 @@ internal sealed class SystemDocs(DocumentService docs, string tenant)
     public async Task<Document?> UpdateAsync(string docType, string name, IDictionary<string, object?> patch, CancellationToken ct)
     {
         var current = await TryGetAsync(docType, name, ct);
-        if (current is null || current.DocStatus != DocStatus.Draft) return null; // hanya draft/master yang bisa diubah
+        if (current is null || current.DocStatus != DocStatus.Draft) return null; // only draft/master documents can be updated
         return await docs.UpdateAsync(User, docType, name, current.Version, patch, ct);
     }
 
@@ -417,7 +417,7 @@ internal sealed class SystemDocs(DocumentService docs, string tenant)
 
 internal static class Notify
 {
-    /// <summary>Notifikasi inbox ke user yang terhubung ke karyawan (atribut employee). Id deterministik = idempoten.</summary>
+    /// <summary>Inbox notification to the user linked to an employee (employee attribute). Deterministic ID = idempotent.</summary>
     public static async Task ToEmployeesAsync(IUserDirectory users, INotificationStore inbox, string tenant, IEnumerable<string?> employees,
         string subject, string body, string? docType, string? docName, string key, CancellationToken ct) =>
         await EmployeesAsync(users, inbox, tenant, employees, subject, body, docType, docName, key, ct);
@@ -426,7 +426,7 @@ internal static class Notify
         string subject, string body, string? docType, string? docName, string key, CancellationToken ct) =>
         await RoleAsync(users, inbox, tenant, role, subject, body, docType, docName, key, ct);
 
-    /// <summary>Seperti <see cref="ToEmployeesAsync"/>, tetapi mengembalikan notifikasi yang ditulis (untuk push).</summary>
+    /// <summary>Like <see cref="ToEmployeesAsync"/>, but returns the written notifications (for push).</summary>
     public static async Task<IReadOnlyList<Notification>> EmployeesAsync(IUserDirectory users, INotificationStore inbox, string tenant, IEnumerable<string?> employees,
         string subject, string body, string? docType, string? docName, string key, CancellationToken ct)
     {
@@ -442,7 +442,7 @@ internal static class Notify
         return written;
     }
 
-    /// <summary>Seperti <see cref="ToRoleAsync"/>, tetapi mengembalikan notifikasi yang ditulis (untuk push).</summary>
+    /// <summary>Like <see cref="ToRoleAsync"/>, but returns the written notifications (for push).</summary>
     public static async Task<IReadOnlyList<Notification>> RoleAsync(IUserDirectory users, INotificationStore inbox, string tenant, string role,
         string subject, string body, string? docType, string? docName, string key, CancellationToken ct)
     {
@@ -461,7 +461,7 @@ internal static class Notify
 
 internal static class Accounts
 {
-    /// <summary>Akun buku besar valid untuk posting: ada, bukan grup, aktif; akun beku hanya untuk System Manager.</summary>
+    /// <summary>Valid general ledger account for posting: exists, non-group, active; frozen accounts are restricted to System Manager.</summary>
     public static async Task<Document> RequirePostableAsync(Masters m, UserContext user, string? account, string path, CancellationToken ct)
     {
         var acc = await m.RequireAsync("Account", account, path, "Account", ct);

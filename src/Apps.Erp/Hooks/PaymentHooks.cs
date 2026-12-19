@@ -6,12 +6,12 @@ using Framework.Persistence;
 namespace Apps.Erp.Hooks;
 
 /// <summary>
-/// Payment Entry (Terima / Bayar / Transfer Internal).
-/// Simpan: validasi rekening & pihak, isi sisa tagihan tiap referensi dari buku besar, akun pihak default.
-/// Submit: Terima = Dr bank + Dr potongan / Cr piutang per referensi (against = referensi) + Cr uang muka (against = pembayaran ini).
-///         Bayar  = kebalikannya. Transfer = Dr rekening tujuan / Cr rekening sumber.
-///         Valas: referensi dilunasi pada kurs aslinya, selisih ke akun laba/rugi selisih kurs perusahaan.
-/// Batas: nota kredit/debit melunasi faktur asal, bukan dibayar langsung. Uang muka pelanggan/pemasok dialokasikan ke faktur berikutnya lewat Payment Reconciliation.
+/// Payment Entry (Receive / Pay / Internal Transfer).
+/// Save: validate bank/cash accounts &amp; party, populate each reference's outstanding amount from the ledger, default party account.
+/// Submit: Receive = Dr bank + Dr deductions / Cr receivable per reference (against = reference) + Cr advance (against = this payment).
+///         Pay     = the reverse. Transfer = Dr target account / Cr source account.
+///         Foreign currency: references are settled at their original exchange rate; difference goes to the company's FX gain/loss account.
+/// Limits: credit/debit notes settle the original invoice rather than being paid directly. Customer/supplier advances are allocated to future invoices via Payment Reconciliation.
 /// </summary>
 public sealed class PaymentEntryHook(ILedgerReader ledger, IDocumentStore store, TimeProvider clock)
     : IBeforeValidate<PaymentEntry>, IAfterSave<PaymentEntry>, IOnCancel<PaymentEntry>
@@ -28,11 +28,11 @@ public sealed class PaymentEntryHook(ILedgerReader ledger, IDocumentStore store,
 
     private DateOnly Today => DateOnly.FromDateTime(clock.GetLocalNow().Date);
 
-    /// <summary>Referensi yang valid beserta nilai pelunasan dalam mata uang fungsional. Dipakai saat simpan dan saat submit.</summary>
+    /// <summary>Valid references along with settlement amounts in functional currency. Used on save and on submit.</summary>
     private async Task<List<Allocation>> ResolveAsync(HookContext c, Masters m, string type, string partyType, string party, string currency,
         Errors errors, CancellationToken ct)
     {
-        // Terima: piutang pelanggan, saldo awal, pengembalian sisa uang muka karyawan. Bayar: utang pemasok, saldo awal, klaim & pencairan uang muka, gaji (Payroll Run).
+        // Receive: customer receivables, opening balances, employee advance returns. Pay: supplier payables, opening balances, expense claims & advance disbursements, salaries (Payroll Run).
         var allowed = type == Receive
             ? new[] { "SalesInvoice", "JournalEntry", "EmployeeAdvance" }
             : new[] { "PurchaseInvoice", "JournalEntry", "ExpenseClaim", "EmployeeAdvance", "PayrollRun", "CommissionStatement" };
@@ -42,7 +42,7 @@ public sealed class PaymentEntryHook(ILedgerReader ledger, IDocumentStore store,
         {
             var r = rows[i]; var p = $"references[{i}]";
             var refType = r.Str("reference_doctype"); var refName = r.Str("reference_name");
-            if (refType is null || refName is null) continue; // wajib diisi dicek metadata
+            if (refType is null || refName is null) continue; // required check is handled by metadata
             if (!allowed.Contains(refType))
             {
                 errors.Add($"{p}.reference_doctype", refType is "SalesCreditNote" or "PurchaseDebitNote"
@@ -62,7 +62,7 @@ public sealed class PaymentEntryHook(ILedgerReader ledger, IDocumentStore store,
             if ((doc.Data.Str("currency") ?? currency) != currency)
             { errors.Add($"{p}.reference_name", $"The currency of {refName} ({doc.Data.Str("currency")}) differs from the payment ({currency})"); continue; }
 
-            // Terima melunasi saldo debit (piutang/uang muka), Bayar melunasi saldo kredit (utang).
+            // Receive settles debit balances (receivables/advances), Pay settles credit balances (payables).
             var open = await OpenItems.GetForDirectionAsync(ledger, c.Doc.TenantId, refType, refName, partyType, party, type == Receive, ct);
             if (open is null || open.NetBase == 0 || (type == Receive ? open.NetBase < 0 : open.NetBase > 0))
             { errors.Add($"{p}.reference_name", $"{refName} has no outstanding amount to {(type == Receive ? "receive" : "pay")} for {party}"); continue; }
@@ -76,7 +76,7 @@ public sealed class PaymentEntryHook(ILedgerReader ledger, IDocumentStore store,
             var allocated = r.Dec("allocated_amount");
             if (allocated <= 0) { errors.Add($"{p}.allocated_amount", "The allocated amount must be greater than 0"); continue; }
             if (allocated > outstanding) { errors.Add($"{p}.allocated_amount", $"Exceeds the outstanding amount of {refName} ({outstanding:N2})"); continue; }
-            // Pelunasan penuh memakai saldo dasar persis agar open item tertutup tanpa sisa pembulatan.
+            // Full settlement uses the exact base balance so the open item closes without rounding remainder.
             var clearBase = allocated == outstanding ? openBase : D.R2(allocated * refRate);
             result.Add(new(i, refType, refName, open.Account, allocated, clearBase));
         }
@@ -125,7 +125,7 @@ public sealed class PaymentEntryHook(ILedgerReader ledger, IDocumentStore store,
         }
 
         var partyType = d.Str("party_type"); var partyName = d.Str("party");
-        if (partyType is null || partyName is null) { errors.ThrowIfAny(); return; } // wajib diisi dicek metadata
+        if (partyType is null || partyName is null) { errors.ThrowIfAny(); return; } // required check is handled by metadata
         var party = await m.RequireAsync(partyType, partyName, "party", "Party", ct);
         if (type == Pay && partyType == "Vendor" && party.Data.Bool("on_hold"))
             errors.Add("party", $"Payments to {partyName} are on hold");
@@ -183,7 +183,7 @@ public sealed class PaymentEntryHook(ILedgerReader ledger, IDocumentStore store,
         }
         if (partyType is null || party is null) throw Errors.One("party", "The party is required");
 
-        // Saldo bisa berubah antara simpan dan submit: hitung ulang dari buku besar. Store tetap menjaga agar open item tidak berbalik tanda.
+        // Balances can change between save and submit: recompute from the ledger. The store still ensures open items do not flip sign.
         var errors = new Errors();
         var allocations = await ResolveAsync(c, m, type, partyType, party, currency, errors, ct);
         errors.ThrowIfAny();
@@ -209,7 +209,7 @@ public sealed class PaymentEntryHook(ILedgerReader ledger, IDocumentStore store,
         if (unallocated > 0)
         {
             var partyAccount = d.Str("party_account") ?? throw Errors.One("party_account", "The party account is required for an advance");
-            PartyLine(partyAccount, B(unallocated), c.Doc.DocType, c.Doc.Name); // uang muka: open item milik pembayaran ini
+            PartyLine(partyAccount, B(unallocated), c.Doc.DocType, c.Doc.Name); // advance: open item belongs to this payment
         }
 
         if (currency != company.BaseCurrency)
@@ -223,12 +223,12 @@ public sealed class PaymentEntryHook(ILedgerReader ledger, IDocumentStore store,
 }
 
 /// <summary>
-/// Payment Reconciliation (alokasi uang muka pihak ke faktur, tanpa mutasi kas).
-/// Simpan: tiap baris dicek (pembayaran & faktur sudah submit, milik pihak & perusahaan yang sama, akun kontrol sama,
-///         mata uang fungsional), sisa uang muka & sisa tagihan diisi dari buku besar, total per pembayaran/faktur tidak boleh lebih.
-/// Submit: akun kontrol yang sama di-Dr/Cr dua kali: sisi pembayaran (against = PaymentEntry) menutup uang muka,
-///         sisi faktur (against = faktur) mengurangi sisa tagihan. Pelanggan: Dr vs pembayaran, Cr vs faktur; pemasok: kebalikannya.
-/// Cancel: baris pembalik standar.
+/// Payment Reconciliation (allocates party advances to invoices, with no cash movement).
+/// Save: each row is checked (payment &amp; invoice submitted, same party &amp; company, same control account,
+///       functional currency), remaining advance &amp; outstanding invoice amounts are populated from the ledger, total per payment/invoice cannot exceed them.
+/// Submit: the same control account is Dr/Cr twice: payment side (against = PaymentEntry) closes the advance,
+///         invoice side (against = invoice) reduces the outstanding amount. Customer: Dr vs payment, Cr vs invoice; supplier: the reverse.
+/// Cancel: standard reversal lines.
 /// </summary>
 public sealed class PaymentReconciliationHook(ILedgerReader ledger, IDocumentStore store, TimeProvider clock)
     : IBeforeValidate<PaymentReconciliation>, IAfterSave<PaymentReconciliation>, IOnCancel<PaymentReconciliation>
@@ -238,12 +238,12 @@ public sealed class PaymentReconciliationHook(ILedgerReader ledger, IDocumentSto
         var m = new Masters(store, c.Doc.TenantId);
         var d = c.Doc.Data;
         var partyType = d.Str("party_type"); var party = d.Str("party");
-        if (partyType is null || party is null) return; // field wajib ditangani framework
+        if (partyType is null || party is null) return; // required fields are handled by the framework
         var company = await CompanyInfo.LoadAsync(m, d.Str("company"), ct);
         var isCustomer = partyType == "Customer";
         var invoiceType = isCustomer ? "SalesInvoice" : "PurchaseInvoice";
         var partyField = isCustomer ? "customer" : "vendor";
-        var sign = isCustomer ? -1m : 1m; // uang muka pelanggan bersaldo kredit, uang muka ke pemasok bersaldo debit
+        var sign = isCustomer ? -1m : 1m; // customer advances have a credit balance; supplier advances have a debit balance
         var errors = new Errors();
         var rows = d.Rows("allocations");
         if (rows.Count == 0) errors.Add("allocations", "Add at least one allocation");

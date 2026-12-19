@@ -6,9 +6,9 @@ Aturan yang dijalankan kode saat dokumen Quotation (Quotation) disimpan, di-subm
 
 ## Ringkasan perilaku
 
-- **QuotationMakeSalesOrderAction**: Aksi "Create sales order" dari penawaran Accepted.
-- **QuotationHook**: Penawaran: data dari opportunity, masa berlaku default, harga dari daftar harga, PPN default; diterima → opportunity Menang.
-- **QuotationMakeInvoiceAction**: Aksi "Buat Faktur" dari penawaran yang diterima (role Finance, karena Sales tidak membuat faktur).
+- **QuotationMakeSalesOrderAction**: "Create sales order" action from an Accepted quotation.
+- **QuotationHook**: Quotation: data from opportunity, default validity period, price from price list, default VAT; accepted → opportunity Won.
+- **QuotationMakeInvoiceAction**: "Create Invoice" action from an accepted quotation (Finance role, since Sales does not create invoices).
 - **ErpWorkflowApprovalNotifier**: Unified Inbox workflow notifications for all ERP workflow DocTypes outside the 7 self-service/shift-swap requests already handled by EssApprovalNotifier and ShiftSwapRequestHook. Resolves the next decision-makers directly from the compiled workflow transitions and notifies the requester/owner on final outcome.
 
 ## Tombol aksi gagal: Saat tombol aksi diklik
@@ -19,11 +19,11 @@ Aturan yang dijalankan kode saat dokumen Quotation (Quotation) disimpan, di-subm
 
 ## Tombol aksi: Create sales order
 
-Tombol **Create sales order** di form Quotation hanya tampil bila `doc.WorkflowState == "Accepted" && (user.HasRole(ErpRoles.CrmSales) || user.HasRole(ErpRoles.Manager))` (WorkflowState = state workflow, DocStatus = Draft/Submitted, HasRole = peran user). Aksi "Create sales order" dari penawaran Accepted.
+Tombol **Create sales order** di form Quotation hanya tampil bila `doc.WorkflowState == "Accepted" && (user.HasRole(ErpRoles.CrmSales) || user.HasRole(ErpRoles.Manager))` (WorkflowState = state workflow, DocStatus = Draft/Submitted, HasRole = peran user). "Create sales order" action from an Accepted quotation.
 
 ## Tombol aksi: Create Sales Invoice
 
-Tombol **Create Sales Invoice** di form Quotation hanya tampil bila `doc.WorkflowState == "Accepted" && user.HasRole(ErpRoles.FinanceReceivable)` (WorkflowState = state workflow, DocStatus = Draft/Submitted, HasRole = peran user). Aksi "Buat Faktur" dari penawaran yang diterima (role Finance, karena Sales tidak membuat faktur).
+Tombol **Create Sales Invoice** di form Quotation hanya tampil bila `doc.WorkflowState == "Accepted" && user.HasRole(ErpRoles.FinanceReceivable)` (WorkflowState = state workflow, DocStatus = Draft/Submitted, HasRole = peran user). "Create Invoice" action from an accepted quotation (Finance role, since Sales does not create invoices).
 
 ## Aturan bersama yang juga berlaku
 

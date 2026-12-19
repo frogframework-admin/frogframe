@@ -9,9 +9,9 @@ namespace Apps.Erp.Reports;
 
 /// <summary>
 /// Laporan Perubahan Ekuitas (PSAK 1 / IAS 1):
-/// Saldo awal ekuitas (termasuk laba belum ditutup periode sebelumnya) + laba/rugi bersih periode berjalan
-/// + mutasi langsung akun ekuitas (setoran modal, dividen, cadangan/OCI) = saldo akhir ekuitas,
-/// direkonsiliasi otomatis terhadap Total Ekuitas di Neraca.
+/// Opening equity (including unclosed profit from prior periods &amp; Opening Balance JEs at period start)
+/// + net profit/loss for the current period + direct equity movements (capital contributions, dividends, reserves/OCI)
+/// = ending equity, automatically reconciled against Total Equity on the Balance Sheet.
 /// </summary>
 public sealed class ChangesInEquityReport(ILedgerReader ledger, IDocumentStore store, TimeProvider clock) : IReportProvider
 {
@@ -37,9 +37,15 @@ public sealed class ChangesInEquityReport(ILedgerReader ledger, IDocumentStore s
         var periodBal = await Rpt.BalancesAsync(ledger, m, user.TenantId, from, to, excludeClosing: true, ct);
         var closeBal = await Rpt.BalancesAsync(ledger, m, user.TenantId, null, to, excludeClosing: false, ct);
 
+        // Shift "Opening Balance" journal entries within [from, to] to opening equity
+        var openingJeBal = await Rpt.OpeningJournalBalancesAsync(ledger, m, user.TenantId, from, to, ct);
+        var hasOpeningJeInPeriod = openingJeBal.Values.Any(v => v.Dr != 0m || v.Cr != 0m);
+        if (hasOpeningJeInPeriod)
+            Rpt.ShiftOpeningBalances(openBal, periodBal, openingJeBal);
+
         string Root(string code) => accounts.TryGetValue(code, out var a) ? a.Data.Str("root_type") ?? "" : "";
 
-        // 1. Saldo awal per komponen ekuitas (as of from - 1), termasuk laba/rugi belum ditutup sebelum periode
+        // 1. Opening balance per equity component (as of from - 1, plus Opening Balance JEs if any), including unclosed profit/loss
         decimal openCapital = 0m, openRetained = 0m, openOther = 0m;
         foreach (var (code, (dr, cr)) in openBal)
         {
@@ -62,12 +68,12 @@ public sealed class ChangesInEquityReport(ILedgerReader ledger, IDocumentStore s
             }
         }
 
-        // 2. Laba / Rugi bersih periode berjalan (jurnal tutup buku dikecualikan agar tidak nol / double count)
+        // 2. Net profit / loss for the current period (closing & opening entries excluded)
         var netProfit = periodBal
             .Where(kv => Root(kv.Key) is "Income" or "Expense")
             .Sum(kv => kv.Value.Cr - kv.Value.Dr);
 
-        // 3. Mutasi langsung akun ekuitas selama periode (setoran modal, dividen, cadangan/OCI; PCV dikecualikan)
+        // 3. Direct movements on equity accounts during the period (capital contributions, dividends, reserves/OCI; PCV & Opening JEs excluded)
         var equityMovements = new List<(string Code, EquityBucket Bucket, decimal Amount)>();
         foreach (var (code, (dr, cr)) in periodBal.OrderBy(kv => kv.Key, StringComparer.Ordinal))
         {
@@ -80,9 +86,12 @@ public sealed class ChangesInEquityReport(ILedgerReader ledger, IDocumentStore s
         var rows = new List<Dictionary<string, object?>>();
 
         // --- OPENING BALANCE ---
-        var openTotal = openCapital + openRetained + openOther;
-        var openRow = MatrixRow($"Opening balance (as of {D.Iso(from.AddDays(-1))})", openCapital, openRetained, openOther, "report-summary");
-        openRow["__link:total_equity"] = $"/reports/erp-balance-sheet?as_of={D.Iso(from.AddDays(-1))}";
+        var openAsOf = hasOpeningJeInPeriod ? from : from.AddDays(-1);
+        var openLabel = hasOpeningJeInPeriod
+            ? $"Opening balance ({D.Iso(from)} incl. opening entries)"
+            : $"Opening balance (as of {D.Iso(from.AddDays(-1))})";
+        var openRow = MatrixRow(openLabel, openCapital, openRetained, openOther, "report-summary");
+        openRow["__link:total_equity"] = $"/reports/erp-balance-sheet?as_of={D.Iso(openAsOf)}";
         rows.Add(openRow);
 
         // --- COMPREHENSIVE INCOME ---
@@ -104,7 +113,7 @@ public sealed class ChangesInEquityReport(ILedgerReader ledger, IDocumentStore s
             moveRetained += ret;
             moveOther += oth;
 
-            var glUrl = $"/reports/erp-general-ledger?account={Uri.EscapeDataString(code)}&from={D.Iso(from)}&to={D.Iso(to)}&exclude_closing=true";
+            var glUrl = $"/reports/erp-general-ledger?account={Uri.EscapeDataString(code)}&from={D.Iso(from)}&to={D.Iso(to)}&exclude_closing=true&exclude_opening=true";
             var moveRow = MatrixRow($"    {Rpt.AccountLabel(accounts, code)}", cap, ret, oth);
             moveRow["__link:label"] = glUrl;
             moveRow["__link:total_equity"] = glUrl;

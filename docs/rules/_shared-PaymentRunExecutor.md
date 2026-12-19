@@ -4,7 +4,7 @@
 
 Dipakai oleh: beberapa proses (job/event).
 
-Event: satu Payment Entry per pihak dari run yang sudah submit. Idempoten per (run, pihak); gagal sebagian dilempar ulang agar di-retry outbox.
+Event: one Payment Entry per party from a submitted run. Idempotent per (run, party); partial failures are rethrown for outbox retry.
 
 ## Validasi (dokumen ditolak)
 

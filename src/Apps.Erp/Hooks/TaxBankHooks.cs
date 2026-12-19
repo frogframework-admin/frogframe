@@ -5,7 +5,7 @@ using Framework.Persistence;
 
 namespace Apps.Erp.Hooks;
 
-/// <summary>Faktur Pajak: nilai, pihak, dan masa pajak dari dokumen sumber; satu faktur pajak aktif per dokumen (kecuali pengganti).</summary>
+/// <summary>Tax Invoice (Faktur Pajak): amount, party, and tax period from the source document; one active tax invoice per document (except replacements).</summary>
 public sealed class TaxInvoiceHook(IDocumentStore store) : IBeforeValidate<TaxInvoice>
 {
     public async Task BeforeValidateAsync(HookContext c, CancellationToken ct)
@@ -34,7 +34,7 @@ public sealed class TaxInvoiceHook(IDocumentStore store) : IBeforeValidate<TaxIn
                         && x.Name != d.Str("replaces")).ToList();
         if (others.Count > 0) throw Errors.One("reference_name", $"{refName} already has tax invoice {others[0].Name}; create a replacement by filling 'Replacement for'");
 
-        // Nota kredit/debit: retur atas faktur pajak asal (faktur pajak aktif milik faktur yang diretur).
+        // Credit/debit note: return against the original tax invoice (the active tax invoice of the returned invoice).
         if (refType is "SalesCreditNote" or "PurchaseDebitNote" && d.Str("return_of") is null && src.Data.Str("return_against") is { } origin)
         {
             var original = (await m.QueryAsync("TaxInvoice", [new FilterClause("reference_name", "=", origin)], ct, take: 20))
@@ -46,7 +46,7 @@ public sealed class TaxInvoiceHook(IDocumentStore store) : IBeforeValidate<TaxIn
     }
 }
 
-/// <summary>Bukti potong: kode PPh, dasar, pihak, dan masa pajak dari dokumen sumber bila diisi.</summary>
+/// <summary>Withholding Tax Slip (Bukti Potong): WHT code, tax base, party, and tax period from the source document when provided.</summary>
 public sealed class WithholdingCertificateHook(IDocumentStore store) : IBeforeValidate<WithholdingCertificate>
 {
     public async Task BeforeValidateAsync(HookContext c, CancellationToken ct)
@@ -78,7 +78,7 @@ public sealed class WithholdingCertificateHook(IDocumentStore store) : IBeforeVa
     }
 }
 
-/// <summary>Rekening koran: cocokkan otomatis baris ke Payment Entry (jumlah sama, arah sama, tanggal ±3 hari, utamakan nomor referensi).</summary>
+/// <summary>Bank Statement: automatically matches lines to Payment Entries (same amount, same direction, date ±3 days, prioritizing reference number).</summary>
 public sealed class BankStatementHook(IDocumentStore store) : IBeforeValidate<BankStatement>
 {
     public async Task BeforeValidateAsync(HookContext c, CancellationToken ct)
@@ -125,9 +125,9 @@ public sealed class BankStatementHook(IDocumentStore store) : IBeforeValidate<Ba
 }
 
 /// <summary>
-/// Rekonsiliasi bank: saldo buku dari ledger (GetBalancesAsync) per tanggal; daftar voucher bank (Payment Entry & Jurnal)
-/// yang belum kliring di rekonsiliasi sebelumnya; ditandai kliring bila sudah dicocokkan di rekening koran s.d. tanggal itu.
-/// Submit hanya bila selisih = 0. Rekonsiliasi valas belum didukung (ledger dalam mata uang fungsional).
+/// Bank Reconciliation: book balance from the ledger (GetBalancesAsync) as of the date; lists bank vouchers (Payment Entry &amp; Journal Entry)
+/// not yet cleared in previous reconciliations; marked cleared when matched on a bank statement up to that date.
+/// Submit only when difference = 0. Foreign-currency reconciliation is not yet supported (ledger is in functional currency).
 /// </summary>
 public sealed class BankReconciliationHook(ILedgerReader ledger, IDocumentStore store)
     : IBeforeValidate<BankReconciliation>, IAfterSave<BankReconciliation>

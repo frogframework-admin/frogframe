@@ -6,7 +6,7 @@ Aturan yang dijalankan kode saat dokumen Journal Entry (JournalEntry) disimpan, 
 
 ## Ringkasan perilaku
 
-- **JournalEntryHook**: Jurnal Umum. Simpan: isi kurs & nama akun, validasi akun kontrol/pihak/cost center. Submit: posting baris dalam mata uang fungsional (base_debit/base_credit hasil compute metadata). Akun kontrol hanya untuk "Opening Balance" dan menjadi open item (against = jurnal ini) sehingga bisa dilunasi Payment Entry. Cancel: ditolak bila open item-nya sudah dilunasi; selain itu baris pembalik.
+- **JournalEntryHook**: Journal Entry. Save: populate exchange rate & account name, validate control/party/cost center rules. Submit: post lines in functional currency (base_debit/base_credit computed by metadata). Control accounts are only allowed for "Opening Balance" and become open items (against = this journal) so they can be settled by Payment Entry. Cancel: rejected if its open item has already been settled; otherwise posts reversal lines.
 
 ## Validasi (dokumen ditolak): Saat cancel
 

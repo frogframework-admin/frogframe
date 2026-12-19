@@ -17,14 +17,14 @@ internal static class PayRun
         ["PurchaseInvoice"] = "vendor", ["ExpenseClaim"] = "employee", ["EmployeeAdvance"] = "employee",
     };
 
-    /// <summary>Sisa utang (sisi kredit) dokumen untuk satu pihak, positif. Uang muka karyawan punya dua open item; yang diambil sisi pencairan.</summary>
+    /// <summary>Remaining payable (credit side) of a document for one party, positive. Employee Advances have two open items; the disbursement side is taken.</summary>
     public static async Task<decimal> OpenPayableAsync(ILedgerReader ledger, string tenant, string docType, string name, string partyType, string party, CancellationToken ct)
     {
         var open = await OpenItems.GetForDirectionAsync(ledger, tenant, docType, name, partyType, party, false, ct);
         return open is null || open.NetBase >= 0 ? 0m : -open.NetBase;
     }
 
-    /// <summary>Rekening tujuan default pihak (child bank_accounts: is_default, atau baris pertama).</summary>
+    /// <summary>Party's default destination bank account (bank_accounts child: is_default, or first row).</summary>
     public static async Task<(string? Bank, string? No, string? Holder)> BeneficiaryAsync(Masters m, string partyType, string party, CancellationToken ct)
     {
         var doc = await m.GetAsync(partyType, party, ct);
@@ -37,9 +37,9 @@ internal static class PayRun
 }
 
 /// <summary>
-/// Payment Run (pembayaran batch). Simpan: tiap baris dicek (dokumen submit/disetujui, milik pihak, tidak ditahan, mata uang
-/// rekening, jumlah ≤ sisa utang dari buku besar) dan rekening tujuan diisi dari data pihak. Submit: event membuat satu Payment Entry per
-/// pihak (tipe Pay, referensi = baris run) lalu men-submit-nya; buku besar ditulis oleh Payment Entry, bukan oleh run.
+/// Payment Run (batch payment). Save: each row is checked (document submitted/approved, belongs to party, not on hold, bank account
+/// currency, amount ≤ outstanding payable from the ledger) and destination bank account is populated from party data. Submit: event creates one Payment Entry per
+/// party (type Pay, references = run rows) and submits it; the ledger is written by Payment Entry, not by the run.
 /// </summary>
 public sealed class PaymentRunHook(ILedgerReader ledger, IDocumentStore store)
     : IBeforeValidate<PaymentRun>, IAfterSave<PaymentRun>, IOnCancel<PaymentRun>, IOnLoad<PaymentRun>
@@ -117,7 +117,7 @@ public sealed class PaymentRunHook(ILedgerReader ledger, IDocumentStore store)
     }
 }
 
-/// <summary>Event: satu Payment Entry per pihak dari run yang sudah submit. Idempoten per (run, pihak); gagal sebagian dilempar ulang agar di-retry outbox.</summary>
+/// <summary>Event: one Payment Entry per party from a submitted run. Idempotent per (run, party); partial failures are rethrown for outbox retry.</summary>
 internal static class PaymentRunExecutor
 {
     public static async Task ExecuteAsync(SystemDocs sys, Masters m, string runName, CancellationToken ct)
@@ -158,7 +158,7 @@ internal static class PaymentRunExecutor
     }
 }
 
-/// <summary>Aksi "Get open items": utang jatuh tempo per pemilihan run (faktur pemasok, klaim & uang muka disetujui, gaji dari Payroll Run).</summary>
+/// <summary>"Get open items" action: due payables per run selection (purchase invoices, approved claims &amp; advances, salaries from Payroll Run).</summary>
 public sealed class PaymentRunGetItemsAction(ILedgerReader ledger, IDocumentStore store) : IFormAction<PaymentRun>
 {
     public string ActionId => "erp.paymentrun.get_items";
@@ -177,7 +177,7 @@ public sealed class PaymentRunGetItemsAction(ILedgerReader ledger, IDocumentStor
         if (company is null) return FormActionResult.Fail("Set the company first");
         var dueUntil = d.Date("due_until") ?? d.Date("posting_date") ?? DateOnly.FromDateTime(DateTime.Today);
 
-        // Dokumen yang sudah ada di run draft lain tidak diambil lagi.
+        // Documents already included in another draft run are not picked up again.
         var taken = (await m.QueryAsync("PaymentRun", [new FilterClause("company", "=", company)], ct, take: 500))
             .Where(r => r.Name != ctx.Doc.Name && r.DocStatus == DocStatus.Draft)
             .SelectMany(r => r.Data.Rows("items")).Select(r => (r.Str("reference_doctype"), r.Str("reference_name"))).ToHashSet();

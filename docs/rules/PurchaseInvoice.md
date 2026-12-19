@@ -6,8 +6,8 @@ Aturan yang dijalankan kode saat dokumen Purchase Invoice (PurchaseInvoice) disi
 
 ## Ringkasan perilaku
 
-- **PurchaseInvoicePoHook**: Purchase Invoice dengan PO: pemasok harus sama, baris disalin dari PO bila kosong; saat submit dicek 3-way match (total tagihan ≤ nilai diterima).
-- **PurchaseStockHook**: Faktur pembelian & item stok. Update stock: baris stok dibukukan ke akun persediaan gudang (barang masuk pada nilai baris × kurs). Dengan PO tanpa Update stock: baris stok ke akun barang diterima belum ditagih (penerimaannya lewat Goods Receipt). Nota debit (retur ke pemasok) tidak mengubah stok: keluarkan barang lewat Stock Entry Material Issue. Didaftarkan sebelum PurchaseInvoiceHook agar akun baris sudah terisi saat hook faktur melengkapi akun lainnya.
+- **PurchaseInvoicePoHook**: Purchase Invoice with PO: supplier must match, lines copied from PO when empty; 3-way match checked on submit (billed total ≤ received value).
+- **PurchaseStockHook**: Purchase invoices &amp; stock items. Update stock: stock lines are posted to the warehouse inventory account (inbound at line amount × exchange rate). With PO and without Update stock: stock lines go to the goods-received-not-billed account (receipt is via Goods Receipt). Debit notes (return to supplier) do not change stock: issue goods via Stock Entry Material Issue. Registered before PurchaseInvoiceHook so line accounts are populated when the invoice hook fills in the remaining accounts.
 
 ## Validasi (dokumen ditolak): Saat cancel
 

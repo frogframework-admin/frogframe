@@ -6,8 +6,8 @@ Aturan yang dijalankan kode saat dokumen Sales Order (SalesOrder) disimpan, di-s
 
 ## Ringkasan perilaku
 
-- **SalesOrderHook**: Sales Order: isi dari penawaran Accepted, harga dari daftar harga, PPN default; status penagihan dihitung saat dibuka.
-- **SalesOrderMakeInvoiceAction**: Aksi "Create Sales Invoice" dari sales order (sisa yang belum ditagih ditagih penuh; ubah qty di draft untuk tagihan sebagian).
+- **SalesOrderHook**: Sales Order: populated from an Accepted quotation, price from price list, default VAT; billing status is computed on load.
+- **SalesOrderMakeInvoiceAction**: "Create Sales Invoice" action from a sales order (remaining unbilled quantity is billed in full; adjust qty in draft for partial billing).
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 
@@ -20,7 +20,7 @@ Aturan yang dijalankan kode saat dokumen Sales Order (SalesOrder) disimpan, di-s
 
 ## Tombol aksi: Create Sales Invoice
 
-Tombol **Create Sales Invoice** di form Sales Order hanya tampil bila `doc.DocStatus == DocStatus.Submitted && doc.Data.Str("billing_status") != "Fully billed" && user.HasRole(ErpRoles.FinanceReceivable)` (WorkflowState = state workflow, DocStatus = Draft/Submitted, HasRole = peran user). Aksi "Create Sales Invoice" dari sales order (sisa yang belum ditagih ditagih penuh; ubah qty di draft untuk tagihan sebagian).
+Tombol **Create Sales Invoice** di form Sales Order hanya tampil bila `doc.DocStatus == DocStatus.Submitted && doc.Data.Str("billing_status") != "Fully billed" && user.HasRole(ErpRoles.FinanceReceivable)` (WorkflowState = state workflow, DocStatus = Draft/Submitted, HasRole = peran user). "Create Sales Invoice" action from a sales order (remaining unbilled quantity is billed in full; adjust qty in draft for partial billing).
 
 ## Aturan bersama yang juga berlaku
 

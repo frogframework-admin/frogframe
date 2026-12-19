@@ -6,7 +6,7 @@ Aturan yang dijalankan kode saat dokumen Currency Exchange Rate (CurrencyExchang
 
 ## Ringkasan perilaku
 
-- **CurrencyExchangeRateRulesHook**: Kurs unik per (tanggal, jenis, dari, ke).
+- **CurrencyExchangeRateRulesHook**: Exchange rate is unique per (date, type, from, to).
 
 ## Validasi (dokumen ditolak): Pemeriksaan CheckAsync
 

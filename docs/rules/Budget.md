@@ -6,7 +6,7 @@ Aturan yang dijalankan kode saat dokumen Budget (Budget) disimpan, di-submit, di
 
 ## Ringkasan perilaku
 
-- **BudgetHook**: Anggaran: satu anggaran aktif per (perusahaan, tahun buku, cost center); akun tidak boleh dobel.
+- **BudgetHook**: Budget: one active budget per (company, fiscal year, cost center); duplicate accounts are not allowed.
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 

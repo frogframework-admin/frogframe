@@ -98,7 +98,7 @@ public sealed class TalentAccessRefreshJob : IScheduledJob
         TalentAccess.RefreshAsync(context.Services.GetRequiredService<IDocumentStore>(), context.TenantId, DateTimeOffset.UtcNow, ct);
 }
 
-/// <summary>Job Profile: isi nama dan kategori kompetensi di child table JobProfileCompetency.</summary>
+/// <summary>Job Profile: populates competency name and category in the JobProfileCompetency child table.</summary>
 public sealed class JobProfileHook(IDocumentStore store) : IBeforeValidate<JobProfile>
 {
     public async Task BeforeValidateAsync(HookContext c, CancellationToken ct)
@@ -117,8 +117,8 @@ public sealed class JobProfileHook(IDocumentStore store) : IBeforeValidate<JobPr
 }
 
 /// <summary>
-/// Appraisal: satu per (karyawan, siklus); karyawan hanya mengubah nilai diri, atasan hanya nilai atasan (HR boleh keduanya);
-/// rating dari skor akhir; skor kompetensi rata-rata dari nilai atasan dan disinkronkan ke profil Employee saat selesai.
+/// Appraisal: one per (employee, cycle); employees may only edit self-scores, managers only manager-scores (HR may edit both);
+/// rating from final score; competency scores average manager-scores and are synced to the Employee profile upon completion.
 /// </summary>
 public sealed class AppraisalHook(IDocumentStore store, IServiceProvider? services = null, TimeProvider? clock = null)
     : IBeforeValidate<Appraisal>, IBeforeTransition<Appraisal>, IAfterSave<Appraisal>
@@ -272,7 +272,7 @@ public sealed class AppraisalCreateJobChangeAction(TimeProvider clock) : IFormAc
     }
 }
 
-/// <summary>Talent Review: satu per (karyawan, siklus); hitung posisi 9-Box Grid dari Performance vs Potential.</summary>
+/// <summary>Talent Review: one per (employee, cycle); computes 9-Box Grid position from Performance vs Potential.</summary>
 public sealed class TalentReviewHook(IDocumentStore store) : IBeforeValidate<TalentReview>
 {
     private static bool NineBoxInputsChanged(IDictionary<string, object?> before, IDictionary<string, object?> after) =>
@@ -365,7 +365,7 @@ public sealed class TalentReviewHook(IDocumentStore store) : IBeforeValidate<Tal
     }
 }
 
-/// <summary>Succession Plan: satu rencana aktif per posisi; kandidat unik dan bukan pemegang jabatan saat ini.</summary>
+/// <summary>Succession Plan: one active plan per position; candidates must be unique and not the current incumbent.</summary>
 public sealed class SuccessionPlanHook(IDocumentStore store) : IBeforeValidate<SuccessionPlan>, IOnLoad<SuccessionPlan>
 {
     public async Task OnLoadAsync(HookContext c, CancellationToken ct)
@@ -428,7 +428,7 @@ public sealed class SuccessionPlanHook(IDocumentStore store) : IBeforeValidate<S
     }
 }
 
-/// <summary>Development Plan (IDP): hitung progres rata-rata sasaran 70-20-10 dan validasi kelengkapan saat Completed.</summary>
+/// <summary>Development Plan (IDP): computes average progress of 70-20-10 goals and validates completeness when Completed.</summary>
 public sealed class DevelopmentPlanHook(IDocumentStore store) : IBeforeValidate<DevelopmentPlan>
 {
     public async Task BeforeValidateAsync(HookContext c, CancellationToken ct)
@@ -459,7 +459,7 @@ public sealed class DevelopmentPlanHook(IDocumentStore store) : IBeforeValidate<
     }
 }
 
-/// <summary>Training Request: isi approver dari atasan langsung, cek anggaran, dan daftarkan ke Training Event saat Approved.</summary>
+/// <summary>Training Request: populates approver from direct manager, checks budget, and enrolls into Training Event when Approved.</summary>
 public sealed class TrainingRequestHook(IDocumentStore store, IServiceProvider? services = null, TimeProvider? clock = null)
     : IBeforeValidate<TrainingRequest>, IBeforeTransition<TrainingRequest>, IAfterSave<TrainingRequest>
 {
@@ -557,7 +557,7 @@ public sealed class TrainingRequestHook(IDocumentStore store, IServiceProvider? 
     }
 }
 
-/// <summary>Pelatihan: peserta unik, nama peserta, jumlah hadir, auto-fill dari Training Program, dan sinkron kompetensi saat selesai.</summary>
+/// <summary>Training Event: unique participants, participant names, attendance count, auto-fill from Training Program, and sync competencies upon completion.</summary>
 public sealed class TrainingEventHook(IDocumentStore store, IServiceProvider? services = null, TimeProvider? clock = null)
     : IBeforeValidate<TrainingEvent>, IAfterSave<TrainingEvent>
 {

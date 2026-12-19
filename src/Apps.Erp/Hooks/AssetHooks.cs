@@ -6,8 +6,8 @@ using Framework.Persistence;
 namespace Apps.Erp.Hooks;
 
 /// <summary>
-/// Buku aset. Aset yang sudah di-submit tidak bisa diubah, jadi "sudah disusutkan" tidak disimpan di Asset:
-/// sumbernya baris DepreciationRun yang sudah di-submit (dan AssetDisposal untuk status dilepas).
+/// Asset book. Submitted assets are immutable, so "already depreciated" is not stored on Asset:
+/// its source of truth is submitted DepreciationRun lines (and AssetDisposal for disposed status).
 /// </summary>
 internal static class AssetBook
 {
@@ -30,8 +30,8 @@ internal static class AssetBook
     public static int MonthsBetween(DateOnly a, DateOnly b) => (b.Year - a.Year) * 12 + b.Month - a.Month;
 
     /// <summary>
-    /// Jadwal bulanan (akhir bulan) mulai bulan depreciation_start_date. Garis Lurus: rata, sisa pembulatan di bulan terakhir.
-    /// Saldo Menurun: saldo menurun ganda bulanan (2/umur) dengan pindah ke garis lurus saat lebih besar; habis tepat di nilai sisa.
+    /// Monthly schedule (month-end) starting from depreciation_start_date. Straight Line: even, rounding remainder in the last month.
+    /// Declining Balance: monthly double-declining balance (2/life) switching to straight line when larger; ends exactly at salvage value.
     /// </summary>
     public static List<Dictionary<string, object?>> Schedule(string method, int remainingMonths, int lifeMonths, DateOnly start,
         decimal gross, decimal salvage, decimal opening)
@@ -89,7 +89,7 @@ public sealed class AssetHook(IDocumentStore store)
         var opening = d.Bool("is_existing_asset") ? d.Dec("opening_accumulated_depreciation") : 0m;
         if (!d.Bool("is_existing_asset")) d["opening_accumulated_depreciation"] = 0m;
         var available = d.Date("available_for_use_date"); var start = d.Date("depreciation_start_date");
-        if (available is null || start is null || life <= 0) return; // wajib diisi dicek metadata
+        if (available is null || start is null || life <= 0) return; // required check is handled by metadata
 
         var used = AssetBook.MonthsBetween(available.Value, start.Value);
         var remaining = life - Math.Max(0, used);
@@ -133,7 +133,7 @@ public sealed class AssetHook(IDocumentStore store)
     }
 }
 
-/// <summary>Satu dokumen per periode: memposting semua jadwal penyusutan yang jatuh tempo dan belum diposting.</summary>
+/// <summary>One document per period: posts all due and unposted depreciation schedule lines.</summary>
 public sealed class DepreciationRunHook(ILedgerReader ledger, IDocumentStore store, TimeProvider clock)
     : IBeforeValidate<DepreciationRun>, IAfterSave<DepreciationRun>, IOnCancel<DepreciationRun>
 {
@@ -202,9 +202,9 @@ public sealed class DepreciationRunHook(ILedgerReader ledger, IDocumentStore sto
 }
 
 /// <summary>
-/// Pelepasan aset: Dr akumulasi + Dr laba/rugi pelepasan (nilai buku) / Cr harga perolehan.
-/// Hasil penjualan dicatat lewat Faktur Penjualan dengan akun pendapatan = akun laba/rugi pelepasan kategori,
-/// sehingga saldo akun itu = harga jual − nilai buku.
+/// Asset disposal: Dr accumulated depreciation + Dr disposal gain/loss (book value) / Cr gross purchase amount.
+/// Sale proceeds are recorded via Sales Invoice with income account = the category's disposal gain/loss account,
+/// so that account's balance = sale price − book value.
 /// </summary>
 public sealed class AssetDisposalHook(ILedgerReader ledger, IDocumentStore store, TimeProvider clock)
     : IBeforeValidate<AssetDisposal>, IAfterSave<AssetDisposal>, IOnCancel<AssetDisposal>

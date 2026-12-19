@@ -4,7 +4,7 @@
 
 Dipakai oleh: Asset, AssetDisposal, DepreciationRun, EmploymentContract.
 
-Buku aset. Aset yang sudah di-submit tidak bisa diubah, jadi "sudah disusutkan" tidak disimpan di Asset: sumbernya baris DepreciationRun yang sudah di-submit (dan AssetDisposal untuk status dilepas).
+Asset book. Submitted assets are immutable, so "already depreciated" is not stored on Asset: its source of truth is submitted DepreciationRun lines (and AssetDisposal for disposed status).
 
 ## Validasi (dokumen ditolak)
 

@@ -6,7 +6,7 @@ Aturan yang dijalankan kode saat dokumen Development Plan (DevelopmentPlan) disi
 
 ## Ringkasan perilaku
 
-- **DevelopmentPlanHook**: Development Plan (IDP): hitung progres rata-rata sasaran 70-20-10 dan validasi kelengkapan saat Completed.
+- **DevelopmentPlanHook**: Development Plan (IDP): computes average progress of 70-20-10 goals and validates completeness when Completed.
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 

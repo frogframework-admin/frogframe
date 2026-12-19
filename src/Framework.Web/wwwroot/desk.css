@@ -329,21 +329,70 @@ h1:focus {
   max-width: min(34rem, 78vw);
 }
 
-.ai-assistant-message .bb-bubble-content {
+.ai-assistant-message .bb-bubble-content,
+.ai-assistant-markdown {
   overflow-wrap: anywhere;
 }
 
-.ai-assistant-message .bb-bubble-content p:first-child {
+.ai-assistant-message .bb-bubble-content p:first-child,
+.ai-assistant-markdown p:first-child {
   margin-top: 0;
 }
 
-.ai-assistant-message .bb-bubble-content p:last-child {
+.ai-assistant-message .bb-bubble-content p:last-child,
+.ai-assistant-markdown p:last-child {
   margin-bottom: 0;
 }
 
-.ai-assistant-message .bb-bubble-content a {
+.ai-assistant-markdown p + p,
+.ai-assistant-markdown ul,
+.ai-assistant-markdown ol {
+  margin-top: .45rem;
+}
+
+.ai-assistant-markdown ul,
+.ai-assistant-markdown ol {
+  padding-left: 1.25rem;
+}
+
+.ai-assistant-markdown a {
+  display: inline;
+  padding: .06rem .38rem;
+  border-radius: .375rem;
+  background: color-mix(in oklch, var(--primary) 10%, transparent);
   color: var(--primary);
+  font-weight: 500;
   text-decoration: underline;
+  text-decoration-color: color-mix(in oklch, var(--primary) 40%, transparent);
+  text-underline-offset: 2px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  transition: background-color .15s ease, color .15s ease, text-decoration-color .15s ease;
+}
+
+.ai-assistant-markdown a::after {
+  content: "\00a0↗";
+  display: inline-block;
+  font-size: .8em;
+  line-height: 1;
+  opacity: .75;
+  text-decoration: none;
+  transition: transform .15s ease, opacity .15s ease;
+}
+
+.ai-assistant-markdown a:hover {
+  background: color-mix(in oklch, var(--primary) 18%, transparent);
+  text-decoration-color: var(--primary);
+}
+
+.ai-assistant-markdown a:hover::after {
+  opacity: 1;
+  transform: translate(1px, -1px);
+}
+
+.ai-assistant-markdown a:focus-visible {
+  outline: 2px solid var(--ring, var(--primary));
+  outline-offset: 2px;
 }
 
 .ai-assistant-thinking {
