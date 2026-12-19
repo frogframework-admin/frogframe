@@ -20,6 +20,7 @@ Aturan yang dijalankan kode saat dokumen Employee (Employee) disimpan, di-submit
 ## Aturan bersama yang juga berlaku
 
 - Approval: lihat `_shared-Approval.md`
+- EssAdvanceService: lihat `_shared-EssAdvanceService.md`
 - EssAttendanceService: lihat `_shared-EssAttendanceService.md`
 - EssClaimService: lihat `_shared-EssClaimService.md`
 - EssEndpoints: lihat `_shared-EssEndpoints.md`

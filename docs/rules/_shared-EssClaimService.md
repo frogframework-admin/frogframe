@@ -8,7 +8,11 @@ Expense claims of the ESS app. Claims are created and submitted as the employee,
 
 ## Validasi (dokumen ditolak)
 
-- `items`: "Add at least one expense" — terjadi bila `items.Count == 0` (EssClaimService, EssClaims.cs:62)
-- `items`: "At most {MaxItems} expenses per claim" — terjadi bila `!(items.Count == 0) && items.Count > MaxItems` (EssClaimService, EssClaims.cs:64)
-- `items[{i}].amount`: "Amount must be greater than zero" — terjadi bila `it.Amount is not > 0` (EssClaimService, EssClaims.cs:71)
-- `items[{i}].expenseDate`: "Date format must be yyyy-MM-dd" — terjadi bila `!DateOnly.TryParseExact(it.ExpenseDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)` (EssClaimService, EssClaims.cs:73)
+- `items`: "Add at least one expense" — terjadi bila `items.Count == 0` (EssClaimService, EssClaims.cs:121)
+- `items`: "At most {MaxItems} expenses per claim" — terjadi bila `!(items.Count == 0) && items.Count > MaxItems` (EssClaimService, EssClaims.cs:123)
+- `items[{i}].amount`: "Amount must be greater than zero" — terjadi bila `it.Amount is not > 0` (EssClaimService, EssClaims.cs:131)
+- `items[{i}].expenseDate`: "Date format must be yyyy-MM-dd" — terjadi bila `!DateOnly.TryParseExact(it.ExpenseDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)` (EssClaimService, EssClaims.cs:133)
+- `employeeAdvance`: "Select the employee advance to settle" — terjadi bila `!(items.Count == 0) && advName is null && req.AdvanceSettled is > 0m` (EssClaimService, EssClaims.cs:153)
+- `advanceSettled`: "Advance settled amount cannot be negative" — terjadi bila `!(items.Count == 0) && !(advName is null && req.AdvanceSettled is > 0m) && req.AdvanceSettled is < 0m` (EssClaimService, EssClaims.cs:155)
+- `advanceSettled`: "Advance settled amount must be greater than zero" — terjadi bila `explicitSettle <= 0m` (EssClaimService, EssClaims.cs:163)
+- `employeeAdvance`: "Advance {advName} has no remaining open balance to settle" — terjadi bila `openBalance <= 0m` (EssClaimService, EssClaims.cs:171)

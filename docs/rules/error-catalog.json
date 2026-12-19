@@ -137,6 +137,206 @@
    "shared": true
   },
   {
+   "id": "EssAdvances.cs:32",
+   "kind": "Error",
+   "message": "Purpose is required",
+   "pattern": "Purpose\\s+is\\s+required",
+   "field": "purpose",
+   "condition": "string.IsNullOrEmpty(purpose)",
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
+   "event": "Pemeriksaan CreateAsync",
+   "className": "EssAdvanceService",
+   "method": "CreateAsync",
+   "file": "src/Apps.Erp/Ess/EssAdvances.cs",
+   "line": 32,
+   "shared": true
+  },
+  {
+   "id": "EssAdvances.cs:32",
+   "kind": "Error",
+   "message": "Purpose is required",
+   "pattern": "Purpose\\s+is\\s+required",
+   "field": "purpose",
+   "condition": "string.IsNullOrEmpty(purpose)",
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
+   "event": "Pemeriksaan CreateAsync",
+   "className": "EssAdvanceService",
+   "method": "CreateAsync",
+   "file": "src/Apps.Erp/Ess/EssAdvances.cs",
+   "line": 32,
+   "shared": true
+  },
+  {
+   "id": "EssAdvances.cs:33",
+   "kind": "Error",
+   "message": "At most {MaxPurposeLength} characters",
+   "pattern": "At\\s+most\\s+.+?\\s+characters",
+   "field": "purpose",
+   "condition": "purpose.Length > MaxPurposeLength",
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
+   "event": "Pemeriksaan CreateAsync",
+   "className": "EssAdvanceService",
+   "method": "CreateAsync",
+   "file": "src/Apps.Erp/Ess/EssAdvances.cs",
+   "line": 33,
+   "shared": true
+  },
+  {
+   "id": "EssAdvances.cs:33",
+   "kind": "Error",
+   "message": "At most {MaxPurposeLength} characters",
+   "pattern": "At\\s+most\\s+.+?\\s+characters",
+   "field": "purpose",
+   "condition": "purpose.Length > MaxPurposeLength",
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
+   "event": "Pemeriksaan CreateAsync",
+   "className": "EssAdvanceService",
+   "method": "CreateAsync",
+   "file": "src/Apps.Erp/Ess/EssAdvances.cs",
+   "line": 33,
+   "shared": true
+  },
+  {
+   "id": "EssAdvances.cs:34",
+   "kind": "Error",
+   "message": "Amount must be greater than zero",
+   "pattern": "Amount\\s+must\\s+be\\s+greater\\s+than\\s+zero",
+   "field": "amount",
+   "condition": "req.Amount is not > 0",
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
+   "event": "Pemeriksaan CreateAsync",
+   "className": "EssAdvanceService",
+   "method": "CreateAsync",
+   "file": "src/Apps.Erp/Ess/EssAdvances.cs",
+   "line": 34,
+   "shared": true
+  },
+  {
+   "id": "EssAdvances.cs:34",
+   "kind": "Error",
+   "message": "Amount must be greater than zero",
+   "pattern": "Amount\\s+must\\s+be\\s+greater\\s+than\\s+zero",
+   "field": "amount",
+   "condition": "req.Amount is not > 0",
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
+   "event": "Pemeriksaan CreateAsync",
+   "className": "EssAdvanceService",
+   "method": "CreateAsync",
+   "file": "src/Apps.Erp/Ess/EssAdvances.cs",
+   "line": 34,
+   "shared": true
+  },
+  {
+   "id": "EssAdvances.cs:41",
+   "kind": "Error",
+   "message": "Date format must be yyyy-MM-dd",
+   "pattern": "Date\\s+format\\s+must\\s+be\\s+yyyy\\-MM\\-dd",
+   "field": "settleByDate",
+   "condition": "!DateOnly.TryParseExact(req.SettleByDate, \"yyyy-MM-dd\", CultureInfo.InvariantCulture, DateTimeStyles.None, out var s)",
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
+   "event": "Pemeriksaan CreateAsync",
+   "className": "EssAdvanceService",
+   "method": "CreateAsync",
+   "file": "src/Apps.Erp/Ess/EssAdvances.cs",
+   "line": 41,
+   "shared": true
+  },
+  {
+   "id": "EssAdvances.cs:41",
+   "kind": "Error",
+   "message": "Date format must be yyyy-MM-dd",
+   "pattern": "Date\\s+format\\s+must\\s+be\\s+yyyy\\-MM\\-dd",
+   "field": "settleByDate",
+   "condition": "!DateOnly.TryParseExact(req.SettleByDate, \"yyyy-MM-dd\", CultureInfo.InvariantCulture, DateTimeStyles.None, out var s)",
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
+   "event": "Pemeriksaan CreateAsync",
+   "className": "EssAdvanceService",
+   "method": "CreateAsync",
+   "file": "src/Apps.Erp/Ess/EssAdvances.cs",
+   "line": 41,
+   "shared": true
+  },
+  {
+   "id": "EssAdvances.cs:42",
+   "kind": "Error",
+   "message": "Settle-by date cannot be in the past",
+   "pattern": "Settle\\-by\\s+date\\s+cannot\\s+be\\s+in\\s+the\\s+past",
+   "field": "settleByDate",
+   "condition": "s < today",
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
+   "event": "Pemeriksaan CreateAsync",
+   "className": "EssAdvanceService",
+   "method": "CreateAsync",
+   "file": "src/Apps.Erp/Ess/EssAdvances.cs",
+   "line": 42,
+   "shared": true
+  },
+  {
+   "id": "EssAdvances.cs:42",
+   "kind": "Error",
+   "message": "Settle-by date cannot be in the past",
+   "pattern": "Settle\\-by\\s+date\\s+cannot\\s+be\\s+in\\s+the\\s+past",
+   "field": "settleByDate",
+   "condition": "s < today",
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
+   "event": "Pemeriksaan CreateAsync",
+   "className": "EssAdvanceService",
+   "method": "CreateAsync",
+   "file": "src/Apps.Erp/Ess/EssAdvances.cs",
+   "line": 42,
+   "shared": true
+  },
+  {
    "id": "EssAttendanceService.cs:299",
    "kind": "Error",
    "message": "id (UUID from mobile app) is required",
@@ -257,7 +457,7 @@
    "shared": true
   },
   {
-   "id": "EssClaims.cs:62",
+   "id": "EssClaims.cs:121",
    "kind": "Error",
    "message": "Add at least one expense",
    "pattern": "Add\\s+at\\s+least\\s+one\\s+expense",
@@ -273,11 +473,11 @@
    "className": "EssClaimService",
    "method": "CreateAsync",
    "file": "src/Apps.Erp/Ess/EssClaims.cs",
-   "line": 62,
+   "line": 121,
    "shared": true
   },
   {
-   "id": "EssClaims.cs:64",
+   "id": "EssClaims.cs:123",
    "kind": "Error",
    "message": "At most {MaxItems} expenses per claim",
    "pattern": "At\\s+most\\s+.+?\\s+expenses\\s+per\\s+claim",
@@ -293,11 +493,11 @@
    "className": "EssClaimService",
    "method": "CreateAsync",
    "file": "src/Apps.Erp/Ess/EssClaims.cs",
-   "line": 64,
+   "line": 123,
    "shared": true
   },
   {
-   "id": "EssClaims.cs:71",
+   "id": "EssClaims.cs:131",
    "kind": "Error",
    "message": "Amount must be greater than zero",
    "pattern": "Amount\\s+must\\s+be\\s+greater\\s+than\\s+zero",
@@ -313,11 +513,11 @@
    "className": "EssClaimService",
    "method": "CreateAsync",
    "file": "src/Apps.Erp/Ess/EssClaims.cs",
-   "line": 71,
+   "line": 131,
    "shared": true
   },
   {
-   "id": "EssClaims.cs:73",
+   "id": "EssClaims.cs:133",
    "kind": "Error",
    "message": "Date format must be yyyy-MM-dd",
    "pattern": "Date\\s+format\\s+must\\s+be\\s+yyyy\\-MM\\-dd",
@@ -333,7 +533,87 @@
    "className": "EssClaimService",
    "method": "CreateAsync",
    "file": "src/Apps.Erp/Ess/EssClaims.cs",
-   "line": 73,
+   "line": 133,
+   "shared": true
+  },
+  {
+   "id": "EssClaims.cs:153",
+   "kind": "Error",
+   "message": "Select the employee advance to settle",
+   "pattern": "Select\\s+the\\s+employee\\s+advance\\s+to\\s+settle",
+   "field": "employeeAdvance",
+   "condition": "!(items.Count == 0) && advName is null && req.AdvanceSettled is > 0m",
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
+   "event": "Pemeriksaan CreateAsync",
+   "className": "EssClaimService",
+   "method": "CreateAsync",
+   "file": "src/Apps.Erp/Ess/EssClaims.cs",
+   "line": 153,
+   "shared": true
+  },
+  {
+   "id": "EssClaims.cs:155",
+   "kind": "Error",
+   "message": "Advance settled amount cannot be negative",
+   "pattern": "Advance\\s+settled\\s+amount\\s+cannot\\s+be\\s+negative",
+   "field": "advanceSettled",
+   "condition": "!(items.Count == 0) && !(advName is null && req.AdvanceSettled is > 0m) && req.AdvanceSettled is < 0m",
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
+   "event": "Pemeriksaan CreateAsync",
+   "className": "EssClaimService",
+   "method": "CreateAsync",
+   "file": "src/Apps.Erp/Ess/EssClaims.cs",
+   "line": 155,
+   "shared": true
+  },
+  {
+   "id": "EssClaims.cs:163",
+   "kind": "Error",
+   "message": "Advance settled amount must be greater than zero",
+   "pattern": "Advance\\s+settled\\s+amount\\s+must\\s+be\\s+greater\\s+than\\s+zero",
+   "field": "advanceSettled",
+   "condition": "explicitSettle <= 0m",
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
+   "event": "Pemeriksaan CreateAsync",
+   "className": "EssClaimService",
+   "method": "CreateAsync",
+   "file": "src/Apps.Erp/Ess/EssClaims.cs",
+   "line": 163,
+   "shared": true
+  },
+  {
+   "id": "EssClaims.cs:171",
+   "kind": "Error",
+   "message": "Advance {advName} has no remaining open balance to settle",
+   "pattern": "Advance\\s+.+?\\s+has\\s+no\\s+remaining\\s+open\\s+balance\\s+to\\s+settle",
+   "field": "employeeAdvance",
+   "condition": "openBalance <= 0m",
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
+   "event": "Pemeriksaan CreateAsync",
+   "className": "EssClaimService",
+   "method": "CreateAsync",
+   "file": "src/Apps.Erp/Ess/EssClaims.cs",
+   "line": 171,
    "shared": true
   },
   {
@@ -757,7 +1037,7 @@
    "shared": true
   },
   {
-   "id": "EssMobileEndpoints.cs:225",
+   "id": "EssMobileEndpoints.cs:249",
    "kind": "Error",
    "message": "Send multipart/form-data with a 'file' field",
    "pattern": "Send\\s+multipart/form\\-data\\s+with\\s+a\\s+'file'\\s+field",
@@ -773,11 +1053,11 @@
    "className": "EssMobileEndpoints",
    "method": "MapEssMobileApi",
    "file": "src/Apps.Erp/Ess/EssMobileEndpoints.cs",
-   "line": 225,
+   "line": 249,
    "shared": true
   },
   {
-   "id": "EssMobileEndpoints.cs:228",
+   "id": "EssMobileEndpoints.cs:252",
    "kind": "Error",
    "message": "Upload a file in the 'file' form field",
    "pattern": "Upload\\s+a\\s+file\\s+in\\s+the\\s+'file'\\s+form\\s+field",
@@ -793,7 +1073,7 @@
    "className": "EssMobileEndpoints",
    "method": "MapEssMobileApi",
    "file": "src/Apps.Erp/Ess/EssMobileEndpoints.cs",
-   "line": 228,
+   "line": 252,
    "shared": true
   },
   {

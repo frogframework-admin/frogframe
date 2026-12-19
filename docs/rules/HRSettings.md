@@ -11,6 +11,7 @@ Aturan yang dijalankan kode saat dokumen HR Settings (HRSettings) disimpan, di-s
 ## Aturan bersama yang juga berlaku
 
 - Approval: lihat `_shared-Approval.md`
+- EssAdvanceService: lihat `_shared-EssAdvanceService.md`
 - EssAttendanceService: lihat `_shared-EssAttendanceService.md`
 - EssClaimService: lihat `_shared-EssClaimService.md`
 - EssEndpoints: lihat `_shared-EssEndpoints.md`

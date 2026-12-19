@@ -192,16 +192,21 @@ else
                                     <BbFieldLabel>Action name (button label)</BbFieldLabel>
                                     <BbInput Value="@st.Action" ValueChanged="v => Mutate(() => st.Action = (v ?? string.Empty).Trim())" AriaLabel="Action name" />
                                 </BbField>
-                                <div>
-                                    <div class="props-sub" style="margin-bottom:.35rem">Roles permitted to execute</div>
-                                    <div class="wf-roles">
-                                        @foreach (var role in Roles)
-                                        {
-                                            var r = role;
-                                            <div class="label-row"><BbCheckbox Id="@($"sel-{r}")" Checked="st.AllowedRoles.Contains(r)" CheckedChanged="v => Mutate(() => ToggleRole(st, r, v))" /><BbLabel For="@($"sel-{r}")">@r</BbLabel></div>
-                                        }
-                                    </div>
-                                </div>
+                                <BbField>
+                                    <BbFieldLabel>Roles permitted to execute</BbFieldLabel>
+                                    <BbMultiSelect TValue="string"
+                                                   Values="@st.AllowedRoles"
+                                                   ValuesChanged="@(v => SetAllowedRoles(st, v))"
+                                                   Options="RoleOptions"
+                                                   Placeholder="Select roles…"
+                                                   SearchPlaceholder="Search roles…"
+                                                   EmptyMessage="No matching roles found"
+                                                   ShowSelectAll="false"
+                                                   MaxDisplayTags="4"
+                                                   MatchTriggerWidth="true"
+                                                   Class="w-full"
+                                                   AriaLabel="Roles permitted to execute" />
+                                </BbField>
                                 <BbField>
                                     <BbFieldLabel>Condition (optional)</BbFieldLabel>
                                     <BbInput Class="code-input" Value="@st.Condition" ValueChanged="v => Mutate(() => st.Condition = string.IsNullOrWhiteSpace(v) ? null : v.Trim())" AriaLabel="Condition" />
@@ -282,16 +287,21 @@ else
                                     <BbFieldLabel>Action name (button label)</BbFieldLabel>
                                     <BbInput Value="@t.Action" ValueChanged="v => Mutate(() => t.Action = (v ?? string.Empty).Trim())" AriaLabel="Action name" Placeholder="e.g. Approve" />
                                 </BbField>
-                                <div>
-                                    <div class="props-sub" style="margin-bottom:.35rem">Roles permitted to execute</div>
-                                    <div class="wf-roles">
-                                        @foreach (var role in Roles)
-                                        {
-                                            var r = role;
-                                            <div class="label-row"><BbCheckbox Id="@($"t{idx}-{r}")" Checked="t.AllowedRoles.Contains(r)" CheckedChanged="v => Mutate(() => ToggleRole(t, r, v))" /><BbLabel For="@($"t{idx}-{r}")">@r</BbLabel></div>
-                                        }
-                                    </div>
-                                </div>
+                                <BbField>
+                                    <BbFieldLabel>Roles permitted to execute</BbFieldLabel>
+                                    <BbMultiSelect TValue="string"
+                                                   Values="@t.AllowedRoles"
+                                                   ValuesChanged="@(v => SetAllowedRoles(t, v))"
+                                                   Options="RoleOptions"
+                                                   Placeholder="Select roles…"
+                                                   SearchPlaceholder="Search roles…"
+                                                   EmptyMessage="No matching roles found"
+                                                   ShowSelectAll="false"
+                                                   MaxDisplayTags="6"
+                                                   MatchTriggerWidth="true"
+                                                   Class="w-full"
+                                                   AriaLabel="Roles permitted to execute" />
+                                </BbField>
                                 <BbField IsInvalid="@(condErr is not null)">
                                     <BbFieldLabel>Condition (optional)</BbFieldLabel>
                                     <BbInput Class="code-input" Value="@t.Condition" ValueChanged="v => Mutate(() => t.Condition = string.IsNullOrWhiteSpace(v) ? null : v.Trim())" AriaLabel="Condition" Placeholder="e.g. department == user.department &amp;&amp; owner != user.id" />
@@ -352,6 +362,7 @@ else
 
     private IEnumerable<SelectOption<string>> StateOptions => wf!.States.Where(s => !string.IsNullOrWhiteSpace(s.Name)).Select(s => new SelectOption<string>(s.Name, s.Name));
     private IReadOnlyList<string> Roles => MetadataRoles.Known(Registry.Current, wf!.Transitions.SelectMany(t => t.AllowedRoles), RoleCatalogSvc.Names(Current.Required.TenantId));
+    private IReadOnlyList<SelectOption<string>> RoleOptions => Roles.Select(r => new SelectOption<string>(r, r)).ToList();
     private IEnumerable<SelectOption<string>> DocTypeOptions => new[] { new SelectOption<string>("", "Choose a DocType") }
         .Concat(Registry.Current.DocTypes.Values.Where(d => !d.Def.IsChild).OrderBy(d => d.Title).Select(d => new SelectOption<string>(d.Name, d.Title)));
     private string? EffectiveDocType => string.IsNullOrWhiteSpace(wf?.DocType) ? targetDocType : wf.DocType;
@@ -577,10 +588,14 @@ else
         Mutate(() => { wf.Transitions.Add(new WorkflowTransitionDef { From = from, To = to, Action = "New Action", AllowedRoles = ["Manager"] }); selected = wf.Transitions.Count - 1; });
     }
 
-    private static void ToggleRole(WorkflowTransitionDef t, string role, bool on)
+    private void SetAllowedRoles(WorkflowTransitionDef t, IEnumerable<string>? values)
     {
-        if (on && !t.AllowedRoles.Contains(role)) t.AllowedRoles.Add(role);
-        if (!on) t.AllowedRoles.Remove(role);
+        Mutate(() =>
+        {
+            t.AllowedRoles.Clear();
+            if (values is not null)
+                t.AllowedRoles.AddRange(values.Distinct(StringComparer.Ordinal));
+        });
     }
 
     /// <summary>AI rewrites the draft; name and version stay as the editor set them. Nothing is published.</summary>
