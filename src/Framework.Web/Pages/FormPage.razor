@@ -180,6 +180,10 @@ else if (meta is not null && doc is not null)
                 <LucideIcon Name="settings-2" Size="16" /> @T["Edit DocType"]
             </BbButton>
         }
+        <BbButton Variant="ButtonVariant.Ghost" OnClick="@(() => isAccessDialogOpen = true)"
+                  AdditionalAttributes="@(new Dictionary<string, object> { ["title"] = T["View roles and users permitted to access this page"] })">
+            <LucideIcon Name="shield-check" Size="16" /> @T["Access"]
+        </BbButton>
         @if (!meta.Def.IsSingle && (User.Roles.Contains(UserContext.SystemManager) || User.Roles.Contains(UserContext.Administrator)))
         {
             <BbButton Variant="ButtonVariant.Ghost" Href="@($"/admin/print-designs?doctype={DocType}")"
@@ -198,10 +202,6 @@ else if (meta is not null && doc is not null)
                 <span class="muted small">@T.Format("Document is locked with status {0}.", T.State(doc.WorkflowState, doc.DocStatus))</span>
             }
         }
-        <div class="density-toggle" role="group" aria-label="@T["Form density"]">
-            <button type="button" class="@(compactDensity ? "is-active" : null)" @onclick="() => compactDensity = true">@T["Compact"]</button>
-            <button type="button" class="@(!compactDensity ? "is-active" : null)" @onclick="() => compactDensity = false">@T["Standard"]</button>
-        </div>
     </div>
 
     @if (!IsNew && !meta.Def.IsSingle && pendingApproval is { HasWorkflow: true } wfInfo)
@@ -348,7 +348,7 @@ else if (meta is not null && doc is not null)
         @foreach (var tab in meta.Layout.Where(TabVisible))
         {
             <BbTabsContent Value="@tab.Title">
-                <div class="stack form-d365 @(compactDensity ? "form-density-compact" : "form-density-comfortable")" style="margin-top:.65rem" @oninput="MarkDirtyOnInput">
+                <div class="stack form-d365 form-density-compact" style="margin-top:.65rem" @oninput="MarkDirtyOnInput">
                     @foreach (var sec in tab.Sections.Where(SectionVisible).Select(T.Section))
                     {
                         var secKey = $"{tab.Title}::{sec.Title ?? "default"}";
@@ -773,6 +773,7 @@ else if (meta is not null && doc is not null)
                          Open="@isShareDrawerOpen" OpenChanged="@(v => isShareDrawerOpen = v)"
                          OnChanged="OnSharesChanged" OnSwitchToAssign="SwitchFromShareToAssign" />
         }
+        <DocTypeAccessDialog Meta="meta" @bind-Open="isAccessDialogOpen" />
         <AdminDrawer Open="@isAssignDrawerOpen"
                      OpenChanged="v => isAssignDrawerOpen = v"
                      Title="@($"{T["Assign To"]} · {Name}")"
@@ -1191,7 +1192,6 @@ else if (meta is not null && doc is not null)
             ? st.ReadOnly
             : !Editable || st.ReadOnly || !Perms.CanWriteField(User, meta!, f)
               || (!IsNew && meta!.Def.Naming.Pattern == $"field:{f.Name}"); // kode = nomor dokumen, tetap setelah disimpan
-    private bool compactDensity = true;
     private readonly HashSet<string> collapsedSections = new(StringComparer.Ordinal);
 
     private bool IsSectionCollapsed(string key) => collapsedSections.Contains(key);
@@ -2305,6 +2305,7 @@ else if (meta is not null && doc is not null)
 
     private bool isAssignDrawerOpen;
     private bool isShareDrawerOpen;
+    private bool isAccessDialogOpen;
     /// <summary>Share of this document with the current user (row sharing); a write share makes the form editable.</summary>
     private Framework.Sharing.DocShare? myShare;
 

@@ -1,0 +1,194 @@
+@using Framework.Security
+@inject IUserDirectory Users
+@inject CurrentUser Current
+@inject UiText T
+
+<BbDialog Open="@Open" OpenChanged="OnOpenChanged">
+    <BbDialogContent Class="sm:max-w-2xl">
+        <BbDialogHeader>
+            <BbDialogTitle>@T.Format("Who has access · {0}", T.Title(Meta))</BbDialogTitle>
+            <BbDialogDescription>@T["Roles and active users permitted to view this page."]</BbDialogDescription>
+        </BbDialogHeader>
+
+        <div class="access-dialog-body">
+            <section class="access-section">
+                <div class="access-section-head">
+                    <h3>@T["Permitted roles"]</h3>
+                    <span class="muted small">@PermittedRoles.Count @(PermittedRoles.Count == 1 ? T["role"] : T["roles"])</span>
+                </div>
+                @if (PermittedRoles.Count == 0)
+                {
+                    <p class="muted small">@T["No roles have read permission on this DocType."]</p>
+                }
+                else
+                {
+                    <div class="access-role-list">
+                        @foreach (var r in PermittedRoles)
+                        {
+                            <div class="access-role-row">
+                                <div class="access-role-main">
+                                    <span class="access-role-pill @(r.IsAdminImplicit ? "is-admin" : null)">@r.Role</span>
+                                    <span class="access-scope-badge" title="@T["Row access scope"]">@FormatScope(r.Scope)</span>
+                                </div>
+                                <span class="muted small access-actions-text">@string.Join(", ", r.Actions)</span>
+                            </div>
+                        }
+                    </div>
+                }
+            </section>
+
+            <section class="access-section">
+                <div class="access-section-head">
+                    <h3>@T["Users with access"]</h3>
+                    <span class="muted small">@(matchedUsers is null ? T["Loading…"] : $"{FilteredUsers.Count} / {matchedUsers.Count}")</span>
+                </div>
+                <input class="auth-input access-search" type="search" placeholder="@T["Search user or role…"]"
+                       @bind="search" @bind:event="oninput" aria-label="@T["Search user or role"]" />
+                @if (loading)
+                {
+                    <div class="stack" style="margin-top:.5rem"><BbSkeleton Height="2.2rem" /><BbSkeleton Height="2.2rem" /></div>
+                }
+                else if (FilteredUsers.Count == 0)
+                {
+                    <p class="muted small" style="margin-top:.5rem">@T["No matching active users found."]</p>
+                }
+                else
+                {
+                    <div class="access-user-list">
+                        @foreach (var u in FilteredUsers)
+                        {
+                            <div class="access-user-row">
+                                <div class="access-user-info">
+                                    <strong>@u.FullName</strong>
+                                    @if (!string.Equals(u.FullName, u.UserId, StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        <span class="muted small">(@u.UserId)</span>
+                                    }
+                                </div>
+                                <div class="access-user-roles">
+                                    @foreach (var role in u.GrantingRoles)
+                                    {
+                                        <span class="access-role-pill small">@role</span>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </section>
+        </div>
+    </BbDialogContent>
+</BbDialog>
+
+@code {
+    [Parameter, EditorRequired] public CompiledDocType Meta { get; set; } = default!;
+    [Parameter] public bool Open { get; set; }
+    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+
+    private sealed record RoleGrant(string Role, string Scope, IReadOnlyList<string> Actions, bool IsAdminImplicit);
+    private sealed record UserAccess(string UserId, string FullName, IReadOnlyList<string> GrantingRoles);
+
+    private List<UserAccess>? matchedUsers;
+    private string? loadedDocType;
+    private bool loading;
+    private string search = "";
+
+    private IReadOnlyList<RoleGrant> PermittedRoles
+    {
+        get
+        {
+            var grants = new List<RoleGrant>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var g in Meta.Def.Permissions
+                .Where(p => p.PermLevel == 0 && p.Actions.Contains(DocActions.Read, StringComparer.OrdinalIgnoreCase))
+                .GroupBy(p => p.Role, StringComparer.OrdinalIgnoreCase))
+            {
+                var role = g.First().Role;
+                seen.Add(role);
+                var scopes = g.Select(x => string.IsNullOrWhiteSpace(x.Scope) ? "all" : x.Scope).Distinct(StringComparer.OrdinalIgnoreCase);
+                var actions = g.SelectMany(x => x.Actions).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                grants.Add(new RoleGrant(role, string.Join(" | ", scopes), actions, false));
+            }
+
+            if (!Meta.Def.Document.RestrictAdmin)
+            {
+                foreach (var adminRole in new[] { UserContext.Administrator, UserContext.SystemManager })
+                {
+                    if (seen.Add(adminRole))
+                        grants.Add(new RoleGrant(adminRole, "all", ["full access"], true));
+                }
+            }
+
+            return grants.OrderBy(r => r.IsAdminImplicit ? 1 : 0).ThenBy(r => r.Role, StringComparer.OrdinalIgnoreCase).ToList();
+        }
+    }
+
+    private IReadOnlyList<UserAccess> FilteredUsers
+    {
+        get
+        {
+            if (matchedUsers is null) return [];
+            var q = search.Trim();
+            if (q.Length == 0) return matchedUsers;
+            return matchedUsers.Where(u =>
+                u.FullName.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || u.UserId.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || u.GrantingRoles.Any(r => r.Contains(q, StringComparison.OrdinalIgnoreCase))).ToList();
+        }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Open && (matchedUsers is null || !string.Equals(loadedDocType, Meta.Name, StringComparison.Ordinal)))
+            await LoadUsersAsync();
+    }
+
+    private async Task LoadUsersAsync()
+    {
+        loading = true;
+        try
+        {
+            var roles = PermittedRoles.Select(r => r.Role).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var hasWildcard = roles.Contains("*");
+            var allUsers = await Users.ListAsync(Current.Required.TenantId);
+            var list = new List<UserAccess>();
+
+            foreach (var u in allUsers)
+            {
+                var granting = new List<string>();
+                if (hasWildcard) granting.Add("*");
+                foreach (var ur in u.Roles)
+                {
+                    if (roles.Contains(ur) && !granting.Contains(ur, StringComparer.OrdinalIgnoreCase))
+                        granting.Add(ur);
+                }
+                if (granting.Count > 0)
+                {
+                    var name = string.IsNullOrWhiteSpace(u.FullName) ? u.Id : u.FullName;
+                    list.Add(new UserAccess(u.Id, name, granting));
+                }
+            }
+
+            matchedUsers = list.OrderBy(x => x.FullName, StringComparer.OrdinalIgnoreCase).ToList();
+            loadedDocType = Meta.Name;
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private Task OnOpenChanged(bool v)
+    {
+        if (!v) search = "";
+        return OpenChanged.InvokeAsync(v);
+    }
+
+    private string FormatScope(string scope) => scope switch
+    {
+        "all" => T["All records"],
+        "own" => T["Own records only"],
+        _ => scope
+    };
+}

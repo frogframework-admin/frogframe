@@ -30,7 +30,14 @@ else if (meta is not null)
         <div class="list-title-box">
             <div>
                 <h1 class="list-page-title">@T.Title(meta)</h1>
-                <p class="list-page-sub">@(result is null ? T["Loading…"] : T.Format("{0} documents within your access scope", TotalText))</p>
+                <p class="list-page-sub access-sub-row">
+                    <span>@(result is null ? T["Loading…"] : T.Format("{0} documents within your access scope", TotalText))</span>
+                    <button type="button" class="access-info-pill" @onclick="() => isAccessDialogOpen = true"
+                            title="@T["View roles and users permitted to access this page"]">
+                        <LucideIcon Name="shield-check" Size="13" />
+                        <span>@T["Who has access"]</span>
+                    </button>
+                </p>
             </div>
         </div>
         @if (HasAnyHeaderAction)
@@ -728,6 +735,7 @@ else if (meta is not null)
             </FooterContent>
         </AdminDrawer>
     }
+    <DocTypeAccessDialog Meta="meta" @bind-Open="isAccessDialogOpen" />
 }
 
 @code {
@@ -822,6 +830,7 @@ else if (meta is not null)
     private static readonly System.Linq.Expressions.Expression<Func<Dictionary<string, object?>, object?>> statusAccessor = r => r.GetValueOrDefault("workflow_state") ?? "";
     private static readonly System.Linq.Expressions.Expression<Func<Dictionary<string, object?>, object?>> modifiedAccessor = r => r.GetValueOrDefault("modified");
     private bool hasCustomLayout;
+    private bool isAccessDialogOpen;
     private int gridRenderKey;
     private System.Threading.Timer? saveDebounceTimer;
 

@@ -1,0 +1,196 @@
+@page "/admin/ai-usage"
+@using System.Globalization
+@using Framework.Assistant
+@inject IAiConversationStore ConversationStore
+@inject CurrentUser Current
+@inject TimeProvider Clock
+@inject UiText T
+
+<PageTitle>@T["AI Token Usage"] · FrogFrame</PageTitle>
+
+@if (!Current.Required.Roles.Contains(UserContext.Administrator))
+{
+    <ErrorState StatusCode="403" Description="This page is restricted to Administrators." />
+}
+else
+{
+    <header class="page-head">
+        <div>
+            <h1>@T["AI Token Usage"]</h1>
+            <p>@T["Token consumption, request counts, and response latency across AI Assistant conversations."]</p>
+        </div>
+        <div class="row" style="gap:.5rem;flex-wrap:wrap;align-items:center">
+            <select class="auth-input" style="width:auto" value="@rangeDays" @onchange="OnRangeChanged" aria-label="@T["Date range"]">
+                <option value="7">@T["Last 7 days"]</option>
+                <option value="30">@T["Last 30 days"]</option>
+                <option value="90">@T["Last 90 days"]</option>
+                <option value="0">@T["All time"]</option>
+            </select>
+            <select class="auth-input" style="width:auto" value="@selectedUser" @onchange="OnUserChanged" aria-label="@T["User"]">
+                <option value="">@T["All users"]</option>
+                @foreach (var u in knownUsers)
+                {
+                    <option value="@u">@u</option>
+                }
+            </select>
+            <BbButton Variant="ButtonVariant.Outline" OnClick="ReloadAsync" Disabled="@busy">
+                <LucideIcon Name="refresh-cw" Size="16" /> @T["Refresh"]
+            </BbButton>
+        </div>
+    </header>
+
+    @if (report is null)
+    {
+        <div class="stack"><BbSkeleton Height="5rem" /><BbSkeleton Height="10rem" /><BbSkeleton Height="10rem" /></div>
+    }
+    else
+    {
+        <div class="home-kpis" style="margin-bottom:1.25rem">
+            <div class="home-kpi">
+                <span>@T["Total tokens"]</span>
+                <strong>@report.Summary.TotalTokens.ToString("N0", CultureInfo.InvariantCulture)</strong>
+                <span class="muted small">@T.Format("{0} prompt · {1} output", report.Summary.TotalPromptTokens.ToString("N0", CultureInfo.InvariantCulture), report.Summary.TotalOutputTokens.ToString("N0", CultureInfo.InvariantCulture))</span>
+            </div>
+            <div class="home-kpi">
+                <span>@T["Prompt tokens"]</span>
+                <strong>@report.Summary.TotalPromptTokens.ToString("N0", CultureInfo.InvariantCulture)</strong>
+            </div>
+            <div class="home-kpi">
+                <span>@T["Output tokens"]</span>
+                <strong>@report.Summary.TotalOutputTokens.ToString("N0", CultureInfo.InvariantCulture)</strong>
+            </div>
+            <div class="home-kpi">
+                <span>@T["AI requests"]</span>
+                <strong>@report.Summary.TotalRequests.ToString("N0", CultureInfo.InvariantCulture)</strong>
+                <span class="muted small">@T.Format("{0} users · avg {1} ms", report.Summary.UniqueUsers, Math.Round(report.Summary.AvgLatencyMs).ToString("N0", CultureInfo.InvariantCulture))</span>
+            </div>
+        </div>
+
+        @if (report.Summary.TotalRequests == 0)
+        {
+            <p class="muted">@T["No AI token usage recorded for the selected filter."]</p>
+        }
+        else
+        {
+            <section class="home-card" style="margin-bottom:1.25rem">
+                <div class="section-head-row" style="margin-bottom:.65rem">
+                    <h2>@T["Usage by user"]</h2>
+                </div>
+                <div class="table-wrap">
+                    <table class="data">
+                        <thead>
+                            <tr>
+                                <th>@T["User"]</th>
+                                <th class="num">@T["Requests"]</th>
+                                <th class="num">@T["Prompt tokens"]</th>
+                                <th class="num">@T["Output tokens"]</th>
+                                <th class="num">@T["Total tokens"]</th>
+                                <th class="num">@T["Share"]</th>
+                                <th class="num">@T["Avg latency"]</th>
+                                <th>@T["Last used"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var u in report.ByUser)
+                            {
+                                var share = report.Summary.TotalTokens > 0 ? (double)u.TotalTokens / report.Summary.TotalTokens * 100.0 : 0.0;
+                                <tr>
+                                    <td><strong>@u.UserId</strong></td>
+                                    <td class="num">@u.Requests.ToString("N0", CultureInfo.InvariantCulture)</td>
+                                    <td class="num">@u.PromptTokens.ToString("N0", CultureInfo.InvariantCulture)</td>
+                                    <td class="num">@u.OutputTokens.ToString("N0", CultureInfo.InvariantCulture)</td>
+                                    <td class="num"><strong>@u.TotalTokens.ToString("N0", CultureInfo.InvariantCulture)</strong></td>
+                                    <td class="num">@share.ToString("0.0", CultureInfo.InvariantCulture)%</td>
+                                    <td class="num">@Math.Round(u.AvgLatencyMs).ToString("N0", CultureInfo.InvariantCulture) ms</td>
+                                    <td style="white-space:nowrap">@Local(u.LastUsedAt)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="home-card">
+                <div class="section-head-row" style="margin-bottom:.65rem">
+                    <h2>@T["Recent requests"]</h2>
+                    <span class="muted small">@T.Format("Showing latest {0}", report.Recent.Count)</span>
+                </div>
+                <div class="table-wrap">
+                    <table class="data">
+                        <thead>
+                            <tr>
+                                <th>@T["Time"]</th>
+                                <th>@T["User"]</th>
+                                <th>@T["Conversation"]</th>
+                                <th>@T["Page"]</th>
+                                <th class="num">@T["Prompt"]</th>
+                                <th class="num">@T["Output"]</th>
+                                <th class="num">@T["Total"]</th>
+                                <th class="num">@T["Latency"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in report.Recent)
+                            {
+                                <tr>
+                                    <td style="white-space:nowrap">@Local(item.CreatedAt)</td>
+                                    <td>@item.UserId</td>
+                                    <td title="@item.ConversationId">@item.ConversationTitle</td>
+                                    <td class="muted small">@(string.IsNullOrWhiteSpace(item.PageUrl) ? "—" : item.PageUrl)</td>
+                                    <td class="num">@item.PromptTokens.ToString("N0", CultureInfo.InvariantCulture)</td>
+                                    <td class="num">@item.OutputTokens.ToString("N0", CultureInfo.InvariantCulture)</td>
+                                    <td class="num"><strong>@item.TotalTokens.ToString("N0", CultureInfo.InvariantCulture)</strong></td>
+                                    <td class="num">@(item.LatencyMs is { } ms ? $"{ms.ToString("N0", CultureInfo.InvariantCulture)} ms" : "—")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        }
+    }
+}
+
+@code {
+    private AiTokenUsageReport? report;
+    private List<string> knownUsers = [];
+    private int rangeDays = 30;
+    private string selectedUser = "";
+    private bool busy;
+
+    protected override Task OnInitializedAsync() => ReloadAsync();
+
+    private Task OnRangeChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var d))
+            rangeDays = d;
+        return ReloadAsync();
+    }
+
+    private Task OnUserChanged(ChangeEventArgs e)
+    {
+        selectedUser = e.Value?.ToString() ?? "";
+        return ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        if (Current.User is not { } u || !u.Roles.Contains(UserContext.Administrator)) return;
+        busy = true;
+        try
+        {
+            DateTimeOffset? from = rangeDays > 0 ? Clock.GetUtcNow().AddDays(-rangeDays) : null;
+            var userFilter = string.IsNullOrWhiteSpace(selectedUser) ? null : selectedUser;
+            report = await ConversationStore.GetTokenUsageReportAsync(u.TenantId, from, null, userFilter, 100);
+            if (userFilter is null)
+                knownUsers = report.ByUser.Select(x => x.UserId).OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList();
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private string Local(DateTimeOffset at) =>
+        TimeZoneInfo.ConvertTime(at, FieldTypeSettings.DefaultTimeZone).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+}

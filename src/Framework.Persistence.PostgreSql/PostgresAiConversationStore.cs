@@ -110,4 +110,65 @@ public sealed class PostgresAiConversationStore(NpgsqlDataSource db, TimeProvide
         await using var cmd = Cmd(db, "DELETE FROM frogframe_ai_conversations WHERE tenant_id = $1 AND updated_at < $2", tenantId, cutoff);
         return await cmd.ExecuteNonQueryAsync(ct);
     }
+
+    public async Task<AiTokenUsageReport> GetTokenUsageReportAsync(string tenantId, DateTimeOffset? from = null, DateTimeOffset? to = null, string? userId = null, int recentTake = 100, CancellationToken ct = default)
+    {
+        var where = "WHERE m.tenant_id = $1 AND m.role = 'assistant' AND (m.prompt_tokens IS NOT NULL OR m.output_tokens IS NOT NULL) " +
+                    "AND ($2::timestamptz IS NULL OR m.created_at >= $2) " +
+                    "AND ($3::timestamptz IS NULL OR m.created_at < $3) " +
+                    "AND ($4::text IS NULL OR lower(c.user_id) = lower($4))";
+        var uFilter = string.IsNullOrWhiteSpace(userId) ? null : userId.Trim();
+
+        AiTokenUsageSummary summary;
+        await using (var cmd = Cmd(db,
+            $"SELECT COALESCE(SUM(COALESCE(m.prompt_tokens, 0)), 0), COALESCE(SUM(COALESCE(m.output_tokens, 0)), 0), " +
+            $"COUNT(*), COUNT(DISTINCT lower(c.user_id)), COALESCE(AVG(m.latency_ms), 0) " +
+            $"FROM frogframe_ai_messages m JOIN frogframe_ai_conversations c ON c.id = m.conversation_id AND c.tenant_id = m.tenant_id {where}",
+            tenantId, from, to, uFilter))
+        await using (var r = await cmd.ExecuteReaderAsync(ct))
+        {
+            await r.ReadAsync(ct);
+            var pt = r.GetInt64(0);
+            var ot = r.GetInt64(1);
+            summary = new AiTokenUsageSummary(pt, ot, pt + ot, r.GetInt32(2), r.GetInt32(3), r.GetDouble(4));
+        }
+
+        var byUser = new List<AiTokenUsageByUser>();
+        await using (var cmd = Cmd(db,
+            $"SELECT MIN(c.user_id), COALESCE(SUM(COALESCE(m.prompt_tokens, 0)), 0) AS pt, " +
+            $"COALESCE(SUM(COALESCE(m.output_tokens, 0)), 0) AS ot, COUNT(*), COALESCE(AVG(m.latency_ms), 0), MAX(m.created_at) " +
+            $"FROM frogframe_ai_messages m JOIN frogframe_ai_conversations c ON c.id = m.conversation_id AND c.tenant_id = m.tenant_id {where} " +
+            $"GROUP BY lower(c.user_id) ORDER BY (COALESCE(SUM(COALESCE(m.prompt_tokens, 0)), 0) + COALESCE(SUM(COALESCE(m.output_tokens, 0)), 0)) DESC",
+            tenantId, from, to, uFilter))
+        await using (var r = await cmd.ExecuteReaderAsync(ct))
+        {
+            while (await r.ReadAsync(ct))
+            {
+                var pt = r.GetInt64(1);
+                var ot = r.GetInt64(2);
+                byUser.Add(new AiTokenUsageByUser(r.GetString(0), pt, ot, pt + ot, r.GetInt32(3), r.GetDouble(4), r.GetFieldValue<DateTimeOffset>(5)));
+            }
+        }
+
+        var recent = new List<AiTokenUsageEntry>();
+        await using (var cmd = Cmd(db,
+            $"SELECT m.id, c.id, c.title, c.user_id, m.page_url, COALESCE(m.prompt_tokens, 0), COALESCE(m.output_tokens, 0), m.latency_ms, m.created_at " +
+            $"FROM frogframe_ai_messages m JOIN frogframe_ai_conversations c ON c.id = m.conversation_id AND c.tenant_id = m.tenant_id {where} " +
+            $"ORDER BY m.created_at DESC LIMIT $5",
+            tenantId, from, to, uFilter, Math.Clamp(recentTake, 1, 500)))
+        await using (var r = await cmd.ExecuteReaderAsync(ct))
+        {
+            while (await r.ReadAsync(ct))
+            {
+                var pt = r.GetInt32(5);
+                var ot = r.GetInt32(6);
+                recent.Add(new AiTokenUsageEntry(
+                    r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetString(3),
+                    r.IsDBNull(4) ? null : r.GetString(4), pt, ot, pt + ot,
+                    r.IsDBNull(7) ? null : r.GetInt32(7), r.GetFieldValue<DateTimeOffset>(8)));
+            }
+        }
+
+        return new AiTokenUsageReport(summary, byUser, recent);
+    }
 }

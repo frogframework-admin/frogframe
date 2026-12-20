@@ -9611,36 +9611,6 @@ a.admin-signal:hover { border-color: color-mix(in oklch, var(--brand) 45%, var(-
   gap: 0.5rem;
 }
 
-/* Density toggle in the FormPage toolbar */
-.density-toggle {
-  margin-inline-start: auto;
-  display: inline-flex;
-  align-items: center;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 2px;
-  background: var(--muted);
-  gap: 2px;
-}
-
-.density-toggle button {
-  all: unset;
-  cursor: pointer;
-  font-size: 0.75rem;
-  font-weight: 500;
-  padding: 0.25rem 0.6rem;
-  border-radius: 4px;
-  color: var(--muted-foreground);
-  transition: background-color 0.12s ease, color 0.12s ease;
-}
-
-.density-toggle button.is-active {
-  background: var(--background);
-  color: var(--foreground);
-  font-weight: 600;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
-}
-
 /* Collapsible FastTab container (Dynamics 365 style) */
 .d365-fasttab {
   background: var(--card);
@@ -9960,4 +9930,138 @@ a.admin-signal:hover { border-color: color-mix(in oklch, var(--brand) 45%, var(-
   .ai-copilot-resizer {
     display: none;
   }
+}
+
+/* ============================================================================
+   DocType Access Info Pill & Dialog (ListPage & FormPage)
+   ============================================================================ */
+
+.access-sub-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.access-info-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  padding: .15rem .55rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklch, var(--primary) 28%, var(--border));
+  background: color-mix(in oklch, var(--primary) 9%, var(--card));
+  color: var(--primary);
+  font-size: .74rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color .15s ease, border-color .15s ease;
+}
+
+.access-info-pill:hover {
+  background: color-mix(in oklch, var(--primary) 16%, var(--card));
+  border-color: color-mix(in oklch, var(--primary) 48%, transparent);
+}
+
+.access-dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+  margin-top: .25rem;
+}
+
+.access-section {
+  display: flex;
+  flex-direction: column;
+  gap: .45rem;
+}
+
+.access-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.access-section-head h3 {
+  margin: 0;
+  font-size: .86rem;
+  font-weight: 600;
+}
+
+.access-role-list,
+.access-user-list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  max-height: 13.5rem;
+  overflow-y: auto;
+}
+
+.access-role-row,
+.access-user-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+  padding: .45rem .65rem;
+  border-bottom: 1px solid var(--border);
+  font-size: .82rem;
+}
+
+.access-role-row:last-child,
+.access-user-row:last-child {
+  border-bottom: 0;
+}
+
+.access-role-main,
+.access-user-info,
+.access-user-roles {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .35rem;
+}
+
+.access-user-roles {
+  justify-content: flex-end;
+}
+
+.access-role-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: .1rem .5rem;
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--primary) 12%, var(--card));
+  color: var(--primary);
+  border: 1px solid color-mix(in oklch, var(--primary) 26%, transparent);
+  font-size: .74rem;
+  font-weight: 500;
+}
+
+.access-role-pill.is-admin {
+  background: color-mix(in oklch, var(--muted) 75%, var(--card));
+  color: var(--muted-foreground);
+  border-color: var(--border);
+}
+
+.access-role-pill.small {
+  font-size: .7rem;
+  padding: .06rem .42rem;
+}
+
+.access-scope-badge {
+  font-size: .72rem;
+  padding: .06rem .42rem;
+  border-radius: 4px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+
+.access-actions-text {
+  text-align: right;
+}
+
+.access-search {
+  width: 100%;
 }

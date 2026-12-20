@@ -17,6 +17,27 @@ public sealed record AiStoredMessage(
 
 public sealed record AiConversationWithMessages(AiConversation Conversation, IReadOnlyList<AiStoredMessage> Messages);
 
+/// <summary>Aggregated AI token usage for a tenant within an optional date/user filter.</summary>
+public sealed record AiTokenUsageSummary(
+    long TotalPromptTokens, long TotalOutputTokens, long TotalTokens,
+    int TotalRequests, int UniqueUsers, double AvgLatencyMs);
+
+/// <summary>AI token usage aggregated per user.</summary>
+public sealed record AiTokenUsageByUser(
+    string UserId, long PromptTokens, long OutputTokens, long TotalTokens,
+    int Requests, double AvgLatencyMs, DateTimeOffset LastUsedAt);
+
+/// <summary>One assistant response with recorded token usage.</summary>
+public sealed record AiTokenUsageEntry(
+    long MessageId, string ConversationId, string ConversationTitle, string UserId,
+    string? PageUrl, int PromptTokens, int OutputTokens, int TotalTokens, int? LatencyMs, DateTimeOffset CreatedAt);
+
+/// <summary>Combined token usage report for administrators.</summary>
+public sealed record AiTokenUsageReport(
+    AiTokenUsageSummary Summary,
+    IReadOnlyList<AiTokenUsageByUser> ByUser,
+    IReadOnlyList<AiTokenUsageEntry> Recent);
+
 /// <summary>Persistence of assistant chats. Every method is scoped by tenant AND user: a conversation id alone grants nothing.</summary>
 public interface IAiConversationStore
 {
@@ -34,6 +55,8 @@ public interface IAiConversationStore
     Task<int> DeleteAllAsync(string tenantId, string userId, CancellationToken ct = default);
     /// <summary>Retention: removes conversations of the tenant not updated since <paramref name="cutoff"/>. Returns how many.</summary>
     Task<int> PurgeOlderThanAsync(string tenantId, DateTimeOffset cutoff, CancellationToken ct = default);
+    /// <summary>Tenant-wide AI token usage report (administrator use only).</summary>
+    Task<AiTokenUsageReport> GetTokenUsageReportAsync(string tenantId, DateTimeOffset? from = null, DateTimeOffset? to = null, string? userId = null, int recentTake = 100, CancellationToken ct = default);
 }
 
 /// <summary>In-memory store for tests and single-node development.</summary>
@@ -124,6 +147,58 @@ public sealed class InMemoryAiConversationStore(TimeProvider? clock = null) : IA
     {
         var ids = chats.Values.Where(c => c.Header.TenantId == tenantId && c.Header.UpdatedAt < cutoff).Select(c => c.Header.Id).ToList();
         return Task.FromResult(ids.Count(id => chats.TryRemove(id, out _)));
+    }
+
+    public Task<AiTokenUsageReport> GetTokenUsageReportAsync(string tenantId, DateTimeOffset? from = null, DateTimeOffset? to = null, string? userId = null, int recentTake = 100, CancellationToken ct = default)
+    {
+        var rows = new List<(AiConversation Conv, AiStoredMessage Msg)>();
+        foreach (var chat in chats.Values)
+        {
+            if (chat.Header.TenantId != tenantId) continue;
+            if (!string.IsNullOrWhiteSpace(userId) && !string.Equals(chat.Header.UserId, userId.Trim(), StringComparison.OrdinalIgnoreCase)) continue;
+            lock (chat.Messages)
+            {
+                foreach (var m in chat.Messages)
+                {
+                    if (m.Role != "assistant" || (m.PromptTokens is null && m.OutputTokens is null)) continue;
+                    if (from is { } f && m.CreatedAt < f) continue;
+                    if (to is { } t && m.CreatedAt >= t) continue;
+                    rows.Add((chat.Header, m));
+                }
+            }
+        }
+
+        long totalPrompt = rows.Sum(x => (long)(x.Msg.PromptTokens ?? 0));
+        long totalOutput = rows.Sum(x => (long)(x.Msg.OutputTokens ?? 0));
+        var latRows = rows.Where(x => x.Msg.LatencyMs.HasValue).ToList();
+        double avgLat = latRows.Count > 0 ? latRows.Average(x => x.Msg.LatencyMs!.Value) : 0;
+        var users = rows.Select(x => x.Conv.UserId).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+
+        var summary = new AiTokenUsageSummary(totalPrompt, totalOutput, totalPrompt + totalOutput, rows.Count, users, avgLat);
+        var byUser = rows.GroupBy(x => x.Conv.UserId, StringComparer.OrdinalIgnoreCase)
+            .Select(g =>
+            {
+                long p = g.Sum(x => (long)(x.Msg.PromptTokens ?? 0));
+                long o = g.Sum(x => (long)(x.Msg.OutputTokens ?? 0));
+                var uLat = g.Where(x => x.Msg.LatencyMs.HasValue).ToList();
+                return new AiTokenUsageByUser(
+                    g.First().Conv.UserId, p, o, p + o, g.Count(),
+                    uLat.Count > 0 ? uLat.Average(x => x.Msg.LatencyMs!.Value) : 0,
+                    g.Max(x => x.Msg.CreatedAt));
+            })
+            .OrderByDescending(u => u.TotalTokens)
+            .ToList();
+
+        var recent = rows.OrderByDescending(x => x.Msg.CreatedAt)
+            .Take(Math.Clamp(recentTake, 1, 500))
+            .Select(x => new AiTokenUsageEntry(
+                x.Msg.Id, x.Conv.Id, x.Conv.Title, x.Conv.UserId, x.Msg.PageUrl,
+                x.Msg.PromptTokens ?? 0, x.Msg.OutputTokens ?? 0,
+                (x.Msg.PromptTokens ?? 0) + (x.Msg.OutputTokens ?? 0),
+                x.Msg.LatencyMs, x.Msg.CreatedAt))
+            .ToList();
+
+        return Task.FromResult(new AiTokenUsageReport(summary, byUser, recent));
     }
 
     public static string Clip(string title)
