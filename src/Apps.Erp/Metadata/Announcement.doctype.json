@@ -28,16 +28,35 @@
       "requiredWhen": "true",
       "maxLength": 140,
       "inListView": true,
+      "tab": "Announcement",
       "section": "Announcement"
     },
     {
-      "name": "is_published",
-      "type": "Check",
-      "label": "Published",
-      "default": true,
-      "inListView": true,
+      "name": "body",
+      "type": "TextEditor",
+      "label": "Message",
+      "requiredWhen": "true",
+      "tab": "Announcement",
       "section": "Announcement",
-      "column": 2
+      "description": "Format the announcement using bold, italic, headings, lists, or links."
+    },
+    {
+      "name": "banner_image",
+      "type": "Image",
+      "label": "Banner / Image",
+      "tab": "Announcement",
+      "section": "Media & Attachment",
+      "column": 1,
+      "description": "Optional cover image shown with the announcement."
+    },
+    {
+      "name": "attachment",
+      "type": "Attach",
+      "label": "Document / PDF",
+      "tab": "Announcement",
+      "section": "Media & Attachment",
+      "column": 2,
+      "description": "Optional PDF, Office document, or image. For additional files, use the Attachments tab after saving."
     },
     {
       "name": "publish_from",
@@ -46,53 +65,73 @@
       "default": "$today",
       "requiredWhen": "true",
       "inListView": true,
-      "section": "Schedule"
+      "tab": "Announcement",
+      "section": "Publishing & Schedule",
+      "column": 1
+    },
+    {
+      "name": "is_published",
+      "type": "Check",
+      "label": "Published",
+      "default": true,
+      "inListView": true,
+      "tab": "Announcement",
+      "section": "Publishing & Schedule",
+      "column": 1,
+      "description": "Show on the Home page during the publish window."
     },
     {
       "name": "publish_to",
       "type": "Date",
       "label": "Publish until",
       "inListView": true,
-      "section": "Schedule",
-      "column": 2
-    },
-    {
-      "name": "target_company",
-      "type": "Link",
-      "label": "Target company (blank = all)",
-      "linkTo": "Company",
-      "section": "Targeting"
-    },
-    {
-      "name": "target_unit",
-      "type": "Link",
-      "label": "Target unit (blank = all)",
-      "linkTo": "OrganizationUnit",
-      "section": "Targeting",
-      "column": 2
-    },
-    {
-      "name": "include_sub_units",
-      "type": "Check",
-      "label": "Include units below the target unit",
-      "default": true,
-      "section": "Targeting",
-      "column": 2
+      "tab": "Announcement",
+      "section": "Publishing & Schedule",
+      "column": 2,
+      "description": "Leave blank to keep published indefinitely."
     },
     {
       "name": "require_acknowledgment",
       "type": "Check",
       "label": "Mandatory read",
       "default": false,
-      "section": "Targeting",
-      "column": 2
+      "tab": "Announcement",
+      "section": "Publishing & Schedule",
+      "column": 2,
+      "description": "Require employees to confirm they have read this announcement."
     },
     {
-      "name": "body",
-      "type": "Text",
-      "label": "Message",
-      "requiredWhen": "true",
-      "section": "Content"
+      "name": "target_company",
+      "type": "Link",
+      "label": "Target company",
+      "linkTo": "Company",
+      "lookupDialog": true,
+      "tab": "Announcement",
+      "section": "Audience",
+      "column": 1,
+      "description": "Leave blank to target all companies."
+    },
+    {
+      "name": "target_unit",
+      "type": "Link",
+      "label": "Target unit",
+      "linkTo": "OrganizationUnit",
+      "lookupDialog": true,
+      "tab": "Announcement",
+      "section": "Audience",
+      "column": 2,
+      "description": "Leave blank to target all units."
+    },
+    {
+      "name": "include_sub_units",
+      "type": "Check",
+      "label": "Include sub-units",
+      "default": true,
+      "tab": "Announcement",
+      "section": "Audience",
+      "column": 2,
+      "visibleWhen": "!empty(target_unit)",
+      "description": "Also reach units below the selected target unit."
     },
     {
       "name": "ack_count",
@@ -101,6 +140,7 @@
       "readOnlyWhen": "true",
       "noCopy": true,
       "inListView": true,
+      "tab": "Acknowledgments",
       "section": "Acknowledgments",
       "visibleWhen": "require_acknowledgment == true"
     },
@@ -110,9 +150,10 @@
       "label": "Acknowledgments",
       "childDocType": "AnnouncementAcknowledgment",
       "noCopy": true,
+      "tab": "Acknowledgments",
       "section": "Acknowledgments",
       "visibleWhen": "require_acknowledgment == true",
-      "description": "Filled when an employee presses 'I have read this'. Rows cannot be added or changed by hand"
+      "description": "Filled when an employee presses 'I have read this'. Rows cannot be added or changed by hand."
     }
   ],
   "permissions": [
@@ -162,8 +203,7 @@
   "listView": {
     "titleField": "title",
     "searchFields": [
-      "title",
-      "body"
+      "title"
     ],
     "filters": [
       "is_published",

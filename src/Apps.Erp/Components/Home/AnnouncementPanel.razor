@@ -1,3 +1,5 @@
+@using System.Net
+@using System.Text.RegularExpressions
 @using Apps.Erp.Hooks
 @using Framework.Documents
 @using Framework.Localization
@@ -25,6 +27,10 @@
                         {
                             <BbBadge Variant="BadgeVariant.Soft">@T["Please confirm you have read this"]</BbBadge>
                         }
+                        @if (!string.IsNullOrEmpty(a.Data.Str("attachment")))
+                        {
+                            <BbBadge Variant="BadgeVariant.Outline">@T["Attachment"]</BbBadge>
+                        }
                         <div class="muted small">@Excerpt(a.Data.Str("body"))</div>
                     </div>
                 </li>
@@ -34,6 +40,9 @@
 }
 
 @code {
+    private static readonly Regex HtmlTagRegex = new("<[^>]+>", RegexOptions.Compiled);
+    private static readonly Regex WhitespaceRegex = new(@"\s+", RegexOptions.Compiled);
+
     private IReadOnlyList<Document> items = [];
     private string? employeeId;
 
@@ -45,6 +54,11 @@
         items = await Announcements.VisibleAsync(new Masters(Store, u.TenantId), employeeId, today, CancellationToken.None);
     }
 
-    private static string Excerpt(string? body) =>
-        string.IsNullOrEmpty(body) ? "" : body.Length <= 200 ? body : body[..200].TrimEnd() + "…";
+    private static string Excerpt(string? body)
+    {
+        if (string.IsNullOrEmpty(body)) return "";
+        var plain = WebUtility.HtmlDecode(HtmlTagRegex.Replace(body, " "));
+        plain = WhitespaceRegex.Replace(plain, " ").Trim();
+        return plain.Length <= 200 ? plain : plain[..200].TrimEnd() + "…";
+    }
 }
