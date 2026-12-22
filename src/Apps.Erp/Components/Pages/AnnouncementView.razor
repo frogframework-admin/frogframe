@@ -1,0 +1,381 @@
+@page "/announcements/{Name}"
+@using System.Globalization
+@using Apps.Erp.Hooks
+@using Framework.Communication
+@using Framework.Documents
+@using Framework.Files
+@using Framework.Localization
+@using Framework.Metadata
+@using Framework.Persistence
+@using Framework.Security
+@using Framework.Web.Services
+@inject DocumentService Docs
+@inject IDocumentStore Store
+@inject IFileStore FileStore
+@inject AttachmentService Attachments
+@inject IMetadataProvider Metadata
+@inject IPermissionService Perms
+@inject CurrentUser Current
+@inject TimeProvider Clock
+@inject ToastService Toasts
+@inject UiText T
+
+<PageTitle>@(doc?.Data.Str("title") ?? Name) · FrogFrame</PageTitle>
+
+@if (errorStatus is not null)
+{
+    <ErrorState StatusCode="@errorStatus.Value"
+                Title="@(T[errorStatus == 403 ? "Access Denied" : "Announcement Not Found"])"
+                Description="@(T.Message(errorMessage ?? "This announcement could not be loaded."))"
+                BackHref="/"
+                BackLabel="@T["Back to Home"]" />
+}
+else if (loading || doc is null)
+{
+    <div class="ann-page">
+        <div class="stack">
+            <BbSkeleton Height="2rem" />
+            <BbSkeleton Height="14rem" />
+        </div>
+    </div>
+}
+else
+{
+    var title = doc.Data.Str("title") ?? doc.Name;
+    var body = doc.Data.Str("body");
+    var isPublished = doc.Data.Bool("is_published");
+    var publishFrom = doc.Data.Date("publish_from");
+    var publishTo = doc.Data.Date("publish_to");
+    var requireAck = doc.Data.Bool("require_acknowledgment");
+    var acknowledged = Announcements.Acknowledged(doc, employeeId);
+    var needsAck = Announcements.NeedsAcknowledgment(doc, employeeId);
+
+    <div class="ann-page">
+        <div class="ann-topbar">
+            <a class="ann-back-link" href="/">
+                <LucideIcon Name="arrow-left" Size="15" /> @T["Back to Home"]
+            </a>
+            @if (canEdit)
+            {
+                <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" Href="@($"/app/Announcement/{doc.Name}")">
+                    <LucideIcon Name="pencil" Size="14" /> @T["Edit"]
+                </BbButton>
+            }
+        </div>
+
+        <article class="ann-article">
+            <header class="ann-header">
+                <div class="ann-badges">
+                    @if (!isPublished)
+                    {
+                        <BbBadge Variant="BadgeVariant.Secondary">@T["Unpublished"]</BbBadge>
+                    }
+                    @if (requireAck)
+                    {
+                        @if (acknowledged)
+                        {
+                            <BbBadge Variant="BadgeVariant.Soft">@T["Acknowledged"]</BbBadge>
+                        }
+                        else if (needsAck)
+                        {
+                            <BbBadge Variant="BadgeVariant.Destructive">@T["Mandatory read"]</BbBadge>
+                        }
+                        else
+                        {
+                            <BbBadge Variant="BadgeVariant.Outline">@T["Mandatory read"]</BbBadge>
+                        }
+                    }
+                    @if (!string.IsNullOrEmpty(audienceLabel))
+                    {
+                        <BbBadge Variant="BadgeVariant.Outline">@audienceLabel</BbBadge>
+                    }
+                </div>
+
+                <h1 class="ann-title">@title</h1>
+
+                <div class="ann-meta">
+                    @if (publishFrom is { } from)
+                    {
+                        <span class="ann-meta-item">
+                            <LucideIcon Name="calendar" Size="14" />
+                            @FormatDate(from)@(publishTo is { } to ? $" – {FormatDate(to)}" : "")
+                        </span>
+                    }
+                    @if (!string.IsNullOrEmpty(doc.Owner))
+                    {
+                        <span class="ann-meta-item">
+                            <LucideIcon Name="user" Size="14" />
+                            @doc.Owner
+                        </span>
+                    }
+                </div>
+            </header>
+
+            <div class="ann-body">
+                @((MarkupString)(HtmlContentSanitizer.Sanitize(body) ?? ""))
+            </div>
+
+            @if (requireAck && !string.IsNullOrEmpty(employeeId))
+            {
+                <div class="ann-ack-box @(acknowledged ? "is-done" : "is-pending")">
+                    @if (acknowledged)
+                    {
+                        <div class="ann-ack-text">
+                            <LucideIcon Name="check-circle-2" Size="18" />
+                            <span>@T["Thank you, you have confirmed reading this announcement."]</span>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="ann-ack-text">
+                            <LucideIcon Name="info" Size="18" />
+                            <span>@T["Please confirm once you have finished reading this announcement."]</span>
+                        </div>
+                        <BbButton Disabled="@acking" Loading="@acking" LoadingText="@T["Saving…"]" OnClick="AcknowledgeAsync">
+                            <LucideIcon Name="check" Size="15" /> @T["I have read this"]
+                        </BbButton>
+                    }
+                </div>
+            }
+
+            @if (images.Count > 0 || documents.Count > 0)
+            {
+                <section class="ann-attachments" aria-label="@T["Attachments"]">
+                    @if (images.Count > 0)
+                    {
+                        <div class="ann-media-block">
+                            <h2 class="ann-section-title">
+                                <LucideIcon Name="image" Size="16" /> @T["Images"]
+                            </h2>
+                            <div class="ann-image-grid">
+                                @foreach (var img in images)
+                                {
+                                    var item = img;
+                                    <button type="button" class="ann-image-card" @onclick="() => OpenPreview(item)">
+                                        <div class="ann-image-frame">
+                                            <img src="@FileAccessService.Url(item.Source, item.Id, inline: true)" alt="@item.FileName" loading="lazy" />
+                                        </div>
+                                        <span class="ann-image-caption">@item.FileName</span>
+                                    </button>
+                                }
+                            </div>
+                        </div>
+                    }
+
+                    @if (documents.Count > 0)
+                    {
+                        <div class="ann-media-block">
+                            <h2 class="ann-section-title">
+                                <LucideIcon Name="paperclip" Size="16" /> @T["Documents & Attachments"]
+                            </h2>
+                            <ul class="ann-doc-list">
+                                @foreach (var file in documents)
+                                {
+                                    var item = file;
+                                    <li class="ann-doc-row">
+                                        <div class="ann-doc-info">
+                                            <LucideIcon Name="@IconFor(item.ContentType)" Size="18" />
+                                            <div class="ann-doc-text">
+                                                <span class="ann-doc-name">@item.FileName</span>
+                                                @if (item.Size > 0)
+                                                {
+                                                    <span class="muted small">@FormatBytes(item.Size)</span>
+                                                }
+                                            </div>
+                                        </div>
+                                        <div class="ann-doc-actions">
+                                            <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="() => OpenPreview(item)">
+                                                <LucideIcon Name="eye" Size="14" /> @T["Preview"]
+                                            </BbButton>
+                                            <a class="ann-download-link" href="@FileAccessService.Url(item.Source, item.Id)" download="@item.FileName">
+                                                <LucideIcon Name="download" Size="14" /> @T["Download"]
+                                            </a>
+                                        </div>
+                                    </li>
+                                }
+                            </ul>
+                        </div>
+                    }
+                </section>
+            }
+        </article>
+    </div>
+
+    <FilePreviewDialog Open="previewOpen" OpenChanged="v => previewOpen = v"
+                       Source="previewSource" FileId="@previewFileId" FileName="@previewFileName" />
+}
+
+@code {
+    [Parameter] public string Name { get; set; } = "";
+
+    private sealed record MediaItem(FileSource Source, string Id, string FileName, string ContentType, long Size);
+
+    private Document? doc;
+    private bool loading = true;
+    private int? errorStatus;
+    private string? errorMessage;
+    private string? employeeId;
+    private bool canEdit;
+    private bool acking;
+    private string? audienceLabel;
+
+    private List<MediaItem> images = [];
+    private List<MediaItem> documents = [];
+
+    private bool previewOpen;
+    private FileSource previewSource;
+    private string? previewFileId;
+    private string? previewFileName;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        loading = true;
+        errorStatus = null;
+        errorMessage = null;
+        doc = null;
+        images = [];
+        documents = [];
+        audienceLabel = null;
+
+        if (Current.User is not { } user)
+        {
+            errorStatus = 403;
+            errorMessage = "Please sign in to view this announcement.";
+            loading = false;
+            return;
+        }
+
+        employeeId = user.Attr("employee");
+
+        try
+        {
+            var meta = Metadata.Current.Get("Announcement");
+            canEdit = Perms.Can(user, meta, DocActions.Write);
+            doc = await Docs.GetAsync(user, "Announcement", Name, CancellationToken.None);
+
+            await LoadAudienceLabelAsync(user.TenantId, doc);
+            await LoadMediaAsync(user, doc);
+        }
+        catch (PermissionDeniedException ex)
+        {
+            errorStatus = 403;
+            errorMessage = ex.Message;
+        }
+        catch (DocumentNotFoundException ex)
+        {
+            errorStatus = 404;
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private async Task LoadAudienceLabelAsync(string tenantId, Document current)
+    {
+        var tc = current.Data.Str("target_company");
+        var tu = current.Data.Str("target_unit");
+        if (string.IsNullOrEmpty(tc) && string.IsNullOrEmpty(tu))
+        {
+            audienceLabel = T["All employees"];
+            return;
+        }
+
+        var parts = new List<string>();
+        var m = new Masters(Store, tenantId);
+        if (!string.IsNullOrEmpty(tc))
+            parts.Add(await m.StrAsync("Company", tc, "company_name", CancellationToken.None) ?? tc);
+        if (!string.IsNullOrEmpty(tu))
+            parts.Add(await m.StrAsync("OrganizationUnit", tu, "org_unit_name", CancellationToken.None) ?? tu);
+        audienceLabel = string.Join(" · ", parts);
+    }
+
+    private async Task LoadMediaAsync(UserContext user, Document current)
+    {
+        var seenFieldIds = new HashSet<string>(StringComparer.Ordinal);
+
+        if (current.Data.Str("banner_image") is { Length: > 0 } bannerId && seenFieldIds.Add(bannerId))
+        {
+            var info = await FileStore.GetInfoAsync(user.TenantId, bannerId, CancellationToken.None);
+            images.Add(new MediaItem(FileSource.Field, bannerId, info?.FileName ?? "Banner image", info?.ContentType ?? "image/*", info?.Size ?? 0));
+        }
+
+        if (current.Data.Str("attachment") is { Length: > 0 } attachId && seenFieldIds.Add(attachId))
+        {
+            var info = await FileStore.GetInfoAsync(user.TenantId, attachId, CancellationToken.None);
+            var ct = info?.ContentType ?? "";
+            var item = new MediaItem(FileSource.Field, attachId, info?.FileName ?? "Attachment", ct, info?.Size ?? 0);
+            if (IsImage(ct, item.FileName)) images.Add(item);
+            else documents.Add(item);
+        }
+
+        var extra = await Attachments.ListAsync(user, "Announcement", current.Name, CancellationToken.None);
+        foreach (var att in extra)
+        {
+            var item = new MediaItem(FileSource.Attachment, att.Id, att.FileName, att.ContentType, att.Size);
+            if (IsImage(att.ContentType, att.FileName)) images.Add(item);
+            else documents.Add(item);
+        }
+    }
+
+    private async Task AcknowledgeAsync()
+    {
+        if (doc is null || string.IsNullOrEmpty(employeeId) || acking) return;
+        acking = true;
+        try
+        {
+            var ok = await Announcements.AcknowledgeAsync(Docs, Store, Clock, doc.TenantId, doc.Name, employeeId, CancellationToken.None);
+            if (ok)
+            {
+                doc = await Docs.GetAsync(Current.Required, "Announcement", doc.Name, CancellationToken.None);
+                Toasts.Success(T["Thank you, your acknowledgment was recorded."], T["Acknowledged"]);
+            }
+            else
+            {
+                Toasts.Error(T["Please try again."], T["Error"]);
+            }
+        }
+        finally
+        {
+            acking = false;
+        }
+    }
+
+    private void OpenPreview(MediaItem item)
+    {
+        previewSource = item.Source;
+        previewFileId = item.Id;
+        previewFileName = item.FileName;
+        previewOpen = true;
+    }
+
+    private static bool IsImage(string? contentType, string? fileName)
+    {
+        if (!string.IsNullOrEmpty(contentType) && contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+            return true;
+        var ext = Path.GetExtension(fileName ?? "");
+        return ext.Equals(".png", StringComparison.OrdinalIgnoreCase)
+            || ext.Equals(".jpg", StringComparison.OrdinalIgnoreCase)
+            || ext.Equals(".jpeg", StringComparison.OrdinalIgnoreCase)
+            || ext.Equals(".webp", StringComparison.OrdinalIgnoreCase)
+            || ext.Equals(".gif", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string IconFor(string? contentType) => contentType switch
+    {
+        var c when c is not null && c.Contains("pdf", StringComparison.OrdinalIgnoreCase) => "file-text",
+        var c when c is not null && (c.Contains("spreadsheet", StringComparison.OrdinalIgnoreCase) || c.Contains("excel", StringComparison.OrdinalIgnoreCase) || c.Contains("csv", StringComparison.OrdinalIgnoreCase)) => "file-spreadsheet",
+        _ => "file"
+    };
+
+    private static string FormatDate(DateOnly d) =>
+        d.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
+
+    private static string FormatBytes(long bytes) => bytes switch
+    {
+        < 1024 => $"{bytes} B",
+        < 1024 * 1024 => $"{bytes / 1024.0:0.#} KB",
+        _ => $"{bytes / (1024.0 * 1024):0.#} MB",
+    };
+}
