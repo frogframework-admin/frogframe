@@ -7,17 +7,17 @@ using Framework.Security;
 
 namespace Apps.Erp.Reports;
 
-/// <summary>Laba rugi periode: pendapatan − beban, per akun atau per cost center; jurnal tutup buku dikeluarkan.</summary>
+/// <summary>Laba rugi periode: pendapatan − beban, per akun, cost center, project, location, atau sales channel; jurnal tutup buku dikeluarkan.</summary>
 public sealed class ProfitAndLossReport(ILedgerReader ledger, IDocumentStore store, TimeProvider clock) : IReportProvider
 {
     public string Name => "erp-profit-and-loss";
     public string Title => "Profit and Loss";
-    public string Description => "Income minus expense for the period, per account or per cost center. Year-end closing entries are excluded.";
+    public string Description => "Income minus expense for the period, per account, cost center, project, location, or sales channel. Year-end closing entries are excluded.";
     public string DocType => "Account";
     public IReadOnlyList<ReportFilterDef> Filters { get; } =
     [
         new("from", "From date", "Date"), new("to", "To date", "Date"),
-        new("group_by", "Group by", "Select", ["Account", "Cost center"]),
+        new("group_by", "Group by", "Select", ["Account", "Cost center", "Project", "Location", "Channel"]),
     ];
 
     public async Task<ReportResult> RunAsync(UserContext user, IReadOnlyDictionary<string, string?> f, DocumentService documents, CancellationToken ct)
@@ -29,8 +29,77 @@ public sealed class ProfitAndLossReport(ILedgerReader ledger, IDocumentStore sto
         bool IsPl(string code) => accounts.TryGetValue(code, out var a) && a.Data.Str("report_type") == "Profit and Loss";
         string Root(string code) => accounts.TryGetValue(code, out var a) ? a.Data.Str("root_type") ?? "" : "";
         var rows = new List<Dictionary<string, object?>>();
+        var groupBy = Rpt.Opt(f, "group_by");
 
-        if (Rpt.Opt(f, "group_by") == "Cost center")
+        if (groupBy is "Project" or "Location" or "Channel")
+        {
+            var dimKey = groupBy switch
+            {
+                "Project" => "project",
+                "Location" => "location",
+                _ => "sales_channel",
+            };
+
+            var closingVouchers = (await m.QueryAsync("PeriodClosingVoucher", [], ct, take: 1000))
+                .Where(pcv => pcv.DocStatus != DocStatus.Draft)
+                .Select(pcv => pcv.Name)
+                .ToHashSet(StringComparer.Ordinal);
+
+            var entries = await ledger.GetEntriesAsync(user.TenantId, null, from, to, ct);
+            var fallbackCache = new Dictionary<(string Type, string Name), string>();
+            var net = new Dictionary<(string Account, string DimVal), decimal>();
+
+            foreach (var e in entries)
+            {
+                if (!IsPl(e.Account)) continue;
+                if (e.VoucherType == "PeriodClosingVoucher" && closingVouchers.Contains(e.VoucherName)) continue;
+
+                string? dimVal = null;
+                if (e.Dimensions is not null && e.Dimensions.TryGetValue(dimKey, out var stored) && !string.IsNullOrWhiteSpace(stored))
+                {
+                    dimVal = stored.Trim();
+                }
+                else
+                {
+                    // Fallback to voucher header for historical entries posted before generic dimensions migration
+                    var vKey = (e.VoucherType, e.VoucherName);
+                    if (!fallbackCache.TryGetValue(vKey, out var cached))
+                    {
+                        var doc = await m.GetAsync(e.VoucherType, e.VoucherName, ct);
+                        cached = doc?.Data.Str(dimKey)?.Trim() ?? "";
+                        fallbackCache[vKey] = cached;
+                    }
+                    if (!string.IsNullOrEmpty(cached)) dimVal = cached;
+                }
+
+                var key = (e.Account, dimVal ?? "(none)");
+                net[key] = net.GetValueOrDefault(key) + (e.Debit - e.Credit);
+            }
+
+            decimal ti = 0, te = 0;
+            foreach (var g in net.GroupBy(kv => kv.Key.DimVal).OrderBy(g => g.Key, StringComparer.Ordinal))
+            {
+                var income = -g.Where(kv => Root(kv.Key.Account) == "Income").Sum(kv => kv.Value);
+                var expense = g.Where(kv => Root(kv.Key.Account) == "Expense").Sum(kv => kv.Value);
+                if (income == 0 && expense == 0) continue;
+                ti += income; te += expense;
+                var encVal = Uri.EscapeDataString(g.Key);
+                var row = Rpt.Row(("label", g.Key), ("income", income), ("expense", expense), ("net", income - expense));
+                row["__link:label"] = $"/reports/erp-general-ledger?dim_key={Uri.EscapeDataString(dimKey)}&dim_value={encVal}&from={D.Iso(from)}&to={D.Iso(to)}&exclude_closing=true";
+                row["__link:income"] = $"/reports/erp-general-ledger?dim_key={Uri.EscapeDataString(dimKey)}&dim_value={encVal}&root_type=Income&from={D.Iso(from)}&to={D.Iso(to)}&exclude_closing=true";
+                row["__link:expense"] = $"/reports/erp-general-ledger?dim_key={Uri.EscapeDataString(dimKey)}&dim_value={encVal}&root_type=Expense&from={D.Iso(from)}&to={D.Iso(to)}&exclude_closing=true";
+                rows.Add(row);
+            }
+
+            var dimTotalRow = Rpt.Row(("label", "Net profit (loss)"), ("income", ti), ("expense", te), ("net", ti - te));
+            dimTotalRow["__link:income"] = $"/reports/erp-general-ledger?root_type=Income&from={D.Iso(from)}&to={D.Iso(to)}&exclude_closing=true";
+            dimTotalRow["__link:expense"] = $"/reports/erp-general-ledger?root_type=Expense&from={D.Iso(from)}&to={D.Iso(to)}&exclude_closing=true";
+            dimTotalRow["__row_class"] = "report-summary-total";
+            rows.Add(dimTotalRow);
+            return new ReportResult([new("label", groupBy), new("income", "Income", "Currency"), new("expense", "Expense", "Currency"), new("net", "Net", "Currency")], rows);
+        }
+
+        if (groupBy == "Cost center")
         {
             // Per cost center (LedgerLine.Department), jurnal tutup buku dikeluarkan per (akun, cost center).
             var net = new Dictionary<(string Account, string Cc), decimal>();

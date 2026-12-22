@@ -232,6 +232,23 @@
       "description": "Empty = from the sales order, quotation, or customer account owner (hook); basis for sales commission"
     },
     {
+      "name": "sales_channel",
+      "type": "Select",
+      "label": "Sales channel",
+      "options": [
+        "Direct",
+        "Online / E-Commerce",
+        "Marketplace",
+        "Retail / POS",
+        "Partner / Distributor",
+        "Other"
+      ],
+      "inListView": true,
+      "section": "Document",
+      "column": 2,
+      "description": "Revenue channel for Profit and Loss grouping"
+    },
+    {
       "name": "items",
       "type": "Table",
       "label": "Item",

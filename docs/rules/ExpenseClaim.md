@@ -19,7 +19,7 @@ Aturan yang dijalankan kode saat dokumen Expense Claim (ExpenseClaim) disimpan, 
 
 ## Validasi (dokumen ditolak): Saat cancel
 
-- `name`: "{c.Doc.Name} has been paid; cancel the payment first" — terjadi bila `await OpenItems.HasSettlementAsync(ledger, c.Doc.TenantId, c.Doc.DocType, c.Doc.Name, ct)` (ExpenseClaimHook, EmployeeFinanceHooks.cs:194)
+- `name`: "{c.Doc.Name} has been paid; cancel the payment first" — terjadi bila `await OpenItems.HasSettlementAsync(ledger, c.Doc.TenantId, c.Doc.DocType, c.Doc.Name, ct)` (ExpenseClaimHook, EmployeeFinanceHooks.cs:195)
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 
@@ -30,8 +30,8 @@ Aturan yang dijalankan kode saat dokumen Expense Claim (ExpenseClaim) disimpan, 
 ## Validasi (dokumen ditolak): Setelah simpan/submit (posting, efek ke dokumen lain)
 
 - `payable_account`: "The employee payable account is not set" — terjadi bila `!(!Approval.JustApproved(c))` (ExpenseClaimHook, EmployeeFinanceHooks.cs:173)
-- `items`: "The line expense account is not set" — terjadi bila `g.Key.Acc tidak ditemukan/kosong` (ExpenseClaimHook, EmployeeFinanceHooks.cs:178)
-- `employee_advance`: "The advance account is not set" — terjadi bila `!(!Approval.JustApproved(c)) && settle > 0 && adv is not null` (ExpenseClaimHook, EmployeeFinanceHooks.cs:184)
+- `items`: "The line expense account is not set" — terjadi bila `g.Key.Acc tidak ditemukan/kosong` (ExpenseClaimHook, EmployeeFinanceHooks.cs:179)
+- `employee_advance`: "The advance account is not set" — terjadi bila `!(!Approval.JustApproved(c)) && settle > 0 && adv is not null` (ExpenseClaimHook, EmployeeFinanceHooks.cs:185)
 
 ## Aturan bersama yang juga berlaku
 

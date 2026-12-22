@@ -9672,7 +9672,7 @@ a.admin-signal:hover { border-color: color-mix(in oklch, var(--brand) 45%, var(-
 }
 
 .d365-fasttab-body {
-  padding: 0.9rem 1.15rem 1.05rem;
+  padding: 1rem 1.25rem 1.15rem;
 }
 
 .d365-fasttab.is-collapsed .d365-fasttab-body {
@@ -9681,52 +9681,48 @@ a.admin-signal:hover { border-color: color-mix(in oklch, var(--brand) 45%, var(-
 
 /* Compact density mode (default) — scoped away from table.grid so ChildTable ghost inputs remain intact */
 .form-density-compact {
-  gap: 0.75rem !important;
+  gap: 0.9rem !important;
 }
 
 .form-density-compact .form-cols {
-  gap: 0 1.25rem;
+  gap: 0 1.5rem;
 }
 
 .form-density-compact .form-col {
-  gap: 0.65rem;
+  gap: 0.85rem;
 }
 
 .form-density-compact label,
 .form-density-compact [data-slot="field-label"] {
-  font-size: 0.75rem !important;
+  font-size: 0.78rem !important;
   font-weight: 600 !important;
   color: var(--muted-foreground);
-  margin-bottom: 0.2rem !important;
+  margin-bottom: 0.35rem !important;
 }
 
 .form-density-compact .form-col input:not([type="checkbox"]):not([type="radio"]):not(table.grid input),
 .form-density-compact .form-col select:not(table.grid select),
 .form-density-compact .form-col button[role="combobox"]:not(table.grid button),
 .form-density-compact .form-col .fill-trigger button[aria-haspopup]:not(table.grid button) {
-  min-height: 2rem;
-  height: 2rem;
-  padding-top: 0.25rem;
-  padding-bottom: 0.25rem;
-  font-size: 0.8125rem;
+  min-height: 2.2rem;
+  height: 2.2rem;
+  padding: 0.35rem 0.75rem;
+  font-size: 0.84rem;
   border-radius: calc(var(--radius) - 2px);
 }
 
 .form-density-compact .form-col textarea:not(table.grid textarea) {
-  font-size: 0.8125rem;
+  font-size: 0.84rem;
   border-radius: calc(var(--radius) - 2px);
-  padding: 0.4rem 0.6rem;
+  padding: 0.5rem 0.75rem;
 }
 
-/* Clean read-only fields without heavy grey box (D365 style); excludes ChildTable cells */
+/* Read-only static fields in forms; excludes ChildTable cells */
 .form-density-compact .field-static:not(table.grid .field-static) {
-  min-height: 2rem;
-  padding: 0.25rem 0.15rem;
-  background-color: transparent;
-  border: 0;
-  border-bottom: 1px dashed var(--border);
-  border-radius: 0;
-  font-size: 0.8125rem;
+  min-height: 2.2rem;
+  padding: 0.42rem 0.75rem;
+  border-radius: calc(var(--radius) - 2px);
+  font-size: 0.84rem;
   font-weight: 500;
   color: var(--foreground);
 }

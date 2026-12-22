@@ -172,12 +172,13 @@ public sealed class ExpenseClaimHook(ILedgerReader ledger, IDocumentStore store,
         errors.ThrowIfAny();
         var payable = d.Str("payable_account") ?? throw Errors.One("payable_account", "The employee payable account is not set");
 
+        var ecDims = Dimensions.Of(("project", d.Str("project")));
         var posting = new Posting(date, $"Expense claim {emp.Name}: {d.Str("purpose")}");
         foreach (var g in d.Rows("items").GroupBy(r => (Acc: r.Str("account"), Cc: r.Str("cost_center"))))
         {
             var acc = g.Key.Acc ?? throw Errors.One("items", "The line expense account is not set");
             await Accounts.RequirePostableAsync(m, c.User, acc, "items", ct);
-            posting.Dr(acc, g.Sum(r => r.Dec("amount")), costCenter: g.Key.Cc);
+            posting.Dr(acc, g.Sum(r => r.Dec("amount")), costCenter: g.Key.Cc, dimensions: ecDims);
         }
         posting.Cr(payable, total - settle, "Employee", emp.Name, c.Doc.DocType, c.Doc.Name);
         if (settle > 0 && adv is not null)

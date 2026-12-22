@@ -11,7 +11,7 @@ Aturan yang dijalankan kode saat dokumen Purchase Invoice (PurchaseInvoice) disi
 
 ## Validasi (dokumen ditolak): Saat cancel
 
-- `name`: "{c.Doc.Name} has payments or debit notes. Cancel those documents first." — terjadi bila `await OpenItems.HasSettlementAsync(ledger, c.Doc.TenantId, c.Doc.DocType, c.Doc.Name, ct)` (PurchaseInvoiceHook, InvoiceHooks.cs:344)
+- `name`: "{c.Doc.Name} has payments or debit notes. Cancel those documents first." — terjadi bila `await OpenItems.HasSettlementAsync(ledger, c.Doc.TenantId, c.Doc.DocType, c.Doc.Name, ct)` (PurchaseInvoiceHook, InvoiceHooks.cs:347)
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 

@@ -239,6 +239,23 @@
       "tab": "Other"
     },
     {
+      "name": "sales_channel",
+      "type": "Select",
+      "label": "Sales channel",
+      "options": [
+        "Direct",
+        "Online / E-Commerce",
+        "Marketplace",
+        "Retail / POS",
+        "Partner / Distributor",
+        "Other"
+      ],
+      "inListView": true,
+      "section": "Owner",
+      "tab": "Other",
+      "description": "Sales channel for revenue reporting"
+    },
+    {
       "name": "organization_unit",
       "type": "Data",
       "label": "Team/unit",

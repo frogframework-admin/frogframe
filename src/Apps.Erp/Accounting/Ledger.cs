@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using Framework.Documents;
 using Framework.Persistence;
 
@@ -14,14 +15,16 @@ public sealed record LedgerLine(
     DateOnly PostingDate, string Account, decimal Debit, decimal Credit,
     string? PartyType = null, string? Party = null,
     string? AgainstVoucherType = null, string? AgainstVoucherName = null,
-    string? Department = null, string? Remarks = null, Guid? ReversalOf = null);
+    string? Department = null, string? Remarks = null, Guid? ReversalOf = null,
+    IReadOnlyDictionary<string, string>? Dimensions = null);
 
 /// <summary>Baris buku besar yang sudah tersimpan (append-only).</summary>
 public sealed record LedgerEntry(
     Guid Id, string TenantId, long Seq, DateOnly PostingDate, string PeriodId, string Account, decimal Debit, decimal Credit,
     string VoucherType, string VoucherName, int VoucherVersion, int LineNumber,
     string? PartyType, string? Party, string? AgainstVoucherType, string? AgainstVoucherName,
-    string? Department, string? Remarks, Guid? ReversalOf, string PrevHash, string EntryHash, string CreatedBy, DateTimeOffset CreatedAt);
+    string? Department, string? Remarks, Guid? ReversalOf, string PrevHash, string EntryHash, string CreatedBy, DateTimeOffset CreatedAt,
+    IReadOnlyDictionary<string, string>? Dimensions = null);
 
 /// <summary>Jumlah mutasi satu akun (per department/dimensi) dalam rentang tanggal.</summary>
 public sealed record LedgerBalance(string Account, string? Department, decimal Debit, decimal Credit)
@@ -75,20 +78,58 @@ public static class Ledger
         if (errors.Count > 0) throw new ValidationFailedException(errors);
     }
 
+    public static IReadOnlyDictionary<string, string>? NormalizeDimensions(IReadOnlyDictionary<string, string>? dimensions)
+    {
+        if (dimensions is null || dimensions.Count == 0) return null;
+        var norm = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (k, v) in dimensions)
+        {
+            var key = k?.Trim();
+            var val = v?.Trim();
+            if (!string.IsNullOrEmpty(key) && !string.IsNullOrEmpty(val))
+                norm[key] = val;
+        }
+        return norm.Count == 0 ? null : norm;
+    }
+
+    public static string DimensionKey(IReadOnlyDictionary<string, string>? dimensions)
+    {
+        var norm = NormalizeDimensions(dimensions);
+        return norm is null ? "" : string.Join(';', norm.Select(kv => $"{kv.Key}={kv.Value}"));
+    }
+
+    public static string DimensionsToJson(IReadOnlyDictionary<string, string>? dimensions)
+    {
+        var norm = NormalizeDimensions(dimensions);
+        return norm is null ? "{}" : JsonSerializer.Serialize(norm);
+    }
+
+    public static IReadOnlyDictionary<string, string>? ParseDimensions(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json) || json == "{}") return null;
+        var dict = JsonSerializer.Deserialize<Dictionary<string, string>>(json);
+        return NormalizeDimensions(dict);
+    }
+
     public static string Canonical(string tenantId, long seq, DateOnly date, string period, string account, decimal debit, decimal credit,
         string voucherType, string voucherName, int voucherVersion, int lineNumber, string? partyType, string? party,
-        string? againstType, string? againstName, string? department, string? remarks, Guid? reversalOf) =>
-        string.Join('\u001f', tenantId, seq.ToString(CultureInfo.InvariantCulture), date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+        string? againstType, string? againstName, string? department, string? remarks, Guid? reversalOf,
+        IReadOnlyDictionary<string, string>? dimensions = null)
+    {
+        var baseStr = string.Join('\u001f', tenantId, seq.ToString(CultureInfo.InvariantCulture), date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             period, account, debit.ToString("F2", CultureInfo.InvariantCulture), credit.ToString("F2", CultureInfo.InvariantCulture),
             voucherType, voucherName, voucherVersion.ToString(CultureInfo.InvariantCulture), lineNumber.ToString(CultureInfo.InvariantCulture),
             partyType ?? "", party ?? "", againstType ?? "", againstName ?? "", department ?? "", remarks ?? "", reversalOf?.ToString() ?? "");
+        var dimKey = DimensionKey(dimensions);
+        return dimKey.Length == 0 ? baseStr : baseStr + "\u001f" + dimKey;
+    }
 
     public static string Hash(string prevHash, string canonical) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(prevHash + "|" + canonical))).ToLowerInvariant();
 
     public static string CanonicalOf(LedgerEntry e) => Canonical(e.TenantId, e.Seq, e.PostingDate, e.PeriodId, e.Account, e.Debit, e.Credit,
         e.VoucherType, e.VoucherName, e.VoucherVersion, e.LineNumber, e.PartyType, e.Party, e.AgainstVoucherType, e.AgainstVoucherName,
-        e.Department, e.Remarks, e.ReversalOf);
+        e.Department, e.Remarks, e.ReversalOf, e.Dimensions);
 
     public static ChainBreak? Verify(IEnumerable<LedgerEntry> ordered)
     {
@@ -121,5 +162,5 @@ public static class Ledger
     public static IReadOnlyList<LedgerLine> Reversal(IEnumerable<LedgerEntry> original, DateOnly postingDate) =>
         original.Where(e => e.ReversalOf is null)
             .Select(e => new LedgerLine(postingDate, e.Account, e.Credit, e.Debit, e.PartyType, e.Party, e.AgainstVoucherType, e.AgainstVoucherName,
-                e.Department, $"Pembalikan {e.VoucherType} {e.VoucherName}", e.Id)).ToList();
+                e.Department, $"Pembalikan {e.VoucherType} {e.VoucherName}", e.Id, e.Dimensions)).ToList();
 }

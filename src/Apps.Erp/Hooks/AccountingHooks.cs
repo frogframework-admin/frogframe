@@ -137,6 +137,9 @@ public sealed class JournalEntryHook(ILedgerReader ledger, IDocumentStore store,
         var settings = await m.SingleAsync("AccountingSettings", ct);
         var enforcePl = !settings.ContainsKey("enforce_cost_center_on_pl") || settings.Bool("enforce_cost_center_on_pl");
         var isOpening = d.Str("voucher_type") == OpeningType;
+        var activeDims = (await m.QueryAsync("AccountingDimension", [], ct, take: 100))
+            .Where(x => x.Data.Bool("is_active"))
+            .ToList();
         var rows = d.Rows("accounts");
         var errors = new Errors();
         if (rows.Count < 2) errors.Add("accounts", "A journal needs at least 2 lines");
@@ -160,9 +163,20 @@ public sealed class JournalEntryHook(ILedgerReader ledger, IDocumentStore store,
             if (type == "Payable" && row.Str("party_type") is "Customer")
                 errors.Add($"{p}.party_type", "A payable account cannot be used for a customer");
 
-            var needsCc = acc.Data.Bool("requires_cost_center") || (enforcePl && acc.Data.Str("report_type") == "Profit and Loss");
+            var reportType = acc.Data.Str("report_type");
+            var needsCc = acc.Data.Bool("requires_cost_center") || (enforcePl && reportType == "Profit and Loss");
             if (needsCc && row.Str("cost_center") is null)
                 errors.Add($"{p}.cost_center", $"Account {acc.Name} requires a cost center");
+
+            foreach (var dim in activeDims)
+            {
+                var code = dim.Data.Str("dimension_code");
+                if (string.IsNullOrWhiteSpace(code) || code == "cost_center") continue;
+                var required = (reportType == "Profit and Loss" && dim.Data.Bool("mandatory_for_profit_loss"))
+                               || (reportType == "Balance Sheet" && dim.Data.Bool("mandatory_for_balance_sheet"));
+                if (required && string.IsNullOrWhiteSpace(row.Str(code) ?? d.Str(code)))
+                    errors.Add($"{p}.{code}", $"Account {acc.Name} requires dimension {dim.Data.Str("label") ?? code}");
+            }
         }
         errors.ThrowIfAny();
     }
@@ -177,6 +191,13 @@ public sealed class JournalEntryHook(ILedgerReader ledger, IDocumentStore store,
         await Periods.CheckFutureAsync(m, date, Today, "posting_date", ct);
         var company = await CompanyInfo.LoadAsync(m, d.Str("company"), ct);
 
+        var activeDims = (await m.QueryAsync("AccountingDimension", [], ct, take: 100))
+            .Where(x => x.Data.Bool("is_active"))
+            .Select(x => x.Data.Str("dimension_code"))
+            .Where(code => !string.IsNullOrWhiteSpace(code) && code != "cost_center")
+            .Cast<string>()
+            .ToList();
+
         var posting = new Posting(date, d.Str("remarks"));
         foreach (var row in d.Rows("accounts"))
         {
@@ -185,8 +206,18 @@ public sealed class JournalEntryHook(ILedgerReader ledger, IDocumentStore store,
             var partyType = row.Str("party_type"); var party = row.Str("party");
             string? againstType = null, againstName = null;
             if (isControl && party is not null) { againstType = c.Doc.DocType; againstName = c.Doc.Name; }
-            posting.Dr(account, row.Dec("base_debit"), partyType, party, againstType, againstName, row.Str("cost_center"), row.Str("description"));
-            posting.Cr(account, row.Dec("base_credit"), partyType, party, againstType, againstName, row.Str("cost_center"), row.Str("description"));
+
+            var dimMap = new Dictionary<string, string>(StringComparer.Ordinal);
+            void AddDim(string key, string? val) { if (!string.IsNullOrWhiteSpace(val)) dimMap[key] = val.Trim(); }
+            AddDim("project", row.Str("project"));
+            AddDim("location", row.Str("location"));
+            AddDim("sales_channel", row.Str("sales_channel") ?? d.Str("sales_channel"));
+            foreach (var code in activeDims)
+                AddDim(code, row.Str(code) ?? d.Str(code));
+            var dims = dimMap.Count > 0 ? dimMap : null;
+
+            posting.Dr(account, row.Dec("base_debit"), partyType, party, againstType, againstName, row.Str("cost_center"), row.Str("description"), dims);
+            posting.Cr(account, row.Dec("base_credit"), partyType, party, againstType, againstName, row.Str("cost_center"), row.Str("description"), dims);
         }
         posting.Balance(company.Default("round_off_account"), company.Default("round_off_cost_center"), 1m, "round-off");
         var lines = posting.Build();

@@ -398,6 +398,7 @@ public static class ErpRegistration
         services.AddDocHook<SalesInvoice, SalesInvoiceSalesRepHook>();
         services.AddDocHook<CustomerContract, CustomerContractHook>();
         services.AddDocHook<CommissionStatement, CommissionStatementHook>();
+        services.AddDocHook<SalesQuota, SalesQuotaHook>();
 
         // Efek lintas dokumen & job harian
         services.AddEventHandler<ErpEventHandler>();
@@ -443,6 +444,7 @@ public static class ErpRegistration
         services.AddReport<CompensationAwardsReport>();
         services.AddReport<RecruitmentMetricsReport>();
         services.AddReport<SalesPipelineReport>();
+        services.AddReport<SalesForecastVsQuotaReport>();
         services.AddReport<PayrollRegisterReport>();
         services.AddReport<Pph21AnnualReport>();
         services.AddReport<BankTransferListReport>();

@@ -20,6 +20,8 @@ public sealed class GeneralLedgerReport(ILedgerReader ledger, IDocumentStore sto
         new("accounts", "Accounts (comma-separated)", "Data"),
         new("root_type", "Root type", "Select", ["Asset", "Liability", "Equity", "Income", "Expense"]),
         new("cost_center", "Cost center", "Data"),
+        new("dim_key", "Dimension", "Select", ["project", "location", "sales_channel"]),
+        new("dim_value", "Dimension value", "Data"),
         new("party_type", "Party type", "Select", ["Customer", "Vendor", "Employee"]),
         new("party", "Party", "Data"),
         new("from", "From date", "Date"),
@@ -48,6 +50,16 @@ public sealed class GeneralLedgerReport(ILedgerReader ledger, IDocumentStore sto
 
         var rootType = Rpt.Opt(f, "root_type")?.Trim();
         var costCenter = Rpt.Opt(f, "cost_center")?.Trim();
+        var dimKey = Rpt.Opt(f, "dim_key")?.Trim();
+        var dimValue = Rpt.Opt(f, "dim_value")?.Trim();
+        // Backward compatibility with ?channel=...
+        var channelCompat = Rpt.Opt(f, "channel")?.Trim();
+        if (string.IsNullOrEmpty(dimKey) && !string.IsNullOrEmpty(channelCompat))
+        {
+            dimKey = "sales_channel";
+            dimValue = channelCompat;
+        }
+
         var partyType = Rpt.Opt(f, "party_type")?.Trim();
         var party = Rpt.Opt(f, "party")?.Trim();
         var excludeClosing = string.Equals(Rpt.Opt(f, "exclude_closing"), "true", StringComparison.OrdinalIgnoreCase);
@@ -76,6 +88,28 @@ public sealed class GeneralLedgerReport(ILedgerReader ledger, IDocumentStore sto
             (string.IsNullOrEmpty(partyType) || string.Equals(e.PartyType, partyType, StringComparison.OrdinalIgnoreCase)) &&
             (string.IsNullOrEmpty(party) || string.Equals(e.Party, party, StringComparison.OrdinalIgnoreCase));
 
+        var dimFallbackCache = new Dictionary<(string Type, string Name, string Key), string?>();
+        async Task<bool> MatchesDimensionAsync(LedgerEntry e)
+        {
+            if (string.IsNullOrEmpty(dimKey) || string.IsNullOrEmpty(dimValue)) return true;
+            string? val = null;
+            if (e.Dimensions is not null && e.Dimensions.TryGetValue(dimKey, out var stored))
+                val = stored;
+            else
+            {
+                var cacheKey = (e.VoucherType, e.VoucherName, dimKey);
+                if (!dimFallbackCache.TryGetValue(cacheKey, out val))
+                {
+                    var doc = await m.GetAsync(e.VoucherType, e.VoucherName, ct);
+                    val = doc?.Data.Str(dimKey)?.Trim();
+                    dimFallbackCache[cacheKey] = val;
+                }
+            }
+            return dimValue == "(none)"
+                ? string.IsNullOrEmpty(val)
+                : string.Equals(val, dimValue, StringComparison.OrdinalIgnoreCase);
+        }
+
         HashSet<string>? closingVouchers = null;
         if (excludeClosing)
         {
@@ -94,19 +128,25 @@ public sealed class GeneralLedgerReport(ILedgerReader ledger, IDocumentStore sto
             (openingVouchers is not null && e.VoucherType == "JournalEntry" && openingVouchers.Contains(e.VoucherName));
 
         var rawEntries = await ledger.GetEntriesAsync(user.TenantId, account, from, to, ct);
-        var entries = rawEntries
-            .Where(e => MatchesAccountMeta(e.Account) && MatchesCostCenter(e.Department) && MatchesParty(e) && !IsExcludedVoucher(e))
-            .ToList();
+        var entries = new List<LedgerEntry>();
+        foreach (var e in rawEntries)
+        {
+            if (MatchesAccountMeta(e.Account) && MatchesCostCenter(e.Department) && MatchesParty(e) && !IsExcludedVoucher(e) && await MatchesDimensionAsync(e))
+                entries.Add(e);
+        }
 
+        var hasDimFilter = !string.IsNullOrEmpty(dimKey) && !string.IsNullOrEmpty(dimValue);
         decimal openNet = 0m;
         if (!excludeClosing && from is { } fromDate)
         {
-            if (!string.IsNullOrEmpty(party) || !string.IsNullOrEmpty(partyType))
+            if (!string.IsNullOrEmpty(party) || !string.IsNullOrEmpty(partyType) || hasDimFilter)
             {
                 var priorEntries = await ledger.GetEntriesAsync(user.TenantId, account, null, fromDate.AddDays(-1), ct);
-                openNet = priorEntries
-                    .Where(e => MatchesAccountMeta(e.Account) && MatchesCostCenter(e.Department) && MatchesParty(e))
-                    .Sum(e => e.Debit - e.Credit);
+                foreach (var e in priorEntries)
+                {
+                    if (MatchesAccountMeta(e.Account) && MatchesCostCenter(e.Department) && MatchesParty(e) && await MatchesDimensionAsync(e))
+                        openNet += e.Debit - e.Credit;
+                }
             }
             else
             {
@@ -125,14 +165,17 @@ public sealed class GeneralLedgerReport(ILedgerReader ledger, IDocumentStore sto
         var voucherCache = await LoadVoucherCacheAsync(user.TenantId, entries, ct);
         var accountLabel = !string.IsNullOrEmpty(account) ? Rpt.AccountLabel(accounts, account) : null;
 
-        string AccountFilterUrl(string code)
+        string AppendCommonParams(string url)
         {
-            var url = $"/reports/erp-general-ledger?account={Uri.EscapeDataString(code)}&to={D.Iso(to)}";
             if (explicitFrom is { } ef) url += $"&from={D.Iso(ef)}";
+            if (hasDimFilter) url += $"&dim_key={Uri.EscapeDataString(dimKey!)}&dim_value={Uri.EscapeDataString(dimValue!)}";
             if (excludeClosing) url += "&exclude_closing=true";
             if (excludeOpening) url += "&exclude_opening=true";
             return url;
         }
+
+        string AccountFilterUrl(string code) =>
+            AppendCommonParams($"/reports/erp-general-ledger?account={Uri.EscapeDataString(code)}&to={D.Iso(to)}");
 
         string? AgainstFilterUrl(LedgerEntry e)
         {
@@ -140,10 +183,7 @@ public sealed class GeneralLedgerReport(ILedgerReader ledger, IDocumentStore sto
             {
                 var url = $"/reports/erp-general-ledger?party={Uri.EscapeDataString(e.Party)}&to={D.Iso(to)}";
                 if (!string.IsNullOrEmpty(e.PartyType)) url += $"&party_type={Uri.EscapeDataString(e.PartyType)}";
-                if (explicitFrom is { } ef) url += $"&from={D.Iso(ef)}";
-                if (excludeClosing) url += "&exclude_closing=true";
-                if (excludeOpening) url += "&exclude_opening=true";
-                return url;
+                return AppendCommonParams(url);
             }
             var contra = ContraAccounts(e, voucherCache);
             return contra.Count == 1 ? AccountFilterUrl(contra[0]) : null;
@@ -153,8 +193,10 @@ public sealed class GeneralLedgerReport(ILedgerReader ledger, IDocumentStore sto
             return BuildPeriodNetResult(entries, voucherCache, accounts, rootType, accountLabel, from, to, AccountFilterUrl, AgainstFilterUrl);
 
         var openRemarks = from is { } fd2
-            ? (explicitFrom is null ? $"Balance before {D.Iso(fd2)} (default month-to-date)" : $"Balance before {D.Iso(fd2)}")
-            : "Opening balance";
+            ? (explicitFrom is null
+                ? $"Balance before {D.Iso(fd2)} (default month-to-date; set From date to override)"
+                : $"Balance before {D.Iso(fd2)}")
+            : $"Opening balance (all-time up to {D.Iso(to)})";
 
         var rows = new List<Dictionary<string, object?>>(entries.Count + 3)
         {
@@ -165,6 +207,7 @@ public sealed class GeneralLedgerReport(ILedgerReader ledger, IDocumentStore sto
                 voucherNo: null,
                 against: null,
                 costCenter: costCenter,
+                dimensions: hasDimFilter ? $"{dimKey}: {dimValue}" : null,
                 remarks: openRemarks,
                 debit: Math.Max(openNet, 0m),
                 credit: Math.Max(-openNet, 0m),
@@ -188,6 +231,7 @@ public sealed class GeneralLedgerReport(ILedgerReader ledger, IDocumentStore sto
                 voucherNo: e.VoucherName,
                 against: FormatAgainst(e, voucherCache, accounts),
                 costCenter: e.Department,
+                dimensions: FormatDimensions(e.Dimensions),
                 remarks: e.Remarks,
                 debit: e.Debit,
                 credit: e.Credit,
@@ -206,6 +250,7 @@ public sealed class GeneralLedgerReport(ILedgerReader ledger, IDocumentStore sto
             voucherNo: null,
             against: null,
             costCenter: costCenter,
+            dimensions: null,
             remarks: from is { } fd3 ? $"{D.Iso(fd3)} to {D.Iso(to)}" : $"Up to {D.Iso(to)}",
             debit: periodDr,
             credit: periodCr,
@@ -220,6 +265,7 @@ public sealed class GeneralLedgerReport(ILedgerReader ledger, IDocumentStore sto
             voucherNo: null,
             against: null,
             costCenter: costCenter,
+            dimensions: null,
             remarks: $"As of {D.Iso(to)}",
             debit: Math.Max(running, 0m),
             credit: Math.Max(-running, 0m),
@@ -261,6 +307,7 @@ public sealed class GeneralLedgerReport(ILedgerReader ledger, IDocumentStore sto
                 voucherNo: e.VoucherName,
                 against: FormatAgainst(e, voucherCache, accounts),
                 costCenter: e.Department,
+                dimensions: FormatDimensions(e.Dimensions),
                 remarks: e.Remarks,
                 debit: e.Debit,
                 credit: e.Credit,
@@ -279,6 +326,7 @@ public sealed class GeneralLedgerReport(ILedgerReader ledger, IDocumentStore sto
             voucherNo: null,
             against: null,
             costCenter: null,
+            dimensions: null,
             remarks: from is { } fd ? $"{D.Iso(fd)} to {D.Iso(to)}" : $"Up to {D.Iso(to)}",
             debit: totalDr,
             credit: totalCr,
@@ -339,9 +387,17 @@ public sealed class GeneralLedgerReport(ILedgerReader ledger, IDocumentStore sto
         return parts.Count > 0 ? string.Join(" · ", parts) : null;
     }
 
+    private static string? FormatDimensions(IReadOnlyDictionary<string, string>? dimensions) =>
+        dimensions is null || dimensions.Count == 0
+            ? null
+            : string.Join(" · ", dimensions.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => $"{kv.Key}: {kv.Value}"));
+
+    private static string? Clip(string? text, int maxLen = 48) =>
+        string.IsNullOrEmpty(text) || text.Length <= maxLen ? text : string.Concat(text.AsSpan(0, maxLen - 1), "…");
+
     private static Dictionary<string, object?> Row(
         string? postingDate, string? account, string? voucherType, string? voucherNo,
-        string? against, string? costCenter, string? remarks, decimal debit, decimal credit,
+        string? against, string? costCenter, string? dimensions, string? remarks, decimal debit, decimal credit,
         string balanceKey, decimal balanceValue, string? rowClass = null)
     {
         var row = Rpt.Row(
@@ -349,9 +405,10 @@ public sealed class GeneralLedgerReport(ILedgerReader ledger, IDocumentStore sto
             ("account", account),
             ("voucher_type", voucherType),
             ("voucher_no", voucherNo),
-            ("against", against),
+            ("against", Clip(against, 40)),
             ("cost_center", costCenter),
-            ("remarks", remarks),
+            ("dimensions", Clip(dimensions, 36)),
+            ("remarks", Clip(remarks, 44)),
             ("debit", debit),
             ("credit", credit),
             (balanceKey, balanceValue));
@@ -367,6 +424,7 @@ public sealed class GeneralLedgerReport(ILedgerReader ledger, IDocumentStore sto
         new("voucher_no", "Voucher No"),
         new("against", "Against Account / Party"),
         new("cost_center", "Cost Center"),
+        new("dimensions", "Dimensions"),
         new("remarks", "Remarks"),
         new("debit", "Debit", "Currency"),
         new("credit", "Credit", "Currency"),

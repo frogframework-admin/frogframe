@@ -6,14 +6,14 @@ namespace Apps.Erp.Accounting;
 public sealed class PostgresLedgerReader(NpgsqlDataSource db) : ILedgerReader
 {
     private const string Cols = "id, tenant_id, seq, posting_date, period_id, account_id, debit, credit, voucher_type, voucher_name, voucher_version, line_number, " +
-                                "party_type, party, against_voucher_type, against_voucher_name, department_id, remarks, reversal_of, prev_hash, entry_hash, created_by, created_at";
+                                "party_type, party, against_voucher_type, against_voucher_name, department_id, remarks, reversal_of, prev_hash, entry_hash, created_by, created_at, dimensions::text";
 
     private static LedgerEntry Read(NpgsqlDataReader r)
     {
         string? S(int i) => r.IsDBNull(i) ? null : r.GetString(i);
         return new(r.GetGuid(0), r.GetString(1), r.GetInt64(2), r.GetFieldValue<DateOnly>(3), r.GetString(4), r.GetString(5), r.GetDecimal(6), r.GetDecimal(7),
             r.GetString(8), r.GetString(9), r.GetInt32(10), r.GetInt32(11), S(12), S(13), S(14), S(15), S(16), S(17),
-            r.IsDBNull(18) ? null : r.GetGuid(18), r.GetString(19), r.GetString(20), r.GetString(21), r.GetFieldValue<DateTimeOffset>(22));
+            r.IsDBNull(18) ? null : r.GetGuid(18), r.GetString(19), r.GetString(20), r.GetString(21), r.GetFieldValue<DateTimeOffset>(22), Ledger.ParseDimensions(S(23)));
     }
 
     public async Task<IReadOnlyList<LedgerEntry>> GetVoucherAsync(string tenantId, string voucherType, string voucherName, CancellationToken ct = default)

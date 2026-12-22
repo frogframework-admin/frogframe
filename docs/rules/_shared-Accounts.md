@@ -6,6 +6,6 @@ Dipakai oleh: DeferredRecognitionRun, EmployeeAdvance, ExpenseClaim, JournalEntr
 
 ## Validasi (dokumen ditolak)
 
-- `{path}`: "Account {acc.Name} is a group account" — terjadi bila `acc.Data.Bool("is_group")` (Accounts, Common.cs:468)
-- `{path}`: "Account {acc.Name} is inactive" — terjadi bila `acc.Data.TryGetValue("is_active", out var active) && active is false` (Accounts, Common.cs:469)
-- `{path}`: "Account {acc.Name} is frozen" — terjadi bila `acc.Data.Bool("is_frozen") && !user.IsAdmin` (Accounts, Common.cs:470)
+- `{path}`: "Account {acc.Name} is a group account" — terjadi bila `acc.Data.Bool("is_group")` (Accounts, Common.cs:487)
+- `{path}`: "Account {acc.Name} is inactive" — terjadi bila `acc.Data.TryGetValue("is_active", out var active) && active is false` (Accounts, Common.cs:488)
+- `{path}`: "Account {acc.Name} is frozen" — terjadi bila `acc.Data.Bool("is_frozen") && !user.IsAdmin` (Accounts, Common.cs:489)

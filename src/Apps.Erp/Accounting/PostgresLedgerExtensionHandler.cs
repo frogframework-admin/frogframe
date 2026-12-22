@@ -89,17 +89,18 @@ public sealed class PostgresLedgerExtensionHandler : IPostgresUnitOfWorkExtensio
                 {
                     seq++; lineNo++;
                     var period = periods[line.PostingDate];
+                    var dims = Ledger.NormalizeDimensions(line.Dimensions);
                     var hash = Ledger.Hash(prev, Ledger.Canonical(tenant, seq, line.PostingDate, period, line.Account, line.Debit, line.Credit,
                         doc.DocType, doc.Name, doc.Version, lineNo, line.PartyType, line.Party, line.AgainstVoucherType, line.AgainstVoucherName,
-                        line.Department, line.Remarks, line.ReversalOf));
+                        line.Department, line.Remarks, line.ReversalOf, dims));
                     await using var ins = new NpgsqlCommand(
                         "INSERT INTO frogframe_gl_entries (id, tenant_id, seq, posting_date, period_id, account_id, debit, credit, voucher_type, voucher_name, " +
                         "voucher_version, line_number, party_type, party, against_voucher_type, against_voucher_name, department_id, remarks, reversal_of, " +
-                        "prev_hash, entry_hash, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)", conn, tx);
+                        "prev_hash, entry_hash, created_by, dimensions) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,CAST($23 AS jsonb))", conn, tx);
                     object N(object? value) => value ?? DBNull.Value;
                     foreach (var value in new object[] { Guid.NewGuid(), tenant, seq, line.PostingDate, period, line.Account, line.Debit, line.Credit, doc.DocType, doc.Name,
                                  doc.Version, lineNo, N(line.PartyType), N(line.Party), N(line.AgainstVoucherType), N(line.AgainstVoucherName), N(line.Department), N(line.Remarks),
-                                 line.ReversalOf is { } reversal ? reversal : DBNull.Value, prev, hash, doc.ModifiedBy })
+                                 line.ReversalOf is { } reversal ? reversal : DBNull.Value, prev, hash, doc.ModifiedBy, Ledger.DimensionsToJson(dims) })
                         ins.Parameters.AddWithValue(value);
                     await ins.ExecuteNonQueryAsync(ct);
                     prev = hash;

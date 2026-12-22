@@ -238,28 +238,46 @@ internal static class Periods
 /// <summary>
 /// Ledger line builder in functional currency. Merges lines with the same key, drops zeroes,
 /// and balances rounding/exchange-rate differences to the specified account.
-/// Dimensions: cost center is passed as LedgerLine.Department until LedgerLine supports generic dimensions.
+/// Dimensions: cost center is stored in LedgerLine.Department (for backward compatibility & fast SQL grouping)
+/// while additional accounting dimensions (project, location, sales_channel, etc.) are stored in LedgerLine.Dimensions.
 /// </summary>
+internal static class Dimensions
+{
+    public static IReadOnlyDictionary<string, string>? Of(params (string Key, string? Value)[] pairs)
+    {
+        Dictionary<string, string>? d = null;
+        foreach (var (k, v) in pairs)
+        {
+            if (string.IsNullOrWhiteSpace(k) || string.IsNullOrWhiteSpace(v)) continue;
+            d ??= new Dictionary<string, string>(StringComparer.Ordinal);
+            d[k.Trim()] = v.Trim();
+        }
+        return Ledger.NormalizeDimensions(d);
+    }
+}
+
 internal sealed class Posting(DateOnly date, string? remarks)
 {
     private readonly List<LedgerLine> _lines = [];
 
     public void Dr(string account, decimal amount, string? partyType = null, string? party = null,
-        string? againstType = null, string? againstName = null, string? costCenter = null, string? lineRemarks = null)
+        string? againstType = null, string? againstName = null, string? costCenter = null, string? lineRemarks = null,
+        IReadOnlyDictionary<string, string>? dimensions = null)
     {
         amount = D.R2(amount);
         if (amount == 0) return;
-        if (amount < 0) { Cr(account, -amount, partyType, party, againstType, againstName, costCenter, lineRemarks); return; }
-        _lines.Add(new LedgerLine(date, account, amount, 0m, partyType, party, againstType, againstName, costCenter, lineRemarks ?? remarks));
+        if (amount < 0) { Cr(account, -amount, partyType, party, againstType, againstName, costCenter, lineRemarks, dimensions); return; }
+        _lines.Add(new LedgerLine(date, account, amount, 0m, partyType, party, againstType, againstName, costCenter, lineRemarks ?? remarks, Dimensions: Ledger.NormalizeDimensions(dimensions)));
     }
 
     public void Cr(string account, decimal amount, string? partyType = null, string? party = null,
-        string? againstType = null, string? againstName = null, string? costCenter = null, string? lineRemarks = null)
+        string? againstType = null, string? againstName = null, string? costCenter = null, string? lineRemarks = null,
+        IReadOnlyDictionary<string, string>? dimensions = null)
     {
         amount = D.R2(amount);
         if (amount == 0) return;
-        if (amount < 0) { Dr(account, -amount, partyType, party, againstType, againstName, costCenter, lineRemarks); return; }
-        _lines.Add(new LedgerLine(date, account, 0m, amount, partyType, party, againstType, againstName, costCenter, lineRemarks ?? remarks));
+        if (amount < 0) { Dr(account, -amount, partyType, party, againstType, againstName, costCenter, lineRemarks, dimensions); return; }
+        _lines.Add(new LedgerLine(date, account, 0m, amount, partyType, party, againstType, againstName, costCenter, lineRemarks ?? remarks, Dimensions: Ledger.NormalizeDimensions(dimensions)));
     }
 
     public decimal Difference => _lines.Sum(l => l.Debit) - _lines.Sum(l => l.Credit);
@@ -282,13 +300,14 @@ internal sealed class Posting(DateOnly date, string? remarks)
     {
         if (_lines.Count < 2) throw Errors.One("name", "A posting needs at least 2 lines");
         return _lines
-            .GroupBy(l => (l.Account, l.PartyType, l.Party, l.AgainstVoucherType, l.AgainstVoucherName, l.Department, l.Remarks))
+            .GroupBy(l => (l.Account, l.PartyType, l.Party, l.AgainstVoucherType, l.AgainstVoucherName, l.Department, l.Remarks, DimKey: Ledger.DimensionKey(l.Dimensions)))
             .Select(g =>
             {
                 var net = g.Sum(l => l.Debit) - g.Sum(l => l.Credit);
                 var k = g.Key;
+                var dims = g.First().Dimensions;
                 return new LedgerLine(date, k.Account, net > 0 ? net : 0m, net < 0 ? -net : 0m,
-                    k.PartyType, k.Party, k.AgainstVoucherType, k.AgainstVoucherName, k.Department, k.Remarks);
+                    k.PartyType, k.Party, k.AgainstVoucherType, k.AgainstVoucherName, k.Department, k.Remarks, Dimensions: dims);
             })
             .Where(l => l.Debit != 0 || l.Credit != 0)
             .ToList();

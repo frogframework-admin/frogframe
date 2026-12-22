@@ -491,13 +491,15 @@
         <main class="app-main" id="content">
             @if (Framework.Web.Tenancy.TenantSwitch.IsActing(Current.User))
             {
-                <BbAlert Variant="AlertVariant.Warning" Class="mb-3">
-                    <BbAlertDescription>
-                        <LucideIcon Name="arrow-left-right" Size="14" />
-                        @T.Format("You are working in tenant {0} as platform administrator.", Current.User!.TenantId)
-                        <a href="/account/switch-tenant" data-enhance-nav="false" style="margin-left:.5rem;font-weight:600;">@T["Switch / back to my tenant"]</a>
-                    </BbAlertDescription>
-                </BbAlert>
+                <div style="margin-bottom: 1rem;">
+                    <BbAlert Variant="AlertVariant.Warning">
+                        <BbAlertDescription>
+                            <LucideIcon Name="arrow-left-right" Size="14" />
+                            @T.Format("You are working in tenant {0} as platform administrator.", Current.User!.TenantId)
+                            <a href="/account/switch-tenant" data-enhance-nav="false" style="margin-left:.5rem;font-weight:600;">@T["Switch / back to my tenant"]</a>
+                        </BbAlertDescription>
+                    </BbAlert>
+                </div>
             }
             @if (Current.User is null && !IsPublicErrorRoute())
             {

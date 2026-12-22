@@ -15,7 +15,7 @@ Aturan yang dijalankan kode saat dokumen Sales Invoice (SalesInvoice) disimpan, 
 
 ## Validasi (dokumen ditolak): Saat cancel
 
-- `name`: "{c.Doc.Name} has payments or credit notes. Cancel those documents first." — terjadi bila `await OpenItems.HasSettlementAsync(ledger, c.Doc.TenantId, c.Doc.DocType, c.Doc.Name, ct)` (SalesInvoiceHook, InvoiceHooks.cs:300)
+- `name`: "{c.Doc.Name} has payments or credit notes. Cancel those documents first." — terjadi bila `await OpenItems.HasSettlementAsync(ledger, c.Doc.TenantId, c.Doc.DocType, c.Doc.Name, ct)` (SalesInvoiceHook, InvoiceHooks.cs:303)
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 

@@ -1,0 +1,244 @@
+{
+  "name": "SalesQuota",
+  "version": 1,
+  "title": "Sales Quota",
+  "module": "CRM",
+  "description": "Sales revenue target per sales rep, territory, or company for a period. Submit to activate; amend to revise.",
+  "naming": {
+    "pattern": "SQT-{YYYY}-{#####}"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": true,
+    "allowCancel": true,
+    "allowAmend": true,
+    "allowDelete": true
+  },
+  "fields": [
+    {
+      "name": "company",
+      "type": "Link",
+      "label": "Company",
+      "linkTo": "Company",
+      "requiredWhen": "true",
+      "inListView": true,
+      "section": "Quota"
+    },
+    {
+      "name": "fiscal_year",
+      "type": "Link",
+      "label": "Fiscal year",
+      "linkTo": "FiscalYear",
+      "requiredWhen": "true",
+      "inListView": true,
+      "section": "Quota"
+    },
+    {
+      "name": "period_type",
+      "type": "Select",
+      "label": "Period type",
+      "requiredWhen": "true",
+      "options": [
+        "Monthly",
+        "Quarterly",
+        "Annual"
+      ],
+      "default": "Quarterly",
+      "inListView": true,
+      "section": "Quota"
+    },
+    {
+      "name": "start_date",
+      "type": "Date",
+      "label": "Start date",
+      "requiredWhen": "true",
+      "inListView": true,
+      "section": "Quota"
+    },
+    {
+      "name": "end_date",
+      "type": "Date",
+      "label": "End date",
+      "requiredWhen": "true",
+      "inListView": true,
+      "section": "Quota"
+    },
+    {
+      "name": "sales_rep",
+      "type": "Link",
+      "label": "Sales rep",
+      "linkTo": "Employee",
+      "lookupDialog": true,
+      "inListView": true,
+      "section": "Quota",
+      "column": 2,
+      "description": "Empty = team/territory or company-wide target"
+    },
+    {
+      "name": "sales_rep_name",
+      "type": "Data",
+      "label": "Sales rep name",
+      "fetchFrom": "sales_rep.full_name",
+      "readOnlyWhen": "true",
+      "section": "Quota",
+      "column": 2
+    },
+    {
+      "name": "organization_unit",
+      "type": "Data",
+      "label": "Team/unit",
+      "fetchFrom": "sales_rep.organization_unit",
+      "section": "Quota",
+      "column": 2
+    },
+    {
+      "name": "territory",
+      "type": "Link",
+      "label": "Territory",
+      "linkTo": "Territory",
+      "linkFilters": [
+        {
+          "field": "is_group",
+          "op": "=",
+          "value": false
+        }
+      ],
+      "inListView": true,
+      "section": "Quota",
+      "column": 2,
+      "description": "Optional territory scope"
+    },
+    {
+      "name": "currency",
+      "type": "Link",
+      "label": "Currency",
+      "linkTo": "Currency",
+      "section": "Target",
+      "description": "Empty = company base currency (hook)"
+    },
+    {
+      "name": "quota_amount",
+      "type": "Currency",
+      "label": "Quota amount",
+      "requiredWhen": "true",
+      "inListView": true,
+      "section": "Target"
+    },
+    {
+      "name": "stretch_amount",
+      "type": "Currency",
+      "label": "Stretch target",
+      "section": "Target",
+      "column": 2,
+      "description": "Optional upside target (>= quota amount)"
+    },
+    {
+      "name": "remarks",
+      "type": "Text",
+      "label": "Remarks",
+      "section": "Target"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "CRM-Admin",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "match:organization_unit=department"
+    },
+    {
+      "role": "CRM-Sales",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "match:sales_rep=employee"
+    },
+    {
+      "role": "Finance-Admin",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-Audit",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "titleField": "sales_rep_name",
+    "searchFields": [
+      "name",
+      "sales_rep",
+      "sales_rep_name",
+      "territory",
+      "fiscal_year"
+    ],
+    "filters": [
+      "fiscal_year",
+      "period_type",
+      "sales_rep",
+      "territory"
+    ],
+    "defaultSort": [
+      {
+        "field": "start_date",
+        "direction": "desc"
+      }
+    ]
+  },
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update"
+    ]
+  }
+}

@@ -2,7 +2,7 @@
  "generatedBy": "tools/generate_ai_rules.py",
  "entries": [
   {
-   "id": "Ledger.cs:65",
+   "id": "Ledger.cs:68",
    "kind": "Error",
    "message": "Akun wajib diisi",
    "pattern": "Akun\\s+wajib\\s+diisi",
@@ -13,11 +13,11 @@
    "className": "LedgerException",
    "method": "ValidateShape",
    "file": "src/Apps.Erp/Accounting/Ledger.cs",
-   "line": 65,
+   "line": 68,
    "shared": true
   },
   {
-   "id": "Ledger.cs:66",
+   "id": "Ledger.cs:69",
    "kind": "Error",
    "message": "Debit dan kredit tidak boleh negatif",
    "pattern": "Debit\\s+dan\\s+kredit\\s+tidak\\s+boleh\\s+negatif",
@@ -28,11 +28,11 @@
    "className": "LedgerException",
    "method": "ValidateShape",
    "file": "src/Apps.Erp/Accounting/Ledger.cs",
-   "line": 66,
+   "line": 69,
    "shared": true
   },
   {
-   "id": "Ledger.cs:67",
+   "id": "Ledger.cs:70",
    "kind": "Error",
    "message": "Setiap baris harus berisi debit ATAU kredit (tidak boleh keduanya atau kosong)",
    "pattern": "Setiap\\s+baris\\s+harus\\s+berisi\\s+debit\\s+ATAU\\s+kredit\\s+\\(tidak\\s+boleh\\s+keduanya\\s+atau\\s+kosong\\)",
@@ -43,11 +43,11 @@
    "className": "LedgerException",
    "method": "ValidateShape",
    "file": "src/Apps.Erp/Accounting/Ledger.cs",
-   "line": 67,
+   "line": 70,
    "shared": true
   },
   {
-   "id": "Ledger.cs:68",
+   "id": "Ledger.cs:71",
    "kind": "Error",
    "message": "Nilai maksimal 2 desimal",
    "pattern": "Nilai\\s+maksimal\\s+2\\s+desimal",
@@ -58,11 +58,11 @@
    "className": "LedgerException",
    "method": "ValidateShape",
    "file": "src/Apps.Erp/Accounting/Ledger.cs",
-   "line": 68,
+   "line": 71,
    "shared": true
   },
   {
-   "id": "Ledger.cs:73",
+   "id": "Ledger.cs:76",
    "kind": "Error",
    "message": "Jurnal {g.Key.DocType} {g.Key.Name} tidak seimbang: debit {d} ≠ kredit {c}",
    "pattern": "Jurnal\\s+.+?\\s+.+?\\s+tidak\\s+seimbang:\\s+debit\\s+.+?\\s+≠\\s+kredit\\s+.+?",
@@ -73,7 +73,7 @@
    "className": "LedgerException",
    "method": "ValidateShape",
    "file": "src/Apps.Erp/Accounting/Ledger.cs",
-   "line": 73,
+   "line": 76,
    "shared": true
   },
   {
@@ -1579,7 +1579,7 @@
    "shared": false
   },
   {
-   "id": "AccountingHooks.cs:142",
+   "id": "AccountingHooks.cs:145",
    "kind": "Error",
    "message": "A journal needs at least 2 lines",
    "pattern": "A\\s+journal\\s+needs\\s+at\\s+least\\s+2\\s+lines",
@@ -1592,11 +1592,11 @@
    "className": "JournalEntryHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/AccountingHooks.cs",
-   "line": 142,
+   "line": 145,
    "shared": false
   },
   {
-   "id": "AccountingHooks.cs:155",
+   "id": "AccountingHooks.cs:158",
    "kind": "Error",
    "message": "Account {acc.Name} is a control account; use invoices/payments, or an Opening Entry journal",
    "pattern": "Account\\s+.+?\\s+is\\s+a\\s+control\\s+account;\\s+use\\s+invoices/payments,\\s+or\\s+an\\s+Opening\\s+Entry\\s+journal",
@@ -1609,11 +1609,11 @@
    "className": "JournalEntryHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/AccountingHooks.cs",
-   "line": 155,
+   "line": 158,
    "shared": false
   },
   {
-   "id": "AccountingHooks.cs:157",
+   "id": "AccountingHooks.cs:160",
    "kind": "Error",
    "message": "Account {acc.Name} requires a party",
    "pattern": "Account\\s+.+?\\s+requires\\s+a\\s+party",
@@ -1626,11 +1626,11 @@
    "className": "JournalEntryHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/AccountingHooks.cs",
-   "line": 157,
+   "line": 160,
    "shared": false
   },
   {
-   "id": "AccountingHooks.cs:159",
+   "id": "AccountingHooks.cs:162",
    "kind": "Error",
    "message": "A receivable account cannot be used for a supplier",
    "pattern": "A\\s+receivable\\s+account\\s+cannot\\s+be\\s+used\\s+for\\s+a\\s+supplier",
@@ -1643,11 +1643,11 @@
    "className": "JournalEntryHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/AccountingHooks.cs",
-   "line": 159,
+   "line": 162,
    "shared": false
   },
   {
-   "id": "AccountingHooks.cs:161",
+   "id": "AccountingHooks.cs:164",
    "kind": "Error",
    "message": "A payable account cannot be used for a customer",
    "pattern": "A\\s+payable\\s+account\\s+cannot\\s+be\\s+used\\s+for\\s+a\\s+customer",
@@ -1660,11 +1660,11 @@
    "className": "JournalEntryHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/AccountingHooks.cs",
-   "line": 161,
+   "line": 164,
    "shared": false
   },
   {
-   "id": "AccountingHooks.cs:165",
+   "id": "AccountingHooks.cs:169",
    "kind": "Error",
    "message": "Account {acc.Name} requires a cost center",
    "pattern": "Account\\s+.+?\\s+requires\\s+a\\s+cost\\s+center",
@@ -1677,11 +1677,28 @@
    "className": "JournalEntryHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/AccountingHooks.cs",
-   "line": 165,
+   "line": 169,
    "shared": false
   },
   {
-   "id": "AccountingHooks.cs:175",
+   "id": "AccountingHooks.cs:178",
+   "kind": "Error",
+   "message": "Account {acc.Name} requires dimension {dim.Data.Str(\"label\") ?? code}",
+   "pattern": "Account\\s+.+?\\s+requires\\s+dimension\\s+.+?",
+   "field": "{p}.{code}",
+   "condition": "!(string.IsNullOrWhiteSpace(code) || code == \"cost_center\") && required && string.IsNullOrWhiteSpace(row.Str(code) ?? d.Str(code))",
+   "docTypes": [
+    "JournalEntry"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "JournalEntryHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/AccountingHooks.cs",
+   "line": 178,
+   "shared": false
+  },
+  {
+   "id": "AccountingHooks.cs:189",
    "kind": "Error",
    "message": "The posting date is required",
    "pattern": "The\\s+posting\\s+date\\s+is\\s+required",
@@ -1694,11 +1711,11 @@
    "className": "JournalEntryHook",
    "method": "AfterSaveAsync",
    "file": "src/Apps.Erp/Hooks/AccountingHooks.cs",
-   "line": 175,
+   "line": 189,
    "shared": false
   },
   {
-   "id": "AccountingHooks.cs:200",
+   "id": "AccountingHooks.cs:231",
    "kind": "Error",
    "message": "Opening balances in {c.Doc.Name} have been settled; cancel the payments first",
    "pattern": "Opening\\s+balances\\s+in\\s+.+?\\s+have\\s+been\\s+settled;\\s+cancel\\s+the\\s+payments\\s+first",
@@ -1711,7 +1728,7 @@
    "className": "JournalEntryHook",
    "method": "OnCancelAsync",
    "file": "src/Apps.Erp/Hooks/AccountingHooks.cs",
-   "line": 200,
+   "line": 231,
    "shared": false
   },
   {
@@ -2334,6 +2351,7 @@
     "SalesCreditNote",
     "SalesInvoice",
     "SalesOrder",
+    "SalesQuota",
     "ScheduleGeneration",
     "ScheduleOptimization",
     "ShiftAssignment",
@@ -2554,7 +2572,7 @@
    "shared": true
   },
   {
-   "id": "Common.cs:273",
+   "id": "Common.cs:291",
    "kind": "Error",
    "message": "Entry is out of balance by {diff} (exceeds the {what} tolerance of {tolerance})",
    "pattern": "Entry\\s+is\\s+out\\s+of\\s+balance\\s+by\\s+.+?\\s+\\(exceeds\\s+the\\s+.+?\\s+tolerance\\s+of\\s+.+?\\)",
@@ -2584,11 +2602,11 @@
    "className": "Posting",
    "method": "Balance",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 273,
+   "line": 291,
    "shared": true
   },
   {
-   "id": "Common.cs:275",
+   "id": "Common.cs:293",
    "kind": "Error",
    "message": "There is a {what} difference of {diff}; set the {what} account on the Company",
    "pattern": "There\\s+is\\s+a\\s+.+?\\s+difference\\s+of\\s+.+?;\\s+set\\s+the\\s+.+?\\s+account\\s+on\\s+the\\s+Company",
@@ -2618,11 +2636,11 @@
    "className": "Posting",
    "method": "Balance",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 275,
+   "line": 293,
    "shared": true
   },
   {
-   "id": "Common.cs:283",
+   "id": "Common.cs:301",
    "kind": "Error",
    "message": "A posting needs at least 2 lines",
    "pattern": "A\\s+posting\\s+needs\\s+at\\s+least\\s+2\\s+lines",
@@ -2652,11 +2670,11 @@
    "className": "Posting",
    "method": "Build",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 283,
+   "line": 301,
    "shared": true
   },
   {
-   "id": "Common.cs:468",
+   "id": "Common.cs:487",
    "kind": "Error",
    "message": "Account {acc.Name} is a group account",
    "pattern": "Account\\s+.+?\\s+is\\s+a\\s+group\\s+account",
@@ -2677,11 +2695,11 @@
    "className": "Accounts",
    "method": "RequirePostableAsync",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 468,
+   "line": 487,
    "shared": true
   },
   {
-   "id": "Common.cs:469",
+   "id": "Common.cs:488",
    "kind": "Error",
    "message": "Account {acc.Name} is inactive",
    "pattern": "Account\\s+.+?\\s+is\\s+inactive",
@@ -2702,11 +2720,11 @@
    "className": "Accounts",
    "method": "RequirePostableAsync",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 469,
+   "line": 488,
    "shared": true
   },
   {
-   "id": "Common.cs:470",
+   "id": "Common.cs:489",
    "kind": "Error",
    "message": "Account {acc.Name} is frozen",
    "pattern": "Account\\s+.+?\\s+is\\s+frozen",
@@ -2727,7 +2745,7 @@
    "className": "Accounts",
    "method": "RequirePostableAsync",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 470,
+   "line": 489,
    "shared": true
   },
   {
@@ -4018,7 +4036,7 @@
    "shared": false
   },
   {
-   "id": "EmployeeFinanceHooks.cs:178",
+   "id": "EmployeeFinanceHooks.cs:179",
    "kind": "Error",
    "message": "The line expense account is not set",
    "pattern": "The\\s+line\\s+expense\\s+account\\s+is\\s+not\\s+set",
@@ -4031,11 +4049,11 @@
    "className": "ExpenseClaimHook",
    "method": "AfterSaveAsync",
    "file": "src/Apps.Erp/Hooks/EmployeeFinanceHooks.cs",
-   "line": 178,
+   "line": 179,
    "shared": false
   },
   {
-   "id": "EmployeeFinanceHooks.cs:184",
+   "id": "EmployeeFinanceHooks.cs:185",
    "kind": "Error",
    "message": "The advance account is not set",
    "pattern": "The\\s+advance\\s+account\\s+is\\s+not\\s+set",
@@ -4048,11 +4066,11 @@
    "className": "ExpenseClaimHook",
    "method": "AfterSaveAsync",
    "file": "src/Apps.Erp/Hooks/EmployeeFinanceHooks.cs",
-   "line": 184,
+   "line": 185,
    "shared": false
   },
   {
-   "id": "EmployeeFinanceHooks.cs:194",
+   "id": "EmployeeFinanceHooks.cs:195",
    "kind": "Error",
    "message": "{c.Doc.Name} has been paid; cancel the payment first",
    "pattern": ".+?\\s+has\\s+been\\s+paid;\\s+cancel\\s+the\\s+payment\\s+first",
@@ -4065,7 +4083,7 @@
    "className": "ExpenseClaimHook",
    "method": "OnCancelAsync",
    "file": "src/Apps.Erp/Hooks/EmployeeFinanceHooks.cs",
-   "line": 194,
+   "line": 195,
    "shared": false
   },
   {
@@ -6311,7 +6329,7 @@
    "shared": true
   },
   {
-   "id": "InvoiceHooks.cs:256",
+   "id": "InvoiceHooks.cs:259",
    "kind": "Error",
    "message": "Receivable of {customer.Name} becomes {open + thisInvoice}, exceeding the credit limit of {limit}",
    "pattern": "Receivable\\s+of\\s+.+?\\s+becomes\\s+.+?,\\s+exceeding\\s+the\\s+credit\\s+limit\\s+of\\s+.+?",
@@ -6327,11 +6345,11 @@
    "className": "InvoiceCore",
    "method": "CheckCreditLimitAsync",
    "file": "src/Apps.Erp/Hooks/InvoiceHooks.cs",
-   "line": 256,
+   "line": 259,
    "shared": true
   },
   {
-   "id": "InvoiceHooks.cs:257",
+   "id": "InvoiceHooks.cs:260",
    "kind": "Warning",
    "message": "Receivable of {customer.Name} becomes {open + thisInvoice}, exceeding the credit limit of {limit}",
    "pattern": "Receivable\\s+of\\s+.+?\\s+becomes\\s+.+?,\\s+exceeding\\s+the\\s+credit\\s+limit\\s+of\\s+.+?",
@@ -6347,11 +6365,11 @@
    "className": "InvoiceCore",
    "method": "CheckCreditLimitAsync",
    "file": "src/Apps.Erp/Hooks/InvoiceHooks.cs",
-   "line": 257,
+   "line": 260,
    "shared": true
   },
   {
-   "id": "InvoiceHooks.cs:300",
+   "id": "InvoiceHooks.cs:303",
    "kind": "Error",
    "message": "{c.Doc.Name} has payments or credit notes. Cancel those documents first.",
    "pattern": ".+?\\s+has\\s+payments\\s+or\\s+credit\\s+notes\\.\\s+Cancel\\s+those\\s+documents\\s+first\\.",
@@ -6364,11 +6382,11 @@
    "className": "SalesInvoiceHook",
    "method": "OnCancelAsync",
    "file": "src/Apps.Erp/Hooks/InvoiceHooks.cs",
-   "line": 300,
+   "line": 303,
    "shared": false
   },
   {
-   "id": "InvoiceHooks.cs:344",
+   "id": "InvoiceHooks.cs:347",
    "kind": "Error",
    "message": "{c.Doc.Name} has payments or debit notes. Cancel those documents first.",
    "pattern": ".+?\\s+has\\s+payments\\s+or\\s+debit\\s+notes\\.\\s+Cancel\\s+those\\s+documents\\s+first\\.",
@@ -6381,7 +6399,7 @@
    "className": "PurchaseInvoiceHook",
    "method": "OnCancelAsync",
    "file": "src/Apps.Erp/Hooks/InvoiceHooks.cs",
-   "line": 344,
+   "line": 347,
    "shared": false
   },
   {
@@ -8991,6 +9009,91 @@
    "method": "ExecuteAsync",
    "file": "src/Apps.Erp/Hooks/RecruitmentHooks.cs",
    "line": 382,
+   "shared": false
+  },
+  {
+   "id": "SalesQuotaHooks.cs:42",
+   "kind": "Error",
+   "message": "End date cannot be earlier than start date",
+   "pattern": "End\\s+date\\s+cannot\\s+be\\s+earlier\\s+than\\s+start\\s+date",
+   "field": "end_date",
+   "condition": "end < start",
+   "docTypes": [
+    "SalesQuota"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "SalesQuotaHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/SalesQuotaHooks.cs",
+   "line": 42,
+   "shared": false
+  },
+  {
+   "id": "SalesQuotaHooks.cs:44",
+   "kind": "Error",
+   "message": "Quota period must fall within fiscal year {fy!.Name} ({D.Iso(fyStart.Value)} to {D.Iso(fyEnd.Value)})",
+   "pattern": "Quota\\s+period\\s+must\\s+fall\\s+within\\s+fiscal\\s+year\\s+.+?\\s+\\(.+?\\s+to\\s+.+?\\)",
+   "field": "start_date",
+   "condition": "fyStart is not null && fyEnd is not null && (start < fyStart || end > fyEnd)",
+   "docTypes": [
+    "SalesQuota"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "SalesQuotaHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/SalesQuotaHooks.cs",
+   "line": 44,
+   "shared": false
+  },
+  {
+   "id": "SalesQuotaHooks.cs:49",
+   "kind": "Error",
+   "message": "Quota amount must be greater than 0",
+   "pattern": "Quota\\s+amount\\s+must\\s+be\\s+greater\\s+than\\s+0",
+   "field": "quota_amount",
+   "condition": "quota <= 0m",
+   "docTypes": [
+    "SalesQuota"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "SalesQuotaHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/SalesQuotaHooks.cs",
+   "line": 49,
+   "shared": false
+  },
+  {
+   "id": "SalesQuotaHooks.cs:53",
+   "kind": "Error",
+   "message": "Stretch target cannot be less than quota amount",
+   "pattern": "Stretch\\s+target\\s+cannot\\s+be\\s+less\\s+than\\s+quota\\s+amount",
+   "field": "stretch_amount",
+   "condition": "stretch > 0m && stretch < quota",
+   "docTypes": [
+    "SalesQuota"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "SalesQuotaHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/SalesQuotaHooks.cs",
+   "line": 53,
+   "shared": false
+  },
+  {
+   "id": "SalesQuotaHooks.cs:73",
+   "kind": "Error",
+   "message": "Overlaps with active quota {overlap.Name} for the same scope; amend it instead",
+   "pattern": "Overlaps\\s+with\\s+active\\s+quota\\s+.+?\\s+for\\s+the\\s+same\\s+scope;\\s+amend\\s+it\\s+instead",
+   "field": "start_date",
+   "condition": "overlap is not null",
+   "docTypes": [
+    "SalesQuota"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "SalesQuotaHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/SalesQuotaHooks.cs",
+   "line": 73,
    "shared": false
   },
   {

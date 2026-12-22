@@ -108,6 +108,8 @@ public abstract class AgingReport(ILedgerReader ledger, TimeProvider clock) : IR
             if (bucketFilter is not null && activeBucket != bucketFilter) continue;
 
             var partyName = inv.Data.Str($"{PartyField}_name") ?? partyNames.GetValueOrDefault(party);
+            if (!string.IsNullOrEmpty(partyName) && !partyNames.ContainsKey(party))
+                partyNames[party] = partyName;
             var row = Rpt.Row(("party", party), ("party_name", partyName), ("voucher", inv.Name),
                 ("posting_date", inv.Data.Str("posting_date")), ("due_date", D.Iso(due)), ("days_overdue", (decimal)Math.Max(days, 0)), ("open", open));
             foreach (var b in Buckets) row[b] = 0m;
@@ -136,7 +138,7 @@ public abstract class AgingReport(ILedgerReader ledger, TimeProvider clock) : IR
                 var (_, open) = await OpenAsOfAsync(user.TenantId, "PaymentEntry", pay.Name, party, asOf, ct);
                 if (open >= 0) continue; // advances carry opposite balance to invoices
 
-                var partyName = pay.Data.Str("party_name") ?? partyNames.GetValueOrDefault(party);
+                var partyName = pay.Data.Str("party_name") ?? pay.Data.Str($"{PartyField}_name") ?? partyNames.GetValueOrDefault(party);
                 var row = Rpt.Row(("party", party), ("party_name", partyName), ("voucher", pay.Name), ("posting_date", pay.Data.Str("posting_date")),
                     ("due_date", null), ("days_overdue", 0m), ("open", open));
                 foreach (var b in Buckets) row[b] = 0m;

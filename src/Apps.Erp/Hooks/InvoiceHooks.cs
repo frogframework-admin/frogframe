@@ -216,16 +216,19 @@ internal static class InvoiceCore
 
         // Direction: sales invoice = Dr receivable / Cr revenue; purchase = Dr expense / Cr payable. Return note reverses direction.
         var sign = (k.IsSales ? 1 : -1) * (k.IsReturn ? -1 : 1); // +1 = party on debit side
+        var salesChannel = d.Str("sales_channel");
+        var headerProject = d.Str("project");
         var posting = new Posting(date, $"{c.Meta.Def.Title} {c.Doc.Name}");
         void PartySide(string acc, decimal amt) { if (sign > 0) posting.Dr(acc, amt, k.PartyType, party, against.Item1, against.Item2); else posting.Cr(acc, amt, k.PartyType, party, against.Item1, against.Item2); }
-        void OtherSide(string acc, decimal amt, string? cc = null) { if (sign > 0) posting.Cr(acc, amt, costCenter: cc); else posting.Dr(acc, amt, costCenter: cc); }
+        void OtherSide(string acc, decimal amt, string? cc = null, IReadOnlyDictionary<string, string>? dims = null) { if (sign > 0) posting.Cr(acc, amt, costCenter: cc, dimensions: dims); else posting.Dr(acc, amt, costCenter: cc, dimensions: dims); }
         void SameSideAsParty(string acc, decimal amt) { if (sign > 0) posting.Dr(acc, amt); else posting.Cr(acc, amt); }
 
         PartySide(partyAccount, B(k.IsSales ? t.GrandTotal : t.Payable));
-        foreach (var g in d.Rows("items").GroupBy(r => (Acc: r.Str(k.LineAccountField)!, Cc: r.Str("cost_center"))))
+        foreach (var g in d.Rows("items").GroupBy(r => (Acc: r.Str(k.LineAccountField)!, Cc: r.Str("cost_center"), Project: r.Str("project") ?? headerProject)))
         {
             await Accounts.RequirePostableAsync(m, c.User, g.Key.Acc, "items", ct);
-            OtherSide(g.Key.Acc, B(g.Sum(r => r.Dec("amount"))), g.Key.Cc);
+            var dims = Dimensions.Of(("project", g.Key.Project), ("sales_channel", salesChannel));
+            OtherSide(g.Key.Acc, B(g.Sum(r => r.Dec("amount"))), g.Key.Cc, dims);
         }
         if (t.Vat != 0) OtherSide(vatAccount!, B(t.Vat));
         if (t.Wht != 0) SameSideAsParty(whtAccount!, B(t.Wht)); // purchase: WHT payable on credit side alongside accounts payable

@@ -178,6 +178,23 @@
       "column": 2
     },
     {
+      "name": "sales_channel",
+      "type": "Select",
+      "label": "Sales channel",
+      "options": [
+        "Direct",
+        "Online / E-Commerce",
+        "Marketplace",
+        "Retail / POS",
+        "Partner / Distributor",
+        "Other"
+      ],
+      "fetchFrom": "return_against.sales_channel",
+      "section": "Document",
+      "column": 2,
+      "description": "Revenue channel inherited from original invoice"
+    },
+    {
       "name": "reason",
       "type": "Select",
       "label": "Reason",

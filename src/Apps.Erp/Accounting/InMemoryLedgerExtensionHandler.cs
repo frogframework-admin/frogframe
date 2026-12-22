@@ -37,12 +37,13 @@ public sealed class InMemoryLedgerExtensionHandler : IInMemoryUnitOfWorkExtensio
                     if (line.ReversalOf is { } reversal && (existing.All(e => e.Id != reversal) || existing.Any(e => e.ReversalOf == reversal) || plan.Any(e => e.ReversalOf == reversal)))
                         throw Rejected("Baris yang dibalik tidak ada atau sudah pernah dibalik");
                     seq++; lineNo++;
+                    var dims = Ledger.NormalizeDimensions(line.Dimensions);
                     var hash = Ledger.Hash(prev, Ledger.Canonical(tenant, seq, line.PostingDate, period, line.Account, line.Debit, line.Credit,
                         doc.DocType, doc.Name, doc.Version, lineNo, line.PartyType, line.Party, line.AgainstVoucherType, line.AgainstVoucherName,
-                        line.Department, line.Remarks, line.ReversalOf));
+                        line.Department, line.Remarks, line.ReversalOf, dims));
                     plan.Add(new(Guid.NewGuid(), tenant, seq, line.PostingDate, period, line.Account, line.Debit, line.Credit, doc.DocType, doc.Name,
                         doc.Version, lineNo, line.PartyType, line.Party, line.AgainstVoucherType, line.AgainstVoucherName, line.Department, line.Remarks,
-                        line.ReversalOf, prev, hash, doc.ModifiedBy, DateTimeOffset.UtcNow));
+                        line.ReversalOf, prev, hash, doc.ModifiedBy, DateTimeOffset.UtcNow, dims));
                     prev = hash;
                 }
             }
