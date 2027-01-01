@@ -42,7 +42,7 @@
       "inListView": true,
       "section": "Meeting",
       "column": 2,
-      "description": "Filled from the employee's reports_to (hook)"
+      "description": "Filled from the employee's reports_to"
     },
     {
       "name": "meeting_at",

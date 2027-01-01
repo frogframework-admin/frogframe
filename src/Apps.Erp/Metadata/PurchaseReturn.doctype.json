@@ -21,7 +21,8 @@
       "label": "Company",
       "linkTo": "Company",
       "requiredWhen": "true",
-      "section": "Return"
+      "section": "Return",
+      "hideWhenSingleChoice": true
     },
     {
       "name": "goods_receipt",

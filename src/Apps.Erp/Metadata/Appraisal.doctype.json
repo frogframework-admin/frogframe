@@ -83,7 +83,7 @@
       "label": "Competencies",
       "childDocType": "AppraisalCompetency",
       "section": "Competencies",
-      "description": "Optional behavioral and technical competency evaluation (1â€“5)"
+      "description": "Optional behavioral and technical competency evaluation (1–5)"
     },
     {
       "name": "competency_score",
@@ -92,7 +92,7 @@
       "readOnlyWhen": "true",
       "section": "Result",
       "column": 2,
-      "description": "Average manager competency score (hook)"
+      "description": "Average manager competency score"
     },
     {
       "name": "final_score",
@@ -118,7 +118,7 @@
       "inListView": true,
       "section": "Result",
       "column": 2,
-      "description": "From the final score (hook): â‰¥4.5, â‰¥3.5, â‰¥2.5, â‰¥1.5, below"
+      "description": "From the final score: ≥4.5, ≥3.5, ≥2.5, ≥1.5, below"
     },
     {
       "name": "self_comments",

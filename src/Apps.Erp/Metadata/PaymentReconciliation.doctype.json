@@ -63,7 +63,7 @@
       "linkTo": "Account",
       "section": "Party",
       "column": 2,
-      "description": "Set by hook from the payments; all lines must use the same control account"
+      "description": "Filled in automatically from the payments; all lines must use the same control account"
     },
     {
       "name": "allocations",

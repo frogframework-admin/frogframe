@@ -62,7 +62,7 @@
       "name": "book_balance",
       "type": "Currency",
       "label": "Book balance",
-      "description": "Set by hook from the ledger as of the date",
+      "description": "Filled in automatically from the ledger as of the date",
       "section": "Balance"
     },
     {
@@ -71,7 +71,7 @@
       "label": "Vouchers in period",
       "childDocType": "BankReconciliationItem",
       "section": "Voucher",
-      "description": "Set by hook; tick those that appear on the bank statement"
+      "description": "Filled in automatically; tick those that appear on the bank statement"
     },
     {
       "name": "total_uncleared",
@@ -95,7 +95,7 @@
       "inListView": true,
       "section": "Outcome",
       "column": 2,
-      "description": "Must be 0 before submit (checked by hook)"
+      "description": "Must be 0 before submit"
     }
   ],
   "permissions": [

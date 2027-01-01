@@ -47,6 +47,8 @@ public static class ClusterTopics
     public const string Translations = "translations";
     /// <summary>Real-time user notification; payload = JSON <c>Notification</c>.</summary>
     public const string Notifications = "notifications";
+    /// <summary>Add-on installed, removed or switched on/off for a tenant; payload empty.</summary>
+    public const string Addons = "addons";
 }
 
 /// <summary>Subscriber list shared by the bus implementations.</summary>

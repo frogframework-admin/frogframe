@@ -19,7 +19,7 @@
       "linkTo": "Employee",
       "lookupDialog": true,
       "inListView": true,
-      "description": "Defaults to the employee (hook)"
+      "description": "Defaults to the employee"
     },
     {
       "name": "due_date",

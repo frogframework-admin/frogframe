@@ -21,7 +21,8 @@
       "label": "Company",
       "linkTo": "Company",
       "requiredWhen": "true",
-      "section": "Picking"
+      "section": "Picking",
+      "hideWhenSingleChoice": true
     },
     {
       "name": "sales_order",

@@ -23,6 +23,7 @@
       "linkTo": "Company",
       "requiredWhen": "true",
       "inListView": true,
+      "hideWhenSingleChoice": true,
       "section": "Document"
     },
     {
@@ -43,11 +44,33 @@
       "section": "Document"
     },
     {
-      "name": "vendor_name",
+      "name": "bill_no",
       "type": "Data",
-      "label": "Supplier name",
-      "fetchFrom": "vendor.vendor_name",
+      "label": "Supplier invoice no.",
+      "requiredWhen": "true",
       "inListView": true,
+      "section": "Document"
+    },
+    {
+      "name": "bill_date",
+      "type": "Date",
+      "label": "Supplier invoice date",
+      "requiredWhen": "true",
+      "section": "Document"
+    },
+    {
+      "name": "purchase_order",
+      "type": "Link",
+      "label": "Purchase order",
+      "linkTo": "PurchaseOrder",
+      "linkFilters": [
+        {
+          "field": "docstatus",
+          "op": "=",
+          "value": 1
+        }
+      ],
+      "description": "Items are copied from the order when empty; checked against goods receipts (3-way match)",
       "section": "Document"
     },
     {
@@ -61,11 +84,19 @@
       "column": 2
     },
     {
+      "name": "payment_term",
+      "type": "Link",
+      "label": "Payment terms",
+      "linkTo": "PaymentTerm",
+      "section": "Document",
+      "column": 2
+    },
+    {
       "name": "due_date",
       "type": "Date",
       "label": "Due date",
-      "requiredWhen": "true",
       "inListView": true,
+      "description": "Empty = calculated from the payment terms",
       "section": "Document",
       "column": 2
     },
@@ -86,127 +117,7 @@
       "requiredWhen": "true",
       "default": 1,
       "min": 0,
-      "section": "Document",
-      "column": 2
-    },
-    {
-      "name": "credit_to",
-      "type": "Link",
-      "label": "Payable account",
-      "linkTo": "Account",
-      "linkFilters": [
-        {
-          "field": "is_group",
-          "op": "=",
-          "value": false
-        },
-        {
-          "field": "is_active",
-          "op": "=",
-          "value": true
-        },
-        {
-          "field": "account_type",
-          "op": "=",
-          "value": "Payable"
-        }
-      ],
-      "section": "Accounting",
-      "description": "Empty = from party, group, then company default (set by hook)"
-    },
-    {
-      "name": "cost_center",
-      "type": "Link",
-      "label": "Default cost center",
-      "linkTo": "CostCenter",
-      "linkFilters": [
-        {
-          "field": "is_group",
-          "op": "=",
-          "value": false
-        }
-      ],
-      "section": "Accounting"
-    },
-    {
-      "name": "project",
-      "type": "Link",
-      "label": "Project",
-      "linkTo": "Project",
-      "section": "Accounting",
-      "column": 2
-    },
-    {
-      "name": "update_stock",
-      "type": "Check",
-      "label": "Update stock",
-      "default": false,
-      "section": "Stock",
-      "description": "Receive stock items into the warehouse with this document (no separate goods receipt)"
-    },
-    {
-      "name": "warehouse",
-      "type": "Link",
-      "label": "Warehouse",
-      "linkTo": "Warehouse",
-      "linkFilters": [
-        {
-          "field": "is_group",
-          "op": "=",
-          "value": false
-        }
-      ],
-      "requiredWhen": "update_stock",
-      "visibleWhen": "update_stock",
-      "section": "Stock",
-      "column": 2
-    },
-    {
-      "name": "bill_no",
-      "type": "Data",
-      "label": "Supplier invoice no.",
-      "requiredWhen": "true",
-      "inListView": true,
-      "section": "Document",
-      "column": 2
-    },
-    {
-      "name": "purchase_order",
-      "type": "Link",
-      "label": "Purchase order",
-      "linkTo": "PurchaseOrder",
-      "linkFilters": [
-        {
-          "field": "docstatus",
-          "op": "=",
-          "value": 1
-        }
-      ],
-      "section": "Document",
-      "column": 2,
-      "description": "Items are copied from the order when empty; checked against goods receipts (3-way match)"
-    },
-    {
-      "name": "bill_date",
-      "type": "Date",
-      "label": "Supplier invoice date",
-      "requiredWhen": "true",
-      "section": "Document",
-      "column": 2
-    },
-    {
-      "name": "payment_term",
-      "type": "Link",
-      "label": "Payment terms",
-      "linkTo": "PaymentTerm",
-      "section": "Document",
-      "column": 2
-    },
-    {
-      "name": "on_hold",
-      "type": "Check",
-      "label": "Hold payments",
-      "default": false,
+      "visibleWhen": "currency != 'IDR' || exchange_rate != 1",
       "section": "Document",
       "column": 2
     },
@@ -216,7 +127,6 @@
       "label": "Item",
       "childDocType": "PurchaseInvoiceItem",
       "requiredWhen": "true",
-      "section": "Item",
       "addFromLookup": {
         "linkField": "item",
         "map": {
@@ -226,7 +136,17 @@
         },
         "multiple": true,
         "buttonLabel": "Add item"
-      }
+      },
+      "section": "Items"
+    },
+    {
+      "name": "total",
+      "type": "Currency",
+      "label": "Total before tax",
+      "compute": "sum(items.amount)",
+      "inListView": true,
+      "summary": "row",
+      "section": "Total"
     },
     {
       "name": "vat_code",
@@ -245,8 +165,79 @@
           "value": true
         }
       ],
-      "tab": "Tax",
-      "section": "PPN"
+      "summary": "row",
+      "section": "Total"
+    },
+    {
+      "name": "vat_amount",
+      "type": "Currency",
+      "label": "PPN",
+      "compute": "round(tax_base * coalesce(vat_rate, 0) / 100, 2)",
+      "summary": "row",
+      "section": "Total"
+    },
+    {
+      "name": "grand_total",
+      "type": "Currency",
+      "label": "Total + VAT",
+      "compute": "total + vat_amount",
+      "inListView": true,
+      "summary": "row",
+      "section": "Total"
+    },
+    {
+      "name": "wht_amount",
+      "type": "Currency",
+      "label": "Tax withheld",
+      "compute": "round(wht_base * coalesce(wht_rate, 0) / 100, 2)",
+      "summary": "row",
+      "section": "Total"
+    },
+    {
+      "name": "payable_amount",
+      "type": "Currency",
+      "label": "Payable to supplier",
+      "compute": "grand_total - wht_amount",
+      "inListView": true,
+      "summary": "total",
+      "section": "Total"
+    },
+    {
+      "name": "base_grand_total",
+      "type": "Currency",
+      "label": "Total (functional currency)",
+      "compute": "round(grand_total * exchange_rate, 2)",
+      "summary": "row",
+      "visibleWhen": "currency != 'IDR' || exchange_rate != 1",
+      "section": "Total"
+    },
+    {
+      "name": "outstanding_amount",
+      "type": "Currency",
+      "label": "Outstanding amount",
+      "readOnlyWhen": "true",
+      "noCopy": true,
+      "description": "Calculated from the ledger",
+      "summary": "row",
+      "visibleWhen": "!empty(payment_status)",
+      "section": "Total"
+    },
+    {
+      "name": "payment_status",
+      "type": "Select",
+      "label": "Payment status",
+      "options": [
+        "Unpaid",
+        "Partly Paid",
+        "Paid",
+        "Returned"
+      ],
+      "readOnlyWhen": "true",
+      "noCopy": true,
+      "description": "Computed when the document is opened",
+      "summary": "row",
+      "visibleWhen": "!empty(payment_status)",
+      "section": "Total"
     },
     {
       "name": "vat_rate",
@@ -274,23 +265,14 @@
       "column": 2
     },
     {
-      "name": "vat_amount",
-      "type": "Currency",
-      "label": "PPN",
-      "compute": "round(tax_base * coalesce(vat_rate, 0) / 100, 2)",
-      "tab": "Tax",
-      "section": "PPN",
-      "column": 2
-    },
-    {
       "name": "tax_invoice_no",
       "type": "Data",
       "label": "Tax invoice no.",
       "maxLength": 30,
+      "noCopy": true,
       "tab": "Tax",
       "section": "PPN",
-      "column": 2,
-      "noCopy": true
+      "column": 2
     },
     {
       "name": "wht_code",
@@ -330,73 +312,6 @@
       "column": 2
     },
     {
-      "name": "wht_amount",
-      "type": "Currency",
-      "label": "Tax withheld",
-      "compute": "round(wht_base * coalesce(wht_rate, 0) / 100, 2)",
-      "tab": "Tax",
-      "section": "PPh",
-      "column": 2
-    },
-    {
-      "name": "total",
-      "type": "Currency",
-      "label": "Total before tax",
-      "compute": "sum(items.amount)",
-      "inListView": true,
-      "section": "Total"
-    },
-    {
-      "name": "grand_total",
-      "type": "Currency",
-      "label": "Total + VAT",
-      "compute": "total + vat_amount",
-      "inListView": true,
-      "section": "Total"
-    },
-    {
-      "name": "payable_amount",
-      "type": "Currency",
-      "label": "Payable to supplier",
-      "compute": "grand_total - wht_amount",
-      "inListView": true,
-      "section": "Total"
-    },
-    {
-      "name": "base_grand_total",
-      "type": "Currency",
-      "label": "Total (functional currency)",
-      "compute": "round(grand_total * exchange_rate, 2)",
-      "section": "Total",
-      "column": 2
-    },
-    {
-      "name": "outstanding_amount",
-      "type": "Currency",
-      "label": "Outstanding amount",
-      "readOnlyWhen": "true",
-      "noCopy": true,
-      "section": "Total",
-      "column": 2,
-      "description": "Computed from the ledger when the document is opened (OnLoad); not stored. Lists & aging via World 2 reports"
-    },
-    {
-      "name": "payment_status",
-      "type": "Select",
-      "label": "Payment status",
-      "options": [
-        "Unpaid",
-        "Partly Paid",
-        "Paid",
-        "Returned"
-      ],
-      "readOnlyWhen": "true",
-      "noCopy": true,
-      "section": "Total",
-      "column": 2,
-      "description": "Computed when the document is opened (OnLoad)"
-    },
-    {
       "name": "payment_schedule",
       "type": "Table",
       "label": "Payment schedule",
@@ -405,17 +320,112 @@
       "section": "Schedule"
     },
     {
+      "name": "vendor_name",
+      "type": "Data",
+      "label": "Supplier name",
+      "fetchFrom": "vendor.vendor_name",
+      "inListView": true,
+      "tab": "More info",
+      "section": "Supplier"
+    },
+    {
+      "name": "on_hold",
+      "type": "Check",
+      "label": "Hold payments",
+      "default": false,
+      "tab": "More info",
+      "section": "Supplier",
+      "column": 2
+    },
+    {
+      "name": "credit_to",
+      "type": "Link",
+      "label": "Payable account",
+      "linkTo": "Account",
+      "linkFilters": [
+        {
+          "field": "is_group",
+          "op": "=",
+          "value": false
+        },
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        },
+        {
+          "field": "account_type",
+          "op": "=",
+          "value": "Payable"
+        }
+      ],
+      "description": "Empty = from party, group, then company default",
+      "tab": "More info",
+      "section": "Accounting"
+    },
+    {
+      "name": "cost_center",
+      "type": "Link",
+      "label": "Default cost center",
+      "linkTo": "CostCenter",
+      "linkFilters": [
+        {
+          "field": "is_group",
+          "op": "=",
+          "value": false
+        }
+      ],
+      "tab": "More info",
+      "section": "Accounting"
+    },
+    {
+      "name": "project",
+      "type": "Link",
+      "label": "Project",
+      "linkTo": "Project",
+      "tab": "More info",
+      "section": "Accounting",
+      "column": 2
+    },
+    {
+      "name": "update_stock",
+      "type": "Check",
+      "label": "Update stock",
+      "default": false,
+      "description": "Receive stock items into the warehouse with this document (no separate goods receipt)",
+      "tab": "More info",
+      "section": "Stock"
+    },
+    {
+      "name": "warehouse",
+      "type": "Link",
+      "label": "Warehouse",
+      "linkTo": "Warehouse",
+      "linkFilters": [
+        {
+          "field": "is_group",
+          "op": "=",
+          "value": false
+        }
+      ],
+      "requiredWhen": "update_stock",
+      "visibleWhen": "update_stock",
+      "tab": "More info",
+      "section": "Stock",
+      "column": 2
+    },
+    {
       "name": "remarks",
       "type": "Text",
       "label": "Notes",
-      "tab": "Other",
+      "tab": "More info",
       "section": "Notes"
     },
     {
       "name": "attachment",
       "type": "Attach",
       "label": "Supplier invoice (scan)",
-      "tab": "Other",
+      "tab": "More info",
       "section": "Notes",
       "column": 2
     }

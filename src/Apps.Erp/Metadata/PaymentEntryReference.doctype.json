@@ -33,13 +33,13 @@
       "name": "due_date",
       "type": "Date",
       "label": "Due date",
-      "description": "Set by hook"
+      "description": "Filled in automatically"
     },
     {
       "name": "outstanding_amount",
       "type": "Currency",
       "label": "Outstanding amount",
-      "description": "Set by hook on save"
+      "description": "Filled in automatically on save"
     },
     {
       "name": "allocated_amount",

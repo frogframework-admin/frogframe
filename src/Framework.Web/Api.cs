@@ -330,6 +330,48 @@ public static class DocApi
             return Results.Ok(new { v.DocType, v.Version, v.Changes, customizationVersion = registry.IsAppOwned(v.DocType) ? registry.CustomizationVersion(v.DocType) : (int?)null });
         }));
 
+        // ---------- Add-ons (docs/guides/add-ons.md) ----------
+        // Access is checked in AddonService: metadata editors install and remove, System Managers switch on for their tenant.
+        api.MapGet("/admin/addons", (Delegate)((HttpContext http) => Run(http, async (user, sp) =>
+            Results.Ok((await sp.GetRequiredService<Framework.Addons.AddonService>().ListAsync(user, http.RequestAborted)).Select(a => new
+            {
+                a.Addon.Id, a.Addon.Package.Name, a.Addon.Version, a.Addon.Status, active = a.Here?.Active == true, tenantVersion = a.Here?.Version, error = a.Here?.Error, a.ActiveTenants,
+            })))));
+
+        api.MapGet("/admin/addons/{id}/package", (HttpContext http, string id) => Run(http, async (user, sp) =>
+        {
+            var addon = await sp.GetRequiredService<Framework.Addons.AddonService>().GetAsync(user, id, http.RequestAborted);
+            return Results.File(Framework.Addons.AddonJson.Write(addon.Package), "application/json", $"{addon.Id}-{addon.Version}{Framework.Addons.AddonPackage.FileExtension}");
+        }));
+
+        api.MapPost("/admin/addons/check", (HttpContext http) => Run(http, async (user, sp) =>
+        {
+            RequireRole(user, UserContext.SystemManager);
+            var check = await sp.GetRequiredService<Framework.Addons.AddonService>().CheckAsync(user, await ReadAddonAsync(http), http.RequestAborted);
+            return Results.Ok(new { check.Package.Id, check.Package.Version, installedVersion = check.Current?.Version, check.Ok, check.NeedsConfirmation, check.Errors, check.Warnings, check.Changes });
+        }));
+
+        // Body: the package file. For build pipelines: check, install on staging, then the same file on production.
+        api.MapPost("/admin/addons/install", (HttpContext http, bool? confirm) => Run(http, async (user, sp) =>
+        {
+            RequireRole(user, UserContext.SystemManager);
+            var package = await ReadAddonAsync(http);
+            var tenants = await sp.GetRequiredService<Framework.Addons.AddonService>().InstallAsync(user, package, confirm == true, http.RequestAborted);
+            return Results.Ok(new { package.Id, package.Version, tenants = tenants.Select(AddonResult) });
+        }));
+
+        api.MapPost("/admin/addons/{id}/activate", (HttpContext http, string id, bool? overwrite) => Run(http, async (user, sp) =>
+            Results.Ok(AddonResult(new(user.TenantId, await sp.GetRequiredService<Framework.Addons.AddonService>().ActivateAsync(user, id, overwrite == true, http.RequestAborted))))));
+
+        api.MapPost("/admin/addons/{id}/deactivate", (HttpContext http, string id) => Run(http, async (user, sp) =>
+        {
+            await sp.GetRequiredService<Framework.Addons.AddonService>().DeactivateAsync(user, id, http.RequestAborted);
+            return Results.NoContent();
+        }));
+
+        api.MapDelete("/admin/addons/{id}", (HttpContext http, string id) => Run(http, async (user, sp) =>
+            Results.Ok(new { id, tenants = (await sp.GetRequiredService<Framework.Addons.AddonService>().RemoveAsync(user, id, http.RequestAborted)).Select(AddonResult) })));
+
         // ---------- Data ----------
         api.MapGet("/data/{doctype}", (HttpContext http, string doctype, string? search, string? sort, string? dir, int? page, int? pageSize, string? filters) =>
             Run(http, $"doc:{doctype}:list", async (user, sp) =>
@@ -752,6 +794,21 @@ public static class DocApi
 
     private static Dictionary<string, string?> QueryDict(HttpContext http) =>
         http.Request.Query.ToDictionary(kv => kv.Key, kv => (string?)kv.Value.ToString());
+
+    private static object AddonResult(Framework.Addons.AddonTenantResult r) => new { tenant = r.TenantId, r.Error, items = r.Items.Select(i => new { i.Kind, i.Name, outcome = i.Outcome.ToString(), i.Detail }) };
+
+    private static async Task<Framework.Addons.AddonPackage> ReadAddonAsync(HttpContext http)
+    {
+        using var body = new MemoryStream();
+        var buffer = new byte[81920];
+        int read;
+        while ((read = await http.Request.Body.ReadAsync(buffer, http.RequestAborted)) > 0)
+        {
+            if (body.Length + read > Framework.Addons.AddonPackage.MaxFileBytes) throw new Framework.Addons.AddonException("The add-on file is too large.");
+            body.Write(buffer, 0, read);
+        }
+        return Framework.Addons.AddonJson.Read(body.ToArray());
+    }
 
     private static List<FilterClause> ParseFilters(string? json)
     {

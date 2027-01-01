@@ -22,6 +22,7 @@
       "label": "Company",
       "linkTo": "Company",
       "requiredWhen": "true",
+      "hideWhenSingleChoice": true,
       "section": "Order"
     },
     {
@@ -42,14 +43,6 @@
       "section": "Order"
     },
     {
-      "name": "vendor_name",
-      "type": "Data",
-      "label": "Supplier name",
-      "fetchFrom": "vendor.vendor_name",
-      "inListView": true,
-      "section": "Order"
-    },
-    {
       "name": "purchase_request",
       "type": "Link",
       "label": "Purchase request",
@@ -62,35 +55,6 @@
         }
       ],
       "section": "Order"
-    },
-    {
-      "name": "supplier_quotation",
-      "type": "Link",
-      "label": "Supplier quotation",
-      "linkTo": "SupplierQuotation",
-      "linkFilters": [
-        {
-          "field": "docstatus",
-          "op": "=",
-          "value": 1
-        }
-      ],
-      "section": "Order"
-    },
-    {
-      "name": "blanket_order",
-      "type": "Link",
-      "label": "Blanket order",
-      "linkTo": "BlanketOrder",
-      "linkFilters": [
-        {
-          "field": "docstatus",
-          "op": "=",
-          "value": 1
-        }
-      ],
-      "section": "Order",
-      "description": "Agreed prices and quantities"
     },
     {
       "name": "order_date",
@@ -110,6 +74,15 @@
       "column": 2
     },
     {
+      "name": "payment_term",
+      "type": "Link",
+      "label": "Payment terms",
+      "linkTo": "PaymentTerm",
+      "description": "Empty = the supplier's",
+      "section": "Order",
+      "column": 2
+    },
+    {
       "name": "currency",
       "type": "Link",
       "label": "Currency",
@@ -120,39 +93,15 @@
       "column": 2
     },
     {
-      "name": "price_list",
-      "type": "Link",
-      "label": "Price list",
-      "linkTo": "PriceList",
-      "linkFilters": [
-        {
-          "field": "price_list_type",
-          "op": "=",
-          "value": "Purchase"
-        }
-      ],
-      "section": "Order",
-      "column": 2,
-      "description": "Fills empty rates; supplier prices come first"
-    },
-    {
       "name": "exchange_rate",
       "type": "Float",
       "label": "Exchange rate",
       "default": 1,
       "min": 0,
+      "description": "Empty or 1 = from the exchange rate table",
+      "visibleWhen": "currency != 'IDR' || exchange_rate != 1",
       "section": "Order",
-      "column": 2,
-      "description": "Empty or 1 = from the exchange rate table"
-    },
-    {
-      "name": "payment_term",
-      "type": "Link",
-      "label": "Payment terms",
-      "linkTo": "PaymentTerm",
-      "section": "Order",
-      "column": 2,
-      "description": "Empty = the supplier's (hook)"
+      "column": 2
     },
     {
       "name": "items",
@@ -160,7 +109,6 @@
       "label": "Items",
       "childDocType": "PurchaseOrderItem",
       "requiredWhen": "true",
-      "section": "Items",
       "addFromLookup": {
         "linkField": "item",
         "map": {
@@ -169,7 +117,17 @@
         },
         "multiple": true,
         "buttonLabel": "Add item"
-      }
+      },
+      "section": "Items"
+    },
+    {
+      "name": "total",
+      "type": "Currency",
+      "label": "Total before tax",
+      "compute": "sum(items.amount)",
+      "inListView": true,
+      "summary": "row",
+      "section": "Total"
     },
     {
       "name": "vat_code",
@@ -188,46 +146,16 @@
           "value": true
         }
       ],
+      "summary": "row",
       "section": "Total"
-    },
-    {
-      "name": "vat_rate",
-      "type": "Percent",
-      "label": "VAT rate",
-      "fetchFrom": "vat_code.rate",
-      "section": "Total"
-    },
-    {
-      "name": "vat_dpp_factor",
-      "type": "Float",
-      "label": "Tax base factor",
-      "fetchFrom": "vat_code.dpp_factor",
-      "section": "Total"
-    },
-    {
-      "name": "total",
-      "type": "Currency",
-      "label": "Total before tax",
-      "compute": "sum(items.amount)",
-      "inListView": true,
-      "section": "Total",
-      "column": 2
-    },
-    {
-      "name": "tax_base",
-      "type": "Currency",
-      "label": "DPP",
-      "compute": "round(sum(items.taxable_amount) * coalesce(vat_dpp_factor, 1), 2)",
-      "section": "Total",
-      "column": 2
     },
     {
       "name": "vat_amount",
       "type": "Currency",
       "label": "PPN",
       "compute": "round(tax_base * coalesce(vat_rate, 0) / 100, 2)",
-      "section": "Total",
-      "column": 2
+      "summary": "row",
+      "section": "Total"
     },
     {
       "name": "grand_total",
@@ -235,32 +163,124 @@
       "label": "Total + VAT",
       "compute": "total + vat_amount",
       "inListView": true,
-      "section": "Total",
-      "column": 2
+      "summary": "total",
+      "section": "Total"
     },
     {
       "name": "base_grand_total",
       "type": "Currency",
       "label": "Total in company currency",
       "compute": "round(grand_total * coalesce(exchange_rate, 1), 2)",
-      "section": "Total",
-      "column": 2,
-      "description": "Decides whether approval is needed"
+      "description": "Decides whether approval is needed",
+      "summary": "row",
+      "visibleWhen": "currency != 'IDR' || exchange_rate != 1",
+      "section": "Total"
+    },
+    {
+      "name": "vat_rate",
+      "type": "Percent",
+      "label": "VAT rate",
+      "fetchFrom": "vat_code.rate",
+      "tab": "Tax",
+      "section": "PPN"
+    },
+    {
+      "name": "vat_dpp_factor",
+      "type": "Float",
+      "label": "Tax base factor",
+      "fetchFrom": "vat_code.dpp_factor",
+      "tab": "Tax",
+      "section": "PPN"
+    },
+    {
+      "name": "tax_base",
+      "type": "Currency",
+      "label": "DPP",
+      "compute": "round(sum(items.taxable_amount) * coalesce(vat_dpp_factor, 1), 2)",
+      "tab": "Tax",
+      "section": "PPN",
+      "column": 2
+    },
+    {
+      "name": "terms",
+      "type": "TextEditor",
+      "label": "Terms",
+      "tab": "Terms",
+      "section": "Terms"
+    },
+    {
+      "name": "vendor_name",
+      "type": "Data",
+      "label": "Supplier name",
+      "fetchFrom": "vendor.vendor_name",
+      "inListView": true,
+      "tab": "More info",
+      "section": "Purchasing"
+    },
+    {
+      "name": "supplier_quotation",
+      "type": "Link",
+      "label": "Supplier quotation",
+      "linkTo": "SupplierQuotation",
+      "linkFilters": [
+        {
+          "field": "docstatus",
+          "op": "=",
+          "value": 1
+        }
+      ],
+      "tab": "More info",
+      "section": "Purchasing"
+    },
+    {
+      "name": "blanket_order",
+      "type": "Link",
+      "label": "Blanket order",
+      "linkTo": "BlanketOrder",
+      "linkFilters": [
+        {
+          "field": "docstatus",
+          "op": "=",
+          "value": 1
+        }
+      ],
+      "description": "Agreed prices and quantities",
+      "tab": "More info",
+      "section": "Purchasing"
+    },
+    {
+      "name": "price_list",
+      "type": "Link",
+      "label": "Price list",
+      "linkTo": "PriceList",
+      "linkFilters": [
+        {
+          "field": "price_list_type",
+          "op": "=",
+          "value": "Purchase"
+        }
+      ],
+      "description": "Fills empty rates; supplier prices come first",
+      "tab": "More info",
+      "section": "Purchasing",
+      "column": 2
     },
     {
       "name": "received_amount",
       "type": "Currency",
       "label": "Received (before tax)",
       "readOnlyWhen": "true",
-      "section": "Status",
-      "description": "Computed when opened"
+      "description": "Computed when opened",
+      "tab": "More info",
+      "section": "Progress"
     },
     {
       "name": "billed_amount",
       "type": "Currency",
       "label": "Billed (before tax)",
       "readOnlyWhen": "true",
-      "section": "Status"
+      "tab": "More info",
+      "section": "Progress"
     },
     {
       "name": "receipt_status",
@@ -274,7 +294,8 @@
       ],
       "readOnlyWhen": "true",
       "inListView": true,
-      "section": "Status",
+      "tab": "More info",
+      "section": "Progress",
       "column": 2
     },
     {
@@ -288,15 +309,9 @@
       ],
       "readOnlyWhen": "true",
       "inListView": true,
-      "section": "Status",
+      "tab": "More info",
+      "section": "Progress",
       "column": 2
-    },
-    {
-      "name": "terms",
-      "type": "TextEditor",
-      "label": "Terms",
-      "tab": "Terms",
-      "section": "Terms"
     }
   ],
   "rules": [

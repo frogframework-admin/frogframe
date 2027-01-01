@@ -166,7 +166,7 @@
       "section": "Number & Status",
       "column": 2,
       "visibleWhen": "reference_doctype == 'SalesCreditNote' || reference_doctype == 'PurchaseDebitNote'",
-      "description": "Set by hook for credit/debit notes: the active tax invoice of the original invoice"
+      "description": "Credit/debit notes: the active tax invoice of the original invoice, filled in automatically"
     },
     {
       "name": "tax_base",

@@ -32,11 +32,6 @@
       "inListView": true
     },
     {
-      "name": "description",
-      "type": "Data",
-      "label": "Specification"
-    },
-    {
       "name": "qty",
       "type": "Float",
       "label": "Quantity",
@@ -52,19 +47,6 @@
       "linkTo": "UOM"
     },
     {
-      "name": "conversion_factor",
-      "type": "Float",
-      "label": "Conversion factor",
-      "description": "Stock units per UOM (from the item)",
-      "readOnlyWhen": "true"
-    },
-    {
-      "name": "stock_qty",
-      "type": "Float",
-      "label": "Quantity (stock UOM)",
-      "readOnlyWhen": "true"
-    },
-    {
       "name": "rate",
       "type": "Currency",
       "label": "Rate",
@@ -74,12 +56,10 @@
       "inListView": true
     },
     {
-      "name": "discount_percent",
-      "type": "Percent",
-      "label": "Discount (%)",
-      "default": 0,
-      "min": 0,
-      "max": 100
+      "name": "is_vat_applicable",
+      "type": "Check",
+      "label": "Subject to VAT",
+      "default": true
     },
     {
       "name": "amount",
@@ -89,22 +69,48 @@
       "inListView": true
     },
     {
-      "name": "is_vat_applicable",
-      "type": "Check",
-      "label": "Subject to VAT",
-      "default": true
+      "name": "description",
+      "type": "Data",
+      "label": "Specification",
+      "visible": false
+    },
+    {
+      "name": "conversion_factor",
+      "type": "Float",
+      "label": "Conversion factor",
+      "description": "Stock units per UOM (from the item)",
+      "readOnlyWhen": "true",
+      "visible": false
+    },
+    {
+      "name": "stock_qty",
+      "type": "Float",
+      "label": "Quantity (stock UOM)",
+      "readOnlyWhen": "true",
+      "visible": false
+    },
+    {
+      "name": "discount_percent",
+      "type": "Percent",
+      "label": "Discount (%)",
+      "default": 0,
+      "min": 0,
+      "max": 100,
+      "visible": false
     },
     {
       "name": "taxable_amount",
       "type": "Currency",
       "label": "Line tax base",
-      "compute": "amount * is_vat_applicable"
+      "compute": "amount * is_vat_applicable",
+      "visible": false
     },
     {
       "name": "cost_center",
       "type": "Link",
       "label": "Cost center",
-      "linkTo": "CostCenter"
+      "linkTo": "CostCenter",
+      "visible": false
     }
   ]
 }

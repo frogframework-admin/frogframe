@@ -107,7 +107,7 @@
       "inListView": true,
       "section": "Schedule",
       "column": 2,
-      "description": "Average goal progress (hook)"
+      "description": "Average goal progress"
     },
     {
       "name": "goals",

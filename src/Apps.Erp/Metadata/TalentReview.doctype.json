@@ -179,7 +179,7 @@
       "inListView": true,
       "section": "9-Box Assessment",
       "column": 2,
-      "description": "Computed automatically from Performance and Potential (hook)"
+      "description": "Calculated from Performance and Potential"
     },
     {
       "name": "talent_pool",

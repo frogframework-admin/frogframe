@@ -33,7 +33,7 @@
       "type": "Check",
       "label": "Taxable",
       "readOnlyWhen": "true",
-      "description": "Set by hook from the component"
+      "description": "Filled in automatically from the component"
     },
     {
       "name": "is_regular",

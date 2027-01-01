@@ -25,7 +25,7 @@
       "type": "Data",
       "label": "Item name",
       "inListView": true,
-      "description": "Set by hook"
+      "description": "Filled in automatically"
     },
     {
       "name": "batch_no",
@@ -44,7 +44,7 @@
       "label": "System quantity",
       "readOnlyWhen": "true",
       "inListView": true,
-      "description": "Set by hook"
+      "description": "Filled in automatically"
     },
     {
       "name": "current_rate",

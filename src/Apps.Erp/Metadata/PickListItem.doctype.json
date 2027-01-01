@@ -6,13 +6,6 @@
   "isChild": true,
   "fields": [
     {
-      "name": "so_line",
-      "type": "Int",
-      "label": "Order line",
-      "min": 0,
-      "description": "Line number on the sales order"
-    },
-    {
       "name": "item",
       "type": "Link",
       "label": "Item",
@@ -37,7 +30,7 @@
       "type": "Data",
       "label": "Item name",
       "inListView": true,
-      "description": "Set by hook"
+      "description": "Filled in automatically"
     },
     {
       "name": "qty",
@@ -55,19 +48,6 @@
       "linkTo": "UOM"
     },
     {
-      "name": "conversion_factor",
-      "type": "Float",
-      "label": "Conversion factor",
-      "description": "Stock units per UOM (from the item)",
-      "readOnlyWhen": "true"
-    },
-    {
-      "name": "stock_qty",
-      "type": "Float",
-      "label": "Quantity (stock UOM)",
-      "readOnlyWhen": "true"
-    },
-    {
       "name": "location",
       "type": "Link",
       "label": "Storage location",
@@ -81,18 +61,42 @@
       "inListView": true
     },
     {
-      "name": "serial_nos",
-      "type": "Text",
-      "label": "Serial numbers",
-      "description": "One per line"
-    },
-    {
       "name": "picked_qty",
       "type": "Float",
       "label": "Picked",
       "min": 0,
       "inListView": true,
       "description": "Empty = everything picked on submit"
+    },
+    {
+      "name": "so_line",
+      "type": "Int",
+      "label": "Order line",
+      "min": 0,
+      "description": "Line number on the sales order",
+      "visible": false
+    },
+    {
+      "name": "conversion_factor",
+      "type": "Float",
+      "label": "Conversion factor",
+      "description": "Stock units per UOM (from the item)",
+      "readOnlyWhen": "true",
+      "visible": false
+    },
+    {
+      "name": "stock_qty",
+      "type": "Float",
+      "label": "Quantity (stock UOM)",
+      "readOnlyWhen": "true",
+      "visible": false
+    },
+    {
+      "name": "serial_nos",
+      "type": "Text",
+      "label": "Serial numbers",
+      "description": "One per line",
+      "visible": false
     }
   ]
 }

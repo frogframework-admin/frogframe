@@ -73,7 +73,7 @@
       "readOnlyWhen": "true",
       "inListView": true,
       "section": "Totals",
-      "description": "Set by hook from submitted payslips"
+      "description": "Filled in automatically from submitted payslips"
     },
     {
       "name": "total_gross",

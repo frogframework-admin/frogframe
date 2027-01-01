@@ -30,7 +30,7 @@
       "type": "Data",
       "label": "Item name",
       "inListView": true,
-      "description": "Set by hook"
+      "description": "Filled in automatically"
     },
     {
       "name": "qty",
@@ -47,39 +47,51 @@
       "linkTo": "UOM"
     },
     {
-      "name": "conversion_factor",
-      "type": "Float",
-      "label": "Conversion factor",
-      "description": "Stock units per UOM (from the item)",
-      "readOnlyWhen": "true"
-    },
-    {
-      "name": "stock_qty",
-      "type": "Float",
-      "label": "Quantity (stock UOM)",
-      "readOnlyWhen": "true"
-    },
-    {
       "name": "batch_no",
       "type": "Data",
       "label": "Batch / lot",
       "maxLength": 60
     },
     {
+      "name": "basic_rate",
+      "type": "Currency",
+      "label": "Rate (receipts)",
+      "min": 0,
+      "description": "Cost per unit for material receipts"
+    },
+    {
+      "name": "conversion_factor",
+      "type": "Float",
+      "label": "Conversion factor",
+      "description": "Stock units per UOM (from the item)",
+      "readOnlyWhen": "true",
+      "visible": false
+    },
+    {
+      "name": "stock_qty",
+      "type": "Float",
+      "label": "Quantity (stock UOM)",
+      "readOnlyWhen": "true",
+      "visible": false
+    },
+    {
       "name": "manufacturing_date",
       "type": "Date",
-      "label": "Manufactured on"
+      "label": "Manufactured on",
+      "visible": false
     },
     {
       "name": "expiry_date",
       "type": "Date",
-      "label": "Expires on"
+      "label": "Expires on",
+      "visible": false
     },
     {
       "name": "serial_nos",
       "type": "Text",
       "label": "Serial numbers",
-      "description": "One per line"
+      "description": "One per line",
+      "visible": false
     },
     {
       "name": "location",
@@ -92,7 +104,8 @@
           "op": "=",
           "value": true
         }
-      ]
+      ],
+      "visible": false
     },
     {
       "name": "to_location",
@@ -106,7 +119,8 @@
           "value": true
         }
       ],
-      "description": "Transfers and receipts"
+      "description": "Transfers and receipts",
+      "visible": false
     },
     {
       "name": "s_warehouse",
@@ -121,7 +135,8 @@
         }
       ],
       "inListView": true,
-      "description": "Empty = header 'from'"
+      "description": "Empty = header 'from'",
+      "visible": false
     },
     {
       "name": "t_warehouse",
@@ -136,27 +151,23 @@
         }
       ],
       "inListView": true,
-      "description": "Empty = header 'to'"
-    },
-    {
-      "name": "basic_rate",
-      "type": "Currency",
-      "label": "Rate (receipts)",
-      "min": 0,
-      "description": "Cost per unit for material receipts"
+      "description": "Empty = header 'to'",
+      "visible": false
     },
     {
       "name": "valuation_rate",
       "type": "Currency",
       "label": "Valuation rate",
       "readOnlyWhen": "true",
-      "description": "Set on submit: moving average (issue/transfer) or the receipt rate"
+      "description": "Set on submit: moving average (issue/transfer) or the receipt rate",
+      "visible": false
     },
     {
       "name": "amount",
       "type": "Currency",
       "label": "Value",
-      "readOnlyWhen": "true"
+      "readOnlyWhen": "true",
+      "visible": false
     },
     {
       "name": "expense_account",
@@ -175,7 +186,8 @@
           "value": true
         }
       ],
-      "description": "Issue: account debited (e.g. consumption). Receipt: account credited. Empty = header offset account"
+      "description": "Issue: account debited (e.g. consumption). Receipt: account credited. Empty = header offset account",
+      "visible": false
     },
     {
       "name": "cost_center",
@@ -188,7 +200,8 @@
           "op": "=",
           "value": false
         }
-      ]
+      ],
+      "visible": false
     }
   ]
 }

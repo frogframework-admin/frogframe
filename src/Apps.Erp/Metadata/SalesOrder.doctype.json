@@ -21,6 +21,7 @@
       "label": "Company",
       "linkTo": "Company",
       "requiredWhen": "true",
+      "hideWhenSingleChoice": true,
       "section": "Order"
     },
     {
@@ -34,33 +35,10 @@
       "section": "Order"
     },
     {
-      "name": "customer_name",
-      "type": "Data",
-      "label": "Customer name",
-      "fetchFrom": "customer.customer_name",
-      "inListView": true,
-      "section": "Order"
-    },
-    {
       "name": "customer_po_no",
       "type": "Data",
       "label": "Customer PO no.",
       "section": "Order"
-    },
-    {
-      "name": "quotation",
-      "type": "Link",
-      "label": "Quotation",
-      "linkTo": "Quotation",
-      "linkFilters": [
-        {
-          "field": "docstatus",
-          "op": "=",
-          "value": 1
-        }
-      ],
-      "section": "Order",
-      "column": 2
     },
     {
       "name": "order_date",
@@ -80,6 +58,14 @@
       "column": 2
     },
     {
+      "name": "payment_term",
+      "type": "Link",
+      "label": "Payment terms",
+      "linkTo": "PaymentTerm",
+      "section": "Order",
+      "column": 2
+    },
+    {
       "name": "currency",
       "type": "Link",
       "label": "Currency",
@@ -90,35 +76,11 @@
       "column": 2
     },
     {
-      "name": "price_list",
-      "type": "Link",
-      "label": "Price list",
-      "linkTo": "PriceList",
-      "linkFilters": [
-        {
-          "field": "price_list_type",
-          "op": "=",
-          "value": "Sales"
-        }
-      ],
-      "section": "Order",
-      "column": 2
-    },
-    {
-      "name": "payment_term",
-      "type": "Link",
-      "label": "Payment terms",
-      "linkTo": "PaymentTerm",
-      "section": "Order",
-      "column": 2
-    },
-    {
       "name": "items",
       "type": "Table",
       "label": "Item",
       "childDocType": "QuotationItem",
       "requiredWhen": "true",
-      "section": "Item",
       "addFromLookup": {
         "linkField": "item",
         "map": {
@@ -127,7 +89,17 @@
         },
         "multiple": true,
         "buttonLabel": "Add product"
-      }
+      },
+      "section": "Items"
+    },
+    {
+      "name": "total",
+      "type": "Currency",
+      "label": "Total before tax",
+      "compute": "sum(items.amount)",
+      "inListView": true,
+      "summary": "row",
+      "section": "Total"
     },
     {
       "name": "vat_code",
@@ -146,46 +118,16 @@
           "value": true
         }
       ],
+      "summary": "row",
       "section": "Total"
-    },
-    {
-      "name": "vat_rate",
-      "type": "Percent",
-      "label": "VAT rate",
-      "fetchFrom": "vat_code.rate",
-      "section": "Total"
-    },
-    {
-      "name": "vat_dpp_factor",
-      "type": "Float",
-      "label": "Tax base factor",
-      "fetchFrom": "vat_code.dpp_factor",
-      "section": "Total"
-    },
-    {
-      "name": "total",
-      "type": "Currency",
-      "label": "Total before tax",
-      "compute": "sum(items.amount)",
-      "inListView": true,
-      "section": "Total",
-      "column": 2
-    },
-    {
-      "name": "tax_base",
-      "type": "Currency",
-      "label": "DPP",
-      "compute": "round(sum(items.taxable_amount) * coalesce(vat_dpp_factor, 1), 2)",
-      "section": "Total",
-      "column": 2
     },
     {
       "name": "vat_amount",
       "type": "Currency",
       "label": "PPN",
       "compute": "round(tax_base * coalesce(vat_rate, 0) / 100, 2)",
-      "section": "Total",
-      "column": 2
+      "summary": "row",
+      "section": "Total"
     },
     {
       "name": "grand_total",
@@ -193,7 +135,101 @@
       "label": "Total + VAT",
       "compute": "total + vat_amount",
       "inListView": true,
-      "section": "Total",
+      "summary": "total",
+      "section": "Total"
+    },
+    {
+      "name": "vat_rate",
+      "type": "Percent",
+      "label": "VAT rate",
+      "fetchFrom": "vat_code.rate",
+      "tab": "Tax",
+      "section": "PPN"
+    },
+    {
+      "name": "vat_dpp_factor",
+      "type": "Float",
+      "label": "Tax base factor",
+      "fetchFrom": "vat_code.dpp_factor",
+      "tab": "Tax",
+      "section": "PPN"
+    },
+    {
+      "name": "tax_base",
+      "type": "Currency",
+      "label": "DPP",
+      "compute": "round(sum(items.taxable_amount) * coalesce(vat_dpp_factor, 1), 2)",
+      "tab": "Tax",
+      "section": "PPN",
+      "column": 2
+    },
+    {
+      "name": "terms",
+      "type": "TextEditor",
+      "label": "Terms & conditions",
+      "tab": "Terms",
+      "section": "Terms"
+    },
+    {
+      "name": "customer_name",
+      "type": "Data",
+      "label": "Customer name",
+      "fetchFrom": "customer.customer_name",
+      "inListView": true,
+      "tab": "More info",
+      "section": "Sales"
+    },
+    {
+      "name": "quotation",
+      "type": "Link",
+      "label": "Quotation",
+      "linkTo": "Quotation",
+      "linkFilters": [
+        {
+          "field": "docstatus",
+          "op": "=",
+          "value": 1
+        }
+      ],
+      "tab": "More info",
+      "section": "Sales"
+    },
+    {
+      "name": "price_list",
+      "type": "Link",
+      "label": "Price list",
+      "linkTo": "PriceList",
+      "linkFilters": [
+        {
+          "field": "price_list_type",
+          "op": "=",
+          "value": "Sales"
+        }
+      ],
+      "tab": "More info",
+      "section": "Sales"
+    },
+    {
+      "name": "sales_rep",
+      "type": "Link",
+      "label": "Owner (sales)",
+      "linkTo": "Employee",
+      "requiredWhen": "true",
+      "default": "$employee",
+      "lookupDialog": true,
+      "inListView": true,
+      "description": "Owner. Decides who can see and edit",
+      "tab": "More info",
+      "section": "Sales",
+      "column": 2
+    },
+    {
+      "name": "organization_unit",
+      "type": "Data",
+      "label": "Team/unit",
+      "fetchFrom": "sales_rep.organization_unit",
+      "tab": "More info",
+      "section": "Sales",
       "column": 2
     },
     {
@@ -201,8 +237,9 @@
       "type": "Currency",
       "label": "Billed (before tax)",
       "readOnlyWhen": "true",
-      "section": "Billing",
-      "description": "Computed when opened from submitted sales invoices"
+      "description": "Computed when opened from submitted sales invoices",
+      "tab": "More info",
+      "section": "Progress"
     },
     {
       "name": "billing_status",
@@ -215,8 +252,8 @@
       ],
       "readOnlyWhen": "true",
       "inListView": true,
-      "section": "Billing",
-      "column": 2
+      "tab": "More info",
+      "section": "Progress"
     },
     {
       "name": "delivery_status",
@@ -228,38 +265,11 @@
         "Partly delivered",
         "Fully delivered"
       ],
-      "section": "Billing",
-      "column": 2,
       "description": "Computed when opened",
-      "readOnlyWhen": "true"
-    },
-    {
-      "name": "terms",
-      "type": "TextEditor",
-      "label": "Terms & conditions",
-      "tab": "Terms",
-      "section": "Terms"
-    },
-    {
-      "name": "sales_rep",
-      "type": "Link",
-      "label": "Owner (sales)",
-      "linkTo": "Employee",
-      "requiredWhen": "true",
-      "default": "$employee",
-      "lookupDialog": true,
-      "inListView": true,
-      "section": "Owner",
-      "description": "Owner. Decides who can see and edit",
-      "tab": "Other"
-    },
-    {
-      "name": "organization_unit",
-      "type": "Data",
-      "label": "Team/unit",
-      "fetchFrom": "sales_rep.organization_unit",
-      "section": "Owner",
-      "tab": "Other"
+      "readOnlyWhen": "true",
+      "tab": "More info",
+      "section": "Progress",
+      "column": 2
     }
   ],
   "rules": [

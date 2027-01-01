@@ -61,8 +61,19 @@ public interface IPermissionService
     bool CanWriteField(UserContext user, CompiledDocType meta, CompiledField field);
 }
 
-public sealed class PermissionService : IPermissionService
+/// <summary>
+/// Tells whether a DocType is switched on for a tenant. DocTypes of add-ons exist once per installation but are usable
+/// only in tenants where the add-on is active (docs/guides/add-ons.md). DocTypes of no add-on are always available.
+/// </summary>
+public interface IDocTypeAvailability
 {
+    bool IsAvailable(string tenantId, string docType);
+}
+
+public sealed class PermissionService(IDocTypeAvailability? availability = null) : IPermissionService
+{
+    private bool Available(UserContext user, CompiledDocType meta) => availability?.IsAvailable(user.TenantId, meta.Name) ?? true;
+
     private static bool EffectiveAdmin(UserContext user, CompiledDocType meta) =>
         user.IsAdmin && !meta.Def.Document.RestrictAdmin;
 
@@ -71,16 +82,19 @@ public sealed class PermissionService : IPermissionService
             (user.Roles.Contains(p.Role) || EffectiveAdmin(user, meta)));
 
     public bool Can(UserContext user, CompiledDocType meta, string action) =>
-        EffectiveAdmin(user, meta) || Rules(user, meta, action).Any();
+        Available(user, meta) && (EffectiveAdmin(user, meta) || Rules(user, meta, action).Any());
 
     public void Demand(UserContext user, CompiledDocType meta, string action)
     {
+        if (!Available(user, meta))
+            throw new PermissionDeniedException($"{meta.Title} belongs to an add-on that is not active for this tenant.");
         if (!Can(user, meta, action))
             throw new PermissionDeniedException($"You do not have '{action}' permission for {meta.Title}.");
     }
 
     public RowScope ScopeFor(UserContext user, CompiledDocType meta, string action)
     {
+        if (!Available(user, meta)) return RowScope.None;
         if (EffectiveAdmin(user, meta)) return RowScope.All;
         var rules = Rules(user, meta, action).ToList();
         if (rules.Count == 0) return RowScope.None;

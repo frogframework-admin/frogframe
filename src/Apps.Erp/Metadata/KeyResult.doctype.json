@@ -69,7 +69,7 @@
       "label": "Progress (%)",
       "readOnlyWhen": "true",
       "inListView": true,
-      "description": "Computed by the hook"
+      "description": "Calculated automatically"
     },
     {
       "name": "confidence",

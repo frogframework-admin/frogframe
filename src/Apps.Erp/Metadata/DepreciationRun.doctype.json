@@ -52,7 +52,7 @@
       "type": "Table",
       "label": "Assets depreciated",
       "childDocType": "DepreciationRunItem",
-      "description": "Set by hook: unposted schedule lines up to the posting date"
+      "description": "Filled in automatically: unposted schedule lines up to the posting date"
     },
     {
       "name": "total_depreciation",

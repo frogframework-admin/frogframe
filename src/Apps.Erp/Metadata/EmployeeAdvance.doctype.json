@@ -110,7 +110,7 @@
       ],
       "tab": "Actual",
       "section": "Account",
-      "description": "Empty = company default (hook)"
+      "description": "Empty = company default"
     },
     {
       "name": "paid_amount",
@@ -120,7 +120,7 @@
       "noCopy": true,
       "tab": "Actual",
       "section": "Actual",
-      "description": "Computed from the ledger when opened (OnLoad)"
+      "description": "Computed from the ledger when opened"
     },
     {
       "name": "settled_amount",
@@ -156,7 +156,7 @@
       "tab": "Actual",
       "section": "Actual",
       "column": 2,
-      "description": "Computed when opened (OnLoad)"
+      "description": "Computed when opened"
     }
   ],
   "rules": [

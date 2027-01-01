@@ -74,6 +74,9 @@ public sealed class CompiledField
 public sealed record LayoutColumn(IReadOnlyList<CompiledField> Fields);
 public sealed record LayoutSection(string? Title, IReadOnlyList<LayoutColumn> Columns)
 {
+    /// <summary>Shown as a compact block of totals (every field has <see cref="FieldDef.Summary"/>).</summary>
+    public bool IsSummary => Columns.Count > 0 && Columns.All(c => c.Fields.All(f => !string.IsNullOrEmpty(f.Def.Summary)));
+
     /// <summary>Name of the tab inside the section when this part is one (fields with <c>subTab</c>); null for a normal section.</summary>
     public string? SubTab { get; init; }
     /// <summary>Same value for all inner tabs of one section (key for the selected inner tab).</summary>
@@ -796,7 +799,7 @@ public static class MetadataDiff
             if (JsonSerializer.Serialize(of.Default) != JsonSerializer.Serialize(nf.Default))
                 changes.Add(new(ChangeRisk.NeedsTransform, $"fields.{name}.default", "Nilai default berubah"));
             if (of.PermLevel != nf.PermLevel) changes.Add(new(ChangeRisk.Risky, $"fields.{name}.permLevel", "Level permission field berubah"));
-            if (of.Label != nf.Label || of.Description != nf.Description || of.Tab != nf.Tab || of.Section != nf.Section || of.SubTab != nf.SubTab || of.Column != nf.Column || of.InListView != nf.InListView || of.VisibleWhen != nf.VisibleWhen || of.Filterable != nf.Filterable || of.Visible != nf.Visible || of.Pinned != nf.Pinned || of.RowGrouping != nf.RowGrouping || of.GroupCollapsedByDefault != nf.GroupCollapsedByDefault)
+            if (of.Label != nf.Label || of.Description != nf.Description || of.Tab != nf.Tab || of.Section != nf.Section || of.SubTab != nf.SubTab || of.Column != nf.Column || of.InListView != nf.InListView || of.VisibleWhen != nf.VisibleWhen || of.Filterable != nf.Filterable || of.Visible != nf.Visible || of.Pinned != nf.Pinned || of.RowGrouping != nf.RowGrouping || of.GroupCollapsedByDefault != nf.GroupCollapsedByDefault || of.Summary != nf.Summary || of.HideWhenSingleChoice != nf.HideWhenSingleChoice)
                 changes.Add(new(ChangeRisk.Safe, $"fields.{name}", "Tampilan/label berubah"));
         }
         foreach (var (name, nf) in newFields.Where(kv => !oldFields.ContainsKey(kv.Key)))
@@ -890,6 +893,31 @@ public interface IMetadataVersionStore
     /// <summary>All saved customization versions (every save is a new row; the highest version per DocType is active).</summary>
     IReadOnlyList<DocTypeCustomization> LoadAllCustomizations() => [];
     void SaveCustomization(DocTypeCustomization customization) { }
+
+    /// <summary>
+    /// Saves the metadata of an add-on in one step: new versions, and DocTypes/workflows that stop being active
+    /// ("retired": every version becomes Deprecated, so they are not loaded at the next start; documents are kept).
+    /// A database store must do this in one transaction.
+    /// </summary>
+    void SaveBundle(MetadataBundleSave bundle)
+    {
+        if (bundle.RetiredDocTypes.Count > 0 || bundle.RetiredWorkflows.Count > 0)
+            throw new NotSupportedException("This metadata store cannot retire DocTypes.");
+        foreach (var w in bundle.Workflows) SaveWorkflow(w);
+        foreach (var v in bundle.DocTypes) Save(v);
+    }
+}
+
+/// <summary>What <see cref="IMetadataVersionStore.SaveBundle"/> stores.</summary>
+public sealed record MetadataBundleSave(IReadOnlyList<MetadataVersion> DocTypes, IReadOnlyList<WorkflowVersion> Workflows,
+    IReadOnlyList<string> RetiredDocTypes, IReadOnlyList<string> RetiredWorkflows);
+
+/// <summary>DocTypes and workflows published together (an add-on), so they may refer to each other.</summary>
+public sealed record MetadataBundle(IReadOnlyList<DocTypeDef> DocTypes, IReadOnlyList<WorkflowDef> Workflows)
+{
+    /// <summary>DocTypes to take out of use. Refused while another DocType still links to one of them.</summary>
+    public IReadOnlyList<string> RetireDocTypes { get; init; } = [];
+    public IReadOnlyList<string> RetireWorkflows { get; init; } = [];
 }
 
 public interface IAtomicDocTypeMigrationPublisher
@@ -918,6 +946,7 @@ public sealed class MetadataRegistry : IMetadataProvider
 
     // Customization layer: base definitions (file or stored version) + administrator overlay per DocType.
     private readonly HashSet<string> _appDocTypes;
+    private volatile HashSet<string> _packageDocTypes = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _fileVersions;
     private readonly Dictionary<string, DocTypeDef> _base = new();
     private readonly Dictionary<string, List<DocTypeCustomization>> _customHistory = new();
@@ -1019,7 +1048,17 @@ public sealed class MetadataRegistry : IMetadataProvider
     // ---------------- Customization layer ----------------
 
     /// <summary>DocType shipped with the application (a *.doctype.json file). UI edits of it are saved as customizations.</summary>
-    public bool IsAppOwned(string docType) => _appDocTypes.Contains(docType);
+    public bool IsAppOwned(string docType) => _appDocTypes.Contains(docType) || _packageDocTypes.Contains(docType);
+
+    /// <summary>DocType shipped as a *.doctype.json file of the application (not by an add-on).</summary>
+    public bool IsFromFile(string docType) => _appDocTypes.Contains(docType);
+
+    /// <summary>
+    /// DocTypes that belong to installed add-ons. They follow the same rule as application DocTypes: UI edits are saved
+    /// as customizations, so upgrading the add-on keeps them.
+    /// </summary>
+    public void SetPackageOwned(IEnumerable<string> docTypes) =>
+        _packageDocTypes = docTypes.Where(d => !_appDocTypes.Contains(d)).ToHashSet(StringComparer.Ordinal);
 
     /// <summary>
     /// True when the active base of an application DocType is a version published from the UI before the
@@ -1276,6 +1315,120 @@ public sealed class MetadataRegistry : IMetadataProvider
         }
     }
 
+    // ---------------- Bundles (add-ons) ----------------
+
+    private sealed record BundlePlan(List<MetadataError> Errors, List<MetadataChange> Changes, MetadataSnapshot? Snapshot,
+        List<DocTypeDef> DocTypes, List<WorkflowDef> Workflows, List<string> RetiredDocTypes, List<string> RetiredWorkflows);
+
+    private static string WithoutVersion(DocTypeDef d) { var c = Customizations.Clone(d); c.Version = 1; return MetadataJson.Canonical(c); }
+    private static string WithoutVersion(WorkflowDef w) { var c = MetadataJson.ParseWorkflow(MetadataJson.Serialize(w)); c.Version = 1; return MetadataJson.Canonical(c); }
+
+    /// <summary>The workflow is active and equal to <paramref name="def"/>, apart from its version number.</summary>
+    public bool IsActiveWorkflow(WorkflowDef def)
+    {
+        lock (_gate) return _workflows.FirstOrDefault(w => w.Name == def.Name) is { } active && WithoutVersion(active) == WithoutVersion(def);
+    }
+
+    // Version numbers in the bundle are ignored: the next free number of this installation is used, so an add-on can be
+    // removed and installed again. Unchanged definitions are left out.
+    private BundlePlan PlanBundle(MetadataBundle bundle)
+    {
+        var errors = new List<MetadataError>();
+        var changes = new List<MetadataChange>();
+        var docTypes = new List<DocTypeDef>();
+        var workflows = new List<WorkflowDef>();
+        foreach (var d in bundle.DocTypes)
+        {
+            if (_appDocTypes.Contains(d.Name)) { errors.Add(new(d.Name, "name", "This DocType belongs to the application and cannot be replaced.")); continue; }
+            if (_base.TryGetValue(d.Name, out var active) && WithoutVersion(active) == WithoutVersion(d)) continue;
+            var next = Customizations.Clone(d);
+            next.Version = _history.TryGetValue(d.Name, out var h) && h.Count > 0 ? h.Max(v => v.Version) + 1 : 1;
+            docTypes.Add(next);
+        }
+        foreach (var w in bundle.Workflows)
+        {
+            if (_workflows.FirstOrDefault(x => x.Name == w.Name) is { } active && WithoutVersion(active) == WithoutVersion(w)) continue;
+            var next = MetadataJson.ParseWorkflow(MetadataJson.Serialize(w));
+            next.Version = _wfHistory.TryGetValue(w.Name, out var h) && h.Count > 0 ? h.Max(v => v.Version) + 1 : 1;
+            workflows.Add(next);
+        }
+        var retiredDocs = bundle.RetireDocTypes.Where(n => _base.ContainsKey(n) && !_appDocTypes.Contains(n)).Distinct().ToList();
+        var retiredWfs = bundle.RetireWorkflows.Where(n => _workflows.Any(w => w.Name == n)).Distinct().ToList();
+
+        var replaced = docTypes.Select(d => d.Name).Concat(retiredDocs).ToHashSet(StringComparer.Ordinal);
+        var effective = docTypes.Select(d => Customizations.Apply(d, _custom.GetValueOrDefault(d.Name)).Def).ToList();
+        var replacedWfs = workflows.Select(w => w.Name).Concat(retiredWfs).ToHashSet(StringComparer.Ordinal);
+        foreach (var d in effective)
+            changes.AddRange(MetadataDiff.Compare(_current.DocTypes.TryGetValue(d.Name, out var cur) ? cur.Def : null, d)
+                .Select(c => c with { Path = $"{d.Name}.{c.Path}" }));
+        foreach (var w in workflows)
+            changes.AddRange(WorkflowDiff.Compare(_workflows.FirstOrDefault(x => x.Name == w.Name), w).Select(c => c with { Path = $"{w.Name}.{c.Path}" }));
+        changes.AddRange(retiredDocs.Select(n => new MetadataChange(ChangeRisk.Risky, n, "DocType is taken out of use; its documents are kept but can no longer be opened")));
+        changes.AddRange(retiredWfs.Select(n => new MetadataChange(ChangeRisk.Risky, n, "Workflow is taken out of use")));
+
+        MetadataSnapshot? snapshot = null;
+        if (errors.Count == 0)
+        {
+            try
+            {
+                snapshot = _compiler.Compile(
+                    _current.DocTypes.Values.Select(c => c.Def).Where(d => !replaced.Contains(d.Name)).Concat(effective).ToList(),
+                    _workflows.Where(w => !replacedWfs.Contains(w.Name)).Concat(workflows).ToList());
+            }
+            catch (MetadataCompilationException ex) { errors.AddRange(ex.Errors); }
+        }
+        return new(errors, changes, snapshot, docTypes, workflows, retiredDocs, retiredWfs);
+    }
+
+    /// <summary>Validates a bundle against the active metadata without publishing. The snapshot is what would become active.</summary>
+    public (PublishPreview Preview, MetadataSnapshot? Snapshot) PreviewBundle(MetadataBundle bundle)
+    {
+        lock (_gate)
+        {
+            var p = PlanBundle(bundle);
+            return (new PublishPreview(p.Errors.Count == 0, p.Errors, p.Changes, p.Changes.Count == 0 ? ChangeRisk.Safe : p.Changes.Max(c => c.Risk)), p.Snapshot);
+        }
+    }
+
+    /// <summary>Publishes DocTypes and workflows together: everything becomes active, or nothing.</summary>
+    public IReadOnlyList<MetadataChange> PublishBundle(MetadataBundle bundle, string publishedBy, bool acknowledgeRisk)
+    {
+        lock (_gate)
+        {
+            var p = PlanBundle(bundle);
+            if (p.Errors.Count > 0) throw new MetadataCompilationException(p.Errors);
+            if (p.Changes.Any(c => c.Risk == ChangeRisk.Risky) && !acknowledgeRisk)
+                throw new InvalidOperationException("Risky changes must be confirmed before publishing");
+            if (p.DocTypes.Count + p.Workflows.Count + p.RetiredDocTypes.Count + p.RetiredWorkflows.Count == 0) return [];
+
+            var now = Clock.GetUtcNow();
+            var docVersions = p.DocTypes.Select(d => new MetadataVersion(d.Name, d.Version, d, MetadataStatus.Published, publishedBy, now,
+                MetadataDiff.Compare(_base.GetValueOrDefault(d.Name), d))).ToList();
+            var wfVersions = p.Workflows.Select(w => new WorkflowVersion(w.Name, w.DocType, w.Version, w, MetadataStatus.Published, publishedBy, now,
+                WorkflowDiff.Compare(_workflows.FirstOrDefault(x => x.Name == w.Name), w))).ToList();
+            _store?.SaveBundle(new(docVersions, wfVersions, p.RetiredDocTypes, p.RetiredWorkflows)); // persist first; on failure nothing changes in memory
+
+            foreach (var name in p.DocTypes.Select(d => d.Name).Concat(p.RetiredDocTypes))
+                if (_history.TryGetValue(name, out var hist))
+                    for (var i = 0; i < hist.Count; i++)
+                        if (hist[i].Status == MetadataStatus.Published) hist[i] = hist[i] with { Status = MetadataStatus.Deprecated };
+            foreach (var name in p.Workflows.Select(w => w.Name).Concat(p.RetiredWorkflows)) DeprecateWorkflow(name);
+            foreach (var v in docVersions)
+            {
+                (_history.TryGetValue(v.DocType, out var h) ? h : _history[v.DocType] = []).Add(v);
+                _base[v.DocType] = v.Def;
+                Effective(v.Def); // refresh customization warnings
+            }
+            foreach (var v in wfVersions) (_wfHistory.TryGetValue(v.Name, out var h) ? h : _wfHistory[v.Name] = []).Add(v);
+            foreach (var name in p.RetiredDocTypes) { _base.Remove(name); _customWarnings.Remove(name); }
+            var replacedWfs = p.Workflows.Select(w => w.Name).Concat(p.RetiredWorkflows).ToHashSet(StringComparer.Ordinal);
+            _workflows = _workflows.Where(w => !replacedWfs.Contains(w.Name)).Concat(p.Workflows).ToList();
+            Volatile.Write(ref _current, p.Snapshot!);
+            Published?.Invoke(p.Snapshot!);
+            return p.Changes;
+        }
+    }
+
     public IReadOnlyList<MetadataVersion> History(string docType)
     {
         lock (_gate) return _history.TryGetValue(docType, out var h) ? h.ToList() : [];
@@ -1489,7 +1642,7 @@ public sealed class MetadataRegistry : IMetadataProvider
     // ---------------- Multi-node ----------------
 
     /// <summary>Fields that belong to this instance and are never taken from a rebuilt registry.</summary>
-    private static readonly HashSet<string> OwnFields = new(StringComparer.Ordinal) { "_compiler", "_gate", "_store", "Published", "<Clock>k__BackingField" };
+    private static readonly HashSet<string> OwnFields = new(StringComparer.Ordinal) { "_compiler", "_gate", "_store", "_packageDocTypes", "Published", "<Clock>k__BackingField" };
 
     /// <summary>
     /// Takes over the state of a registry rebuilt from the shared store, after another node published metadata.

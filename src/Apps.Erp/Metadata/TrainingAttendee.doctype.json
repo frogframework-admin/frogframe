@@ -18,7 +18,7 @@
       "type": "Data",
       "label": "Name",
       "inListView": true,
-      "description": "Set by hook"
+      "description": "Filled in automatically"
     },
     {
       "name": "attendance",

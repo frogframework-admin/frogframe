@@ -21,6 +21,7 @@
       "label": "Company",
       "linkTo": "Company",
       "requiredWhen": "true",
+      "hideWhenSingleChoice": true,
       "section": "Delivery"
     },
     {
@@ -30,14 +31,6 @@
       "linkTo": "Customer",
       "requiredWhen": "true",
       "lookupDialog": true,
-      "inListView": true,
-      "section": "Delivery"
-    },
-    {
-      "name": "customer_name",
-      "type": "Data",
-      "label": "Customer name",
-      "fetchFrom": "customer.customer_name",
       "inListView": true,
       "section": "Delivery"
     },
@@ -55,21 +48,7 @@
       ],
       "lookupDialog": true,
       "inListView": true,
-      "section": "Delivery",
-      "description": "Lines are filled from the quantities still to deliver"
-    },
-    {
-      "name": "pick_list",
-      "type": "Link",
-      "label": "Pick list",
-      "linkTo": "PickList",
-      "linkFilters": [
-        {
-          "field": "docstatus",
-          "op": "=",
-          "value": 1
-        }
-      ],
+      "description": "Lines are filled from the quantities still to deliver",
       "section": "Delivery"
     },
     {
@@ -102,15 +81,14 @@
       "type": "Data",
       "label": "Scan barcode",
       "noCopy": true,
-      "section": "Items",
-      "description": "Barcode, serial number or item code: adds the item or one more unit"
+      "description": "Barcode, serial number or item code: adds the item or one more unit",
+      "section": "Items"
     },
     {
       "name": "items",
       "type": "Table",
       "label": "Items",
       "childDocType": "DeliveryNoteItem",
-      "section": "Items",
       "addFromLookup": {
         "linkField": "item",
         "map": {
@@ -119,14 +97,16 @@
         },
         "multiple": true,
         "buttonLabel": "Add item"
-      }
+      },
+      "section": "Items"
     },
     {
       "name": "total_qty",
       "type": "Float",
       "label": "Total quantity",
       "compute": "sum(items.stock_qty)",
-      "section": "Items"
+      "summary": "total",
+      "section": "Total"
     },
     {
       "name": "shipping_address",
@@ -155,11 +135,35 @@
       "name": "shipping_status",
       "type": "Data",
       "label": "Shipment",
+      "description": "Computed from the shipment",
+      "readOnlyWhen": "true",
       "tab": "Shipping",
       "section": "Shipping",
-      "column": 2,
-      "description": "Computed from the shipment",
-      "readOnlyWhen": "true"
+      "column": 2
+    },
+    {
+      "name": "customer_name",
+      "type": "Data",
+      "label": "Customer name",
+      "fetchFrom": "customer.customer_name",
+      "inListView": true,
+      "tab": "More info",
+      "section": "Reference"
+    },
+    {
+      "name": "pick_list",
+      "type": "Link",
+      "label": "Pick list",
+      "linkTo": "PickList",
+      "linkFilters": [
+        {
+          "field": "docstatus",
+          "op": "=",
+          "value": 1
+        }
+      ],
+      "tab": "More info",
+      "section": "Reference"
     },
     {
       "name": "billing_status",
@@ -169,15 +173,18 @@
         "Not billed",
         "Billed"
       ],
-      "section": "Items",
       "description": "Computed when opened",
-      "readOnlyWhen": "true"
+      "readOnlyWhen": "true",
+      "tab": "More info",
+      "section": "Reference",
+      "column": 2
     },
     {
       "name": "remarks",
       "type": "Text",
       "label": "Remarks",
-      "section": "Items"
+      "tab": "More info",
+      "section": "Notes"
     }
   ],
   "permissions": [

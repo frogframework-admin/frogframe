@@ -1,0 +1,295 @@
+{
+  "format": "frogframe-addon",
+  "formatVersion": 1,
+  "id": "asset-loans",
+  "name": "Peminjaman Aset",
+  "version": "1.0.0",
+  "publisher": "FrogFrame",
+  "description": "Mencatat barang yang dipinjam karyawan, dengan persetujuan dan tanggal kembali.",
+  "docTypes": [
+    {
+      "name": "LoanAsset",
+      "title": "Aset Pinjaman",
+      "module": "LOANS",
+      "naming": {
+        "pattern": "LA-{####}"
+      },
+      "fields": [
+        {
+          "name": "asset_name",
+          "type": "Data",
+          "label": "Nama aset",
+          "requiredWhen": "true",
+          "inListView": true
+        },
+        {
+          "name": "serial_no",
+          "type": "Data",
+          "label": "Nomor seri",
+          "inListView": true
+        },
+        {
+          "name": "status",
+          "type": "Select",
+          "label": "Status",
+          "options": [
+            "Available",
+            "On Loan"
+          ],
+          "default": "Available",
+          "inListView": true
+        }
+      ],
+      "listView": {
+        "titleField": "asset_name",
+        "searchFields": [
+          "name",
+          "asset_name",
+          "serial_no"
+        ]
+      },
+      "permissions": [
+        {
+          "role": "System Manager",
+          "actions": [
+            "read",
+            "create",
+            "write",
+            "delete",
+            "report"
+          ],
+          "scope": "all"
+        },
+        {
+          "role": "Loan Desk",
+          "actions": [
+            "read",
+            "create",
+            "write",
+            "report"
+          ],
+          "scope": "all"
+        }
+      ]
+    },
+    {
+      "name": "LoanRequestItem",
+      "title": "Barang Dipinjam",
+      "isChild": true,
+      "fields": [
+        {
+          "name": "asset",
+          "type": "Link",
+          "label": "Aset",
+          "linkTo": "LoanAsset",
+          "requiredWhen": "true"
+        },
+        {
+          "name": "note",
+          "type": "Data",
+          "label": "Catatan"
+        }
+      ]
+    },
+    {
+      "name": "LoanRequest",
+      "title": "Peminjaman Aset",
+      "module": "LOANS",
+      "naming": {
+        "pattern": "LOAN-{YYYY}-{#####}"
+      },
+      "document": {
+        "allowSubmit": true
+      },
+      "workflow": "LoanRequestApproval",
+      "fields": [
+        {
+          "name": "borrower",
+          "type": "Data",
+          "label": "Peminjam",
+          "requiredWhen": "true",
+          "inListView": true
+        },
+        {
+          "name": "loan_date",
+          "type": "Date",
+          "label": "Tanggal pinjam",
+          "requiredWhen": "true",
+          "inListView": true
+        },
+        {
+          "name": "due_date",
+          "type": "Date",
+          "label": "Tanggal kembali",
+          "requiredWhen": "true",
+          "inListView": true
+        },
+        {
+          "name": "purpose",
+          "type": "Data",
+          "label": "Keperluan"
+        },
+        {
+          "name": "items",
+          "type": "Table",
+          "label": "Barang",
+          "childDocType": "LoanRequestItem",
+          "requiredWhen": "true"
+        }
+      ],
+      "listView": {
+        "titleField": "borrower",
+        "searchFields": [
+          "name",
+          "borrower"
+        ]
+      },
+      "permissions": [
+        {
+          "role": "System Manager",
+          "actions": [
+            "read",
+            "create",
+            "write",
+            "delete",
+            "report"
+          ],
+          "scope": "all"
+        },
+        {
+          "role": "Loan Desk",
+          "actions": [
+            "read",
+            "create",
+            "write",
+            "report"
+          ],
+          "scope": "all"
+        }
+      ]
+    }
+  ],
+  "workflows": [
+    {
+      "name": "LoanRequestApproval",
+      "docType": "LoanRequest",
+      "initialState": "Draft",
+      "states": [
+        {
+          "name": "Draft",
+          "docStatus": 0
+        },
+        {
+          "name": "On Loan",
+          "docStatus": 1
+        },
+        {
+          "name": "Returned",
+          "docStatus": 1
+        }
+      ],
+      "transitions": [
+        {
+          "from": "Draft",
+          "to": "On Loan",
+          "action": "Hand over",
+          "allowedRoles": [
+            "Loan Desk"
+          ]
+        },
+        {
+          "from": "On Loan",
+          "to": "Returned",
+          "action": "Return",
+          "allowedRoles": [
+            "Loan Desk"
+          ]
+        }
+      ]
+    }
+  ],
+  "roles": [
+    {
+      "name": "Loan Desk",
+      "description": "Mengurus peminjaman aset"
+    }
+  ],
+  "modules": [
+    {
+      "code": "LOANS",
+      "name": "Peminjaman",
+      "icon": "package",
+      "sortOrder": 80,
+      "allowedRoles": [
+        "Loan Desk"
+      ]
+    }
+  ],
+  "menuGroups": [
+    {
+      "module": "LOANS",
+      "name": "Peminjaman Aset",
+      "icon": "package",
+      "sortOrder": 10
+    }
+  ],
+  "menus": [
+    {
+      "key": "loan-requests",
+      "module": "LOANS",
+      "group": "Peminjaman Aset",
+      "title": "Peminjaman",
+      "href": "app/LoanRequest",
+      "icon": "clipboard-list",
+      "sortOrder": 10,
+      "allowedRoles": [
+        "Loan Desk"
+      ]
+    },
+    {
+      "key": "loan-assets",
+      "module": "LOANS",
+      "group": "Peminjaman Aset",
+      "title": "Aset Pinjaman",
+      "href": "app/LoanAsset",
+      "icon": "laptop",
+      "sortOrder": 20,
+      "allowedRoles": [
+        "Loan Desk"
+      ]
+    }
+  ],
+  "scripts": [
+    {
+      "key": "check-due-date",
+      "name": "Peminjaman: periksa tanggal kembali",
+      "type": "DocEvent",
+      "docType": "LoanRequest",
+      "docEvent": "BeforeValidate",
+      "allowedRoles": [],
+      "code": "var loan = Convert.ToString(Doc[\"loan_date\"]) ?? \"\";\nvar due = Convert.ToString(Doc[\"due_date\"]) ?? \"\";\nif (DateOnly.TryParse(loan, out var from) && DateOnly.TryParse(due, out var to) && to < from)\n    throw new ScriptValidationException(\"Tanggal kembali tidak boleh sebelum tanggal pinjam.\", \"due_date\");"
+    }
+  ],
+  "reports": [
+    {
+      "key": "loans-by-state",
+      "name": "Peminjaman per status",
+      "sharedWithRoles": [
+        "Loan Desk"
+      ],
+      "definition": {
+        "docType": "LoanRequest",
+        "columns": [],
+        "groupBy": [
+          "workflow_state"
+        ],
+        "aggregates": [
+          {
+            "function": "count"
+          }
+        ],
+        "limit": 500
+      }
+    }
+  ]
+}

@@ -16,6 +16,15 @@
   },
   "fields": [
     {
+      "name": "company",
+      "type": "Link",
+      "label": "Company",
+      "linkTo": "Company",
+      "requiredWhen": "true",
+      "hideWhenSingleChoice": true,
+      "section": "Entry"
+    },
+    {
       "name": "purpose",
       "type": "Select",
       "label": "Purpose",
@@ -29,15 +38,28 @@
       ],
       "default": "Material Issue",
       "inListView": true,
-      "section": "Entry",
-      "description": "Receipt: opening stock, found items, production output. Issue: consumption, samples, write-off. Transfer: between warehouses. Transit: dispatch and receive in two steps. Transit: dispatch and receive in two steps"
+      "description": "Receipt: opening stock, found items, production output. Issue: consumption, samples, write-off. Transfer: between warehouses. Transit: dispatch and receive in two steps. Transit: dispatch and receive in two steps",
+      "section": "Entry"
     },
     {
-      "name": "company",
+      "name": "transit_entry",
       "type": "Link",
-      "label": "Company",
-      "linkTo": "Company",
-      "requiredWhen": "true",
+      "label": "Dispatch being received",
+      "linkTo": "StockEntry",
+      "linkFilters": [
+        {
+          "field": "docstatus",
+          "op": "=",
+          "value": 1
+        },
+        {
+          "field": "purpose",
+          "op": "=",
+          "value": "Transit Dispatch"
+        }
+      ],
+      "visibleWhen": "purpose == 'Transit Receipt'",
+      "requiredWhen": "purpose == 'Transit Receipt'",
       "section": "Entry"
     },
     {
@@ -83,6 +105,41 @@
       "column": 2
     },
     {
+      "name": "scan_barcode",
+      "type": "Data",
+      "label": "Scan barcode",
+      "noCopy": true,
+      "description": "Barcode, serial number or item code: adds the item or one more unit",
+      "section": "Items"
+    },
+    {
+      "name": "items",
+      "type": "Table",
+      "label": "Items",
+      "childDocType": "StockEntryDetail",
+      "requiredWhen": "true",
+      "addFromLookup": {
+        "linkField": "item",
+        "map": {
+          "item_name": "item_name",
+          "uom": "uom"
+        },
+        "multiple": true,
+        "buttonLabel": "Add item"
+      },
+      "section": "Items"
+    },
+    {
+      "name": "total_value",
+      "type": "Currency",
+      "label": "Total value",
+      "readOnlyWhen": "true",
+      "inListView": true,
+      "description": "Set on submit",
+      "summary": "total",
+      "section": "Total"
+    },
+    {
       "name": "offset_account",
       "type": "Link",
       "label": "Offset account",
@@ -100,8 +157,9 @@
         }
       ],
       "visibleWhen": "purpose == 'Material Receipt' || purpose == 'Material Issue'",
-      "section": "Entry",
-      "description": "Empty = Stock Settings stock adjustment. Opening stock: use the opening balance equity account"
+      "description": "Empty = Stock Settings stock adjustment. Opening stock: use the opening balance equity account",
+      "tab": "More info",
+      "section": "Accounting"
     },
     {
       "name": "cost_center",
@@ -115,69 +173,16 @@
           "value": false
         }
       ],
-      "section": "Entry",
+      "tab": "More info",
+      "section": "Accounting",
       "column": 2
-    },
-    {
-      "name": "transit_entry",
-      "type": "Link",
-      "label": "Dispatch being received",
-      "linkTo": "StockEntry",
-      "linkFilters": [
-        {
-          "field": "docstatus",
-          "op": "=",
-          "value": 1
-        },
-        {
-          "field": "purpose",
-          "op": "=",
-          "value": "Transit Dispatch"
-        }
-      ],
-      "visibleWhen": "purpose == 'Transit Receipt'",
-      "requiredWhen": "purpose == 'Transit Receipt'",
-      "section": "Entry"
-    },
-    {
-      "name": "scan_barcode",
-      "type": "Data",
-      "label": "Scan barcode",
-      "noCopy": true,
-      "section": "Items",
-      "description": "Barcode, serial number or item code: adds the item or one more unit"
-    },
-    {
-      "name": "items",
-      "type": "Table",
-      "label": "Items",
-      "childDocType": "StockEntryDetail",
-      "requiredWhen": "true",
-      "section": "Items",
-      "addFromLookup": {
-        "linkField": "item",
-        "map": {
-          "item_name": "item_name",
-          "uom": "uom"
-        },
-        "multiple": true,
-        "buttonLabel": "Add item"
-      }
-    },
-    {
-      "name": "total_value",
-      "type": "Currency",
-      "label": "Total value",
-      "readOnlyWhen": "true",
-      "inListView": true,
-      "section": "Items",
-      "description": "Set on submit"
     },
     {
       "name": "remarks",
       "type": "Text",
       "label": "Remarks",
-      "section": "Items"
+      "tab": "More info",
+      "section": "Notes"
     }
   ],
   "permissions": [

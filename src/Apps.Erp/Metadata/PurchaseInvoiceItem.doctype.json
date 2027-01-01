@@ -30,11 +30,6 @@
       "requiredWhen": "true"
     },
     {
-      "name": "description",
-      "type": "Data",
-      "label": "Description"
-    },
-    {
       "name": "qty",
       "type": "Float",
       "label": "Quantity",
@@ -49,39 +44,90 @@
       "linkTo": "UOM"
     },
     {
+      "name": "rate",
+      "type": "Currency",
+      "label": "Rate",
+      "requiredWhen": "true",
+      "default": 0,
+      "min": 0
+    },
+    {
+      "name": "is_vat_applicable",
+      "type": "Check",
+      "label": "Subject to VAT",
+      "default": true
+    },
+    {
+      "name": "expense_account",
+      "type": "Link",
+      "label": "Expense/asset account",
+      "linkTo": "Account",
+      "linkFilters": [
+        {
+          "field": "is_group",
+          "op": "=",
+          "value": false
+        },
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "description": "Empty = from the item, item group, then company"
+    },
+    {
+      "name": "amount",
+      "type": "Currency",
+      "label": "Amount",
+      "compute": "round(qty * rate * (1 - discount_percent / 100), 2)"
+    },
+    {
+      "name": "description",
+      "type": "Data",
+      "label": "Description",
+      "visible": false
+    },
+    {
       "name": "conversion_factor",
       "type": "Float",
       "label": "Conversion factor",
       "description": "Stock units per UOM (from the item)",
-      "readOnlyWhen": "true"
+      "readOnlyWhen": "true",
+      "visible": false
     },
     {
       "name": "stock_qty",
       "type": "Float",
       "label": "Quantity (stock UOM)",
-      "readOnlyWhen": "true"
+      "readOnlyWhen": "true",
+      "visible": false
     },
     {
       "name": "batch_no",
       "type": "Data",
       "label": "Batch / lot",
-      "maxLength": 60
+      "maxLength": 60,
+      "visible": false
     },
     {
       "name": "manufacturing_date",
       "type": "Date",
-      "label": "Manufactured on"
+      "label": "Manufactured on",
+      "visible": false
     },
     {
       "name": "expiry_date",
       "type": "Date",
-      "label": "Expires on"
+      "label": "Expires on",
+      "visible": false
     },
     {
       "name": "serial_nos",
       "type": "Text",
       "label": "Serial numbers",
-      "description": "One per line"
+      "description": "One per line",
+      "visible": false
     },
     {
       "name": "location",
@@ -94,15 +140,8 @@
           "op": "=",
           "value": true
         }
-      ]
-    },
-    {
-      "name": "rate",
-      "type": "Currency",
-      "label": "Rate",
-      "requiredWhen": "true",
-      "default": 0,
-      "min": 0
+      ],
+      "visible": false
     },
     {
       "name": "discount_percent",
@@ -110,56 +149,29 @@
       "label": "Discount (%)",
       "default": 0,
       "min": 0,
-      "max": 100
-    },
-    {
-      "name": "amount",
-      "type": "Currency",
-      "label": "Amount",
-      "compute": "round(qty * rate * (1 - discount_percent / 100), 2)"
-    },
-    {
-      "name": "is_vat_applicable",
-      "type": "Check",
-      "label": "Subject to VAT",
-      "default": true
+      "max": 100,
+      "visible": false
     },
     {
       "name": "taxable_amount",
       "type": "Currency",
       "label": "Line tax base",
-      "compute": "amount * is_vat_applicable"
+      "compute": "amount * is_vat_applicable",
+      "visible": false
     },
     {
       "name": "is_wht_applicable",
       "type": "Check",
       "label": "Subject to withholding tax",
-      "default": false
+      "default": false,
+      "visible": false
     },
     {
       "name": "wht_base",
       "type": "Currency",
       "label": "Line withholding tax base",
-      "compute": "amount * is_wht_applicable"
-    },
-    {
-      "name": "expense_account",
-      "type": "Link",
-      "label": "Expense/asset account",
-      "linkTo": "Account",
-      "requiredWhen": "true",
-      "linkFilters": [
-        {
-          "field": "is_group",
-          "op": "=",
-          "value": false
-        },
-        {
-          "field": "is_active",
-          "op": "=",
-          "value": true
-        }
-      ]
+      "compute": "amount * is_wht_applicable",
+      "visible": false
     },
     {
       "name": "cost_center",
@@ -177,33 +189,38 @@
           "op": "=",
           "value": true
         }
-      ]
+      ],
+      "visible": false
     },
     {
       "name": "project",
       "type": "Link",
       "label": "Project",
-      "linkTo": "Project"
+      "linkTo": "Project",
+      "visible": false
     },
     {
       "name": "asset_category",
       "type": "Link",
       "label": "Asset category (if capitalized)",
-      "linkTo": "AssetCategory"
+      "linkTo": "AssetCategory",
+      "visible": false
     },
     {
       "name": "valuation_rate",
       "type": "Currency",
       "label": "Valuation rate",
       "readOnlyWhen": "true",
-      "description": "Stock items with 'Update stock': moving-average cost (sales) or landed rate (purchase), set on submit"
+      "description": "Stock items with 'Update stock': moving-average cost (sales) or landed rate (purchase), set on submit",
+      "visible": false
     },
     {
       "name": "stock_amount",
       "type": "Currency",
       "label": "Stock value",
       "readOnlyWhen": "true",
-      "description": "Quantity × valuation rate (functional currency)"
+      "description": "Quantity × valuation rate (functional currency)",
+      "visible": false
     }
   ]
 }

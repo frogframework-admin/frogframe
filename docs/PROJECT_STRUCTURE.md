@@ -610,6 +610,7 @@ All migrations live in `src/Framework.Persistence.PostgreSql/Migrations/` and ar
 | `033_customizations.sql` | `frogframe_customizations` | Custom field and property overrides layered on top of core DocType metadata without breaking migrations. |
 | `034_client_scripts.sql` | `frogframe_server_scripts.form_event` | Form client-side event hooks and script triggers. |
 | `035_translations.sql` | `frogframe_translations` | Dynamic user-defined translation overrides per language (Indonesian, English) stored in database. |
+| `055_addons.sql` | `frogframe_addons`, `frogframe_addon_tenants` | Installed add-ons and their state per tenant ([guide](guides/add-ons.md)). |
 | `1001_ess_attendance_punches.sql` *(in `Apps.Erp`)* | `ess_attendance_punches` | High-throughput lean punch capture table for mobile ESS attendance with geofence, device binding, and idempotency indexing. |
 
 **Auxiliary DBA SQL Scripts (`deploy/sql/`)**:

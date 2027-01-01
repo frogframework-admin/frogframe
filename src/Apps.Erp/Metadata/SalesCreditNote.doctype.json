@@ -22,6 +22,7 @@
       "linkTo": "Company",
       "requiredWhen": "true",
       "inListView": true,
+      "hideWhenSingleChoice": true,
       "section": "Document"
     },
     {
@@ -42,125 +43,6 @@
       "section": "Document"
     },
     {
-      "name": "customer_name",
-      "type": "Data",
-      "label": "Customer name",
-      "fetchFrom": "customer.customer_name",
-      "inListView": true,
-      "section": "Document"
-    },
-    {
-      "name": "posting_date",
-      "type": "Date",
-      "label": "Posting date",
-      "requiredWhen": "true",
-      "default": "$today",
-      "inListView": true,
-      "section": "Document",
-      "column": 2
-    },
-    {
-      "name": "due_date",
-      "type": "Date",
-      "label": "Due date",
-      "inListView": true,
-      "section": "Document",
-      "column": 2,
-      "description": "Follows the original invoice (hook)"
-    },
-    {
-      "name": "currency",
-      "type": "Link",
-      "label": "Currency",
-      "linkTo": "Currency",
-      "requiredWhen": "true",
-      "default": "IDR",
-      "section": "Document",
-      "column": 2
-    },
-    {
-      "name": "exchange_rate",
-      "type": "Float",
-      "label": "Exchange rate",
-      "requiredWhen": "true",
-      "default": 1,
-      "min": 0,
-      "section": "Document",
-      "column": 2
-    },
-    {
-      "name": "debit_to",
-      "type": "Link",
-      "label": "Receivable account",
-      "linkTo": "Account",
-      "linkFilters": [
-        {
-          "field": "is_group",
-          "op": "=",
-          "value": false
-        },
-        {
-          "field": "is_active",
-          "op": "=",
-          "value": true
-        },
-        {
-          "field": "account_type",
-          "op": "=",
-          "value": "Receivable"
-        }
-      ],
-      "section": "Accounting",
-      "description": "Empty = from party, group, then company default (set by hook)"
-    },
-    {
-      "name": "cost_center",
-      "type": "Link",
-      "label": "Default cost center",
-      "linkTo": "CostCenter",
-      "linkFilters": [
-        {
-          "field": "is_group",
-          "op": "=",
-          "value": false
-        }
-      ],
-      "section": "Accounting"
-    },
-    {
-      "name": "project",
-      "type": "Link",
-      "label": "Project",
-      "linkTo": "Project",
-      "section": "Accounting",
-      "column": 2
-    },
-    {
-      "name": "update_stock",
-      "type": "Check",
-      "label": "Update stock",
-      "default": false,
-      "section": "Stock",
-      "description": "Deliver / take back stock items from the warehouse with this document (cost of goods sold at moving average)"
-    },
-    {
-      "name": "warehouse",
-      "type": "Link",
-      "label": "Warehouse",
-      "linkTo": "Warehouse",
-      "linkFilters": [
-        {
-          "field": "is_group",
-          "op": "=",
-          "value": false
-        }
-      ],
-      "requiredWhen": "update_stock",
-      "visibleWhen": "update_stock",
-      "section": "Stock",
-      "column": 2
-    },
-    {
       "name": "return_against",
       "type": "Link",
       "label": "Original invoice",
@@ -174,24 +56,17 @@
         }
       ],
       "lookupDialog": true,
-      "section": "Document",
-      "column": 2
+      "section": "Document"
     },
     {
-      "name": "sales_return",
-      "type": "Link",
-      "label": "Customer return",
-      "linkTo": "SalesReturn",
-      "linkFilters": [
-        {
-          "field": "docstatus",
-          "op": "=",
-          "value": 1
-        }
-      ],
+      "name": "posting_date",
+      "type": "Date",
+      "label": "Posting date",
+      "requiredWhen": "true",
+      "default": "$today",
+      "inListView": true,
       "section": "Document",
-      "column": 2,
-      "description": "Goods already came back with this return"
+      "column": 2
     },
     {
       "name": "reason",
@@ -213,8 +88,17 @@
       "label": "Returned/corrected items",
       "childDocType": "SalesInvoiceItem",
       "requiredWhen": "true",
-      "section": "Item",
-      "description": "Enter positive values; the hook posts them as the reverse of the invoice"
+      "description": "Enter positive values; they are posted as the reverse of the invoice",
+      "section": "Items"
+    },
+    {
+      "name": "total",
+      "type": "Currency",
+      "label": "Total before tax",
+      "compute": "sum(items.amount)",
+      "inListView": true,
+      "summary": "row",
+      "section": "Total"
     },
     {
       "name": "vat_code",
@@ -233,8 +117,62 @@
           "value": true
         }
       ],
-      "tab": "Tax",
-      "section": "PPN"
+      "summary": "row",
+      "section": "Total"
+    },
+    {
+      "name": "vat_amount",
+      "type": "Currency",
+      "label": "PPN",
+      "compute": "round(tax_base * coalesce(vat_rate, 0) / 100, 2)",
+      "summary": "row",
+      "section": "Total"
+    },
+    {
+      "name": "grand_total",
+      "type": "Currency",
+      "label": "Total + VAT",
+      "compute": "total + vat_amount",
+      "inListView": true,
+      "summary": "total",
+      "section": "Total"
+    },
+    {
+      "name": "base_grand_total",
+      "type": "Currency",
+      "label": "Total (functional currency)",
+      "compute": "round(grand_total * exchange_rate, 2)",
+      "summary": "row",
+      "visibleWhen": "currency != 'IDR' || exchange_rate != 1",
+      "section": "Total"
+    },
+    {
+      "name": "outstanding_amount",
+      "type": "Currency",
+      "label": "Outstanding amount",
+      "readOnlyWhen": "true",
+      "noCopy": true,
+      "description": "Calculated from the ledger",
+      "summary": "row",
+      "visibleWhen": "!empty(payment_status)",
+      "section": "Total"
+    },
+    {
+      "name": "payment_status",
+      "type": "Select",
+      "label": "Payment status",
+      "options": [
+        "Unpaid",
+        "Partly Paid",
+        "Paid",
+        "Returned"
+      ],
+      "readOnlyWhen": "true",
+      "noCopy": true,
+      "description": "Computed when the document is opened",
+      "summary": "row",
+      "visibleWhen": "!empty(payment_status)",
+      "section": "Total"
     },
     {
       "name": "vat_rate",
@@ -262,79 +200,154 @@
       "column": 2
     },
     {
-      "name": "vat_amount",
-      "type": "Currency",
-      "label": "PPN",
-      "compute": "round(tax_base * coalesce(vat_rate, 0) / 100, 2)",
-      "tab": "Tax",
-      "section": "PPN",
-      "column": 2
-    },
-    {
       "name": "tax_invoice_no",
       "type": "Data",
       "label": "Tax invoice no.",
       "maxLength": 30,
+      "noCopy": true,
       "tab": "Tax",
       "section": "PPN",
-      "column": 2,
-      "noCopy": true
-    },
-    {
-      "name": "total",
-      "type": "Currency",
-      "label": "Total before tax",
-      "compute": "sum(items.amount)",
-      "inListView": true,
-      "section": "Total"
-    },
-    {
-      "name": "grand_total",
-      "type": "Currency",
-      "label": "Total + VAT",
-      "compute": "total + vat_amount",
-      "inListView": true,
-      "section": "Total"
-    },
-    {
-      "name": "base_grand_total",
-      "type": "Currency",
-      "label": "Total (functional currency)",
-      "compute": "round(grand_total * exchange_rate, 2)",
-      "section": "Total",
       "column": 2
     },
     {
-      "name": "outstanding_amount",
-      "type": "Currency",
-      "label": "Outstanding amount",
-      "readOnlyWhen": "true",
-      "noCopy": true,
-      "section": "Total",
-      "column": 2,
-      "description": "Computed from the ledger when the document is opened (OnLoad); not stored. Lists & aging via World 2 reports"
+      "name": "customer_name",
+      "type": "Data",
+      "label": "Customer name",
+      "fetchFrom": "customer.customer_name",
+      "inListView": true,
+      "tab": "More info",
+      "section": "Follows the original invoice"
     },
     {
-      "name": "payment_status",
-      "type": "Select",
-      "label": "Payment status",
-      "options": [
-        "Unpaid",
-        "Partly Paid",
-        "Paid",
-        "Returned"
+      "name": "due_date",
+      "type": "Date",
+      "label": "Due date",
+      "inListView": true,
+      "description": "Follows the original invoice",
+      "tab": "More info",
+      "section": "Follows the original invoice"
+    },
+    {
+      "name": "currency",
+      "type": "Link",
+      "label": "Currency",
+      "linkTo": "Currency",
+      "requiredWhen": "true",
+      "default": "IDR",
+      "tab": "More info",
+      "section": "Follows the original invoice",
+      "column": 2
+    },
+    {
+      "name": "exchange_rate",
+      "type": "Float",
+      "label": "Exchange rate",
+      "requiredWhen": "true",
+      "default": 1,
+      "min": 0,
+      "visibleWhen": "currency != 'IDR' || exchange_rate != 1",
+      "tab": "More info",
+      "section": "Follows the original invoice",
+      "column": 2
+    },
+    {
+      "name": "sales_return",
+      "type": "Link",
+      "label": "Customer return",
+      "linkTo": "SalesReturn",
+      "linkFilters": [
+        {
+          "field": "docstatus",
+          "op": "=",
+          "value": 1
+        }
       ],
-      "readOnlyWhen": "true",
-      "noCopy": true,
-      "section": "Total",
-      "column": 2,
-      "description": "Computed when the document is opened (OnLoad)"
+      "description": "Goods already came back with this return",
+      "tab": "More info",
+      "section": "Source documents"
+    },
+    {
+      "name": "debit_to",
+      "type": "Link",
+      "label": "Receivable account",
+      "linkTo": "Account",
+      "linkFilters": [
+        {
+          "field": "is_group",
+          "op": "=",
+          "value": false
+        },
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        },
+        {
+          "field": "account_type",
+          "op": "=",
+          "value": "Receivable"
+        }
+      ],
+      "description": "Empty = from party, group, then company default",
+      "tab": "More info",
+      "section": "Accounting"
+    },
+    {
+      "name": "cost_center",
+      "type": "Link",
+      "label": "Default cost center",
+      "linkTo": "CostCenter",
+      "linkFilters": [
+        {
+          "field": "is_group",
+          "op": "=",
+          "value": false
+        }
+      ],
+      "tab": "More info",
+      "section": "Accounting"
+    },
+    {
+      "name": "project",
+      "type": "Link",
+      "label": "Project",
+      "linkTo": "Project",
+      "tab": "More info",
+      "section": "Accounting",
+      "column": 2
+    },
+    {
+      "name": "update_stock",
+      "type": "Check",
+      "label": "Update stock",
+      "default": false,
+      "description": "Deliver / take back stock items from the warehouse with this document (cost of goods sold at moving average)",
+      "tab": "More info",
+      "section": "Stock"
+    },
+    {
+      "name": "warehouse",
+      "type": "Link",
+      "label": "Warehouse",
+      "linkTo": "Warehouse",
+      "linkFilters": [
+        {
+          "field": "is_group",
+          "op": "=",
+          "value": false
+        }
+      ],
+      "requiredWhen": "update_stock",
+      "visibleWhen": "update_stock",
+      "tab": "More info",
+      "section": "Stock",
+      "column": 2
     },
     {
       "name": "remarks",
       "type": "Text",
       "label": "Notes",
-      "tab": "Other",
+      "tab": "More info",
       "section": "Notes"
     }
   ],

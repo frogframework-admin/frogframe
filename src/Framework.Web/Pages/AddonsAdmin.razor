@@ -1,0 +1,484 @@
+@page "/admin/addons"
+@using Framework.Addons
+@using Framework.Reports
+@using Framework.Scripting.Abstractions
+@inject AddonService Addons
+@inject AddonExporter Exporter
+@inject CurrentUser Current
+@inject ToastService Toasts
+@inject DialogService Dialogs
+@inject ReportDownloads Downloads
+@inject IJSRuntime JS
+@inject UiText T
+
+<PageTitle>@T["Add-ons"] · FrogFrame</PageTitle>
+
+@if (!AddonService.CanActivate(Current.User))
+{
+    <ErrorState StatusCode="403" Description="@T["This administration page is restricted to System Managers."]" />
+}
+else
+{
+    <header class="page-head">
+        <div>
+            <h1>@T["Add-ons"]</h1>
+            <p>@T["Modules packed in one file: DocTypes, workflows, scripts, reports, menus and roles. Installing makes an add-on available; activating opens it for this tenant."]</p>
+        </div>
+        <div class="row" style="gap:.5rem;flex-wrap:wrap">
+            <BbButton Variant="ButtonVariant.Outline" Disabled="busy" OnClick="StartExportAsync"><LucideIcon Name="package" Size="16" /> @T["Create package"]</BbButton>
+            @if (canInstall)
+            {
+                <label class="image-pick">
+                    <InputFile id="addon-file" @key="fileKey" accept=".json" OnChange="UploadAsync" disabled="@busy" />
+                    <LucideIcon Name="upload" Size="15" /> @T["Install from file"]
+                </label>
+            }
+        </div>
+    </header>
+
+    @if (!canInstall && addons is not null)
+    {
+        <p class="muted small">@T["Installing, upgrading and removing add-ons changes all tenants and is done by platform administrators. You can activate installed add-ons for your tenant."]</p>
+    }
+    @if (error is not null)
+    {
+        <BbAlert Variant="AlertVariant.Danger" Class="props-block"><BbAlertDescription><span style="white-space:pre-line">@error</span></BbAlertDescription></BbAlert>
+    }
+
+    @if (addons is null)
+    {
+        <div class="stack"><BbSkeleton Height="3rem" /><BbSkeleton Height="3rem" /></div>
+    }
+    else if (addons.Count == 0)
+    {
+        <p class="muted">@T["No add-ons are installed. Install one from a file, or make a package of a module you built here."]</p>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="perm-table">
+                <thead>
+                    <tr>
+                        <th>@T["Add-on"]</th>
+                        <th>@T["Version"]</th>
+                        <th>@T["This tenant"]</th>
+                        @if (canInstall) { <th>@T["Active in"]</th> }
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var view in addons)
+                    {
+                        var a = view;
+                        <tr>
+                            <td>
+                                <strong>@a.Addon.Package.Name</strong>
+                                <div class="muted small"><code>@a.Addon.Id</code>@(a.Addon.Package.Publisher is { } pub ? " · " + pub : "")</div>
+                                @if (a.Addon.Package.Description is { } text) { <div class="small">@text</div> }
+                            </td>
+                            <td>
+                                @a.Addon.Version
+                                @if (a.Addon.Status != AddonStatus.Installed) { <div><BbBadge Variant="BadgeVariant.Destructive">@T["Not finished"]</BbBadge></div> }
+                            </td>
+                            <td>
+                                @if (a.Here is { Active: true }) { <BbBadge Variant="BadgeVariant.SoftSuccess">@T["Active"]</BbBadge> }
+                                else { <BbBadge Variant="BadgeVariant.Secondary">@T["Not active"]</BbBadge> }
+                                @if (a.Here?.Error is { } problem) { <div class="small" style="color:var(--bb-destructive)">@T["The last upgrade did not finish here:"] @problem</div> }
+                            </td>
+                            @if (canInstall) { <td class="small">@(a.ActiveTenants.Count == 0 ? "—" : string.Join(", ", a.ActiveTenants))</td> }
+                            <td style="white-space:nowrap">
+                                <div class="row" style="gap:.35rem;flex-wrap:wrap">
+                                    @if (a.Here is { Active: true })
+                                    {
+                                        <BbButton Size="ButtonSize.Small" Variant="ButtonVariant.Outline" Disabled="busy" OnClick="() => RepairAsync(a)"><LucideIcon Name="wrench" Size="14" /> @T["Repair"]</BbButton>
+                                        <BbButton Size="ButtonSize.Small" Variant="ButtonVariant.Outline" Disabled="busy" OnClick="() => DeactivateAsync(a)"><LucideIcon Name="pause" Size="14" /> @T["Deactivate"]</BbButton>
+                                    }
+                                    else
+                                    {
+                                        <BbButton Size="ButtonSize.Small" Disabled="@(busy || a.Addon.Status != AddonStatus.Installed)" OnClick="() => ActivateAsync(a, false)"><LucideIcon Name="play" Size="14" /> @T["Activate"]</BbButton>
+                                    }
+                                    <BbButton Size="ButtonSize.Small" Variant="ButtonVariant.Ghost" Disabled="busy" OnClick="() => details = a.Addon.Package"><LucideIcon Name="eye" Size="14" /> @T["Contents"]</BbButton>
+                                    <BbButton Size="ButtonSize.Small" Variant="ButtonVariant.Ghost" Disabled="busy" OnClick="() => DownloadAsync(a.Addon.Package)"><LucideIcon Name="download" Size="14" /> @T["Download"]</BbButton>
+                                    @if (canInstall && a.ActiveTenants.Count == 0)
+                                    {
+                                        <BbButton Size="ButtonSize.Small" Variant="ButtonVariant.Ghost" Disabled="busy" OnClick="() => RemoveAsync(a)"><LucideIcon Name="trash-2" Size="14" /> @T["Remove"]</BbButton>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+
+    @if (results is { Count: > 0 })
+    {
+        <section class="props-block" style="margin-top:1rem">
+            <div class="props-sub">@T["Result of the last action"]</div>
+            @foreach (var r in results)
+            {
+                <p class="small" style="margin:.35rem 0"><strong>@r.TenantId</strong>: @(r.Error ?? Summary(r.Items))</p>
+                @if (r.Items.Where(Noteworthy).ToList() is { Count: > 0 } notable)
+                {
+                    <ul class="small">
+                        @foreach (var i in notable) { <li>@T[i.Kind] “@i.Name”: @OutcomeText(i.Outcome) @i.Detail</li> }
+                    </ul>
+                }
+            }
+        </section>
+    }
+
+    <!-- Install / upgrade -->
+    <AdminDrawer Open="@(check is not null)" OpenChanged="v => { if (!v) check = null; }" WidthScale="2.0"
+                 Title="@(check is null ? "" : check.IsUpgrade ? T.Format("Upgrade {0}: {1} → {2}", check.Package.Name, check.Current!.Version, check.Package.Version) : T.Format("Install {0} {1}", check.Package.Name, check.Package.Version))"
+                 Description="@check?.Package.Description">
+        <ChildContent>
+            @if (check is { } c)
+            {
+                @if (c.Errors.Count > 0)
+                {
+                    <BbAlert Variant="AlertVariant.Danger">
+                        <BbAlertTitle>@T["This package cannot be installed"]</BbAlertTitle>
+                        <BbAlertDescription><ul>@foreach (var e in c.Errors) { <li>@e</li> }</ul></BbAlertDescription>
+                    </BbAlert>
+                }
+                @if (c.Warnings.Count > 0)
+                {
+                    <BbAlert Variant="AlertVariant.Warning"><BbAlertDescription><ul>@foreach (var w in c.Warnings) { <li>@w</li> }</ul></BbAlertDescription></BbAlert>
+                }
+                @if (c.IsUpgrade && c.Changes.Count > 0)
+                {
+                    <div class="props-sub">@T["Changes"]</div>
+                    <ul class="small">
+                        @foreach (var change in c.Changes.OrderByDescending(x => x.Risk))
+                        {
+                            <li>@if (change.Risk == ChangeRisk.Risky) { <BbBadge Variant="BadgeVariant.Destructive">@T["Check"]</BbBadge> } <code>@change.Path</code> @T.Message(change.Description)</li>
+                        }
+                    </ul>
+                }
+                @Contents(c.Package)
+                @if (c.Ok)
+                {
+                    @if (c.NeedsConfirmation)
+                    {
+                        <div class="label-row">
+                            <BbCheckbox Id="addon-confirm" Checked="confirmed" CheckedChanged="v => confirmed = v" />
+                            <BbLabel For="addon-confirm">@T["I have checked the marked changes (removed fields, permissions or DocTypes)"]</BbLabel>
+                        </div>
+                    }
+                    @if (!IsActiveHere(c.Package.Id))
+                    {
+                        <div class="label-row">
+                            <BbCheckbox Id="addon-activate" Checked="activateAfter" CheckedChanged="v => activateAfter = v" />
+                            <BbLabel For="addon-activate">@T["Activate for this tenant at once"]</BbLabel>
+                        </div>
+                    }
+                }
+            }
+        </ChildContent>
+        <FooterContent>
+            <div class="row" style="gap:.5rem">
+                <BbButton Disabled="@(busy || check is not { Ok: true } || (check.NeedsConfirmation && !confirmed))" Loading="busy" OnClick="InstallAsync"><LucideIcon Name="check" Size="16" /> @(check?.IsUpgrade == true ? T["Upgrade"] : T["Install"])</BbButton>
+                <BbButton Variant="ButtonVariant.Ghost" OnClick="() => check = null">@T["Cancel"]</BbButton>
+            </div>
+        </FooterContent>
+    </AdminDrawer>
+
+    <!-- Contents -->
+    <AdminDrawer Open="@(details is not null)" OpenChanged="v => { if (!v) details = null; }" WidthScale="2.0" Title="@(details is null ? "" : $"{details.Name} {details.Version}")">
+        <ChildContent>@if (details is not null) { @Contents(details) }</ChildContent>
+        <FooterContent><BbButton Variant="ButtonVariant.Ghost" OnClick="() => details = null">@T["Close"]</BbButton></FooterContent>
+    </AdminDrawer>
+
+    <!-- Create package -->
+    <AdminDrawer Open="@exporting" OpenChanged="v => exporting = v" WidthScale="2.0" Title="@T["Create package"]"
+                 Description="@T["Packs a module that was built here. The file holds definitions only: no documents, users or passwords."]">
+        <ChildContent>
+            @if (exportError is not null)
+            {
+                <BbAlert Variant="AlertVariant.Danger"><BbAlertDescription>@exportError</BbAlertDescription></BbAlert>
+            }
+            @if (exported is { } done)
+            {
+                <BbAlert Variant="AlertVariant.Success"><BbAlertDescription>@T.Format("{0} {1} was created and downloaded.", done.Package.Name, done.Package.Version)</BbAlertDescription></BbAlert>
+                @if (done.Notes.Count > 0) { <div class="props-sub">@T["Good to know"]</div> <ul class="small">@foreach (var n in done.Notes) { <li>@n</li> }</ul> }
+                @Contents(done.Package)
+            }
+            else
+            {
+                <div class="form-cols cols-2">
+                    <BbField>
+                        <BbFieldLabel For="x-name">@T["Name"]</BbFieldLabel>
+                        <FormTextInput Id="x-name" Immediate="true" @bind-Value="xName" Placeholder="@T["e.g. Asset Loans"]" />
+                    </BbField>
+                    <BbField>
+                        <BbFieldLabel For="x-id">@T["Add-on id"]</BbFieldLabel>
+                        <FormTextInput Id="x-id" Immediate="true" @bind-Value="xId" Placeholder="@T["e.g. asset-loans"]" />
+                        <BbFieldDescription>@T["Lower-case letters, digits and hyphens. Keep the same id for every version."]</BbFieldDescription>
+                    </BbField>
+                    <BbField>
+                        <BbFieldLabel For="x-version">@T["Version"]</BbFieldLabel>
+                        <FormTextInput Id="x-version" Immediate="true" @bind-Value="xVersion" Placeholder="1.0.0" />
+                    </BbField>
+                    <BbField>
+                        <BbFieldLabel For="x-publisher">@T["Publisher"]</BbFieldLabel>
+                        <FormTextInput Id="x-publisher" Immediate="true" @bind-Value="xPublisher" />
+                    </BbField>
+                </div>
+                <BbField>
+                    <BbFieldLabel For="x-description">@T["Description"]</BbFieldLabel>
+                    <FormTextInput Id="x-description" Immediate="true" @bind-Value="xDescription" />
+                </BbField>
+
+                <div class="props-sub">@T["DocTypes made here"]</div>
+                @if (docTypes.Count == 0) { <p class="muted small">@T["There are no DocTypes made in this installation. DocTypes of the application itself cannot be packed."]</p> }
+                <div class="role-check-grid">
+                    @foreach (var d in docTypes.Where(d => !d.IsChild))
+                    {
+                        var name = d.Name;
+                        <div class="label-row">
+                            <BbCheckbox Id="@($"x-d-{name}")" Checked="xDocTypes.Contains(name)" CheckedChanged="v => ToggleDocType(name, v)" />
+                            <BbLabel For="@($"x-d-{name}")">@d.Title</BbLabel>
+                        </div>
+                    }
+                </div>
+                <p class="muted small">@T["Child tables, workflows, roles and modules are added automatically. Items that belong to a chosen DocType are selected below."]</p>
+
+                @foreach (var group in candidates.GroupBy(c => c.Kind))
+                {
+                    <div class="props-sub">@KindTitle(group.Key)</div>
+                    <div class="role-check-grid" style="max-height:14rem;overflow-y:auto">
+                        @foreach (var item in group)
+                        {
+                            var key = $"{item.Kind}:{item.Id}";
+                            <div class="label-row">
+                                <BbCheckbox Id="@($"x-{key}")" Checked="xItems.Contains(key)" CheckedChanged="v => { if (v) xItems.Add(key); else xItems.Remove(key); }" />
+                                <BbLabel For="@($"x-{key}")">@item.Name <span class="muted small">@item.Detail</span></BbLabel>
+                            </div>
+                        }
+                    </div>
+                }
+            }
+        </ChildContent>
+        <FooterContent>
+            <div class="row" style="gap:.5rem">
+                @if (exported is null)
+                {
+                    <BbButton Disabled="busy" Loading="busy" OnClick="ExportAsync"><LucideIcon Name="download" Size="16" /> @T["Create and download"]</BbButton>
+                }
+                <BbButton Variant="ButtonVariant.Ghost" OnClick="() => exporting = false">@T["Close"]</BbButton>
+            </div>
+        </FooterContent>
+    </AdminDrawer>
+}
+
+@code {
+    private IReadOnlyList<AddonView>? addons;
+    private bool canInstall;
+    private bool busy;
+    private string? error;
+    private int fileKey; // a new input after every upload, so the same file can be chosen again
+    private AddonCheck? check;
+    private bool confirmed;
+    private bool activateAfter = true;
+    private AddonPackage? details;
+    private IReadOnlyList<AddonTenantResult> results = [];
+
+    private bool exporting;
+    private AddonExport? exported;
+    private string? exportError;
+    private IReadOnlyList<DocTypeDef> docTypes = [];
+    private IReadOnlyList<AddonCandidate> candidates = [];
+    private readonly HashSet<string> xDocTypes = new(StringComparer.Ordinal);
+    private readonly HashSet<string> xItems = new(StringComparer.Ordinal);
+    private string? xName, xId, xPublisher, xDescription;
+    private string? xVersion = "1.0.0";
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!AddonService.CanActivate(Current.User)) return;
+        canInstall = await Addons.CanInstallAsync(Current.Required);
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync() => addons = await Addons.ListAsync(Current.Required);
+
+    private bool IsActiveHere(string id) => addons?.Any(a => a.Addon.Id == id && a.Here is { Active: true }) == true;
+
+    /// <summary>Runs an action, shows its error on the page and reloads the list either way.</summary>
+    private async Task RunAsync(Func<Task> action)
+    {
+        if (busy) return;
+        busy = true;
+        error = null;
+        results = [];
+        try { await action(); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { error = ex.Message; }
+        finally
+        {
+            try { await LoadAsync(); }
+            catch (Exception ex) when (ex is not OperationCanceledException) { error ??= ex.Message; }
+            busy = false;
+        }
+    }
+
+    private Task UploadAsync(InputFileChangeEventArgs e) => RunAsync(async () =>
+    {
+        fileKey++;
+        if (e.File.Size > AddonPackage.MaxFileBytes) throw new AddonException(T.Format("Maximum file size is {0} MB", AddonPackage.MaxFileBytes / 1024 / 1024));
+        await using var stream = e.File.OpenReadStream(AddonPackage.MaxFileBytes);
+        using var ms = new MemoryStream();
+        await stream.CopyToAsync(ms);
+        confirmed = false;
+        activateAfter = true;
+        check = await Addons.CheckAsync(Current.Required, AddonJson.Read(ms.ToArray()));
+    });
+
+    private Task InstallAsync() => RunAsync(async () =>
+    {
+        var package = check!.Package;
+        var activate = activateAfter && !IsActiveHere(package.Id);
+        check = null;
+        var done = (await Addons.InstallAsync(Current.Required, package, confirmed)).ToList();
+        results = done;
+        if (activate) done.Add(new(Current.Required.TenantId, await Addons.ActivateAsync(Current.Required, package.Id)));
+        Toasts.Success(T.Format("{0} {1} is installed.", package.Name, package.Version), T["Add-ons"]);
+    });
+
+    private Task ActivateAsync(AddonView a, bool overwrite) => RunAsync(async () =>
+    {
+        results = [new(Current.Required.TenantId, await Addons.ActivateAsync(Current.Required, a.Addon.Id, overwrite))];
+        Toasts.Success(T.Format("{0} is active for this tenant.", a.Addon.Package.Name), T["Add-ons"]);
+    });
+
+    private async Task RepairAsync(AddonView a)
+    {
+        var ok = await Dialogs.ConfirmAsync(T.Format("Repair {0}?", a.Addon.Package.Name),
+            T["Puts back scripts, menus, reports and other items of this add-on that were changed or deleted in this tenant. Your own changes to them are lost. Documents and custom fields are not touched."]);
+        if (ok.Confirmed) await ActivateAsync(a, true);
+    }
+
+    private async Task DeactivateAsync(AddonView a)
+    {
+        var ok = await Dialogs.ConfirmAsync(T.Format("Deactivate {0}?", a.Addon.Package.Name),
+            T["Its menus, forms, reports and scripts are closed for this tenant. Documents are kept and return when you activate it again."]);
+        if (!ok.Confirmed) return;
+        await RunAsync(async () =>
+        {
+            await Addons.DeactivateAsync(Current.Required, a.Addon.Id);
+            Toasts.Success(T.Format("{0} is no longer active for this tenant.", a.Addon.Package.Name), T["Add-ons"]);
+        });
+    }
+
+    private async Task RemoveAsync(AddonView a)
+    {
+        var ok = await Dialogs.ConfirmAsync(T.Format("Remove {0} from this installation?", a.Addon.Package.Name),
+            T["Its DocTypes, scripts, menus and reports are removed for all tenants, including changes made to them. Documents stay in the database but can only be opened after installing the add-on again."]);
+        if (!ok.Confirmed) return;
+        await RunAsync(async () =>
+        {
+            results = await Addons.RemoveAsync(Current.Required, a.Addon.Id);
+            Toasts.Success(T.Format("{0} was removed.", a.Addon.Package.Name), T["Add-ons"]);
+        });
+    }
+
+    private async Task DownloadAsync(AddonPackage p)
+    {
+        var file = $"{p.Id}-{p.Version}{AddonPackage.FileExtension}";
+        var token = Downloads.Put(Current.Required.TenantId, Current.Required.Id, new ReportOutput(AddonJson.Write(p), file, "application/json", 1));
+        await JS.InvokeVoidAsync("frogframe.downloadUrl", $"/report-downloads/{token}", file);
+    }
+
+    // ---------------- Create package ----------------
+
+    private Task StartExportAsync() => RunAsync(async () =>
+    {
+        docTypes = Exporter.ExportableDocTypes(Current.Required);
+        candidates = await Exporter.CandidatesAsync(Current.Required);
+        xDocTypes.Clear();
+        xItems.Clear();
+        (exported, exportError, exporting) = (null, null, true);
+    });
+
+    private void ToggleDocType(string name, bool on)
+    {
+        if (on) xDocTypes.Add(name); else xDocTypes.Remove(name);
+        foreach (var c in candidates.Where(c => c.DocTypes.Contains(name)))
+            if (on) xItems.Add($"{c.Kind}:{c.Id}"); else xItems.Remove($"{c.Kind}:{c.Id}");
+    }
+
+    private async Task ExportAsync()
+    {
+        if (busy) return;
+        busy = true;
+        exportError = null;
+        try
+        {
+            var result = await Exporter.ExportAsync(Current.Required, new AddonExportRequest
+            {
+                Id = xId?.Trim() ?? "", Name = xName ?? "", Version = xVersion?.Trim() ?? "", Publisher = xPublisher, Description = xDescription, DocTypes = xDocTypes, Items = xItems,
+            });
+            await DownloadAsync(result.Package);
+            exported = result;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException) { exportError = ex.Message; }
+        finally { busy = false; }
+    }
+
+    // ---------------- Texts ----------------
+
+    private string KindTitle(string kind) => kind switch
+    {
+        AddonExporter.Script => T["Scripts"], AddonExporter.Report => T["Reports"], AddonExporter.Template => T["Excel/Word reports"], AddonExporter.PrintFormat => T["Print formats"],
+        AddonExporter.Rule => T["Notification rules"], _ => T["Menus"],
+    };
+
+    private string OutcomeText(AddonItemOutcome o) => o switch
+    {
+        AddonItemOutcome.Created => T["created"], AddonItemOutcome.Updated => T["updated"], AddonItemOutcome.Unchanged => T["unchanged"], AddonItemOutcome.Removed => T["removed"],
+        AddonItemOutcome.Reused => T["already existed, used as it is"], AddonItemOutcome.KeptLocalChange => T["changed in this tenant, kept as it is"],
+        AddonItemOutcome.KeptDeleted => T["deleted in this tenant, not restored"], _ => T["still in use, kept"],
+    };
+
+    private string Summary(IReadOnlyList<AddonItemResult> items) =>
+        items.Count == 0 ? T["done"] : string.Join(", ", items.GroupBy(i => i.Outcome).OrderBy(g => g.Key).Select(g => $"{g.Count()} {OutcomeText(g.Key)}"));
+
+    private static bool Noteworthy(AddonItemResult i) => i.Outcome is AddonItemOutcome.KeptLocalChange or AddonItemOutcome.KeptDeleted or AddonItemOutcome.StillInUse;
+
+    private IEnumerable<(string Title, IEnumerable<string> Names)> Parts(AddonPackage p)
+    {
+        yield return (T["DocTypes"], p.DocTypes.Select(d => d.IsChild ? $"{d.Title} ({T["table"]})" : d.Title));
+        yield return (T["Workflows"], p.Workflows.Select(w => w.Name));
+        yield return (T["Roles"], p.Roles.Select(r => r.Name));
+        yield return (T["Menus"], p.Menus.Select(m => m.Title));
+        yield return (T["Reports"], p.Reports.Select(r => r.Name).Concat(p.ReportTemplates.Select(r => r.Name)));
+        yield return (T["Print formats"], p.PrintFormats.Select(f => f.Design.Name));
+        yield return (T["Notification rules"], p.NotificationRules.Select(r => r.Name));
+        yield return (T["Requires"], p.Dependencies.Select(d => $"{d.Id} ≥ {d.MinVersion}").Concat(p.RequiresDocTypes));
+    }
+
+    private RenderFragment Contents(AddonPackage p) => __builder =>
+    {
+        <div class="props-sub">@T["Contents"]</div>
+        <table class="perm-table small">
+            <tbody>
+                @foreach (var (title, names) in Parts(p))
+                {
+                    @if (names.Any()) { <tr><td style="white-space:nowrap">@title</td><td>@string.Join(", ", names)</td></tr> }
+                }
+            </tbody>
+        </table>
+        @if (p.Scripts.Count > 0)
+        {
+            <div class="props-sub">@T["Scripts"]</div>
+            @foreach (var s in p.Scripts)
+            {
+                <details>
+                    <summary>@s.Name <span class="muted small">@s.Type @(s.DocType ?? s.ApiMethod ?? s.CronExpr)</span></summary>
+                    <pre class="small" style="overflow-x:auto;padding:.5rem;border:1px solid var(--border);border-radius:var(--radius)">@s.Code</pre>
+                </details>
+            }
+        }
+    };
+}

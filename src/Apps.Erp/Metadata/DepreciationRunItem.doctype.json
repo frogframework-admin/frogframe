@@ -16,7 +16,7 @@
       "name": "asset_name",
       "type": "Data",
       "label": "Asset name",
-      "description": "Set by hook"
+      "description": "Filled in automatically"
     },
     {
       "name": "schedule_date",

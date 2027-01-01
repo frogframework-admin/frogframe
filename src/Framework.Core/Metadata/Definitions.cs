@@ -251,7 +251,10 @@ public sealed class FieldDef
     public bool InListView { get; set; }
     /// <summary>Kolom di list view dapat difilter per kolom (Filterable di BbDataGrid). Default: true.</summary>
     public bool Filterable { get; set; } = true;
-    /// <summary>Visibilitas bawaan kolom di list view (BbDataGridColumnVisibility). Default: true.</summary>
+    /// <summary>
+    /// Visibilitas bawaan kolom di list view (BbDataGridColumnVisibility). Default: true.
+    /// In a child DocType: false hides the column of the table on the form until the user switches it on (Columns button).
+    /// </summary>
     public bool Visible { get; set; } = true;
     /// <summary>Pinning kolom di list view: "None", "Left", atau "Right". Default: "None".</summary>
     public string Pinned { get; set; } = "None";
@@ -270,6 +273,16 @@ public sealed class FieldDef
     public bool NoCopy { get; set; }
     /// <summary>View/filter selector field that remains interactive even when the document is read-only (does not mark the form dirty when changed).</summary>
     public bool InteractiveWhenReadOnly { get; set; }
+    /// <summary>
+    /// "row" or "total": the field belongs to a summary block (label left, value right, aligned to the right of the form;
+    /// "total" is emphasized). Applies when every field of the section has it.
+    /// </summary>
+    public string? Summary { get; set; }
+    /// <summary>
+    /// Link field: when the user can choose only one document (for example a single Company), it is filled in on new
+    /// documents and not shown. Display only: the server still checks the value.
+    /// </summary>
+    public bool HideWhenSingleChoice { get; set; }
 }
 
 /// <summary>
@@ -411,6 +424,19 @@ public static class MetadataJson
         JsonSerializer.Deserialize<WorkflowDef>(json, Options) ?? throw new JsonException("Workflow is empty");
 
     public static string Serialize<T>(T value) => JsonSerializer.Serialize(value, Options);
+
+    /// <summary>JSON with sorted property names, for comparing definitions: PostgreSQL's jsonb does not keep their order.</summary>
+    public static string Canonical<T>(T value, JsonSerializerOptions? options = null)
+    {
+        static System.Text.Json.Nodes.JsonNode? Sort(System.Text.Json.Nodes.JsonNode? node) => node switch
+        {
+            System.Text.Json.Nodes.JsonObject o => new System.Text.Json.Nodes.JsonObject(o.OrderBy(p => p.Key, StringComparer.Ordinal)
+                .Select(p => KeyValuePair.Create(p.Key, Sort(p.Value)))),
+            System.Text.Json.Nodes.JsonArray a => new System.Text.Json.Nodes.JsonArray(a.Select(Sort).ToArray()),
+            _ => node?.DeepClone(),
+        };
+        return Sort(JsonSerializer.SerializeToNode(value, options ?? Options))?.ToJsonString() ?? "null";
+    }
 }
 
 /// <summary>Definisi field Link atau child table Link yang menunjuk ke DocType tertentu.</summary>

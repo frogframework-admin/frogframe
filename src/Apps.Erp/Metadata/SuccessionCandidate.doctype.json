@@ -50,7 +50,7 @@
       "label": "Latest rating",
       "readOnlyWhen": "true",
       "inListView": true,
-      "description": "Set by hook from latest completed Appraisal"
+      "description": "Filled in automatically from latest completed Appraisal"
     },
     {
       "name": "nine_box_position",
@@ -58,7 +58,7 @@
       "label": "9-Box",
       "readOnlyWhen": "true",
       "inListView": true,
-      "description": "Set by hook from latest submitted Talent Review"
+      "description": "Filled in automatically from latest submitted Talent Review"
     },
     {
       "name": "development_actions",

@@ -10,7 +10,7 @@ namespace Framework.Security;
 /// saat publish (lewat MetadataCompiler); role yang masih dipakai tidak bisa di-rename atau dihapus.
 /// </summary>
 public sealed class RoleCatalog(IRoleStore roles, IUserAccountRepository accounts, INavigationMenuStore navigation,
-    Framework.Cluster.IClusterBus? cluster = null)
+    Framework.Cluster.IClusterBus? cluster = null, Framework.Addons.AddonDirectory? addons = null)
 {
     private readonly ConcurrentDictionary<string, (IReadOnlySet<string> Data, DateTimeOffset Exp)> _moduleCache = new();
     private readonly ConcurrentDictionary<string, (IReadOnlySet<string> Data, DateTimeOffset Exp)> _roleCache = new();
@@ -38,7 +38,13 @@ public sealed class RoleCatalog(IRoleStore roles, IUserAccountRepository account
     }
 
     /// <summary>Role dan kode modul master tenant: daftar yang diizinkan untuk diacu metadata saat publish.</summary>
-    public MetadataScope Scope(string tenantId) => new(Names(tenantId), ModuleCodes(tenantId));
+    /// <remarks>
+    /// Includes the roles and modules of every installed add-on. Metadata is shared by all tenants, and publishing checks
+    /// all of it; without this, a tenant that does not use an add-on could not publish anything.
+    /// </remarks>
+    public MetadataScope Scope(string tenantId) => addons is null || (addons.Roles.Count == 0 && addons.ModuleCodes.Count == 0)
+        ? new(Names(tenantId), ModuleCodes(tenantId))
+        : new(Names(tenantId).Concat(addons.Roles).ToHashSet(StringComparer.Ordinal), ModuleCodes(tenantId).Concat(addons.ModuleCodes).ToHashSet(StringComparer.Ordinal));
 
     /// <summary>Kode semua modul aktif tenant (sinkron; daftar modul kecil).</summary>
     public IReadOnlySet<string> ModuleCodes(string tenantId)

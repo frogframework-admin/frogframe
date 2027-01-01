@@ -212,6 +212,18 @@
 
 <div class="props-group">
     <div class="props-group-title">Display & permissions</div>
+    @if (Design.Def.IsChild)
+    {
+        <div class="label-row"><BbCheckbox Id="p-col" Checked="Field.Visible" CheckedChanged="v => Set(() => Field.Visible = v)" /><BbLabel For="p-col">Show as column in the table (otherwise under Columns)</BbLabel></div>
+    }
+    else
+    {
+        <div class="label-row"><BbCheckbox Id="p-sum" Checked="@(Field.Summary is not null)" CheckedChanged="SetSummary" /><BbLabel For="p-sum">Compact total row (set for every field of the section)</BbLabel></div>
+        @if (Field.Type == "Link")
+        {
+            <div class="label-row"><BbCheckbox Id="p-single" Checked="Field.HideWhenSingleChoice" CheckedChanged="v => Set(() => Field.HideWhenSingleChoice = v)" /><BbLabel For="p-single">Fill in and hide when there is only one choice</BbLabel></div>
+        }
+    }
     @if (Field.Type != "Table" && (Field.Type == "Image" || FieldKinds.IsQueryable(Field.Type)))
     {
         <div class="label-row"><BbCheckbox Id="p-list" Checked="Field.InListView" CheckedChanged="v => Set(() => Field.InListView = v)" /><BbLabel For="p-list">Show as column in list view</BbLabel></div>
@@ -323,6 +335,7 @@
         if (!v) Field.GroupCollapsedByDefault = false;
     });
 
+    private Task SetSummary(bool v) => Set(() => Field.Summary = v ? "row" : null);
     private bool AlwaysRequired => Field.RequiredWhen == "true";
     private Task SetAlwaysRequired(bool v) => Set(() => Field.RequiredWhen = v ? "true" : null);
     private string OptionsText => string.Join("\n", Field.Options ?? []);

@@ -16,7 +16,7 @@ namespace Framework.Web.Tenancy;
 /// </list>
 /// Reading metadata stays open to every System Manager.
 /// </summary>
-public sealed class MetadataEditPolicy(PlatformAdmins admins, ITenantStore tenants, IConfiguration? config = null)
+public sealed class MetadataEditPolicy(PlatformAdmins admins, ITenantStore tenants, IConfiguration? config = null) : Framework.Addons.IAddonInstallPolicy
 {
     public const string AllowTenantAdminsKey = "Platform:TenantAdminsCanEditMetadata";
 
@@ -30,6 +30,9 @@ public sealed class MetadataEditPolicy(PlatformAdmins admins, ITenantStore tenan
         if (string.Equals(config?[AllowTenantAdminsKey], "true", StringComparison.OrdinalIgnoreCase)) return true;
         return (await tenants.ListAsync(ct)).Count <= 1;
     }
+
+    /// <summary>Installing an add-on publishes DocTypes and workflows, so the same people may do it.</summary>
+    Task<bool> Framework.Addons.IAddonInstallPolicy.CanInstallAsync(UserContext user, CancellationToken ct) => CanEditAsync(user, ct);
 
     public async Task DemandAsync(UserContext user, CancellationToken ct = default)
     {

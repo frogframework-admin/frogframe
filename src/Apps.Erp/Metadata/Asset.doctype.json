@@ -78,7 +78,7 @@
       "inListView": true,
       "section": "Asset",
       "column": 2,
-      "description": "Updated by hook"
+      "description": "Updated automatically"
     },
     {
       "name": "location",
@@ -223,7 +223,7 @@
       "childDocType": "AssetDepreciationSchedule",
       "tab": "Value & Depreciation",
       "section": "Schedule",
-      "description": "Built by hook on save from method, life, and start date"
+      "description": "Built on save from method, life, and start date"
     },
     {
       "name": "total_scheduled",

@@ -58,8 +58,12 @@
       href: guides/inbox.md
     - name: Form Panels & Approval Review
       href: guides/form-panels.md
+    - name: Compact Transaction Forms
+      href: guides/compact-forms.md
     - name: Tenants (Group Companies)
       href: guides/tenants.md
+    - name: Add-ons
+      href: guides/add-ons.md
     - name: Administrator & User Onboarding
       href: guides/admin-and-user-onboarding.md
     - name: Attendance Codes & Monthly Recap
@@ -90,6 +94,8 @@
       href: guides/kpi-catalog-and-dashboards.md
     - name: Saved Query REST APIs
       href: guides/saved-query-apis.md
+    - name: Bookkeeping & Journal Playbook
+      href: guides/bookkeeping-playbook.md
     - name: AI Assistant
       href: guides/ai-assistant.md
     - name: AI Designer

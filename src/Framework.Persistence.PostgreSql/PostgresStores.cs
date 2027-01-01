@@ -1163,6 +1163,35 @@ public sealed class PostgresMetadataVersionStore(NpgsqlDataSource db) : IMetadat
     {
         using var conn = db.OpenConnection();
         using var tx = conn.BeginTransaction();
+        SaveWorkflow(conn, tx, v);
+        tx.Commit();
+    }
+
+    /// <summary>Add-on install, upgrade or removal: all versions and retirements in one transaction.</summary>
+    public void SaveBundle(MetadataBundleSave bundle)
+    {
+        using var conn = db.OpenConnection();
+        using var tx = conn.BeginTransaction();
+        // Always lock in the same order, so two bundles cannot deadlock.
+        foreach (var name in bundle.DocTypes.Select(v => v.DocType).Concat(bundle.RetiredDocTypes).Distinct().Order(StringComparer.Ordinal))
+            LockDocType(conn, tx, name);
+        foreach (var w in bundle.Workflows) SaveWorkflow(conn, tx, w);
+        foreach (var v in bundle.DocTypes) SavePublishedVersion(conn, tx, v);
+        Retire(conn, tx, "UPDATE frogframe_metadata_versions SET status = 'Deprecated' WHERE doctype = ANY($1) AND status = 'Published'", bundle.RetiredDocTypes);
+        Retire(conn, tx, "UPDATE frogframe_workflow_versions SET status = 'Deprecated' WHERE name = ANY($1) AND status = 'Published'", bundle.RetiredWorkflows);
+        tx.Commit();
+    }
+
+    private static void Retire(NpgsqlConnection conn, NpgsqlTransaction tx, string sql, IReadOnlyList<string> names)
+    {
+        if (names.Count == 0) return;
+        using var cmd = new NpgsqlCommand(sql, conn, tx);
+        cmd.Parameters.AddWithValue(names.ToArray());
+        cmd.ExecuteNonQuery();
+    }
+
+    private static void SaveWorkflow(NpgsqlConnection conn, NpgsqlTransaction tx, WorkflowVersion v)
+    {
         using (var dep = new NpgsqlCommand("UPDATE frogframe_workflow_versions SET status = 'Deprecated' WHERE name = $1 AND status = 'Published'", conn, tx))
         {
             dep.Parameters.AddWithValue(v.Name);
@@ -1178,7 +1207,6 @@ public sealed class PostgresMetadataVersionStore(NpgsqlDataSource db) : IMetadat
             ins.Parameters.AddWithValue(JsonSerializer.Serialize(v.Changes));
             ins.ExecuteNonQuery();
         }
-        tx.Commit();
     }
 }
 
@@ -1258,6 +1286,7 @@ public static class PostgreSqlServiceCollectionExtensions
         services.Replace(ServiceDescriptor.Singleton<Framework.Jobs.IDistributedLock, PostgresDistributedLock>());
         services.Replace(ServiceDescriptor.Singleton<Framework.Jobs.ITenantProvider, PostgresTenantProvider>());
         services.Replace(ServiceDescriptor.Singleton<Framework.Tenancy.ITenantStore, PostgresTenantStore>());
+        services.Replace(ServiceDescriptor.Singleton<Framework.Addons.IAddonStore, PostgresAddonStore>());
         services.Replace(ServiceDescriptor.Singleton<Framework.Jobs.IScheduledJobLogStore, PostgresScheduledJobLogStore>());
         services.Replace(ServiceDescriptor.Singleton<Framework.Observability.IErrorLogStore, PostgresErrorLogStore>());
         services.Replace(ServiceDescriptor.Singleton<Framework.Administration.IAdminAuditStore, PostgresAdminAuditStore>());

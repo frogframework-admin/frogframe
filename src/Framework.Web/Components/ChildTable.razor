@@ -20,7 +20,7 @@
                     @foreach (var f in visibleFields)
                     {
                         var colCls = ColClass(f);
-                        <th scope="col" class="sortable @colCls">
+                        <th scope="col" class="sortable @colCls" @key="f.Name">
                             <button type="button" class="grid-sort-btn" @onclick="() => ToggleSort(f.Name)" title="@T["Click to sort"]">
                                 <span>@T.Label(f)</span>@if (f.Def.RequiredWhen is "true" && !ReadOnly) { <span class="req" aria-hidden="true"> *</span> }
                                 @if (sortField == f.Name)
@@ -123,9 +123,31 @@
                     </BbButton>
                 }
             </div>
-            @if (Rows.Count > 0)
+            <div class="grid-footer-actions">
+                @if (Rows.Count > 0)
+                {
+                    <span class="grid-footer-count">@(Rows.Count == 1 ? T["1 row"] : T.Format("{0} rows", Rows.Count))</span>
+                }
+                @if (ChildMeta.Fields.Any(f => !f.Def.Visible))
+                {
+                    <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" OnClick="() => columnsOpen = !columnsOpen">
+                        <LucideIcon Name="sliders-horizontal" Size="15" /> @T["Columns"]
+                    </BbButton>
+                }
+            </div>
+        </div>
+    }
+    @if (columnsOpen)
+    {
+        <div class="grid-columns" role="group" aria-label="@T["Columns"]">
+            @foreach (var f in ChildMeta.Fields.Where(CanShowColumn))
             {
-                <span class="grid-footer-count">@(Rows.Count == 1 ? T["1 row"] : T.Format("{0} rows", Rows.Count))</span>
+                var name = f.Name;
+                var id = $"{Table.Name}-col-{name}";
+                <div class="label-row">
+                    <BbCheckbox Id="@id" Checked="ColumnOn(f)" CheckedChanged="v => ToggleColumnAsync(name, v)" />
+                    <BbLabel For="@id">@T.Label(f)</BbLabel>
+                </div>
             }
         </div>
     }
@@ -184,7 +206,35 @@
         return sum;
     }
 
-    private bool IsColumnVisible(CompiledField f)
+    // ---------------- Columns the user switches on or off (remembered in this browser) ----------------
+
+    private bool columnsOpen;
+    private Dictionary<string, bool> columnChoice = new(StringComparer.Ordinal);
+    private string ColumnsKey => $"ff-child-{ChildMeta.Name}-shown-v1";
+    private string? columnsReady; // columns the resizable table was last set up for
+
+    private bool ColumnOn(CompiledField f) => columnChoice.TryGetValue(f.Name, out var on) ? on : f.Def.Visible;
+
+    /// <summary>Shown although switched off: an error to correct, or a discount/tick that explains the amounts.</summary>
+    private bool MustShow(CompiledField f) =>
+        Errors.Keys.Any(k => k.StartsWith(Table.Name + "[", StringComparison.Ordinal) && k.EndsWith("]." + f.Name, StringComparison.Ordinal))
+        || (!columnChoice.ContainsKey(f.Name) && f.Def.Compute is null && f.Def.ReadOnlyWhen is null && f.Def.Type switch
+        {
+            "Percent" => Rows.Any(r => (Values.ToDecimal(r.GetValueOrDefault(f.Name)) ?? 0m) != 0m),
+            "Check" => Rows.Any(r => r.GetValueOrDefault(f.Name) is true),
+            _ => false,
+        });
+
+    private async Task ToggleColumnAsync(string field, bool on)
+    {
+        columnChoice[field] = on;
+        try { await JS.InvokeVoidAsync("localStorage.setItem", ColumnsKey, System.Text.Json.JsonSerializer.Serialize(columnChoice)); }
+        catch (JSException) { } // storage is full or blocked: the choice holds until the form is closed
+    }
+
+    private bool IsColumnVisible(CompiledField f) => CanShowColumn(f) && (ColumnOn(f) || MustShow(f));
+
+    private bool CanShowColumn(CompiledField f)
     {
         if (f.VisibleWhen is null) return true;
         if (Rows.Count == 0)
@@ -196,8 +246,23 @@
     {
         if (firstRender)
         {
-            await JS.InvokeVoidAsync("frogframe.initResizableTable", tableRef, $"ff-child-{ChildMeta.Name}-cols-v1");
+            try
+            {
+                if (await JS.InvokeAsync<string?>("localStorage.getItem", ColumnsKey) is { Length: > 0 } saved
+                    && System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, bool>>(saved) is { Count: > 0 } choice)
+                {
+                    columnChoice = new(choice, StringComparer.Ordinal);
+                    StateHasChanged();
+                }
+            }
+            catch (Exception ex) when (ex is JSException or System.Text.Json.JsonException) { } // unreadable choice: standard columns
         }
+        // Set up again whenever other columns are shown. Widths are remembered per set of columns.
+        var shown = string.Join(",", ChildMeta.Fields.Where(IsColumnVisible).Select(f => f.Name));
+        if (shown == columnsReady) return;
+        columnsReady = shown;
+        var standard = columnChoice.Count == 0 && ChildMeta.Fields.All(f => f.Def.Visible);
+        await JS.InvokeVoidAsync("frogframe.initResizableTable", tableRef, $"ff-child-{ChildMeta.Name}-cols-" + (standard ? "v1" : $"v2-{shown}"));
     }
 
     private async Task ToggleSort(string field)

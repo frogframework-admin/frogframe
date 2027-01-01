@@ -42,7 +42,7 @@
       "linkTo": "Employee",
       "lookupDialog": true,
       "section": "Request",
-      "description": "Empty = reports-to manager (hook)"
+      "description": "Empty = reports-to manager"
     },
     {
       "name": "training_program",

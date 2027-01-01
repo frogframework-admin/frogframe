@@ -75,7 +75,7 @@
       "type": "Currency",
       "label": "Net profit (loss)",
       "readOnlyWhen": "true",
-      "description": "Set by hook on submit",
+      "description": "Filled in automatically on submit",
       "noCopy": true
     }
   ],

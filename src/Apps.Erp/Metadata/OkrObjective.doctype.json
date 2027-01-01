@@ -128,7 +128,7 @@
       "inListView": true,
       "section": "Schedule",
       "column": 2,
-      "description": "Weighted average of the key results (hook)"
+      "description": "Weighted average of the key results"
     },
     {
       "name": "key_results",

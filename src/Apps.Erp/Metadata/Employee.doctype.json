@@ -261,7 +261,7 @@
       "tab": "Job",
       "section": "Placement",
       "column": 2,
-      "description": "Set by hook from the position under the Position model"
+      "description": "Filled in automatically from the position under the Position model"
     },
     {
       "name": "grade",
@@ -317,7 +317,7 @@
       "lookupDialog": true,
       "tab": "Job",
       "section": "Manager & approvers",
-      "description": "Set by hook from the holder of the 'reports to' position; can be overridden"
+      "description": "Filled in automatically from the holder of the 'reports to' position; can be overridden"
     },
     {
       "name": "leave_approver",
@@ -329,7 +329,7 @@
       "tab": "Job",
       "section": "Manager & approvers",
       "column": 2,
-      "description": "Empty = reports-to manager (hook)"
+      "description": "Empty = reports-to manager"
     },
     {
       "name": "expense_approver",
@@ -341,7 +341,7 @@
       "tab": "Job",
       "section": "Manager & approvers",
       "column": 2,
-      "description": "Empty = reports-to manager (hook)"
+      "description": "Empty = reports-to manager"
     },
     {
       "name": "employment_type",

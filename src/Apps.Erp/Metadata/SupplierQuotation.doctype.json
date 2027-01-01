@@ -21,6 +21,7 @@
       "label": "Company",
       "linkTo": "Company",
       "requiredWhen": "true",
+      "hideWhenSingleChoice": true,
       "section": "Quotation"
     },
     {
@@ -41,14 +42,6 @@
       "section": "Quotation"
     },
     {
-      "name": "vendor_name",
-      "type": "Data",
-      "label": "Supplier name",
-      "fetchFrom": "vendor.vendor_name",
-      "inListView": true,
-      "section": "Quotation"
-    },
-    {
       "name": "request_for_quotation",
       "type": "Link",
       "label": "Request for quotation",
@@ -61,20 +54,6 @@
         }
       ],
       "inListView": true,
-      "section": "Quotation"
-    },
-    {
-      "name": "purchase_request",
-      "type": "Link",
-      "label": "Purchase request",
-      "linkTo": "PurchaseRequest",
-      "linkFilters": [
-        {
-          "field": "docstatus",
-          "op": "=",
-          "value": 1
-        }
-      ],
       "section": "Quotation"
     },
     {
@@ -96,6 +75,15 @@
       "column": 2
     },
     {
+      "name": "payment_term",
+      "type": "Link",
+      "label": "Payment terms",
+      "linkTo": "PaymentTerm",
+      "description": "Empty = the supplier's",
+      "section": "Quotation",
+      "column": 2
+    },
+    {
       "name": "currency",
       "type": "Link",
       "label": "Currency",
@@ -106,21 +94,11 @@
       "column": 2
     },
     {
-      "name": "payment_term",
-      "type": "Link",
-      "label": "Payment terms",
-      "linkTo": "PaymentTerm",
-      "section": "Quotation",
-      "column": 2,
-      "description": "Empty = the supplier's (hook)"
-    },
-    {
       "name": "items",
       "type": "Table",
       "label": "Items",
       "childDocType": "SupplierQuotationItem",
       "requiredWhen": "true",
-      "section": "Items",
       "addFromLookup": {
         "linkField": "item",
         "map": {
@@ -129,7 +107,8 @@
         },
         "multiple": true,
         "buttonLabel": "Add item"
-      }
+      },
+      "section": "Items"
     },
     {
       "name": "total",
@@ -137,6 +116,7 @@
       "label": "Total",
       "compute": "sum(items.amount)",
       "inListView": true,
+      "summary": "total",
       "section": "Total"
     },
     {
@@ -145,6 +125,31 @@
       "label": "Terms",
       "tab": "Terms",
       "section": "Terms"
+    },
+    {
+      "name": "vendor_name",
+      "type": "Data",
+      "label": "Supplier name",
+      "fetchFrom": "vendor.vendor_name",
+      "inListView": true,
+      "tab": "More info",
+      "section": "Purchasing"
+    },
+    {
+      "name": "purchase_request",
+      "type": "Link",
+      "label": "Purchase request",
+      "linkTo": "PurchaseRequest",
+      "linkFilters": [
+        {
+          "field": "docstatus",
+          "op": "=",
+          "value": 1
+        }
+      ],
+      "tab": "More info",
+      "section": "Purchasing",
+      "column": 2
     }
   ],
   "rules": [

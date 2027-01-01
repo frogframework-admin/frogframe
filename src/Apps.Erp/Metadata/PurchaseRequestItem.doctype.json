@@ -32,11 +32,6 @@
       "inListView": true
     },
     {
-      "name": "description",
-      "type": "Data",
-      "label": "Specification"
-    },
-    {
       "name": "qty",
       "type": "Float",
       "label": "Quantity",
@@ -50,19 +45,6 @@
       "type": "Link",
       "label": "UOM",
       "linkTo": "UOM"
-    },
-    {
-      "name": "conversion_factor",
-      "type": "Float",
-      "label": "Conversion factor",
-      "description": "Stock units per UOM (from the item)",
-      "readOnlyWhen": "true"
-    },
-    {
-      "name": "stock_qty",
-      "type": "Float",
-      "label": "Quantity (stock UOM)",
-      "readOnlyWhen": "true"
     },
     {
       "name": "estimated_rate",
@@ -80,9 +62,31 @@
       "inListView": true
     },
     {
+      "name": "description",
+      "type": "Data",
+      "label": "Specification",
+      "visible": false
+    },
+    {
+      "name": "conversion_factor",
+      "type": "Float",
+      "label": "Conversion factor",
+      "description": "Stock units per UOM (from the item)",
+      "readOnlyWhen": "true",
+      "visible": false
+    },
+    {
+      "name": "stock_qty",
+      "type": "Float",
+      "label": "Quantity (stock UOM)",
+      "readOnlyWhen": "true",
+      "visible": false
+    },
+    {
       "name": "required_by",
       "type": "Date",
-      "label": "Required by"
+      "label": "Required by",
+      "visible": false
     }
   ]
 }

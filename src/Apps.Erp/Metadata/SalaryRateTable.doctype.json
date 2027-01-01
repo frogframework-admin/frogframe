@@ -52,7 +52,7 @@
       "label": "Rows",
       "childDocType": "SalaryRateRow",
       "section": "Rates",
-      "description": "lookup(table, key[, key2]) matches the keys; lookup_range(table, number[, key[, key2]]) also needs From â‰¤ number < Up to. The most specific row wins"
+      "description": "lookup(table, key[, key2]) matches the keys; lookup_range(table, number[, key[, key2]]) also needs From ≤ number < Up to. The most specific row wins"
     }
   ],
   "permissions": [

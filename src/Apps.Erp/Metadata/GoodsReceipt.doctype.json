@@ -41,10 +41,9 @@
       "section": "Receipt"
     },
     {
-      "name": "company",
+      "name": "delivery_note_no",
       "type": "Data",
-      "label": "Company",
-      "fetchFrom": "purchase_order.company",
+      "label": "Supplier delivery note / BAST no.",
       "section": "Receipt"
     },
     {
@@ -54,22 +53,6 @@
       "requiredWhen": "true",
       "default": "$today",
       "inListView": true,
-      "section": "Receipt",
-      "column": 2
-    },
-    {
-      "name": "delivery_note_no",
-      "type": "Data",
-      "label": "Supplier delivery note / BAST no.",
-      "section": "Receipt",
-      "column": 2
-    },
-    {
-      "name": "received_by",
-      "type": "Link",
-      "label": "Received by",
-      "linkTo": "Employee",
-      "default": "$employee",
       "section": "Receipt",
       "column": 2
     },
@@ -85,23 +68,42 @@
           "value": false
         }
       ],
+      "description": "Required when the order has stock items: they are received into stock (Dr inventory / Cr stock received not billed)",
       "section": "Receipt",
-      "column": 2,
-      "description": "Required when the order has stock items: they are received into stock (Dr inventory / Cr stock received not billed)"
+      "column": 2
     },
     {
       "name": "items",
       "type": "Table",
       "label": "Items",
       "childDocType": "GoodsReceiptItem",
-      "section": "Items",
-      "description": "Filled from the purchase order's pending quantities when empty (hook)"
+      "description": "Filled from the purchase order's pending quantities when empty",
+      "section": "Items"
+    },
+    {
+      "name": "company",
+      "type": "Data",
+      "label": "Company",
+      "fetchFrom": "purchase_order.company",
+      "tab": "More info",
+      "section": "Reference"
+    },
+    {
+      "name": "received_by",
+      "type": "Link",
+      "label": "Received by",
+      "linkTo": "Employee",
+      "default": "$employee",
+      "tab": "More info",
+      "section": "Reference"
     },
     {
       "name": "document",
       "type": "Attach",
       "label": "Delivery note / BAST",
-      "section": "Items"
+      "tab": "More info",
+      "section": "Reference",
+      "column": 2
     }
   ],
   "permissions": [

@@ -99,7 +99,7 @@
       "requiredWhen": "calculation_type == 'Formula'",
       "visibleWhen": "calculation_type == 'Formula'",
       "section": "Calculation",
-      "description": "Examples: GAPOK * 10 / 100 Â· lookup_range('MASA_KERJA', emp.years_of_service) Â· att.present_days * lookup('BENSIN', emp.grade_level) Â· GAPOK / 21 * att.absent_days"
+      "description": "Examples: GAPOK * 10 / 100 · lookup_range('MASA_KERJA', emp.years_of_service) · att.present_days * lookup('BENSIN', emp.grade_level) · GAPOK / 21 * att.absent_days"
     },
     {
       "name": "is_taxable",

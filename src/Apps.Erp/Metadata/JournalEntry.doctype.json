@@ -23,6 +23,7 @@
       "linkTo": "Company",
       "requiredWhen": "true",
       "inListView": true,
+      "hideWhenSingleChoice": true,
       "section": "Journal"
     },
     {
@@ -31,7 +32,6 @@
       "label": "Voucher type",
       "requiredWhen": "true",
       "inListView": true,
-      "section": "Journal",
       "options": [
         "Journal Entry",
         "Adjustment Entry",
@@ -40,7 +40,16 @@
         "Exchange Rate Entry",
         "Allocation Entry"
       ],
-      "default": "Journal Entry"
+      "default": "Journal Entry",
+      "section": "Journal"
+    },
+    {
+      "name": "remarks",
+      "type": "Text",
+      "label": "Description",
+      "requiredWhen": "true",
+      "inListView": true,
+      "section": "Journal"
     },
     {
       "name": "posting_date",
@@ -49,19 +58,13 @@
       "requiredWhen": "true",
       "default": "$today",
       "inListView": true,
-      "section": "Journal"
+      "section": "Journal",
+      "column": 2
     },
     {
       "name": "reference_no",
       "type": "Data",
       "label": "Reference no.",
-      "section": "Journal",
-      "column": 2
-    },
-    {
-      "name": "reference_date",
-      "type": "Date",
-      "label": "Reference date",
       "section": "Journal",
       "column": 2
     },
@@ -82,16 +85,9 @@
       "requiredWhen": "true",
       "default": 1,
       "min": 0,
+      "visibleWhen": "currency != 'IDR' || exchange_rate != 1",
       "section": "Journal",
       "column": 2
-    },
-    {
-      "name": "remarks",
-      "type": "Text",
-      "label": "Description",
-      "requiredWhen": "true",
-      "inListView": true,
-      "section": "Description"
     },
     {
       "name": "accounts",
@@ -107,6 +103,7 @@
       "label": "Total debit",
       "compute": "sum(accounts.debit)",
       "inListView": true,
+      "summary": "row",
       "section": "Total"
     },
     {
@@ -114,6 +111,7 @@
       "type": "Currency",
       "label": "Total credit",
       "compute": "sum(accounts.credit)",
+      "summary": "row",
       "section": "Total"
     },
     {
@@ -121,6 +119,7 @@
       "type": "Currency",
       "label": "Difference",
       "compute": "sum(accounts.debit) - sum(accounts.credit)",
+      "summary": "total",
       "section": "Total"
     },
     {
@@ -128,15 +127,32 @@
       "type": "Currency",
       "label": "Total debit (functional)",
       "compute": "sum(accounts.base_debit)",
-      "section": "Total",
-      "column": 2
+      "summary": "row",
+      "visibleWhen": "currency != 'IDR' || exchange_rate != 1",
+      "section": "Total"
     },
     {
       "name": "base_total_credit",
       "type": "Currency",
       "label": "Total credit (functional)",
       "compute": "sum(accounts.base_credit)",
-      "section": "Total",
+      "summary": "row",
+      "visibleWhen": "currency != 'IDR' || exchange_rate != 1",
+      "section": "Total"
+    },
+    {
+      "name": "reference_date",
+      "type": "Date",
+      "label": "Reference date",
+      "tab": "More info",
+      "section": "Reference"
+    },
+    {
+      "name": "supporting_document",
+      "type": "Attach",
+      "label": "Supporting document",
+      "tab": "More info",
+      "section": "Reference",
       "column": 2
     },
     {
@@ -144,9 +160,9 @@
       "type": "Check",
       "label": "Auto reverse",
       "default": false,
-      "tab": "Other",
-      "section": "Reversal",
-      "description": "For accruals: a reversing journal is created automatically on the reversal date"
+      "description": "For accruals: a reversing journal is created automatically on the reversal date",
+      "tab": "More info",
+      "section": "Reversal"
     },
     {
       "name": "reversal_date",
@@ -154,10 +170,10 @@
       "label": "Reversal date",
       "requiredWhen": "auto_reverse",
       "visibleWhen": "auto_reverse",
-      "tab": "Other",
+      "noCopy": true,
+      "tab": "More info",
       "section": "Reversal",
-      "column": 2,
-      "noCopy": true
+      "column": 2
     },
     {
       "name": "reversal_of",
@@ -165,17 +181,10 @@
       "label": "Reversal of",
       "linkTo": "JournalEntry",
       "readOnlyWhen": "true",
-      "tab": "Other",
+      "noCopy": true,
+      "tab": "More info",
       "section": "Reversal",
-      "column": 2,
-      "noCopy": true
-    },
-    {
-      "name": "supporting_document",
-      "type": "Attach",
-      "label": "Supporting document",
-      "tab": "Other",
-      "section": "Attachment"
+      "column": 2
     }
   ],
   "rules": [

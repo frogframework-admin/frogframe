@@ -16,13 +16,13 @@
       "name": "schedule_type",
       "type": "Data",
       "label": "Type",
-      "description": "Set by hook"
+      "description": "Filled in automatically"
     },
     {
       "name": "title",
       "type": "Data",
       "label": "Description",
-      "description": "Set by hook"
+      "description": "Filled in automatically"
     },
     {
       "name": "schedule_date",

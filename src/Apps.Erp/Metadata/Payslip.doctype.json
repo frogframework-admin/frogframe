@@ -53,7 +53,7 @@
       "readOnlyWhen": "true",
       "section": "Payslip",
       "column": 2,
-      "description": "Set by hook from the payroll run"
+      "description": "Filled in automatically from the payroll run"
     },
     {
       "name": "period",
@@ -89,7 +89,7 @@
       "readOnlyWhen": "true",
       "tab": "Pay",
       "section": "Days",
-      "description": "From the employee's holiday list and weekly off (hook, when the payslip is created)"
+      "description": "From the employee's holiday list and weekly off (when the payslip is created)"
     },
     {
       "name": "unpaid_leave_days",
@@ -116,7 +116,7 @@
       "tab": "Pay",
       "section": "Days",
       "column": 2,
-      "description": "Working days within employment dates âˆ’ unpaid leave âˆ’ absence. Regular earnings are prorated by payable Ã· working days"
+      "description": "Working days within employment dates − unpaid leave − absence. Regular earnings are prorated by payable ÷ working days"
     },
     {
       "name": "attendance_from_date",
@@ -505,7 +505,7 @@
       "tab": "PPh 21",
       "section": "Monthly",
       "column": 2,
-      "description": "Proposed by hook when the payslip is created; untick if the employee does not qualify"
+      "description": "Proposed when the payslip is created; untick if the employee does not qualify"
     },
     {
       "name": "pph21_dtp",

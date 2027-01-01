@@ -65,6 +65,9 @@ The same rule applies to `POST /api/admin/metadata/publish` (403). Saving a cust
 another customization of the same DocType since the editor was opened (`expectedCustomizationVersion`); otherwise the
 save is refused (409) instead of overwriting the other person's custom fields.
 
+[Add-ons](add-ons.md) are the exception to "shared by every tenant": their DocTypes are open only in tenants where the
+add-on is active.
+
 ## What a group administrator can do
 
 | Action | Effect |

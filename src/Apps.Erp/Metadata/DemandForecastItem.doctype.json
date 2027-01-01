@@ -30,7 +30,7 @@
       "type": "Data",
       "label": "Item name",
       "inListView": true,
-      "description": "Set by hook"
+      "description": "Filled in automatically"
     },
     {
       "name": "period_start",

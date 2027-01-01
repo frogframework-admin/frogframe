@@ -72,7 +72,7 @@
       "label": "Position",
       "linkTo": "Position",
       "section": "Job",
-      "description": "Empty = from the requisition (hook)"
+      "description": "Empty = from the requisition"
     },
     {
       "name": "job_profile",

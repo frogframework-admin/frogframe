@@ -20,7 +20,7 @@
       "label": "Progress at meeting (%)",
       "readOnlyWhen": "true",
       "inListView": true,
-      "description": "Copied from the goal when the check-in is saved (hook)"
+      "description": "Copied from the goal when the check-in is saved"
     }
   ]
 }

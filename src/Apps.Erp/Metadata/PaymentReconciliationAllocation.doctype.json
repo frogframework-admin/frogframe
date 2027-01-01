@@ -43,13 +43,13 @@
       "name": "payment_unallocated",
       "type": "Currency",
       "label": "Advance balance",
-      "description": "Set by hook from the ledger"
+      "description": "Filled in automatically from the ledger"
     },
     {
       "name": "invoice_outstanding",
       "type": "Currency",
       "label": "Invoice outstanding",
-      "description": "Set by hook from the ledger"
+      "description": "Filled in automatically from the ledger"
     },
     {
       "name": "allocated_amount",

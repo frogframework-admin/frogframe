@@ -229,6 +229,9 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<INavigationMenuStore, InMemoryNavigationMenuStore>();
         // Master roles pengguna.
         services.TryAddSingleton<IRoleStore, InMemoryRoleStore>();
+        // Add-ons: packages of DocTypes, workflows, scripts, reports and menus, switched on per tenant (docs/guides/add-ons.md).
+        // Registered before the workers below: which DocTypes are open for which tenant must be known before anything runs.
+        Framework.Web.Addons.AddonServiceCollectionExtensions.AddFrogFrameworkAddons(services);
         services.AddSingleton<RoleCatalog>(); // satu sumber nama role (master) untuk editor, publish, dan akun
         // Multi-node: tanpa PostgreSQL hanya satu node (sinyal tidak dikirim). Lihat docs/guides/multi-node.md.
         services.TryAddSingleton<Framework.Cluster.IClusterBus, Framework.Cluster.LocalClusterBus>();

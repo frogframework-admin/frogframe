@@ -189,7 +189,7 @@ internal static class InvoiceCore
             });
         }
         d["payment_schedule"] = schedule;
-        if (schedule.Count > 0) d["due_date"] = schedule.Max(x => (string)x["due_date"]!);
+        if (schedule.Count > 0) d["due_date"] = schedule.Max(x => (string)x["due_date"]!); else d.SetIfEmpty("due_date", D.Iso(date));
     }
 
     /// <summary>Submit: post to the general ledger. Return note = reverses the invoice and settles the original invoice (against = original invoice).</summary>

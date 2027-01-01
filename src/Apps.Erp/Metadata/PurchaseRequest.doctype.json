@@ -17,6 +17,15 @@
   "workflow": "PurchaseRequestApproval",
   "fields": [
     {
+      "name": "company",
+      "type": "Link",
+      "label": "Company",
+      "linkTo": "Company",
+      "requiredWhen": "true",
+      "hideWhenSingleChoice": true,
+      "section": "General"
+    },
+    {
       "name": "requested_by",
       "type": "Link",
       "label": "Requested by",
@@ -25,58 +34,21 @@
       "default": "$employee",
       "lookupDialog": true,
       "inListView": true,
-      "section": "General",
-      "column": 1
+      "section": "General"
     },
     {
-      "name": "employee_name",
-      "type": "Data",
-      "label": "Requester name",
-      "fetchFrom": "requested_by.full_name",
-      "section": "General",
-      "column": 1
-    },
-    {
-      "name": "organization_unit",
-      "type": "Data",
-      "label": "Unit",
-      "fetchFrom": "requested_by.organization_unit",
-      "section": "General",
-      "column": 1
-    },
-    {
-      "name": "company",
-      "type": "Link",
-      "label": "Company",
-      "linkTo": "Company",
+      "name": "purpose",
+      "type": "Text",
+      "label": "Purpose",
       "requiredWhen": "true",
-      "section": "General",
-      "column": 2
-    },
-    {
-      "name": "cost_center",
-      "type": "Link",
-      "label": "Cost center",
-      "linkTo": "CostCenter",
-      "section": "General",
-      "column": 2,
-      "description": "Defaults to the requester's cost center when left blank"
-    },
-    {
-      "name": "project",
-      "type": "Link",
-      "label": "Project",
-      "linkTo": "Project",
-      "lookupDialog": true,
-      "section": "General",
-      "column": 2
+      "section": "General"
     },
     {
       "name": "required_by",
       "type": "Date",
       "label": "Required by",
       "section": "General",
-      "column": 3
+      "column": 2
     },
     {
       "name": "suggested_vendor",
@@ -91,15 +63,98 @@
         }
       ],
       "section": "General",
-      "column": 3
+      "column": 2
+    },
+    {
+      "name": "items",
+      "type": "Table",
+      "label": "Items",
+      "childDocType": "PurchaseRequestItem",
+      "requiredWhen": "true",
+      "addFromLookup": {
+        "linkField": "item",
+        "map": {
+          "item_name": "item_name",
+          "uom": "uom"
+        },
+        "multiple": true,
+        "buttonLabel": "Add from catalog"
+      },
+      "section": "Items"
+    },
+    {
+      "name": "total_estimate",
+      "type": "Currency",
+      "label": "Estimated total",
+      "compute": "sum(items.amount)",
+      "inListView": true,
+      "summary": "total",
+      "section": "Total"
+    },
+    {
+      "name": "employee_name",
+      "type": "Data",
+      "label": "Requester name",
+      "fetchFrom": "requested_by.full_name",
+      "tab": "More info",
+      "section": "Requester"
+    },
+    {
+      "name": "organization_unit",
+      "type": "Data",
+      "label": "Unit",
+      "fetchFrom": "requested_by.organization_unit",
+      "tab": "More info",
+      "section": "Requester"
+    },
+    {
+      "name": "cost_center",
+      "type": "Link",
+      "label": "Cost center",
+      "linkTo": "CostCenter",
+      "description": "Defaults to the requester's cost center when left blank",
+      "tab": "More info",
+      "section": "Requester",
+      "column": 2
+    },
+    {
+      "name": "project",
+      "type": "Link",
+      "label": "Project",
+      "linkTo": "Project",
+      "lookupDialog": true,
+      "tab": "More info",
+      "section": "Requester",
+      "column": 2
+    },
+    {
+      "name": "approver",
+      "type": "Data",
+      "label": "Approver",
+      "readOnlyWhen": "true",
+      "description": "Resolved automatically when the draft is saved (line manager or acting holder)",
+      "tab": "More info",
+      "section": "Approval"
+    },
+    {
+      "name": "project_approver",
+      "type": "Link",
+      "label": "Project approver (Dotted-line)",
+      "linkTo": "Employee",
+      "readOnlyWhen": "true",
+      "description": "Resolved automatically from dotted-line assignment or project manager",
+      "tab": "More info",
+      "section": "Approval",
+      "column": 2
     },
     {
       "name": "replenishment_plan",
       "type": "Link",
       "label": "Replenishment plan",
       "linkTo": "ReplenishmentPlan",
-      "section": "General",
-      "description": "Set by planning"
+      "description": "Set by planning",
+      "tab": "More info",
+      "section": "Progress"
     },
     {
       "name": "order_status",
@@ -112,61 +167,10 @@
       ],
       "readOnlyWhen": "true",
       "inListView": true,
-      "section": "General",
-      "column": 3,
-      "description": "Updated automatically from submitted purchase orders"
-    },
-    {
-      "name": "purpose",
-      "type": "Text",
-      "label": "Purpose",
-      "requiredWhen": "true",
-      "section": "Purpose & Approval",
-      "column": 1
-    },
-    {
-      "name": "approver",
-      "type": "Data",
-      "label": "Approver",
-      "readOnlyWhen": "true",
-      "section": "Purpose & Approval",
-      "column": 2,
-      "description": "Resolved automatically when the draft is saved (line manager or acting holder)"
-    },
-    {
-      "name": "project_approver",
-      "type": "Link",
-      "label": "Project approver (Dotted-line)",
-      "linkTo": "Employee",
-      "readOnlyWhen": "true",
-      "section": "Purpose & Approval",
-      "column": 2,
-      "description": "Resolved automatically from dotted-line assignment or project manager"
-    },
-    {
-      "name": "items",
-      "type": "Table",
-      "label": "Items",
-      "childDocType": "PurchaseRequestItem",
-      "requiredWhen": "true",
-      "section": "Items",
-      "addFromLookup": {
-        "linkField": "item",
-        "map": {
-          "item_name": "item_name",
-          "uom": "uom"
-        },
-        "multiple": true,
-        "buttonLabel": "Add from catalog"
-      }
-    },
-    {
-      "name": "total_estimate",
-      "type": "Currency",
-      "label": "Estimated total",
-      "compute": "sum(items.amount)",
-      "inListView": true,
-      "section": "Items"
+      "description": "Updated automatically from submitted purchase orders",
+      "tab": "More info",
+      "section": "Progress",
+      "column": 2
     }
   ],
   "permissions": [

@@ -49,13 +49,13 @@
       "name": "due_date",
       "type": "Date",
       "label": "Due date",
-      "description": "Set by hook"
+      "description": "Filled in automatically"
     },
     {
       "name": "outstanding_amount",
       "type": "Currency",
       "label": "Outstanding",
-      "description": "Set by hook from the ledger"
+      "description": "Filled in automatically from the ledger"
     },
     {
       "name": "amount",
@@ -69,7 +69,7 @@
       "name": "bank_name",
       "type": "Data",
       "label": "Beneficiary bank",
-      "description": "Set by hook from the party's default bank account"
+      "description": "Filled in automatically from the party's default bank account"
     },
     {
       "name": "account_no",

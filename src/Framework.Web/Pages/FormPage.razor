@@ -352,6 +352,34 @@ else if (meta is not null && doc is not null)
                     @foreach (var sec in tab.Sections.Where(SectionVisible).Select(T.Section))
                     {
                         var secKey = $"{tab.Title}::{sec.Title ?? "default"}";
+                        if (sec.IsSummary)
+                        {
+                            <section class="form-summary" aria-label="@sec.Title">
+                                @foreach (var f in sec.Columns.SelectMany(c => c.Fields).Where(Readable))
+                                {
+                                    var sst = State(f);
+                                    if (!sst.Visible) continue;
+                                    var serr = errors.GetValueOrDefault(f.Name);
+                                    var sro = FieldReadOnly(f, sst);
+                                    <div id="@Anchor(f.Name)" class="form-summary-row @(f.Def.Summary == "total" ? "is-total" : null)">
+                                        <label for="@f.Name">@f.Label@if (sst.Required && !sro) { <span class="req" aria-label="required">*</span> }</label>
+                                        <div class="form-summary-value">
+                                            @if (sro)
+                                            {
+                                                <output id="@f.Name">@Fmt.Value(f, model.GetValueOrDefault(f.Name))</output>
+                                            }
+                                            else
+                                            {
+                                                <FieldInput Field="f" Id="@f.Name" DocType="@meta.Name" Value="model.GetValueOrDefault(f.Name)" ReadOnly="false" Invalid="@(serr is not null)"
+                                                            ValueChanged="v => SetValue(f, v)" Data="model" OnButton="RunButtonField" />
+                                            }
+                                            @if (serr is not null) { <BbFieldError Errors="@(new[] { serr })" /> }
+                                        </div>
+                                    </div>
+                                }
+                            </section>
+                            continue;
+                        }
                         var isCollapsed = sec.Title is not null && IsSectionCollapsed(secKey);
                         <section class="d365-fasttab @(isCollapsed ? "is-collapsed" : null)">
                             @if (sec.Title is not null)
@@ -1181,10 +1209,32 @@ else if (meta is not null && doc is not null)
         // Client Scripts can only add to the metadata rules (hide, require, lock), never undo them:
         // the server enforces the metadata rules, so loosening them in the UI would only produce save errors.
         if (scriptHidden.GetValueOrDefault(f.Name)) st = st with { Visible = false };
+        // The only possible choice is filled in: nothing to decide, unless the server objects to it.
+        if (singleChoice.TryGetValue(f.Name, out var only) && !errors.ContainsKey(f.Name) && model.GetValueOrDefault(f.Name) as string == only) st = st with { Visible = false };
         if (scriptRequired.GetValueOrDefault(f.Name)) st = st with { Required = true };
         if (scriptReadOnly.GetValueOrDefault(f.Name)) st = st with { ReadOnly = true };
         return st;
     }
+
+    /// <summary>Link fields with <c>hideWhenSingleChoice</c> for which this user can choose exactly one document.</summary>
+    private readonly Dictionary<string, string> singleChoice = new(StringComparer.Ordinal);
+
+    private async Task FindSingleChoicesAsync()
+    {
+        singleChoice.Clear();
+        foreach (var f in meta!.Fields.Where(f => f.Def.HideWhenSingleChoice && f.Def.Type == "Link" && f.Def.LinkTo is not null))
+        {
+            try
+            {
+                var found = await Docs.ListAsync(User, f.Def.LinkTo!, new ListRequest(PageSize: 2));
+                if (found.Items.Count != 1 || found.Items[0].GetValueOrDefault("name") is not string only) continue;
+                singleChoice[f.Name] = only;
+                if (IsNew && model.GetValueOrDefault(f.Name) is null or "") model[f.Name] = only;
+            }
+            catch (PermissionDeniedException) { } // cannot list the target: the field stays as it is
+        }
+    }
+
     private bool Readable(CompiledField f) => Perms.CanReadField(User, meta!, f);
     private bool FieldReadOnly(CompiledField f, FieldState st) =>
         f.Def.InteractiveWhenReadOnly
@@ -1408,6 +1458,7 @@ else if (meta is not null && doc is not null)
             // dan BbTabs memakai nilai awal Value. Tab kosong pada render pertama membuat isi form tersembunyi.
             if (activeTab == "" || (activeTab != HistoryTab && meta.Layout.All(t => t.Title != activeTab)))
                 activeTab = meta.Layout.FirstOrDefault(TabVisible)?.Title ?? "";
+            await FindSingleChoicesAsync();
             loadingForm = true;
             try
             {

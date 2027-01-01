@@ -129,7 +129,7 @@
       "inListView": true,
       "section": "Compensation",
       "column": 2,
-      "description": "Updated by hook/scheduler"
+      "description": "Updated automatically"
     }
   ],
   "rules": [

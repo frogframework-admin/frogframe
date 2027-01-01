@@ -99,7 +99,7 @@
       ],
       "section": "Opportunity",
       "column": 2,
-      "description": "Empty = the customer's territory (hook)"
+      "description": "Empty = the customer's territory"
     },
     {
       "name": "sales_stage",
@@ -167,7 +167,7 @@
       "inListView": true,
       "section": "Stage & Amount",
       "column": 2,
-      "description": "Set automatically from the product total when there are product lines (hook)"
+      "description": "Set automatically from the product total when there are product lines"
     },
     {
       "name": "lines_total",
@@ -215,7 +215,7 @@
       "noCopy": true,
       "section": "Follow-up",
       "column": 2,
-      "description": "Set by hook on Won/Lost"
+      "description": "Filled in automatically on Won/Lost"
     },
     {
       "name": "sales_rep",

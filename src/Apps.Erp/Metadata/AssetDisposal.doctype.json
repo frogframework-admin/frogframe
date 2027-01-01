@@ -96,7 +96,7 @@
       "name": "book_value",
       "type": "Currency",
       "label": "Book value at disposal",
-      "description": "Set by hook from the ledger",
+      "description": "Filled in automatically from the ledger",
       "section": "Value",
       "column": 2
     },

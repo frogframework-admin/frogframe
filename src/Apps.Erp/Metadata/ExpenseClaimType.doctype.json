@@ -61,7 +61,7 @@
       "label": "Limit per item",
       "min": 0,
       "column": 2,
-      "description": "Empty = no limit (checked by hook)"
+      "description": "Empty = no limit"
     },
     {
       "name": "is_entertainment",

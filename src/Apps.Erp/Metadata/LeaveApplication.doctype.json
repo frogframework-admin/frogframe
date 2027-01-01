@@ -106,7 +106,7 @@
       "name": "total_days",
       "type": "Float",
       "label": "Working days",
-      "description": "Computed by hook (excluding weekends & holidays)",
+      "description": "Calculated automatically (excluding weekends & holidays)",
       "inListView": true,
       "section": "Balance"
     },
@@ -114,7 +114,7 @@
       "name": "balance_before",
       "type": "Float",
       "label": "Balance before",
-      "description": "Set by hook",
+      "description": "Filled in automatically",
       "section": "Balance",
       "column": 2
     },

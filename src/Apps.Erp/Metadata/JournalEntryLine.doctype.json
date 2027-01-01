@@ -24,13 +24,7 @@
         }
       ],
       "lookupDialog": true,
-      "description": "Control accounts (receivable/payable) only for Opening Entry, checked by hook"
-    },
-    {
-      "name": "account_name",
-      "type": "Data",
-      "label": "Account name",
-      "description": "Set by hook (fetchFrom does not run in child tables)"
+      "description": "Control accounts (receivable/payable) only for Opening Entry"
     },
     {
       "name": "debit",
@@ -45,18 +39,6 @@
       "label": "Credit",
       "default": 0,
       "min": 0
-    },
-    {
-      "name": "base_debit",
-      "type": "Currency",
-      "label": "Debit (functional currency)",
-      "compute": "round(debit * parent.exchange_rate, 2)"
-    },
-    {
-      "name": "base_credit",
-      "type": "Currency",
-      "label": "Credit (functional currency)",
-      "compute": "round(credit * parent.exchange_rate, 2)"
     },
     {
       "name": "party_type",
@@ -94,10 +76,37 @@
       ]
     },
     {
+      "name": "description",
+      "type": "Data",
+      "label": "Line description"
+    },
+    {
+      "name": "account_name",
+      "type": "Data",
+      "label": "Account name",
+      "description": "Filled in automatically",
+      "visible": false
+    },
+    {
+      "name": "base_debit",
+      "type": "Currency",
+      "label": "Debit (functional currency)",
+      "compute": "round(debit * parent.exchange_rate, 2)",
+      "visible": false
+    },
+    {
+      "name": "base_credit",
+      "type": "Currency",
+      "label": "Credit (functional currency)",
+      "compute": "round(credit * parent.exchange_rate, 2)",
+      "visible": false
+    },
+    {
       "name": "project",
       "type": "Link",
       "label": "Project",
-      "linkTo": "Project"
+      "linkTo": "Project",
+      "visible": false
     },
     {
       "name": "location",
@@ -110,12 +119,8 @@
           "op": "=",
           "value": false
         }
-      ]
-    },
-    {
-      "name": "description",
-      "type": "Data",
-      "label": "Line description"
+      ],
+      "visible": false
     }
   ],
   "rules": [

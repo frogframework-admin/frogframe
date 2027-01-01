@@ -115,7 +115,7 @@
       "readOnlyWhen": "true",
       "inListView": true,
       "section": "Attendees",
-      "description": "Set by hook"
+      "description": "Filled in automatically"
     },
     {
       "name": "description",

@@ -217,7 +217,7 @@
       "readOnlyWhen": "true",
       "noCopy": true,
       "section": "Consent (PDP)",
-      "description": "Set by the daily retention job (HR Settings â€º applicant retention). Personal data and the CV were removed"
+      "description": "Set by the daily retention job (HR Settings › applicant retention). Personal data and the CV were removed"
     }
   ],
   "permissions": [

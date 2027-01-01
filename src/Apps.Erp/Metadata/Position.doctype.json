@@ -111,7 +111,7 @@
       "linkTo": "Grade",
       "section": "Position",
       "column": 2,
-      "description": "Empty = job profile default grade (hook)"
+      "description": "Empty = job profile default grade"
     },
     {
       "name": "status",
@@ -126,7 +126,7 @@
       "default": "Vacant",
       "inListView": true,
       "section": "Status",
-      "description": "Vacant/Filled updated by hook from employee placement"
+      "description": "Vacant or Filled, updated automatically from employee placement"
     },
     {
       "name": "current_employee",
