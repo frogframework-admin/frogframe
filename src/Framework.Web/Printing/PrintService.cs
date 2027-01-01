@@ -114,7 +114,7 @@ public sealed class ConfigLetterheadProvider(IConfiguration config) : ILetterhea
 
 // ---------- Penyusun model cetak ----------
 
-public sealed class PrintService(DocumentService docs, IMetadataProvider metadata, IPermissionService permissions,
+public sealed partial class PrintService(DocumentService docs, IMetadataProvider metadata, IPermissionService permissions,
     ILetterheadProvider letterheads, TimeProvider clock, Framework.Printing.PrintDesignService? designs = null,
     IEnumerable<IPrintContextEnricher>? enrichers = null, Framework.Localization.TranslationCatalog? translations = null, IConfiguration? config = null)
 {
@@ -427,6 +427,27 @@ public sealed class PrintService(DocumentService docs, IMetadataProvider metadat
         };
     }
 
+    /// <summary>Amount, date or number in the language of the paper; amounts with the currency of the document.</summary>
+    private static string PlainValue(CompiledField f, object? v, IReadOnlyDictionary<string, object?> document, bool english, bool withCurrency)
+    {
+        var culture = english ? CultureInfo.GetCultureInfo("en-US") : Fmt.Id;
+        if (f.Def.Type == "Currency" && Values.ToDecimal(v) is { } amount)
+        {
+            // Rows of a child table name the field of this document as "parent.currency".
+            var source = f.Def.CurrencyField is { } cf && cf.StartsWith("parent.", StringComparison.Ordinal) ? cf["parent.".Length..] : f.Def.CurrencyField;
+            var currency = string.IsNullOrEmpty(source) ? null : document.GetValueOrDefault(source) as string;
+            var rupiah = string.IsNullOrEmpty(currency) || currency == "IDR";
+            var number = amount.ToString(rupiah ? "#,0.##" : "#,0.00", culture);
+            return !withCurrency ? number : rupiah ? "Rp" + number : $"{currency} {number}";
+        }
+        if (english)
+        {
+            if (f.Def.Type == "Date" && v is string day && DateOnly.TryParse(day, CultureInfo.InvariantCulture, out var date)) return date.ToString("d MMM yyyy", culture);
+            if (f.Def.Type is "Float" or "Int" or "Percent" && Values.ToDecimal(v) is { } n) return n.ToString("#,0.######", culture) + (f.Def.Type == "Percent" ? "%" : "");
+        }
+        return Fmt.Value(f, v);
+    }
+
     // ---------------- Compact layout ----------------
 
     private sealed record CompactParts(IReadOnlyList<string> Party, IReadOnlyList<PrintField> Info, IReadOnlyList<(string Field, PrintTable Table)> Tables,
@@ -436,7 +457,6 @@ public sealed class PrintService(DocumentService docs, IMetadataProvider metadat
     {
         string L(string text, string? key = null) => Translate(user.TenantId, lang, text, key);
         var english = lang == Framework.Localization.Languages.English;
-        var culture = english ? CultureInfo.GetCultureInfo("en-US") : Fmt.Id;
         var loaded = new Dictionary<(string, string), Document?>();
         async Task<Document?> LoadAsync(string docType, string name)
         {
@@ -457,23 +477,9 @@ public sealed class PrintService(DocumentService docs, IMetadataProvider metadat
         {
             if (Values.IsEmpty(v)) return "";
             if (f.Def.Type == "Link" && v is string link) return await LinkTextAsync(f.Def.LinkTo!, link);
-            if (f.Def.Type == "Currency" && Values.ToDecimal(v) is { } amount)
-            {
-                // Rows of a child table name the field of this document as "parent.currency".
-                var source = f.Def.CurrencyField is { } cf && cf.StartsWith("parent.", StringComparison.Ordinal) ? cf["parent.".Length..] : f.Def.CurrencyField;
-                var currency = string.IsNullOrEmpty(source) ? null : doc.Data.GetValueOrDefault(source) as string;
-                var rupiah = string.IsNullOrEmpty(currency) || currency == "IDR";
-                var number = amount.ToString(rupiah ? "#,0.##" : "#,0.00", culture);
-                return !withCurrency ? number : rupiah ? "Rp" + number : $"{currency} {number}";
-            }
             if (f.Def.Type == "Select" && v is string option) return L(option);
-            if (english)
-            {
-                if (f.Def.Type == "Date" && v is string day && DateOnly.TryParse(day, CultureInfo.InvariantCulture, out var date)) return date.ToString("d MMM yyyy", culture);
-                if (f.Def.Type is "Float" or "Int" or "Percent" && Values.ToDecimal(v) is { } n) return n.ToString("#,0.######", culture) + (f.Def.Type == "Percent" ? "%" : "");
-            }
             if (f.Def.Type is "TextEditor" or "HTML" && v is string html) return Paragraphs(html);
-            return Fmt.Value(f, v);
+            return PlainValue(f, v, doc.Data, english, withCurrency);
         }
 
         // Party: name, address, then phone, tax ID, …

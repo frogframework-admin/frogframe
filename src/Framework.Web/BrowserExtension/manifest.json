@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "FrogFrame WhatsApp",
+  "description": "Melampirkan PDF dari FrogFrame ke chat WhatsApp Web. Anda sendiri yang menekan kirim.",
+  "version": "__VERSION__",
+  "minimum_chrome_version": "110",
+  "permissions": ["storage"],
+  "host_permissions": ["https://web.whatsapp.com/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    { "matches": ["__ORIGIN__/*"], "js": ["frogframe.js"], "run_at": "document_start" },
+    { "matches": ["https://web.whatsapp.com/*"], "js": ["whatsapp.js"], "run_at": "document_idle" }
+  ]
+}

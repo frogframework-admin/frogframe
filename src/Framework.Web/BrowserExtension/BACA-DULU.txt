@@ -1,0 +1,24 @@
+FROGFRAME WHATSAPP EXTENSION (version __VERSION__)
+For FrogFrame at: __ORIGIN__
+
+INSTALL (once per computer, Chrome or Edge)
+1. Extract the ZIP. Keep the "frogframe-whatsapp" folder in a permanent location, such as Documents.
+   Do not delete or move it after installation.
+2. Open chrome://extensions (Edge: edge://extensions).
+3. Enable "Developer mode".
+4. Click "Load unpacked" and select the "frogframe-whatsapp" folder.
+5. Open https://web.whatsapp.com and link your phone (once).
+6. Reload the FrogFrame page.
+
+UPDATE
+Replace the contents of the folder with the new version, click the reload button at chrome://extensions,
+then reload the FrogFrame page.
+
+WHAT IT DOES
+- Opens the recipient's WhatsApp Web chat and attaches the PDF and message.
+- Never presses send and does not read chat contents.
+- Only connects to the FrogFrame address above and WhatsApp Web.
+
+RISKS
+This is not an official WhatsApp product. WhatsApp may restrict numbers that use unofficial tools.
+Test with a spare number first.

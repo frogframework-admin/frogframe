@@ -215,3 +215,42 @@ COMMIT;
 Directory.CreateDirectory("deploy/sql");
 File.WriteAllText("deploy/sql/seed-currencies.sql", sql, new UTF8Encoding(false));
 Console.WriteLine($"Generated deploy/sql/seed-currencies.sql with {rows.Length} currencies.");
+
+var migration = $$"""
+-- Seed ISO 4217 currencies for every registered and future tenant.
+CREATE OR REPLACE FUNCTION frogframe_seed_tenant_currencies(p_tenant_id text)
+RETURNS void
+LANGUAGE plpgsql
+AS $seed$
+BEGIN
+    INSERT INTO frogframe_documents (tenant_id, doctype, name, owner, docstatus, created, modified, modified_by, version, schema_version, data)
+    SELECT p_tenant_id, 'Currency', v.code, 'system', 0, NOW(), NOW(), 'system', 1, 1,
+           jsonb_build_object('currency_code', v.code, 'currency_name', v.currency_name, 'symbol', v.symbol, 'decimals', v.decimals, 'is_active', true)
+    FROM (VALUES
+{{values}}
+    ) AS v(code, currency_name, symbol, decimals)
+    ON CONFLICT (tenant_id, doctype, name) DO NOTHING;
+END
+$seed$;
+
+CREATE OR REPLACE FUNCTION frogframe_seed_currencies_for_new_tenant()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $trigger$
+BEGIN
+    PERFORM frogframe_seed_tenant_currencies(NEW.id);
+    RETURN NEW;
+END
+$trigger$;
+
+DROP TRIGGER IF EXISTS trg_seed_currencies_for_new_tenant ON frogframe_tenants;
+CREATE TRIGGER trg_seed_currencies_for_new_tenant
+AFTER INSERT ON frogframe_tenants
+FOR EACH ROW
+EXECUTE FUNCTION frogframe_seed_currencies_for_new_tenant();
+
+SELECT frogframe_seed_tenant_currencies(id) FROM frogframe_tenants;
+""";
+
+File.WriteAllText("src/Apps.Erp/Migrations/1005_seed_currencies.sql", migration, new UTF8Encoding(false));
+Console.WriteLine($"Generated src/Apps.Erp/Migrations/1005_seed_currencies.sql with {rows.Length} currencies.");

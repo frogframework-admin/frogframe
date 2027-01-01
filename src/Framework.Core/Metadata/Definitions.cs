@@ -159,6 +159,13 @@ public sealed class PrintFormatDef
     public List<string> OnlyWhenSeveralRows { get; set; } = [];
     /// <summary>Empty places for a handwritten signature, e.g. ["Delivered by", "Received by"].</summary>
     public List<string> SignLines { get; set; } = [];
+
+    /// <summary>
+    /// Message to send with the PDF over WhatsApp; the form shows the button when this is set. Placeholders: {name}, {title},
+    /// {party} and every field of the document. A line with an empty placeholder is left out. Translated like the paper, with
+    /// the key "print:&lt;DocType&gt;.chatMessage" (docs/guides/whatsapp.md).
+    /// </summary>
+    public string? ChatMessage { get; set; }
 }
 
 public sealed class PrintPartyDef
@@ -173,6 +180,11 @@ public sealed class PrintPartyDef
     public List<string> AddressLines { get; set; } = [];
     /// <summary>Field of the party with the language of its documents ("en", "English", …); null or empty = Print:Language.</summary>
     public string? LanguageField { get; set; }
+    /// <summary>
+    /// Phone numbers for WhatsApp, the best one first: a field of the party ("phone"), a field of a document the party links to
+    /// ("primary_contact.mobile"), or the same from the printed document ("document.contact.mobile").
+    /// </summary>
+    public List<string> PhoneFields { get; set; } = [];
     /// <summary>Further fields of the party, printed with their label (phone, tax ID).</summary>
     public List<string> Fields { get; set; } = [];
 }

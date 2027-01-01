@@ -659,6 +659,12 @@ public static class DocApi
             return inline == true ? Results.File(pdf, "application/pdf") : Results.File(pdf, "application/pdf", $"{name}.pdf");
         }));
 
+        // Browser extension that attaches the PDF in WhatsApp Web, packed for the address the user works on. Behind a proxy
+        // only the scheme can differ from what the server sees, so only that is taken from the page.
+        api.MapGet("/whatsapp-extension.zip", (HttpContext http, string? scheme) => Run(http, AnyApiKeyScope, (user, sp) =>
+            Task.FromResult(Results.File(Framework.Web.BrowserExtension.ExtensionPackage.Build(
+                $"{(scheme is "http" or "https" ? scheme : http.Request.Scheme)}://{http.Request.Host.ToUriComponent()}"), "application/zip", Framework.Web.BrowserExtension.ExtensionPackage.FileName))));
+
         // ---------- Lampiran Dokumen (Attachments) ----------
         api.MapGet("/data/{doctype}/{name}/attachments", (HttpContext http, string doctype, string name) =>
             Run(http, $"doc:{doctype}:read", async (user, sp) =>

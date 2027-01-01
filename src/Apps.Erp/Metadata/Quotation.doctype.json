@@ -32,7 +32,12 @@
           "phone",
           "tax_id"
         ],
-        "languageField": "print_language"
+        "languageField": "print_language",
+        "phoneFields": [
+          "document.contact.mobile",
+          "primary_contact.mobile",
+          "phone"
+        ]
       },
       {
         "field": "lead",
@@ -42,6 +47,10 @@
           "city"
         ],
         "fields": [
+          "phone"
+        ],
+        "phoneFields": [
+          "document.contact.mobile",
           "phone"
         ]
       }
@@ -81,7 +90,8 @@
           "terms"
         ]
       }
-    ]
+    ],
+    "chatMessage": "Dear {party},\n\nPlease find our quotation {name} attached.\nTotal: {grand_total}\nValid until: {valid_until}\n\nThank you,\n{company}"
   },
   "fields": [
     {

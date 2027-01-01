@@ -716,3 +716,113 @@ window.frogframe.inbox = {
         }, 0);
     }
 };
+
+// Send a document over WhatsApp (Components/WhatsAppDrawer.razor). With the FrogFrame extension the PDF is attached in
+// WhatsApp Web; without it WhatsApp opens with the text and the PDF is downloaded; on a phone the PDF goes through the
+// share sheet. The user always presses "send" in WhatsApp.
+window.frogframe.whatsapp = (function () {
+    var helper = null, extension = null, prepared = null, seq = 0, waiting = {};
+
+    window.addEventListener('message', function (e) {
+        if (e.source !== window || e.origin !== location.origin || !e.data || e.data.ff !== 'whatsapp-reply') return;
+        var done = waiting[e.data.id];
+        if (done) { delete waiting[e.data.id]; done(e.data); }
+    });
+
+    function ask(message, timeout) {
+        return new Promise(function (resolve) {
+            var id = ++seq;
+            waiting[id] = resolve;
+            setTimeout(function () { if (waiting[id]) { delete waiting[id]; resolve(null); } }, timeout);
+            window.postMessage(Object.assign({ ff: 'whatsapp', id: id }, message), location.origin);
+        });
+    }
+
+    function tell(method, value) { if (helper) helper.invokeMethodAsync(method, value).catch(function () { }); }
+
+    // Same rules as ChatNumbers.Normalize for what the user types over the stored number.
+    function number(typed) {
+        var international = /^[\s(]*\+/.test(typed), digits = typed.replace(/\D/g, '');
+        if (!international && digits.indexOf('00') === 0) digits = digits.slice(2);
+        else if (!international && digits.charAt(0) === '0') digits = '62' + digits.replace(/^0+/, '');
+        else if (!international && digits.charAt(0) === '8' && digits.length <= 13) digits = '62' + digits;
+        digits = digits.replace(/^620+/, '62');
+        return digits.length >= 8 && digits.length <= 15 ? digits : null;
+    }
+
+    function form() {
+        var d = document.getElementById('wa-send').dataset;
+        return { pdf: d.pdf, file: d.file, title: d.title, party: d.party, ui: d.ui, phone: number(document.getElementById('wa-phone').value), text: document.getElementById('wa-text').value.trim() };
+    }
+
+    async function pdf(f) {
+        if (prepared && prepared.url === f.pdf) return prepared.blob;
+        var r = await fetch(f.pdf, { credentials: 'same-origin' });
+        var blob = r.ok ? await r.blob() : null;
+        if (!blob || blob.type.indexOf('application/pdf') !== 0) throw new Error('pdf');
+        prepared = { url: f.pdf, blob: blob };
+        return blob;
+    }
+
+    function base64(blob) {
+        return new Promise(function (resolve, reject) {
+            var r = new FileReader();
+            r.onload = function () { resolve(r.result.slice(r.result.indexOf(',') + 1)); };
+            r.onerror = reject;
+            r.readAsDataURL(blob);
+        });
+    }
+
+    function download(url, name) {
+        var a = document.createElement('a');
+        a.href = url; a.download = name;
+        document.body.appendChild(a); a.click(); a.remove();
+    }
+
+    // Opens the chat with the text; the PDF is downloaded for the user to drag in.
+    function plain(f) {
+        var touch = matchMedia('(pointer: coarse)').matches;
+        var url = (touch ? 'https://wa.me/' + f.phone + '?text=' : 'https://web.whatsapp.com/send?phone=' + f.phone + '&text=') + encodeURIComponent(f.text);
+        var opened = window.open(url, touch ? '_blank' : 'frogframe-whatsapp');
+        if (!opened) { tell('OnProblem', 'popup'); return false; }
+        try { opened.opener = null; } catch (e) { }
+        download(f.pdf, f.file);
+        return true;
+    }
+
+    return {
+        attach: async function (dotNetHelper) {
+            helper = dotNetHelper; prepared = null;
+            var pong = await ask({ type: 'ping' }, 400);
+            extension = pong ? String(pong.version) : null;
+            var share = false;
+            try { share = matchMedia('(pointer: coarse)').matches && !!navigator.canShare && navigator.canShare({ files: [new File(['x'], 'x.pdf', { type: 'application/pdf' })] }); } catch (e) { }
+            return { extension: extension, share: share };
+        },
+        send: async function () {
+            var f = form();
+            if (!f.phone) { tell('OnProblem', 'number'); return; }
+            if (!extension) { if (plain(f)) tell('OnOpened', f.phone); return; }
+            tell('OnBusy', true);
+            var data;
+            try { data = await base64(await pdf(f)); } catch (e) { tell('OnProblem', 'pdf'); return; }
+            var reply = await ask({ type: 'send', phone: f.phone, text: f.text, file: f.file, title: f.title, party: f.party, ui: f.ui, pdf: data }, 8000);
+            if (reply && reply.ok) { tell('OnOpened', f.phone); return; }
+            extension = null; // updated or removed since the form was opened
+            if (plain(f)) tell('OnProblem', 'extension');
+        },
+        share: async function () {
+            var f = form(), ready = prepared && prepared.url === f.pdf;
+            if (!ready) tell('OnBusy', true);
+            var blob;
+            try { blob = await pdf(f); } catch (e) { tell('OnProblem', 'pdf'); return; }
+            try {
+                await navigator.share({ files: [new File([blob], f.file, { type: 'application/pdf' })], text: f.text });
+                tell('OnOpened', '');
+            } catch (e) {
+                if (e.name === 'AbortError') tell('OnBusy', false);
+                else tell('OnProblem', ready ? 'pdf' : 'ready'); // the tap was too long ago: the PDF is kept for the next one
+            }
+        }
+    };
+})();

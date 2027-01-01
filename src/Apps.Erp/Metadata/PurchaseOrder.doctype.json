@@ -32,7 +32,11 @@
           "phone",
           "tax_id"
         ],
-        "languageField": "print_language"
+        "languageField": "print_language",
+        "phoneFields": [
+          "primary_contact.mobile",
+          "phone"
+        ]
       }
     ],
     "infoFields": [
@@ -70,7 +74,8 @@
           "terms"
         ]
       }
-    ]
+    ],
+    "chatMessage": "Dear {party},\n\nPlease find our purchase order {name} attached.\nTotal: {grand_total}\nDelivery date: {delivery_date}\nPlease confirm this order.\n\nThank you,\n{company}"
   },
   "fields": [
     {

@@ -1266,6 +1266,25 @@
     "Another tax rate starts on {0} ({1}) and is used from that day; delete or correct it": "Ada kurs pajak lain mulai {0} ({1}) yang dipakai sejak hari itu; hapus atau perbaiki",
     "Decree number or source of the rate; filled in by the import": "Nomor KMK atau sumber kurs; diisi oleh impor",
     "More than {0} {1} documents are needed for this calculation. Nothing was calculated, because the result would be incomplete": "Perhitungan ini memerlukan lebih dari {0} dokumen {1}. Tidak ada yang dihitung, karena hasilnya tidak akan lengkap",
-    "The report needs more than {0} {1} documents. Choose a shorter period; nothing is shown, because the totals would be incomplete": "Laporan ini memerlukan lebih dari {0} dokumen {1}. Pilih periode yang lebih pendek; laporan tidak ditampilkan karena totalnya tidak akan lengkap"
+    "The report needs more than {0} {1} documents. Choose a shorter period; nothing is shown, because the totals would be incomplete": "Laporan ini memerlukan lebih dari {0} dokumen {1}. Pilih periode yang lebih pendek; laporan tidak ditampilkan karena totalnya tidak akan lengkap",
+    "Send the PDF over WhatsApp": "Kirim PDF lewat WhatsApp",
+    "Send with WhatsApp": "Kirim lewat WhatsApp",
+    "WhatsApp number": "Nomor WhatsApp",
+    "With country code, e.g. 6281234567890": "Dengan kode negara, mis. 6281234567890",
+    "No phone number is stored for this party. Type one, or add it to the contact.": "Belum ada nomor telepon untuk penerima ini. Ketik nomornya, atau tambahkan di kontaknya.",
+    "This document is still a draft; the PDF shows DRAFT.": "Dokumen ini masih draft; di PDF tertulis DRAFT.",
+    "Language of message and PDF": "Bahasa pesan dan PDF",
+    "Extension active: the PDF is attached for you. Check it in WhatsApp, then press send.": "Ekstensi aktif: PDF dilampirkan otomatis. Periksa di WhatsApp, lalu tekan kirim.",
+    "Extension not found: WhatsApp opens with the message and the PDF is downloaded. Drag the PDF into the chat, then press send.": "Ekstensi tidak ditemukan: WhatsApp terbuka dengan pesannya dan PDF terunduh. Tarik PDF ke chat, lalu tekan kirim.",
+    "A newer version of the extension is available.": "Ada versi ekstensi yang lebih baru.",
+    "Download extension": "Unduh ekstensi",
+    "Open WhatsApp": "Buka WhatsApp",
+    "Share PDF": "Bagikan PDF",
+    "The number is not complete.": "Nomornya belum lengkap.",
+    "The PDF could not be made.": "PDF tidak bisa dibuat.",
+    "The extension did not answer. WhatsApp opens without the PDF; drag the downloaded file into the chat.": "Ekstensi tidak menjawab. WhatsApp dibuka tanpa PDF; tarik file yang terunduh ke chat.",
+    "The browser blocked the window. Allow pop-ups for this site and try again.": "Browser memblokir jendela baru. Izinkan pop-up untuk situs ini, lalu coba lagi.",
+    "The PDF is ready. Tap the button again.": "PDF sudah siap. Ketuk tombolnya sekali lagi.",
+    "WhatsApp opened. Press send there.": "WhatsApp dibuka. Tekan kirim di sana."
   }
 }

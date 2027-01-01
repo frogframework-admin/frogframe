@@ -635,6 +635,9 @@ public sealed partial class MetadataCompiler(IFieldTypeRegistry fieldTypes, Func
             foreach (var f in pf.InfoFields.Where(f => !Known(f))) errors.Add(new(src, "printFormat.infoFields", $"Field '{f}' tidak ada"));
             foreach (var p in pf.Party.Where(p => p.DocType is null ? d.Fields.FirstOrDefault(x => x.Name == p.Field) is not { Type: "Link" or "DynamicLink" } : !fieldNames.Contains(p.Field) || !defs.ContainsKey(p.DocType)))
                 errors.Add(new(src, "printFormat.party", $"'{p.Field}' harus field Link"));
+            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(pf.ChatMessage ?? "", @"\{([^{}]*)\}"))
+                if (m.Groups[1].Value is var placeholder && placeholder is not ("name" or "title" or "party") && !fieldNames.Contains(placeholder))
+                    errors.Add(new(src, "printFormat.chatMessage", $"field '{placeholder}' tidak ada"));
             foreach (var t in pf.OnlyWhenSeveralRows.Where(t => d.Fields.FirstOrDefault(x => x.Name == t) is not { Type: "Table" }))
                 errors.Add(new(src, "printFormat.onlyWhenSeveralRows", $"'{t}' bukan field Table"));
             foreach (var (table, line) in pf.LineText ?? [])

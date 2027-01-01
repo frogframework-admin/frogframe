@@ -155,6 +155,13 @@ else if (meta is not null && doc is not null)
                       AdditionalAttributes="@(new Dictionary<string, object> { ["title"] = T["Send email regarding this document"] })">
                 <LucideIcon Name="mail" Size="16" /> @T["Email"]
             </BbButton>
+            @if (meta.Def.PrintFormat?.ChatMessage is { Length: > 0 } && doc.DocStatus != DocStatus.Cancelled)
+            {
+                <BbButton Variant="ButtonVariant.Ghost" Disabled="@dirty" OnClick="@(() => isWhatsAppDrawerOpen = true)"
+                          AdditionalAttributes="@(new Dictionary<string, object> { ["title"] = T["Send the PDF over WhatsApp"] })">
+                    <LucideIcon Name="message-circle" Size="16" /> WhatsApp
+                </BbButton>
+            }
             <BbButton Variant="ButtonVariant.Ghost" Disabled="@dirty" OnClick="OpenAssignDrawer"
                       AdditionalAttributes="@(new Dictionary<string, object> { ["title"] = T["Assign document to users"] })">
                 <LucideIcon Name="user-plus" Size="16" /> @T["Assign"]@(OpenAssignments.Count > 0 ? $" ({OpenAssignments.Count})" : "")
@@ -800,6 +807,10 @@ else if (meta is not null && doc is not null)
             <ShareDrawer DocType="@DocType" Name="@Name" DocTypeTitle="@T.Title(meta)"
                          Open="@isShareDrawerOpen" OpenChanged="@(v => isShareDrawerOpen = v)"
                          OnChanged="OnSharesChanged" OnSwitchToAssign="SwitchFromShareToAssign" />
+            @if (meta.Def.PrintFormat?.ChatMessage is { Length: > 0 })
+            {
+                <WhatsAppDrawer DocType="@DocType" Name="@Name" Open="@isWhatsAppDrawerOpen" OpenChanged="@(v => isWhatsAppDrawerOpen = v)" OnSent="OnWhatsAppOpened" />
+            }
         }
         <AdminDrawer Open="@isAssignDrawerOpen"
                      OpenChanged="v => isAssignDrawerOpen = v"
@@ -1150,6 +1161,7 @@ else if (meta is not null && doc is not null)
         id.Contains(mentionQuery, StringComparison.OrdinalIgnoreCase) ||
         (!string.IsNullOrWhiteSpace(fullName) && fullName.Contains(mentionQuery, StringComparison.OrdinalIgnoreCase));
     private bool isSendEmailDrawerOpen;
+    private bool isWhatsAppDrawerOpen;
     private bool isSendingEmail;
     private string? sendEmailError;
     private string emailTo = "";
@@ -2074,6 +2086,8 @@ else if (meta is not null && doc is not null)
             autoRepeatError = ex.Message;
         }
     }
+
+    private async Task OnWhatsAppOpened() => audit = await Docs.GetAuditAsync(User, DocType, Name);
 
     private void OpenSendEmailDrawer()
     {

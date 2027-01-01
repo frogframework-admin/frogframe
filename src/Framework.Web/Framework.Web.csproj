@@ -8,6 +8,8 @@
   <!-- Kamus terjemahan framework (UI Inggris → Indonesia, pesan Indonesia → Inggris). -->
   <ItemGroup>
     <EmbeddedResource Include="Localization\*.translations.json" LogicalName="FrogFrame.Translations.%(Filename)%(Extension)" />
+    <!-- Chrome/Edge extension for WhatsApp Web, downloaded from the form (docs/guides/whatsapp.md). -->
+    <EmbeddedResource Include="BrowserExtension\*.js;BrowserExtension\*.json;BrowserExtension\*.txt" LogicalName="FrogFrame.WhatsAppExtension.%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

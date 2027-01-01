@@ -32,7 +32,11 @@
           "phone",
           "tax_id"
         ],
-        "languageField": "print_language"
+        "languageField": "print_language",
+        "phoneFields": [
+          "primary_contact.mobile",
+          "phone"
+        ]
       }
     ],
     "infoFields": [
@@ -79,7 +83,8 @@
     ],
     "onlyWhenSeveralRows": [
       "payment_schedule"
-    ]
+    ],
+    "chatMessage": "Dear {party},\n\nPlease find our invoice {name} attached.\nTotal: {grand_total}\nDue date: {due_date}\n\nThank you,\n{company}"
   },
   "fields": [
     {
