@@ -2,6 +2,8 @@ using Apps.Erp;
 using Apps.Erp.Careers;
 using Apps.Erp.Ess;
 using Framework.AppHost;
+using Framework.Metadata;
+using Framework.Tenancy;
 
 // FrogFrame ERP host. The web host itself (services, HTTP pipeline, migrations, seeding, Blazor root) is the framework's
 // Framework.AppHost; this file only adds what belongs to the ERP. A framework-only host is src/Framework.Server.
@@ -13,6 +15,21 @@ builder.AddFrogFrameHost(o =>
     o.PageAssemblies.Add(typeof(ErpRegistration).Assembly);
     o.Endpoints.Add(app => app.MapEssApi());     // /api/ess/v1 (ESS mobile app)
     o.Endpoints.Add(app => app.MapCareersApi()); // /api/careers/v1/{tenant} (public careers portal, no sign-in)
+
+    o.StartupTasks.Add(async (app, ct) =>
+    {
+        var clock = app.Services.GetService<TimeProvider>() ?? TimeProvider.System;
+        var year = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), FieldTypeSettings.DefaultTimeZone).DateTime).Year;
+        var tenants = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            app.Configuration["Bootstrap:TenantId"] ?? "acme",
+        };
+        foreach (var tenant in await app.Services.GetRequiredService<ITenantStore>().ListAsync(ct))
+            if (tenant.IsActive) tenants.Add(tenant.Id);
+
+        foreach (var tenant in tenants)
+            await Apps.Erp.Hooks.IndonesiaHolidaySeeder.EnsureYearAsync(app.Services, tenant, year, app.Logger, ct);
+    });
 
     // Role split (docs/guides/roles.md): active metadata that still names a broad role (group) gives all of its members
     // the group's full rights; typically a DocType or workflow an administrator published before the split.
