@@ -136,7 +136,7 @@ internal static class Stock
             var filter = new List<FilterClause>();
             if (type is "SalesInvoice" or "SalesCreditNote" or "PurchaseInvoice") filter.Add(new FilterClause("update_stock", "=", true));
             if (since is { } day) filter.Add(new FilterClause(dateField, ">", D.Iso(day)));
-            foreach (var doc in await m.QueryAsync(type, filter, ct, take: 200_000))
+            foreach (var doc in await m.AllAsync(type, filter, ct, 200_000)) // more: run a Stock Closing, older movements are then not read
                 if (doc.DocStatus == DocStatus.Submitted && !(doc.DocType == exceptType && doc.Name == exceptName))
                     all.AddRange(Extract(doc));
         }

@@ -16,7 +16,7 @@ public sealed class RecruitmentMetricsReport : IReportProvider
 
     public async Task<ReportResult> RunAsync(UserContext user, IReadOnlyDictionary<string, string?> f, DocumentService documents, CancellationToken ct)
     {
-        var apps = await documents.QueryForReportAsync(user, DocType, [], ct: ct);
+        var apps = await documents.QueryAllForReportAsync(user, DocType, [], ct);
         var groups = apps.GroupBy(a => a.Data.Str("source") ?? "Unspecified", StringComparer.OrdinalIgnoreCase);
 
         var rows = new List<Dictionary<string, object?>>();

@@ -75,7 +75,7 @@ public sealed class SalesOrderHook(IDocumentStore store) : IBeforeValidate<Sales
     public async Task OnLoadAsync(HookContext c, CancellationToken ct)
     {
         if (c.Doc.DocStatus != DocStatus.Submitted) { c.Doc.Data["billing_status"] = "Not billed"; return; }
-        var billed = (await new Masters(store, c.Doc.TenantId).QueryAsync("SalesInvoice", [new FilterClause("sales_order", "=", c.Doc.Name)], ct, take: 1000))
+        var billed = (await new Masters(store, c.Doc.TenantId).AllAsync("SalesInvoice", [new FilterClause("sales_order", "=", c.Doc.Name)], ct))
             .Where(i => i.DocStatus == DocStatus.Submitted).Sum(i => i.Data.Dec("total"));
         var total = c.Doc.Data.Dec("total");
         c.Doc.Data["billed_amount"] = billed;
@@ -227,12 +227,15 @@ public sealed class CommissionStatementHook(ILedgerReader ledger, IDocumentStore
         bool InPeriod(Document x) => x.DocStatus == DocStatus.Submitted && x.Data.Str("company") == company
                                      && x.Data.Date("posting_date") is { } p && p >= start && p <= end;
         var lines = new List<Dictionary<string, object?>>();
-        var invoices = (await m.QueryAsync("SalesInvoice", [new FilterClause("sales_rep", "=", rep)], ct, take: 10_000)).ToList();
+        FilterClause[] inPeriod = [new("company", "=", company), new("posting_date", ">=", D.Iso(start)), new("posting_date", "<=", D.Iso(end))];
+        var invoices = await m.AllAsync("SalesInvoice", [new("sales_rep", "=", rep), .. inPeriod], ct);
         foreach (var inv in invoices.Where(InPeriod).OrderBy(x => x.Data.Str("posting_date")))
             lines.Add(Line("SalesInvoice", inv, Base(inv), rate));
-        var mineInvoices = invoices.Select(i => i.Name).ToHashSet();
-        foreach (var cn in (await m.QueryAsync("SalesCreditNote", [new FilterClause("company", "=", company)], ct, take: 10_000))
-                 .Where(x => InPeriod(x) && x.Data.Str("return_against") is { } orig && mineInvoices.Contains(orig)).OrderBy(x => x.Data.Str("posting_date")))
+        // A credit note of this month can return an invoice of any earlier month.
+        var notes = (await m.AllAsync("SalesCreditNote", inPeriod, ct)).Where(InPeriod).ToList();
+        var mineInvoices = (await m.ByNamesAsync("SalesInvoice", notes.Select(x => x.Data.Str("return_against")).OfType<string>(), ct))
+            .Where(i => i.Data.Str("sales_rep") == rep).Select(i => i.Name).ToHashSet();
+        foreach (var cn in notes.Where(x => x.Data.Str("return_against") is { } orig && mineInvoices.Contains(orig)).OrderBy(x => x.Data.Str("posting_date")))
             lines.Add(Line("SalesCreditNote", cn, -Base(cn), rate));
         d["lines"] = lines;
         d["total_base"] = lines.Sum(l => (decimal)l["base_amount"]!);

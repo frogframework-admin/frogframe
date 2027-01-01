@@ -236,7 +236,7 @@ public sealed class CompensationCycleHook(IDocumentStore store) : IBeforeValidat
         errors.ThrowIfAny();
 
         if (c.Previous is null) return;
-        var sheets = await new Masters(store, c.Doc.TenantId).QueryAsync("CompensationWorksheet", [new FilterClause("compensation_cycle", "=", c.Doc.Name)], ct, take: 5000);
+        var sheets = await new Masters(store, c.Doc.TenantId).AllAsync("CompensationWorksheet", [new FilterClause("compensation_cycle", "=", c.Doc.Name)], ct);
         d["worksheets"] = sheets.Count;
         d["worksheets_approved"] = sheets.Count(s => s.WorkflowState == Comp.WsApproved);
         d["eligible_employees"] = sheets.Sum(s => s.Data.Rows("lines").Count);
@@ -357,7 +357,7 @@ public sealed class CompensationGenerateAction(IDocumentStore store, TimeProvide
         if (baseComponent is null) return FormActionResult.Fail("Set 'Base salary component' in Payroll Settings first.");
         var hiredBy = cycle.Date("eligibility_hire_date");
 
-        var existing = await m.QueryAsync("CompensationWorksheet", [new FilterClause("compensation_cycle", "=", ctx.Doc.Name)], ct, take: 5000);
+        var existing = await m.AllAsync("CompensationWorksheet", [new FilterClause("compensation_cycle", "=", ctx.Doc.Name)], ct);
         var covered = existing.SelectMany(w => w.Data.Rows("lines")).Select(l => l.Str("employee")).OfType<string>().ToHashSet(StringComparer.Ordinal);
         var employees = await m.QueryAsync("Employee", [new FilterClause("company", "=", cycle.Str("company"))], ct, "full_name", "asc", 20000);
 
@@ -442,7 +442,7 @@ public sealed class CompensationApplyAction(IDocumentStore store, TimeProvider? 
         var baseComponent = (await m.SingleAsync("PayrollSettings", ct)).Str("base_salary_component");
         if (baseComponent is null) return FormActionResult.Fail("Set 'Base salary component' in Payroll Settings first.");
 
-        var sheets = await m.QueryAsync("CompensationWorksheet", [new FilterClause("compensation_cycle", "=", ctx.Doc.Name)], ct, take: 5000);
+        var sheets = await m.AllAsync("CompensationWorksheet", [new FilterClause("compensation_cycle", "=", ctx.Doc.Name)], ct);
         if (sheets.Count == 0) return FormActionResult.Fail("There are no worksheets. Generate them first.");
         var open = sheets.Where(s => s.WorkflowState != Comp.WsApproved).ToList();
         if (open.Count > 0)

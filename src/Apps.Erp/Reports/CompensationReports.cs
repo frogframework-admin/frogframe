@@ -27,7 +27,7 @@ public sealed class CompensationBudgetReport(IDocumentStore store) : IReportProv
     {
         var cycle = Rpt.Opt(f, "compensation_cycle");
         var unit = Rpt.Opt(f, "organization_unit");
-        var sheets = (await documents.QueryForReportAsync(user, DocType, [], ct: ct))
+        var sheets = (await documents.QueryAllForReportAsync(user, DocType, [], ct))
             .Where(s => cycle is null || s.Data.Str("compensation_cycle") == cycle).ToList();
         if (unit is not null)
         {
@@ -81,7 +81,7 @@ public sealed class CompensationAwardsReport : IReportProvider
     public async Task<ReportResult> RunAsync(UserContext user, IReadOnlyDictionary<string, string?> f, DocumentService documents, CancellationToken ct)
     {
         var cycle = Rpt.Opt(f, "compensation_cycle");
-        var rows = (await documents.QueryForReportAsync(user, DocType, [], ct: ct))
+        var rows = (await documents.QueryAllForReportAsync(user, DocType, [], ct))
             .Where(s => s.WorkflowState == Comp.WsApproved && (cycle is null || s.Data.Str("compensation_cycle") == cycle))
             .SelectMany(s => s.Data.Rows("lines").Select(l => Rpt.Row(
                 ("compensation_cycle", s.Data.Str("compensation_cycle")), ("employee", l.Str("employee")), ("employee_name", l.Str("employee_name")),

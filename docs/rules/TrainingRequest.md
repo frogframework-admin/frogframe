@@ -11,7 +11,7 @@ Aturan yang dijalankan kode saat dokumen Training Request (TrainingRequest) disi
 
 ## Validasi (dokumen ditolak): Saat aksi workflow (approve/reject/...)
 
-- `estimated_cost`: "Annual training budget for {unit} exceeded ({spent + requested} > {budget})" — terjadi bila `!(c.ToState != "Approved") && !(budget <= 0m) && !(string.IsNullOrEmpty(unit)) && spent + requested > budget` (TrainingRequestHook, TalentHooks.cs:511)
+- `estimated_cost`: "Annual training budget for {unit} exceeded ({spent + requested} > {budget})" — terjadi bila `!(c.ToState != "Approved") && !(budget <= 0m) && !(string.IsNullOrEmpty(unit)) && spent + requested > budget` (TrainingRequestHook, TalentHooks.cs:512)
 
 ## Aturan bersama yang juga berlaku
 

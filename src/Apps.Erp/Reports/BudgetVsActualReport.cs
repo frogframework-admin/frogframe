@@ -34,7 +34,7 @@ public sealed class BudgetVsActualReport(ILedgerReader ledger, IDocumentStore st
         var elapsed = Math.Min(totalMonths, (asOf.Year - start.Year) * 12 + asOf.Month - start.Month + 1);
         var balances = await ledger.GetBalancesAsync(user.TenantId, start, asOf, ct);
         var accounts = await Rpt.AccountsAsync(m, ct);
-        foreach (var b in (await documents.QueryForReportAsync(user, DocType, [], ct: ct))
+        foreach (var b in (await documents.QueryAllForReportAsync(user, DocType, [new("fiscal_year", "=", fy.Name)], ct))
                  .Where(b => b.DocStatus == DocStatus.Submitted && b.Data.Str("fiscal_year") == fy.Name).OrderBy(b => b.Name, StringComparer.Ordinal))
         {
             var cc = b.Data.Str("cost_center");

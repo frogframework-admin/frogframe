@@ -23,7 +23,7 @@ public sealed class StockBalanceReport(ILedgerReader ledger, IDocumentStore stor
         var show = Rpt.Opt(f, "show") ?? "Items in stock";
         var m = new Masters(store, user.TenantId);
         var bins = Stock.Bins(await Stock.AllAsync(m, null, null, ct, asOf.AddDays(1)), asOf);
-        var items = (await m.QueryAsync("Item", [new FilterClause("is_stock_item", "=", true)], ct, take: 50_000)).ToDictionary(i => i.Name, StringComparer.Ordinal);
+        var items = (await m.AllAsync("Item", [new FilterClause("is_stock_item", "=", true)], ct, 100_000)).ToDictionary(i => i.Name, StringComparer.Ordinal);
         var totalsPerItem = bins.GroupBy(kv => kv.Key.Item).ToDictionary(g => g.Key, g => g.Sum(kv => kv.Value.Qty));
         var rows = new List<Dictionary<string, object?>>();
         foreach (var ((item, wh), b) in bins.OrderBy(kv => kv.Key.Item, StringComparer.Ordinal).ThenBy(kv => kv.Key.Wh, StringComparer.Ordinal))

@@ -18,7 +18,7 @@ internal static class Rpt
 
     /// <summary>Akun (master) per kode: nama, root type, report type, grup.</summary>
     public static async Task<Dictionary<string, Document>> AccountsAsync(Masters m, CancellationToken ct) =>
-        (await m.QueryAsync("Account", [], ct, take: 10_000)).ToDictionary(a => a.Name, StringComparer.Ordinal);
+        (await m.AllAsync("Account", [], ct)).ToDictionary(a => a.Name, StringComparer.Ordinal);
 
     /// <summary>
     /// Saldo per akun dalam [from, to]. Bila excludeClosing, jurnal Tutup Buku Tahunan dikeluarkan supaya laba rugi periode
@@ -34,7 +34,7 @@ internal static class Rpt
             map[b.Account] = (cur.Dr + b.Debit, cur.Cr + b.Credit);
         }
         if (!excludeClosing) return map;
-        foreach (var pcv in await m.QueryAsync("PeriodClosingVoucher", [], ct, take: 1000))
+        foreach (var pcv in await m.AllAsync("PeriodClosingVoucher", [], ct))
         {
             if (pcv.DocStatus == DocStatus.Draft) continue;
             foreach (var e in await ledger.GetVoucherAsync(tenant, "PeriodClosingVoucher", pcv.Name, ct))
@@ -53,7 +53,7 @@ internal static class Rpt
     /// </summary>
     public static async Task<HashSet<string>> OpeningVoucherNamesAsync(Masters m, CancellationToken ct)
     {
-        var jes = await m.QueryAsync("JournalEntry", [new FilterClause("voucher_type", "=", "Opening Balance")], ct, take: 1000);
+        var jes = await m.AllAsync("JournalEntry", [new FilterClause("voucher_type", "=", "Opening Balance")], ct);
         return jes.Where(j => j.DocStatus != DocStatus.Draft)
             .Select(j => j.Name)
             .ToHashSet(StringComparer.Ordinal);

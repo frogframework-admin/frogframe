@@ -17,6 +17,22 @@ public sealed class InMemoryLedgerReader(IDocumentStore store) : ILedgerReader
     public async Task<IReadOnlyList<LedgerEntry>> GetVoucherAsync(string tenantId, string voucherType, string voucherName, CancellationToken ct = default) =>
         (await EntriesAsync(tenantId, ct)).Where(e => e.VoucherType == voucherType && e.VoucherName == voucherName).ToList();
 
+    public async Task<IReadOnlyList<OpenBalance>> GetOpenBalancesAsync(string tenantId, string voucherType, string partyType, string? party, DateOnly? asOf, CancellationToken ct = default) =>
+        (await EntriesAsync(tenantId, ct))
+            .Where(e => e.AgainstVoucherType == voucherType && e.AgainstVoucherName is not null && e.PartyType == partyType && e.Party is not null
+                        && (party is null || e.Party == party) && (asOf is null || e.PostingDate <= asOf))
+            .GroupBy(e => (Voucher: e.AgainstVoucherName!, Party: e.Party!))
+            .Select(g => (g.Key, Own: g.FirstOrDefault(e => e.VoucherType == voucherType && e.VoucherName == g.Key.Voucher), Rows: g))
+            .Where(x => x.Own is not null)
+            .Select(x => new OpenBalance(x.Key.Voucher, x.Key.Party, x.Rows.Where(e => e.Account == x.Own!.Account).Sum(e => e.Debit - e.Credit)))
+            .Where(b => b.Net != 0).OrderBy(b => b.Voucher, StringComparer.Ordinal).ToList();
+
+    public async Task<IReadOnlyList<VoucherBalance>> GetVoucherBalancesAsync(string tenantId, string account, DateOnly to, CancellationToken ct = default) =>
+        (await EntriesAsync(tenantId, ct)).Where(e => e.Account == account && e.PostingDate <= to)
+            .GroupBy(e => (e.VoucherType, e.VoucherName))
+            .Select(g => new VoucherBalance(g.Key.VoucherType, g.Key.VoucherName, g.Sum(e => e.Debit - e.Credit)))
+            .Where(b => b.Net != 0).OrderBy(b => b.Voucher, StringComparer.Ordinal).ToList();
+
     public async Task<ChainBreak?> VerifyChainAsync(string tenantId, CancellationToken ct = default) => Ledger.Verify(await EntriesAsync(tenantId, ct));
 
     public async Task<bool> AccountUsedAsync(string tenantId, string account, CancellationToken ct = default) =>

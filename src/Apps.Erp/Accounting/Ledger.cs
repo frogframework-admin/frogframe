@@ -32,8 +32,21 @@ public sealed record LedgerBalance(string Account, string? Department, decimal D
 /// <summary>Hasil verifikasi rantai hash: null bila utuh, atau seq pertama yang tidak cocok beserta alasannya.</summary>
 public sealed record ChainBreak(long Seq, string Reason);
 
+/// <summary>Balance (debit − credit) still open against a voucher for one party, on the control account of that voucher.</summary>
+public sealed record OpenBalance(string Voucher, string Party, decimal Net);
+
+/// <summary>Net amount (debit − credit) of a voucher on one account.</summary>
+public sealed record VoucherBalance(string VoucherType, string Voucher, decimal Net);
+
 public interface ILedgerReader
 {
+    /// <summary>
+    /// Vouchers of a type that are not settled, calculated by the database in one query. Use this instead of reading the
+    /// entries of every voucher. <paramref name="party"/> null = all parties; <paramref name="asOf"/> null = everything posted.
+    /// </summary>
+    Task<IReadOnlyList<OpenBalance>> GetOpenBalancesAsync(string tenantId, string voucherType, string partyType, string? party, DateOnly? asOf, CancellationToken ct = default);
+    /// <summary>Net amount per voucher on an account up to a date; vouchers that net to zero are left out.</summary>
+    Task<IReadOnlyList<VoucherBalance>> GetVoucherBalancesAsync(string tenantId, string account, DateOnly to, CancellationToken ct = default);
     Task<IReadOnlyList<LedgerEntry>> GetVoucherAsync(string tenantId, string voucherType, string voucherName, CancellationToken ct = default);
     Task<ChainBreak?> VerifyChainAsync(string tenantId, CancellationToken ct = default);
     Task<bool> AccountUsedAsync(string tenantId, string account, CancellationToken ct = default);

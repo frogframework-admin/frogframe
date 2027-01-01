@@ -419,7 +419,25 @@ public sealed class DocumentService(
 
     /// <summary>Query for reports/exports: applies the same tenant scope, row-level scope, and field redaction as the list view, without UI paging.</summary>
     public async Task<IReadOnlyList<Document>> QueryForReportAsync(UserContext user, string docType,
-        IReadOnlyList<FilterClause> filters, string action = DocActions.Report, CancellationToken ct = default)
+        IReadOnlyList<FilterClause> filters, string action = DocActions.Report, CancellationToken ct = default) =>
+        await QueryForReportAsync(user, docType, filters, action, 10_000, ct);
+
+    /// <summary>Above this many documents <see cref="QueryAllForReportAsync"/> refuses.</summary>
+    public const int MaxReportRows = 50_000;
+
+    /// <summary>
+    /// Like <see cref="QueryForReportAsync(UserContext, string, IReadOnlyList{FilterClause}, string, CancellationToken)"/>, for reports with totals:
+    /// never a part of the documents without saying so. More than <see cref="MaxReportRows"/> is an error. Put the period in the filters.
+    /// </summary>
+    public async Task<IReadOnlyList<Document>> QueryAllForReportAsync(UserContext user, string docType, IReadOnlyList<FilterClause> filters, CancellationToken ct = default)
+    {
+        var rows = await QueryForReportAsync(user, docType, filters, DocActions.Report, MaxReportRows + 1, ct);
+        return rows.Count <= MaxReportRows ? rows
+            : throw new InvalidPayloadException($"The report needs more than {MaxReportRows:N0} {docType} documents. Choose a shorter period; nothing is shown, because the totals would be incomplete");
+    }
+
+    private async Task<IReadOnlyList<Document>> QueryForReportAsync(UserContext user, string docType,
+        IReadOnlyList<FilterClause> filters, string action, int take, CancellationToken ct)
     {
         var meta = TopLevel(docType);
         permissions.Demand(user, meta, action);
@@ -427,7 +445,7 @@ public sealed class DocumentService(
             if (!meta.IsQueryable(f.Field) || !FilterOps.All.Contains(f.Op))
                 throw new InvalidPayloadException($"Filter '{f.Field} {f.Op}' is not allowed", [f.Field]);
         var scope = await ScopeAsync(user, meta, DocActions.Read, ct);
-        var res = await store.QueryAsync(new StoreQuery(user.TenantId, docType, scope, filters, null, [], meta.Def.ListView.DefaultSort, 0, 10_000), ct);
+        var res = await store.QueryAsync(new StoreQuery(user.TenantId, docType, scope, filters, null, [], meta.Def.ListView.DefaultSort, 0, take) { CountTotal = false }, ct);
         return res.Items.Select(d => RedactForRead(user, meta, d)).ToList();
     }
 

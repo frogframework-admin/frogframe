@@ -32,7 +32,7 @@ internal static class Production
     {
         decimal finished = 0, absorbed = 0;
         Dictionary<string, decimal> issued = new(StringComparer.Ordinal), consumed = new(StringComparer.Ordinal);
-        foreach (var e in (await m.QueryAsync("ProductionEntry", [new FilterClause("work_order", "=", wo.Name)], ct, take: 10_000)).Where(x => x.DocStatus == DocStatus.Submitted && x.Name != except))
+        foreach (var e in (await m.AllAsync("ProductionEntry", [new FilterClause("work_order", "=", wo.Name)], ct)).Where(x => x.DocStatus == DocStatus.Submitted && x.Name != except))
         {
             var type = e.Data.Str("entry_type");
             if (type == "Finish goods") { finished += e.Data.Dec("qty"); absorbed += e.Data.Dec("operating_cost"); }
@@ -147,7 +147,7 @@ public sealed class WorkOrderHook(IDocumentStore store) : IBeforeValidate<WorkOr
         d["produced_qty"] = p.Finished;
         d["status"] = p.Finished >= d.Dec("qty") ? "Completed" : p.Finished > 0 || p.Issued.Values.Any(v => v > 0) ? "In progress" : "Not started";
         foreach (var r in d.Rows("required_items")) { r["issued_qty"] = p.Issued.GetValueOrDefault(r.Str("item") ?? ""); r["consumed_qty"] = p.Consumed.GetValueOrDefault(r.Str("item") ?? ""); }
-        var cards = (await m.QueryAsync("JobCard", [new FilterClause("work_order", "=", c.Doc.Name)], ct, take: 10_000)).Where(x => x.DocStatus == DocStatus.Submitted).ToList();
+        var cards = (await m.AllAsync("JobCard", [new FilterClause("work_order", "=", c.Doc.Name)], ct)).Where(x => x.DocStatus == DocStatus.Submitted).ToList();
         foreach (var r in d.Rows("operations")) r["actual_minutes"] = cards.Where(x => x.Data.Str("operation") == r.Str("operation")).Sum(x => x.Data.Dec("total_minutes"));
     }
 }
@@ -306,7 +306,7 @@ public sealed class ProductionEntryHook(ILedgerReader ledger, IDocumentStore sto
     private static async Task<decimal> OperationCostAsync(Masters m, Document wo, Production.Progress p, decimal qty, CancellationToken ct)
     {
         if (wo.Data.Str("cost_basis") == "Actual (job cards)")
-            return Math.Max(0, (await m.QueryAsync("JobCard", [new FilterClause("work_order", "=", wo.Name)], ct, take: 10_000)).Where(x => x.DocStatus == DocStatus.Submitted).Sum(x => x.Data.Dec("cost")) - p.OperationsAbsorbed);
+            return Math.Max(0, (await m.AllAsync("JobCard", [new FilterClause("work_order", "=", wo.Name)], ct)).Where(x => x.DocStatus == DocStatus.Submitted).Sum(x => x.Data.Dec("cost")) - p.OperationsAbsorbed);
         return D.R2(wo.Data.Rows("operations").Sum(r => r.Dec("planned_minutes") / 60m * r.Dec("hourly_rate")) * qty / wo.Data.Dec("qty"));
     }
 

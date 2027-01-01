@@ -21,7 +21,7 @@ public sealed class StockTraceabilityReport(IDocumentStore store, TimeProvider c
         var today = Rpt.Today(clock);
         var show = Rpt.Opt(f, "show") ?? "All stock";
         var warn = today.AddDays((int)((await Scm.SettingsAsync(m, ct)).Dec("expiry_warning_days") is > 0m and var days ? days : 30m));
-        var batches = (await m.QueryAsync("Batch", [], ct, take: 100_000)).GroupBy(b => (b.Data.Str("item"), b.Data.Str("batch_no"))).ToDictionary(g => g.Key, g => g.First());
+        var batches = (await m.AllAsync("Batch", [], ct, 100_000)).GroupBy(b => (b.Data.Str("item"), b.Data.Str("batch_no"))).ToDictionary(g => g.Key, g => g.First());
         var rows = new List<Dictionary<string, object?>>();
         foreach (var (key, qty) in Stock.Details(await Stock.AllAsync(m, null, null, ct)).Where(kv => kv.Value != 0)
                      .OrderBy(kv => kv.Key.Item, StringComparer.Ordinal).ThenBy(kv => kv.Key.Wh, StringComparer.Ordinal).ThenBy(kv => kv.Key.Batch, StringComparer.Ordinal))
@@ -55,7 +55,7 @@ public sealed class OrderFulfilmentReport(IDocumentStore store, TimeProvider clo
         var reservations = await Reservations.ListAsync(m, ct);
         var rows = new List<Dictionary<string, object?>>();
         // The user's own permission scope decides which orders are listed (sales reps see their own).
-        foreach (var so in (await documents.QueryForReportAsync(user, "SalesOrder", [], ct: ct)).Where(d => d.DocStatus == DocStatus.Submitted))
+        foreach (var so in (await documents.QueryAllForReportAsync(user, "SalesOrder", [], ct)).Where(d => d.DocStatus == DocStatus.Submitted))
         {
             var due = so.Data.Date("delivery_date");
             var late = due < today ? today.DayNumber - due.Value.DayNumber : 0;

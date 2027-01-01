@@ -12,24 +12,24 @@ Aturan yang dijalankan kode saat dokumen Appraisal (Appraisal) disimpan, di-subm
 
 ## Validasi (dokumen ditolak): Pemeriksaan Sig
 
-- `goals`: "Only the reviewer fills the manager scores" — terjadi bila `me == d.Str("employee") && Sig(beforeGoals, "goal", "manager_score") != Sig(afterGoals, "goal", "manager_score")` (AppraisalHook, TalentHooks.cs:150)
-- `goals`: "Only the employee fills the self scores" — terjadi bila `!(me == d.Str("employee") && Sig(beforeGoals, "goal", "manager_score") != Sig(afterGoals, "goal", "manager_score")) && me == d.Str("reviewer") && me != d.Str("employee") && Sig(beforeGoals, "goal", "self_score") != Sig(afterGoals, "goal", "self_score")` (AppraisalHook, TalentHooks.cs:152)
-- `competencies`: "Only the reviewer fills the manager competency scores" — terjadi bila `!(me == d.Str("employee") && Sig(beforeGoals, "goal", "manager_score") != Sig(afterGoals, "goal", "manager_score")) && !(me == d.Str("reviewer") && me != d.Str("employee") && Sig(beforeGoals, "goal", "self_score") != Sig(afterGoals, "goal", "self_score")) && me == d.Str("employee") && Sig(beforeComp, "competency", "manager_score") != Sig(afterComp, "competency", "manager_score")` (AppraisalHook, TalentHooks.cs:157)
-- `competencies`: "Only the employee fills the self competency scores" — terjadi bila `!(me == d.Str("employee") && Sig(beforeGoals, "goal", "manager_score") != Sig(afterGoals, "goal", "manager_score")) && !(me == d.Str("reviewer") && me != d.Str("employee") && Sig(beforeGoals, "goal", "self_score") != Sig(afterGoals, "goal", "self_score")) && !(me == d.Str("employee") && Sig(beforeComp, "competency", "manager_score") != Sig(afterComp, "competency", "manager_score")) && me == d.Str("reviewer") && me != d.Str("employee") && Sig(beforeComp, "competency", "self_score") != Sig(afterComp, "competency", "self_score")` (AppraisalHook, TalentHooks.cs:159)
+- `goals`: "Only the reviewer fills the manager scores" — terjadi bila `me == d.Str("employee") && Sig(beforeGoals, "goal", "manager_score") != Sig(afterGoals, "goal", "manager_score")` (AppraisalHook, TalentHooks.cs:151)
+- `goals`: "Only the employee fills the self scores" — terjadi bila `!(me == d.Str("employee") && Sig(beforeGoals, "goal", "manager_score") != Sig(afterGoals, "goal", "manager_score")) && me == d.Str("reviewer") && me != d.Str("employee") && Sig(beforeGoals, "goal", "self_score") != Sig(afterGoals, "goal", "self_score")` (AppraisalHook, TalentHooks.cs:153)
+- `competencies`: "Only the reviewer fills the manager competency scores" — terjadi bila `!(me == d.Str("employee") && Sig(beforeGoals, "goal", "manager_score") != Sig(afterGoals, "goal", "manager_score")) && !(me == d.Str("reviewer") && me != d.Str("employee") && Sig(beforeGoals, "goal", "self_score") != Sig(afterGoals, "goal", "self_score")) && me == d.Str("employee") && Sig(beforeComp, "competency", "manager_score") != Sig(afterComp, "competency", "manager_score")` (AppraisalHook, TalentHooks.cs:158)
+- `competencies`: "Only the employee fills the self competency scores" — terjadi bila `!(me == d.Str("employee") && Sig(beforeGoals, "goal", "manager_score") != Sig(afterGoals, "goal", "manager_score")) && !(me == d.Str("reviewer") && me != d.Str("employee") && Sig(beforeGoals, "goal", "self_score") != Sig(afterGoals, "goal", "self_score")) && !(me == d.Str("employee") && Sig(beforeComp, "competency", "manager_score") != Sig(afterComp, "competency", "manager_score")) && me == d.Str("reviewer") && me != d.Str("employee") && Sig(beforeComp, "competency", "self_score") != Sig(afterComp, "competency", "self_score")` (AppraisalHook, TalentHooks.cs:160)
 
 ## Validasi (dokumen ditolak): Saat aksi workflow (approve/reject/...)
 
-- `goals`: "Fill the manager score for every goal before completing" — terjadi bila `!(c.ToState != "Completed") && d.Rows("goals").Any(r => r.Dec("manager_score") <= 0)` (AppraisalHook, TalentHooks.cs:202)
-- `competencies`: "Fill the manager score for every competency before completing" — terjadi bila `!(c.ToState != "Completed") && !(d.Rows("goals").Any(r => r.Dec("manager_score") <= 0)) && d.Rows("competencies").Any(r => r.Dec("manager_score") <= 0)` (AppraisalHook, TalentHooks.cs:204)
-- `appraisal_cycle`: "The appraisal cycle is {status}; appraisals can be completed only while it is In progress" — terjadi bila `!(c.ToState != "Completed") && !(d.Rows("goals").Any(r => r.Dec("manager_score") <= 0)) && !(d.Rows("competencies").Any(r => r.Dec("manager_score") <= 0)) && status != "In progress"` (AppraisalHook, TalentHooks.cs:207)
+- `goals`: "Fill the manager score for every goal before completing" — terjadi bila `!(c.ToState != "Completed") && d.Rows("goals").Any(r => r.Dec("manager_score") <= 0)` (AppraisalHook, TalentHooks.cs:203)
+- `competencies`: "Fill the manager score for every competency before completing" — terjadi bila `!(c.ToState != "Completed") && !(d.Rows("goals").Any(r => r.Dec("manager_score") <= 0)) && d.Rows("competencies").Any(r => r.Dec("manager_score") <= 0)` (AppraisalHook, TalentHooks.cs:205)
+- `appraisal_cycle`: "The appraisal cycle is {status}; appraisals can be completed only while it is In progress" — terjadi bila `!(c.ToState != "Completed") && !(d.Rows("goals").Any(r => r.Dec("manager_score") <= 0)) && !(d.Rows("competencies").Any(r => r.Dec("manager_score") <= 0)) && status != "In progress"` (AppraisalHook, TalentHooks.cs:208)
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 
-- `appraisal_cycle`: "{d.Str("employee")} already has appraisal {dup.Name} in this cycle" — terjadi bila `dup is not null` (AppraisalHook, TalentHooks.cs:138)
+- `appraisal_cycle`: "{d.Str("employee")} already has appraisal {dup.Name} in this cycle" — terjadi bila `dup is not null` (AppraisalHook, TalentHooks.cs:139)
 
 ## Tombol aksi gagal: Saat tombol aksi diklik
 
-- "Employee is required." — terjadi bila `d.Str("employee") is not { Length: > 0 } empId` (AppraisalCreateJobChangeAction, TalentHooks.cs:261)
+- "Employee is required." — terjadi bila `d.Str("employee") is not { Length: > 0 } empId` (AppraisalCreateJobChangeAction, TalentHooks.cs:262)
 
 ## Tombol aksi: Propose Job Change
 

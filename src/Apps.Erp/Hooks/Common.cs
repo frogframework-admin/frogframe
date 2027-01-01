@@ -159,6 +159,29 @@ internal sealed class Masters(IDocumentStore store, string tenant)
         // Callers use the rows only: skip the total count round trip.
         return (await store.QueryAsync(new StoreQuery(tenant, docType, RowScope.All, filters, null, [], sort, 0, take) { CountTotal = false }, ct)).Items;
     }
+
+    /// <summary>Above this many documents a total is refused instead of being calculated from a part of them.</summary>
+    public const int MaxAll = 50_000;
+
+    /// <summary>
+    /// Every matching document, for totals and checks. Unlike <see cref="QueryAsync"/> it never returns a part without
+    /// saying so: more than <paramref name="max"/> documents is an error. Filter in the query, not afterwards.
+    /// </summary>
+    public async Task<IReadOnlyList<Document>> AllAsync(string docType, IReadOnlyList<FilterClause> filters, CancellationToken ct, int max = MaxAll)
+    {
+        var rows = await QueryAsync(docType, filters, ct, take: max + 1);
+        return rows.Count <= max ? rows
+            : throw Errors.One("", $"More than {max:N0} {docType} documents are needed for this calculation. Nothing was calculated, because the result would be incomplete");
+    }
+
+    /// <summary>Documents by name, read in batches; names that do not exist are left out.</summary>
+    public async Task<IReadOnlyList<Document>> ByNamesAsync(string docType, IEnumerable<string> names, CancellationToken ct)
+    {
+        var result = new List<Document>();
+        foreach (var part in names.Distinct(StringComparer.Ordinal).Chunk(500))
+            result.AddRange(await QueryAsync(docType, [new FilterClause(StandardFields.Name, "in", part.Cast<object?>().ToList())], ct, take: part.Length));
+        return result;
+    }
 }
 
 /// <summary>Company: functional currency and default accounts.</summary>

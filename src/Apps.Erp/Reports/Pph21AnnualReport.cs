@@ -26,7 +26,7 @@ public sealed class Pph21AnnualReport(IDocumentStore store, TimeProvider clock) 
         var comps = (await m.QueryAsync("SalaryComponent", [], ct, take: 2000)).ToDictionary(x => x.Name, StringComparer.Ordinal);
         var taxAllowanceComponent = (await m.SingleAsync("PayrollSettings", ct)).Str("tax_allowance_component");
         var rows = new List<Dictionary<string, object?>>();
-        foreach (var g in (await documents.QueryForReportAsync(user, DocType, [], ct: ct))
+        foreach (var g in (await documents.QueryAllForReportAsync(user, DocType, [new("period", ">=", year + "-01"), new("period", "<=", year + "-12")], ct))
                  .Where(p => p.DocStatus == DocStatus.Submitted && p.Data.Str("period") is { } per && per.StartsWith(year, StringComparison.Ordinal))
                  .GroupBy(p => p.Data.Str("employee") ?? "").OrderBy(g => g.Key, StringComparer.Ordinal))
         {

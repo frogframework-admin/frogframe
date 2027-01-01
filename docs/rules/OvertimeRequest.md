@@ -14,7 +14,7 @@ Aturan yang dijalankan kode saat dokumen Overtime Request (OvertimeRequest) disi
 - `overtime_date`: "The date is required" — terjadi bila `d.Date("overtime_date") tidak ditemukan/kosong` (OvertimeRequestHook, TimeHooks.cs:219)
 - `day_type`: "'Public holiday on the shortest working day' only applies to a 6-day work week" — terjadi bila `dayType == Overtime.ShortestDay && week != 6` (OvertimeRequestHook, TimeHooks.cs:246)
 - `hours`: "At most {max} overtime hours on a {dayType.ToLowerInvariant()} ({week}-day work week)" — terjadi bila `!(dayType == Overtime.ShortestDay && week != 6) && hours > max` (OvertimeRequestHook, TimeHooks.cs:249)
-- `hours`: "Overtime would total {others + hours} hours in the week of {D.Iso(monday)}; the limit is {Overtime.MaxPerWeek} hours" — terjadi bila `!(dayType == Overtime.ShortestDay && week != 6) && others + hours > Overtime.MaxPerWeek` (OvertimeRequestHook, TimeHooks.cs:258)
+- `hours`: "Overtime would total {others + hours} hours in the week of {D.Iso(monday)}; the limit is {Overtime.MaxPerWeek} hours" — terjadi bila `!(dayType == Overtime.ShortestDay && week != 6) && others + hours > Overtime.MaxPerWeek` (OvertimeRequestHook, TimeHooks.cs:257)
 
 ## Aturan bersama yang juga berlaku
 

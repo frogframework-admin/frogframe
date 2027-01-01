@@ -67,7 +67,7 @@ public sealed class BlanketOrderHook(IDocumentStore store) : IBeforeValidate<Bla
 {
     /// <summary>Quantity on submitted purchase orders per item, in stock UOM.</summary>
     internal static async Task<Dictionary<string, decimal>> OrderedAsync(Masters m, string blanket, string? except, CancellationToken ct) =>
-        (await m.QueryAsync("PurchaseOrder", [new FilterClause("blanket_order", "=", blanket)], ct, take: 5000)).Where(p => p.DocStatus == DocStatus.Submitted && p.Name != except)
+        (await m.AllAsync("PurchaseOrder", [new FilterClause("blanket_order", "=", blanket)], ct)).Where(p => p.DocStatus == DocStatus.Submitted && p.Name != except)
             .SelectMany(p => p.Data.Rows("items")).Where(r => r.Str("item") is not null).GroupBy(r => r.Str("item")!).ToDictionary(g => g.Key, g => g.Sum(r => Stock.Qty(r)));
 
     public async Task BeforeValidateAsync(HookContext c, CancellationToken ct)
@@ -126,7 +126,7 @@ public sealed class SupplierScorecardHook(IDocumentStore store) : IBeforeValidat
         int onTime = 0, inFull = 0; decimal accepted = 0, bad = 0;
         foreach (var po in orders)
         {
-            var receipts = (await m.QueryAsync("GoodsReceipt", [new FilterClause("purchase_order", "=", po.Name)], ct, take: 1000)).Where(g => g.DocStatus == DocStatus.Submitted).ToList();
+            var receipts = (await m.AllAsync("GoodsReceipt", [new FilterClause("purchase_order", "=", po.Name)], ct)).Where(g => g.DocStatus == DocStatus.Submitted).ToList();
             var lines = po.Data.Rows("items");
             var due = po.Data.Date("delivery_date")!.Value;
             bool Complete(IEnumerable<Document> docs)
@@ -140,7 +140,7 @@ public sealed class SupplierScorecardHook(IDocumentStore store) : IBeforeValidat
             {
                 accepted += g.Data.Rows("items").Sum(r => r.Dec("received_qty"));
                 bad += g.Data.Rows("items").Sum(r => r.Dec("rejected_qty"));
-                foreach (var ret in (await m.QueryAsync("PurchaseReturn", [new FilterClause("goods_receipt", "=", g.Name)], ct, take: 200)).Where(x => x.DocStatus == DocStatus.Submitted && x.Data.Str("reason") == "Defective"))
+                foreach (var ret in (await m.AllAsync("PurchaseReturn", [new FilterClause("goods_receipt", "=", g.Name)], ct)).Where(x => x.DocStatus == DocStatus.Submitted && x.Data.Str("reason") == "Defective"))
                 {
                     var qty = ret.Data.Rows("items").Sum(r => Stock.Qty(r));
                     bad += qty; accepted -= qty;

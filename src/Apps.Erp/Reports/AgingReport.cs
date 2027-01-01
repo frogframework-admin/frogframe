@@ -2,6 +2,7 @@ using Apps.Erp.Hooks;
 using Framework.Accounting;
 using Framework.Documents;
 using Framework.Jobs;
+using Framework.Metadata;
 using Framework.Security;
 
 namespace Apps.Erp.Reports;
@@ -54,14 +55,15 @@ public abstract class AgingReport(ILedgerReader ledger, TimeProvider clock) : IR
         <= 0 => "current", <= 30 => "d1_30", <= 60 => "d31_60", <= 90 => "d61_90", _ => "d90_plus",
     };
 
-    private async Task<(string? Account, decimal Open)> OpenAsOfAsync(string tenant, string type, string name, string party, DateOnly asOf, CancellationToken ct)
+    /// <summary>Unsettled vouchers as of the date with their open amount (positive = owed), read from the ledger in one query; the documents with the permissions of the user.</summary>
+    private async Task<List<(Document Doc, decimal Open)>> OpenAsOfAsync(UserContext user, DocumentService documents, string type, DateOnly asOf, CancellationToken ct)
     {
-        var rows = (await ledger.GetAgainstAsync(tenant, type, name, ct))
-            .Where(e => e.PartyType == PartyType && e.Party == party && e.PostingDate <= asOf).ToList();
-        var own = rows.FirstOrDefault(e => e.VoucherType == type && e.VoucherName == name);
-        if (own is null) return (null, 0m);
-        var net = rows.Where(e => e.Account == own.Account).Sum(e => e.Debit - e.Credit);
-        return (own.Account, DebitBalance ? net : -net);
+        var open = (await ledger.GetOpenBalancesAsync(user.TenantId, type, PartyType, null, asOf, ct)).ToDictionary(b => (b.Voucher, b.Party), b => DebitBalance ? b.Net : -b.Net);
+        var result = new List<(Document Doc, decimal Open)>();
+        foreach (var part in open.Keys.Select(k => k.Voucher).Distinct(StringComparer.Ordinal).Chunk(500).DefaultIfEmpty([])) // also when nothing is open: checks the permission
+            foreach (var d in await documents.QueryAllForReportAsync(user, type, [new(StandardFields.Name, "in", part.Cast<object?>().ToList())], ct))
+                if (d.Data.Str(type == InvoiceDocType ? PartyField : "party") is { } party && open.TryGetValue((d.Name, party), out var amount)) result.Add((d, amount));
+        return result;
     }
 
     public async Task<ReportResult> RunAsync(UserContext user, IReadOnlyDictionary<string, string?> f, DocumentService documents, CancellationToken ct)
@@ -76,7 +78,7 @@ public abstract class AgingReport(ILedgerReader ledger, TimeProvider clock) : IR
         var partyNames = new Dictionary<string, string>(StringComparer.Ordinal);
         try
         {
-            foreach (var pDoc in await documents.QueryForReportAsync(user, PartyType, [], ct: ct))
+            foreach (var pDoc in await documents.QueryAllForReportAsync(user, PartyType, [], ct))
             {
                 var pName = pDoc.Data.Str($"{PartyField}_name");
                 if (!string.IsNullOrEmpty(pName))
@@ -94,14 +96,12 @@ public abstract class AgingReport(ILedgerReader ledger, TimeProvider clock) : IR
         string DocUrl(string docType, string docName) =>
             $"/app/{Uri.EscapeDataString(docType)}/{Uri.EscapeDataString(docName)}";
 
-        foreach (var inv in (await documents.QueryForReportAsync(user, InvoiceDocType, [], ct: ct))
-                 .Where(d => d.DocStatus != DocStatus.Draft && d.Data.Date("posting_date") <= asOf))
+        foreach (var (inv, open) in (await OpenAsOfAsync(user, documents, InvoiceDocType, asOf, ct))
+                 .Where(x => x.Doc.DocStatus != DocStatus.Draft && x.Doc.Data.Date("posting_date") <= asOf))
         {
             var party = inv.Data.Str(PartyField);
             if (party is null) continue;
             if (!string.IsNullOrEmpty(partyFilter) && !string.Equals(party, partyFilter, StringComparison.OrdinalIgnoreCase)) continue;
-            var (_, open) = await OpenAsOfAsync(user.TenantId, InvoiceDocType, inv.Name, party, asOf, ct);
-            if (open == 0) continue;
             var due = inv.Data.Date("due_date") ?? inv.Data.Date("posting_date")!.Value;
             var days = asOf.DayNumber - due.DayNumber;
             var activeBucket = Bucket(days);
@@ -126,14 +126,13 @@ public abstract class AgingReport(ILedgerReader ledger, TimeProvider clock) : IR
         // Unallocated advances (payments not yet allocated to invoices). Skipped if caller lacks PaymentEntry report permission.
         try
         {
-            foreach (var pay in (await documents.QueryForReportAsync(user, "PaymentEntry", [], ct: ct))
-                     .Where(d => d.DocStatus != DocStatus.Draft && d.Data.Str("party_type") == PartyType && d.Data.Date("posting_date") <= asOf))
+            foreach (var (pay, open) in (await OpenAsOfAsync(user, documents, "PaymentEntry", asOf, ct))
+                     .Where(x => x.Doc.DocStatus != DocStatus.Draft && x.Doc.Data.Str("party_type") == PartyType && x.Doc.Data.Date("posting_date") <= asOf))
             {
                 var party = pay.Data.Str("party");
                 if (string.IsNullOrEmpty(party)) continue;
                 if (!string.IsNullOrEmpty(partyFilter) && !string.Equals(party, partyFilter, StringComparison.OrdinalIgnoreCase)) continue;
                 if (bucketFilter is not null && bucketFilter != "advance") continue;
-                var (_, open) = await OpenAsOfAsync(user.TenantId, "PaymentEntry", pay.Name, party, asOf, ct);
                 if (open >= 0) continue; // advances carry opposite balance to invoices
 
                 var partyName = pay.Data.Str("party_name") ?? partyNames.GetValueOrDefault(party);

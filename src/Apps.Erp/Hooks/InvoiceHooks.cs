@@ -244,10 +244,9 @@ internal static class InvoiceCore
         var limit = customer?.Data.Dec("credit_limit") ?? 0m;
         if (customer is null || limit <= 0) return;
 
-        decimal open = 0;
-        var invoices = await m.QueryAsync("SalesInvoice", [new FilterClause("customer", "=", customer.Name)], ct, take: 500);
-        foreach (var inv in invoices.Where(i => i.Name != c.Doc.Name && i.DocStatus == DocStatus.Submitted))
-            open += (await OpenItems.GetAsync(ledger, c.Doc.TenantId, "SalesInvoice", inv.Name, "Customer", customer.Name, ct))?.NetBase ?? 0m;
+        // One query on the ledger, however many invoices the customer has.
+        var open = (await ledger.GetOpenBalancesAsync(c.Doc.TenantId, "SalesInvoice", "Customer", customer.Name, null, ct))
+            .Where(b => b.Voucher != c.Doc.Name).Sum(b => b.Net);
         var thisInvoice = D.R2(d.Dec("grand_total") * (d.Dec("exchange_rate") is > 0m and var r ? r : 1m));
         if (open + thisInvoice <= limit) return;
 

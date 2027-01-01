@@ -175,7 +175,7 @@ internal static class QualityGate
         foreach (var g in rows.GroupBy(r => r.Str("item")))
         {
             if ((await m.GetAsync("Item", g.Key, ct))?.Data.Bool(itemFlag) != true) continue;
-            inspections ??= (await m.QueryAsync("QualityInspection", [new FilterClause("reference_name", "=", doc.Name)], ct, take: 1000))
+            inspections ??= (await m.AllAsync("QualityInspection", [new FilterClause("reference_name", "=", doc.Name)], ct))
                 .Where(q => q.DocStatus == DocStatus.Submitted && q.Data.Str("reference_type") == doc.DocType).ToList();
             var needed = g.Sum(r => Stock.Qty(r, doc.DocType == "GoodsReceipt" ? "received_qty" : "qty"));
             var accepted = inspections.Where(q => q.Data.Str("item") == g.Key).Sum(q => q.Data.Dec("accepted_qty"));
@@ -203,7 +203,7 @@ internal static class TransitTransfers
         if (dispatch.DocStatus != DocStatus.Submitted || dispatch.Data.Str("purpose") != "Transit Dispatch") throw Errors.One("transit_entry", $"{dispatch.Name} is not a submitted dispatch");
         static (string?, string?, string?) Key(Dictionary<string, object?> r) => (r.Str("item"), r.Str("batch_no"), string.Join('\n', Stock.Serials(r)));
         static (string?, string?) Short(Dictionary<string, object?> r) => (r.Str("item"), r.Str("batch_no"));
-        var received = (await m.QueryAsync("StockEntry", [new FilterClause("transit_entry", "=", dispatch.Name)], ct, take: 1000))
+        var received = (await m.AllAsync("StockEntry", [new FilterClause("transit_entry", "=", dispatch.Name)], ct))
             .Where(x => x.DocStatus == DocStatus.Submitted && x.Name != doc.Name).SelectMany(x => x.Data.Rows("items")).ToList();
         var open = dispatch.Data.Rows("items").GroupBy(Short).ToDictionary(g => g.Key, g => g.Sum(r => Stock.Qty(r)) - received.Where(r => Short(r) == g.Key).Sum(r => Stock.Qty(r)));
         if (d.Rows("items").Count == 0)
@@ -265,7 +265,7 @@ internal static class Fulfilment
                     else Spread(r.Str("item") ?? "", -Stock.Qty(r));
                 }
         }
-        foreach (var inv in (await m.QueryAsync("SalesInvoice", [new FilterClause("sales_order", "=", so.Name), new FilterClause("update_stock", "=", true)], ct, take: 5000)).Where(x => x.DocStatus == DocStatus.Submitted))
+        foreach (var inv in (await m.AllAsync("SalesInvoice", [new FilterClause("sales_order", "=", so.Name), new FilterClause("update_stock", "=", true)], ct)).Where(x => x.DocStatus == DocStatus.Submitted))
             foreach (var r in inv.Data.Rows("items").Where(Stock.HasStock)) Spread(r.Str("item") ?? "", Stock.Qty(r));
         return ordered.Select(l => new Line(l.No, l.Item, l.Qty, delivered.GetValueOrDefault(l.No), l.Row)).ToList();
     }
@@ -315,7 +315,7 @@ internal static class Fulfilment
     /// <summary>Order lines not yet billed (matched by item and rate, invoices have no line number).</summary>
     public static async Task<List<Dictionary<string, object?>>> UnbilledAsync(Masters m, Document so, CancellationToken ct)
     {
-        var billed = (await m.QueryAsync("SalesInvoice", [new FilterClause("sales_order", "=", so.Name)], ct, take: 5000)).Where(i => i.DocStatus == DocStatus.Submitted)
+        var billed = (await m.AllAsync("SalesInvoice", [new FilterClause("sales_order", "=", so.Name)], ct)).Where(i => i.DocStatus == DocStatus.Submitted)
             .SelectMany(i => i.Data.Rows("items")).GroupBy(Key).ToDictionary(g => g.Key, g => g.Sum(r => r.Dec("qty")));
         var result = new List<Dictionary<string, object?>>();
         foreach (var r in CrmLines.Copy(so.Data.Rows("items")))
@@ -343,7 +343,7 @@ internal static class Reservations
         var result = new List<(string, int, string, string, string, decimal)>();
         if (!await Scm.OnAsync(m, Scm.Reservations, ct)) return result;
         var today = D.Iso(DateOnly.FromDateTime(DateTime.UtcNow));
-        var docs = (await m.QueryAsync("StockReservation", [], ct, take: 50_000)).Where(r => r.DocStatus == DocStatus.Submitted && r.Name != exceptReservation
+        var docs = (await m.AllAsync("StockReservation", [], ct)).Where(r => r.DocStatus == DocStatus.Submitted && r.Name != exceptReservation
             && (r.Data.Str("valid_until") is not { } until || string.CompareOrdinal(until, today) >= 0));
         foreach (var g in docs.GroupBy(r => r.Data.Str("sales_order")))
         {

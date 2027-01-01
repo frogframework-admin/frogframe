@@ -21,7 +21,7 @@ public sealed class BankTransferListReport(IDocumentStore store, TimeProvider cl
         var from = Rpt.DateOf(f, "from") ?? to;
         var m = new Masters(store, user.TenantId);
         var rows = new List<Dictionary<string, object?>>();
-        foreach (var run in (await documents.QueryForReportAsync(user, DocType, [], ct: ct))
+        foreach (var run in (await documents.QueryAllForReportAsync(user, DocType, [new("posting_date", ">=", D.Iso(from)), new("posting_date", "<=", D.Iso(to))], ct))
                  .Where(r => r.DocStatus == DocStatus.Submitted && r.Data.Date("posting_date") >= from && r.Data.Date("posting_date") <= to)
                  .OrderBy(r => r.Name, StringComparer.Ordinal))
         {

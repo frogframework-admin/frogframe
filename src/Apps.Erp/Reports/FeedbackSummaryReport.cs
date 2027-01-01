@@ -34,7 +34,7 @@ public sealed class FeedbackSummaryReport(IDocumentStore store) : IReportProvide
 
         var me = user.Attr("employee");
         var everyone = user.IsAdmin || user.HasRole(ErpRoles.HrTalent) || user.HasRole(ErpRoles.HrAdmin);
-        var reviews = (await documents.QueryForReportAsync(user, DocType, [], ct: ct))
+        var reviews = (await documents.QueryAllForReportAsync(user, DocType, [], ct))
             .Where(r => everyone || (me is not null && r.Data.Str("manager") == me && r.Data.Str("employee") != me))
             .Where(r => cycle is null || r.Data.Str("appraisal_cycle") == cycle)
             .Where(r => status is null || string.Equals(r.Data.Str("status"), status, StringComparison.OrdinalIgnoreCase))

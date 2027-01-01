@@ -250,9 +250,8 @@ public sealed class OvertimeRequestHook(IDocumentStore store, TimeProvider clock
         d["weighted_hours"] = weighted;
 
         var monday = date.AddDays(-(((int)date.DayOfWeek + 6) % 7));
-        var others = (await m.QueryAsync("OvertimeRequest", [new FilterClause("employee", "=", emp.Name)], ct, take: 1000))
-            .Where(o => o.Name != c.Doc.Name && o.DocStatus != DocStatus.Cancelled && o.WorkflowState is not ("Rejected" or "Cancelled")
-                        && o.Data.Date("overtime_date") is { } od && od >= monday && od <= monday.AddDays(6))
+        var others = (await m.AllAsync("OvertimeRequest", [new FilterClause("employee", "=", emp.Name), new FilterClause("overtime_date", ">=", D.Iso(monday)), new FilterClause("overtime_date", "<=", D.Iso(monday.AddDays(6)))], ct))
+            .Where(o => o.Name != c.Doc.Name && o.DocStatus != DocStatus.Cancelled && o.WorkflowState is not ("Rejected" or "Cancelled"))
             .Sum(o => o.Data.Dec("hours"));
         if (others + hours > Overtime.MaxPerWeek)
             throw Errors.One("hours", $"Overtime would total {others + hours:0.#} hours in the week of {D.Iso(monday)}; the limit is {Overtime.MaxPerWeek:0} hours");

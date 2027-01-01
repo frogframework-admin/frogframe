@@ -64,7 +64,7 @@ internal static class Replenishment
         var today = plan.Date("plan_date") ?? DateOnly.FromDateTime(DateTime.UtcNow);
         var until = today.AddDays(Math.Max(1, (int)plan.Dec("horizon_days")));
         var company = plan.Str("company");
-        var items = (await m.QueryAsync("Item", [new FilterClause("is_stock_item", "=", true)], ct, take: 100_000)).Where(i => !(i.Data.TryGetValue("is_active", out var a) && a is false)).ToDictionary(i => i.Name, StringComparer.Ordinal);
+        var items = (await m.AllAsync("Item", [new FilterClause("is_stock_item", "=", true)], ct, 100_000)).Where(i => !(i.Data.TryGetValue("is_active", out var a) && a is false)).ToDictionary(i => i.Name, StringComparer.Ordinal);
 
         var excluded = (await m.QueryAsync("Warehouse", [], ct, take: 10_000)).Where(w => NotAvailable.Contains(w.Data.Str("warehouse_type")) || (w.Data.Str("company") is { } wc && wc != company)).Select(w => w.Name).ToHashSet(StringComparer.Ordinal);
         var onHand = Stock.Bins(await Stock.AllAsync(m, null, null, ct)).Where(kv => !excluded.Contains(kv.Key.Wh)).GroupBy(kv => kv.Key.Item).ToDictionary(g => g.Key, g => g.Sum(kv => kv.Value.Qty), StringComparer.Ordinal);
@@ -72,7 +72,7 @@ internal static class Replenishment
         static void Add(Dictionary<string, decimal> map, string? item, decimal qty) { if (item is not null && qty > 0) map[item] = map.GetValueOrDefault(item) + qty; }
 
         // Supply: open purchase orders, purchase requests not ordered yet (drafts included, so planning twice does not order twice), open work orders.
-        foreach (var po in (await m.QueryAsync("PurchaseOrder", [new FilterClause("company", "=", company)], ct, take: 100_000)).Where(p => p.DocStatus != DocStatus.Cancelled))
+        foreach (var po in (await m.AllAsync("PurchaseOrder", [new FilterClause("company", "=", company)], ct, 100_000)).Where(p => p.DocStatus != DocStatus.Cancelled))
         {
             if (po.DocStatus == DocStatus.Draft && po.Data.Str("purchase_request") is not null) continue; // still counted on its request
             if (await Procure.IsClosedAsync(m, po.Name, ct)) continue;
@@ -80,9 +80,9 @@ internal static class Replenishment
             var lines = po.Data.Rows("items");
             for (var i = 0; i < lines.Count; i++) Add(incoming, lines[i].Str("item"), (lines[i].Dec("qty") - received.GetValueOrDefault(i + 1)) * (lines[i].Dec("conversion_factor") is > 0m and var f ? f : 1m));
         }
-        foreach (var pr in (await m.QueryAsync("PurchaseRequest", [new FilterClause("company", "=", company)], ct, take: 100_000)).Where(p => p.DocStatus != DocStatus.Cancelled))
+        foreach (var pr in (await m.AllAsync("PurchaseRequest", [new FilterClause("company", "=", company)], ct, 100_000)).Where(p => p.DocStatus != DocStatus.Cancelled))
             foreach (var (row, open) in await Procure.OpenRequestLinesAsync(m, pr, null, ct)) Add(incoming, row.Str("item"), open * (row.Dec("conversion_factor") is > 0m and var f ? f : 1m));
-        foreach (var wo in (await m.QueryAsync("WorkOrder", [new FilterClause("company", "=", company)], ct, take: 100_000)).Where(w => w.DocStatus != DocStatus.Cancelled))
+        foreach (var wo in (await m.AllAsync("WorkOrder", [new FilterClause("company", "=", company)], ct, 100_000)).Where(w => w.DocStatus != DocStatus.Cancelled))
         {
             var p = await Production.ProgressAsync(m, wo, null, ct);
             Add(incoming, wo.Data.Str("item"), wo.Data.Dec("qty") - p.Finished);
@@ -90,7 +90,7 @@ internal static class Replenishment
         }
         // Demand: undelivered sales orders due in the horizon.
         var orders = new Dictionary<string, decimal>(StringComparer.Ordinal);
-        foreach (var so in (await m.QueryAsync("SalesOrder", [new FilterClause("company", "=", company)], ct, take: 100_000)).Where(s => s.DocStatus == DocStatus.Submitted && (s.Data.Date("delivery_date") ?? today) <= until))
+        foreach (var so in (await m.AllAsync("SalesOrder", [new FilterClause("company", "=", company)], ct, 100_000)).Where(s => s.DocStatus == DocStatus.Submitted && (s.Data.Date("delivery_date") ?? today) <= until))
             foreach (var l in await Fulfilment.LinesAsync(m, so, null, ct)) Add(orders, l.Item, l.Open);
         if (mrp)
         {
@@ -111,7 +111,7 @@ internal static class Replenishment
         else foreach (var (item, qty) in orders) Add(demand, item, qty);
 
         var manufacturing = await Scm.OnAsync(m, Scm.Manufacturing, ct);
-        var boms = manufacturing ? (await m.QueryAsync("BillOfMaterials", [], ct, take: 100_000)).Where(b => b.Data.Bool("is_active") && b.Data.Bool("is_default") && b.Data.Str("company") == company)
+        var boms = manufacturing ? (await m.AllAsync("BillOfMaterials", [], ct, 100_000)).Where(b => b.Data.Bool("is_active") && b.Data.Bool("is_default") && b.Data.Str("company") == company)
             .GroupBy(b => b.Data.Str("item") ?? "").ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal) : [];
         var rows = new List<Dictionary<string, object?>>();
         // Finished goods first, then their materials, so that a material sees the demand of every product that uses it.

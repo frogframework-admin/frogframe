@@ -193,6 +193,7 @@ else if (error is not null)
     {
         try { error = null; result = await Reports.RunAsync(Current.Required, ReportName!, filters); }
         catch (Exception ex) when (ex is PermissionDeniedException or InvalidPayloadException) { error = ex.Message; result = null; }
+        catch (ValidationFailedException ex) { error = string.Join(" ", ex.Errors.Select(e => e.Message)); result = null; }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

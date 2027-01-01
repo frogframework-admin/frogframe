@@ -17,12 +17,12 @@ public sealed class CompetencyGapReport : IReportProvider
     public async Task<ReportResult> RunAsync(UserContext user, IReadOnlyDictionary<string, string?> f, DocumentService documents, CancellationToken ct)
     {
         var unitFilter = f.TryGetValue("organization_unit", out var u) && !string.IsNullOrWhiteSpace(u) ? u.Trim() : null;
-        var employees = (await documents.QueryForReportAsync(user, DocType, [], ct: ct))
+        var employees = (await documents.QueryAllForReportAsync(user, DocType, [], ct))
             .Where(e => e.Data.Str("status") != Hr.Left && (unitFilter is null || string.Equals(e.Data.Str("organization_unit"), unitFilter, StringComparison.OrdinalIgnoreCase)))
             .ToList();
 
         IReadOnlyList<Document> profiles;
-        try { profiles = await documents.QueryForReportAsync(user, "JobProfile", [], ct: ct); }
+        try { profiles = await documents.QueryAllForReportAsync(user, "JobProfile", [], ct); }
         catch (PermissionDeniedException) { profiles = []; }
         var profileMap = profiles.ToDictionary(p => p.Name, StringComparer.Ordinal);
 

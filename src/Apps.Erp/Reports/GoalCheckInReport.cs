@@ -32,11 +32,11 @@ public sealed class GoalCheckInReport(TimeProvider? clock = null) : IReportProvi
         var everyone = user.IsAdmin || user.HasRole(ErpRoles.HrTalent) || user.HasRole(ErpRoles.HrAdmin);
         bool Mine(Document x, string bossField) => everyone || (me is not null && (x.Data.Str("employee") == me || x.Data.Str(bossField) == me));
 
-        var goals = (await documents.QueryForReportAsync(user, DocType, [], ct: ct))
+        var goals = (await documents.QueryAllForReportAsync(user, DocType, [], ct))
             .Where(g => period is null || g.Data.Str("period") == period)
             .Where(g => Mine(g, "reports_to"))
             .ToList();
-        var checkIns = (await documents.QueryForReportAsync(user, "OneOnOne", [], ct: ct)).Where(c => Mine(c, "manager")).ToList();
+        var checkIns = (await documents.QueryAllForReportAsync(user, "OneOnOne", [], ct)).Where(c => Mine(c, "manager")).ToList();
 
         var employees = goals.Select(g => g.Data.Str("employee"))
             .Concat(checkIns.Select(c => c.Data.Str("employee")))

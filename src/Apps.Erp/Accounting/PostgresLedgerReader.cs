@@ -36,6 +36,43 @@ public sealed class PostgresLedgerReader(NpgsqlDataSource db) : ILedgerReader
         return list;
     }
 
+    public async Task<IReadOnlyList<OpenBalance>> GetOpenBalancesAsync(string tenantId, string voucherType, string partyType, string? party, DateOnly? asOf, CancellationToken ct = default)
+    {
+        await using var cmd = db.CreateCommand();
+        cmd.Parameters.AddWithValue(tenantId); cmd.Parameters.AddWithValue(voucherType); cmd.Parameters.AddWithValue(partyType);
+        var more = "";
+        if (party is not null) { cmd.Parameters.AddWithValue(party); more += $" AND party = ${cmd.Parameters.Count}"; }
+        if (asOf is { } day) { cmd.Parameters.AddWithValue(day); more += $" AND posting_date <= ${cmd.Parameters.Count}"; }
+        // "own" = first line the voucher itself posted for the party: its account is the control account of the voucher.
+        cmd.CommandText = $"""
+            WITH lines AS MATERIALIZED (
+                SELECT against_voucher_name AS voucher, party, account_id, debit - credit AS net, seq,
+                       voucher_type = against_voucher_type AND voucher_name = against_voucher_name AS is_own
+                FROM frogframe_gl_entries
+                WHERE tenant_id = $1 AND against_voucher_type = $2 AND party_type = $3 AND party IS NOT NULL AND against_voucher_name IS NOT NULL{more}
+            ), own AS (
+                SELECT DISTINCT ON (voucher, party) voucher, party, account_id FROM lines WHERE is_own ORDER BY voucher, party, seq
+            )
+            SELECT l.voucher, l.party, SUM(l.net) FROM lines l JOIN own o USING (voucher, party, account_id)
+            GROUP BY l.voucher, l.party HAVING SUM(l.net) <> 0 ORDER BY l.voucher
+            """;
+        var list = new List<OpenBalance>();
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        while (await r.ReadAsync(ct)) list.Add(new(r.GetString(0), r.GetString(1), r.GetDecimal(2)));
+        return list;
+    }
+
+    public async Task<IReadOnlyList<VoucherBalance>> GetVoucherBalancesAsync(string tenantId, string account, DateOnly to, CancellationToken ct = default)
+    {
+        await using var cmd = db.CreateCommand("SELECT voucher_type, voucher_name, SUM(debit - credit) FROM frogframe_gl_entries WHERE tenant_id = $1 AND account_id = $2 AND posting_date <= $3 " +
+                                               "GROUP BY voucher_type, voucher_name HAVING SUM(debit - credit) <> 0 ORDER BY voucher_name");
+        cmd.Parameters.AddWithValue(tenantId); cmd.Parameters.AddWithValue(account); cmd.Parameters.AddWithValue(to);
+        var list = new List<VoucherBalance>();
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        while (await r.ReadAsync(ct)) list.Add(new(r.GetString(0), r.GetString(1), r.GetDecimal(2)));
+        return list;
+    }
+
     public async Task<bool> AccountUsedAsync(string tenantId, string account, CancellationToken ct = default)
     {
         await using var cmd = db.CreateCommand("SELECT EXISTS (SELECT 1 FROM frogframe_gl_entries WHERE tenant_id = $1 AND account_id = $2)");

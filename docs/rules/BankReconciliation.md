@@ -16,7 +16,7 @@ Aturan yang dijalankan kode saat dokumen Bank Reconciliation (BankReconciliation
 
 ## Validasi (dokumen ditolak): Setelah simpan/submit (posting, efek ke dokumen lain)
 
-- `difference`: "There is still a difference of {c.Doc.Data.Dec("difference")}; the reconciliation cannot be submitted yet" — terjadi bila `c.Doc.DocStatus == DocStatus.Submitted && c.Previous?.DocStatus == DocStatus.Draft && c.Doc.Data.Dec("difference") != 0` (BankReconciliationHook, TaxBankHooks.cs:244)
+- `difference`: "There is still a difference of {c.Doc.Data.Dec("difference")}; the reconciliation cannot be submitted yet" — terjadi bila `c.Doc.DocStatus == DocStatus.Submitted && c.Previous?.DocStatus == DocStatus.Draft && c.Doc.Data.Dec("difference") != 0` (BankReconciliationHook, TaxBankHooks.cs:245)
 
 ## Aturan bersama yang juga berlaku
 

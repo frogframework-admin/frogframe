@@ -52,7 +52,7 @@ internal static class Procure
     }
 
     public static async Task<decimal> BilledAsync(Masters m, string po, string? except, CancellationToken ct) =>
-        (await m.QueryAsync("PurchaseInvoice", [new FilterClause("purchase_order", "=", po)], ct, take: 2000))
+        (await m.AllAsync("PurchaseInvoice", [new FilterClause("purchase_order", "=", po)], ct))
             .Where(i => i.DocStatus == DocStatus.Submitted && i.Name != except).Sum(i => i.Data.Dec("total"));
 
     /// <summary>The order was closed before full delivery (Purchase Order Closure).</summary>
@@ -64,7 +64,7 @@ internal static class Procure
     /// <summary>Lines of a purchase request with the quantity not yet on submitted purchase orders (in the request's UOM).</summary>
     public static async Task<List<(Dictionary<string, object?> Row, decimal Open)>> OpenRequestLinesAsync(Masters m, Document pr, string? exceptOrder, CancellationToken ct)
     {
-        var ordered = (await m.QueryAsync("PurchaseOrder", [new FilterClause("purchase_request", "=", pr.Name)], ct, take: 1000))
+        var ordered = (await m.AllAsync("PurchaseOrder", [new FilterClause("purchase_request", "=", pr.Name)], ct))
             .Where(p => p.DocStatus == DocStatus.Submitted && p.Name != exceptOrder).SelectMany(p => p.Data.Rows("items"))
             .GroupBy(RequestKey).ToDictionary(g => g.Key, g => g.Sum(r => Stock.Qty(r)));
         var result = new List<(Dictionary<string, object?>, decimal)>();

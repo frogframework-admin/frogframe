@@ -40,7 +40,7 @@ public sealed class NineBoxReport(IDocumentStore store) : IReportProvider
         var session = Filter("calibration_session");
         var drafts = Filter("include_drafts")?.ToLowerInvariant() is "yes" or "y" or "true" or "1" or "ya";
 
-        var reviews = (await documents.QueryForReportAsync(user, DocType, [], ct: ct))
+        var reviews = (await documents.QueryAllForReportAsync(user, DocType, [], ct))
             .Where(r => r.DocStatus == DocStatus.Submitted || (drafts && r.DocStatus == DocStatus.Draft))
             .Where(r => cycle is null || r.Data.Str("appraisal_cycle") == cycle)
             .Where(r => session is null || r.Data.Str("calibration_session") == session)

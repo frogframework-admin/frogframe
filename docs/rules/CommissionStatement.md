@@ -16,10 +16,10 @@ Aturan yang dijalankan kode saat dokumen Commission Statement (CommissionStateme
 
 ## Validasi (dokumen ditolak): Setelah simpan/submit (posting, efek ke dokumen lain)
 
-- `total_commission`: "Commission is negative (credit notes exceed invoices); carry it to the next period instead" — terjadi bila `!(c.Doc.DocStatus != DocStatus.Submitted || c.Previous?.DocStatus != DocStatus.Draft) && !(total == 0) && total < 0` (CommissionStatementHook, CrmExtraHooks.cs:255)
-- `commission_plan`: "Set the commission expense account on {plan.Name}" — terjadi bila `!(c.Doc.DocStatus != DocStatus.Submitted || c.Previous?.DocStatus != DocStatus.Draft) && !(total == 0) && !(total < 0)` (CommissionStatementHook, CrmExtraHooks.cs:257)
-- `commission_plan`: "Set the commission payable account on {plan.Name}" — terjadi bila `!(c.Doc.DocStatus != DocStatus.Submitted || c.Previous?.DocStatus != DocStatus.Draft) && !(total == 0) && !(total < 0)` (CommissionStatementHook, CrmExtraHooks.cs:258)
-- `posting_date`: "The posting date is required" — terjadi bila `!(c.Doc.DocStatus != DocStatus.Submitted || c.Previous?.DocStatus != DocStatus.Draft) && !(total == 0) && !(total < 0)` (CommissionStatementHook, CrmExtraHooks.cs:259)
+- `total_commission`: "Commission is negative (credit notes exceed invoices); carry it to the next period instead" — terjadi bila `!(c.Doc.DocStatus != DocStatus.Submitted || c.Previous?.DocStatus != DocStatus.Draft) && !(total == 0) && total < 0` (CommissionStatementHook, CrmExtraHooks.cs:258)
+- `commission_plan`: "Set the commission expense account on {plan.Name}" — terjadi bila `!(c.Doc.DocStatus != DocStatus.Submitted || c.Previous?.DocStatus != DocStatus.Draft) && !(total == 0) && !(total < 0)` (CommissionStatementHook, CrmExtraHooks.cs:260)
+- `commission_plan`: "Set the commission payable account on {plan.Name}" — terjadi bila `!(c.Doc.DocStatus != DocStatus.Submitted || c.Previous?.DocStatus != DocStatus.Draft) && !(total == 0) && !(total < 0)` (CommissionStatementHook, CrmExtraHooks.cs:261)
+- `posting_date`: "The posting date is required" — terjadi bila `!(c.Doc.DocStatus != DocStatus.Submitted || c.Previous?.DocStatus != DocStatus.Draft) && !(total == 0) && !(total < 0)` (CommissionStatementHook, CrmExtraHooks.cs:262)
 
 ## Aturan bersama yang juga berlaku
 

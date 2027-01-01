@@ -197,16 +197,16 @@ public sealed class BankReconciliationHook(ILedgerReader ledger, IDocumentStore 
         d["book_balance"] = (await ledger.GetBalancesAsync(c.Doc.TenantId, null, end, ct)).Where(b => b.Account == gl).Sum(b => b.Net);
         if (await m.GetAsync("BankStatement", d.Str("bank_statement"), ct) is { } st && d.Dec("statement_balance") == 0)
             d["statement_balance"] = st.Data.Dec("closing_balance");
-        if (d.Rows("items").Count == 0) d["items"] = await ItemsAsync(m, c.Doc.Name, bank.Name, gl, end, ct);
+        if (d.Rows("items").Count == 0) d["items"] = await ItemsAsync(m, ledger, c.Doc.TenantId, c.Doc.Name, bank.Name, gl, end, ct);
     }
 
-    private static async Task<List<Dictionary<string, object?>>> ItemsAsync(Masters m, string self, string bank, string gl, DateOnly end, CancellationToken ct)
+    private static async Task<List<Dictionary<string, object?>>> ItemsAsync(Masters m, ILedgerReader ledger, string tenant, string self, string bank, string gl, DateOnly end, CancellationToken ct)
     {
-        var clearedBefore = (await m.QueryAsync("BankReconciliation", [new FilterClause("bank_account", "=", bank)], ct, take: 1000))
+        var clearedBefore = (await m.AllAsync("BankReconciliation", [new FilterClause("bank_account", "=", bank)], ct))
             .Where(r => r.Name != self && r.DocStatus == DocStatus.Submitted)
             .SelectMany(r => r.Data.Rows("items")).Where(i => i.Bool("is_cleared")).Select(i => i.Str("voucher_no")).OfType<string>().ToHashSet();
         var statementMatch = new Dictionary<string, string>();
-        foreach (var s in (await m.QueryAsync("BankStatement", [new FilterClause("bank_account", "=", bank)], ct, take: 1000))
+        foreach (var s in (await m.AllAsync("BankStatement", [new FilterClause("bank_account", "=", bank)], ct))
                  .Where(s => s.DocStatus == DocStatus.Submitted && s.Data.Date("to_date") <= end))
             foreach (var l in s.Data.Rows("lines"))
                 if (l.Str("matched_voucher") is { } v) statementMatch[v] = l.Str("transaction_date") ?? "";
@@ -223,16 +223,17 @@ public sealed class BankReconciliationHook(ILedgerReader ledger, IDocumentStore 
             });
         }
 
-        var payments = (await m.QueryAsync("PaymentEntry", [new FilterClause("bank_account", "=", bank)], ct, take: 10000))
-            .Concat(await m.QueryAsync("PaymentEntry", [new FilterClause("to_bank_account", "=", bank)], ct, take: 10000))
-            .Where(p => p.DocStatus == DocStatus.Submitted && p.Data.Date("posting_date") <= end).DistinctBy(p => p.Name);
+        // The ledger names the vouchers that moved this account; only those not cleared yet are read.
+        var open = (await ledger.GetVoucherBalancesAsync(tenant, gl, end, ct)).Where(v => !clearedBefore.Contains(v.Voucher)).ToList();
+        var payments = (await m.ByNamesAsync("PaymentEntry", open.Where(v => v.VoucherType == "PaymentEntry").Select(v => v.Voucher), ct))
+            .Where(p => p.DocStatus == DocStatus.Submitted && p.Data.Date("posting_date") <= end && (p.Data.Str("bank_account") == bank || p.Data.Str("to_bank_account") == bank));
         foreach (var p in payments)
         {
             var amt = D.R2(p.Data.Dec("paid_amount") * (p.Data.Dec("exchange_rate") is > 0m and var r ? r : 1m));
             Add("PaymentEntry", p.Name, p.Data.Str("posting_date"), BankStatementHook.IsIncoming(p, bank) ? amt : -amt);
         }
-        foreach (var j in (await m.QueryAsync("JournalEntry", [new FilterClause("posting_date", "<=", D.Iso(end))], ct, take: 10000))
-                 .Where(j => j.DocStatus == DocStatus.Submitted))
+        foreach (var j in (await m.ByNamesAsync("JournalEntry", open.Where(v => v.VoucherType == "JournalEntry").Select(v => v.Voucher), ct))
+                 .Where(j => j.DocStatus == DocStatus.Submitted && j.Data.Date("posting_date") <= end))
             Add("JournalEntry", j.Name, j.Data.Str("posting_date"),
                 j.Data.Rows("accounts").Where(r => r.Str("account") == gl).Sum(r => r.Dec("base_debit") - r.Dec("base_credit")));
         return items.OrderBy(i => (string?)i["posting_date"]).ToList();

@@ -842,7 +842,7 @@ public sealed class PayslipHook(IDocumentStore store) : IBeforeValidate<Payslip>
 
         decimal unpaid = 0;
         if (s.Data.Bool("deduct_unpaid_leave"))
-            foreach (var l in (await m.QueryAsync("LeaveApplication", [new FilterClause("employee", "=", emp.Name)], ct, take: 500))
+            foreach (var l in (await m.AllAsync("LeaveApplication", [new FilterClause("employee", "=", emp.Name), new FilterClause("from_date", "<=", D.Iso(to)), new FilterClause("to_date", ">=", D.Iso(from))], ct))
                      .Where(l => l.WorkflowState == Approval.Approved && l.Data.Date("from_date") <= to && l.Data.Date("to_date") >= from))
             {
                 if ((await m.GetAsync("LeaveType", l.Data.Str("leave_type"), ct))?.Data.Bool("is_paid") != false) continue;
@@ -851,7 +851,7 @@ public sealed class PayslipHook(IDocumentStore store) : IBeforeValidate<Payslip>
             }
         decimal absent = 0;
         if (s.Data.Bool("deduct_absence"))
-            absent = (await m.QueryAsync("Attendance", [new FilterClause("employee", "=", emp.Name)], ct, take: 5000))
+            absent = (await m.AllAsync("Attendance", [new FilterClause("employee", "=", emp.Name), new FilterClause("attendance_date", ">=", D.Iso(from)), new FilterClause("attendance_date", "<=", D.Iso(to))], ct))
                 .Count(x => x.Data.Str("status") == "Absent" && x.Data.Date("attendance_date") is { } ad && ad >= from && ad <= to);
 
         var payable = Math.Max(0m, employed - unpaid - absent);
@@ -900,7 +900,7 @@ public sealed class PayrollRunHook(ILedgerReader ledger, IDocumentStore store, T
         if (dup is not null) throw Errors.One("period", $"{dup.Name} already covers this company, period, and unit");
         if (d.Str("period") is { Length: 7 } p && d.Date("posting_date") is null) d["posting_date"] = D.Iso(Payroll.PeriodEnd(p));
 
-        var slips = (await m.QueryAsync("Payslip", [new FilterClause("payroll_run", "=", c.Doc.Name)], ct, take: 10_000))
+        var slips = (await m.AllAsync("Payslip", [new FilterClause("payroll_run", "=", c.Doc.Name)], ct))
             .Where(s => s.DocStatus == DocStatus.Submitted).ToList();
         d["employee_count"] = (long)slips.Count;
         d["total_gross"] = slips.Sum(s => s.Data.Dec("gross_earnings"));
@@ -915,7 +915,7 @@ public sealed class PayrollRunHook(ILedgerReader ledger, IDocumentStore store, T
         if (c.Doc.DocStatus != DocStatus.Submitted || c.Previous?.DocStatus != DocStatus.Draft) return;
         var m = new Masters(store, c.Doc.TenantId);
         var d = c.Doc.Data;
-        var all = (await m.QueryAsync("Payslip", [new FilterClause("payroll_run", "=", c.Doc.Name)], ct, take: 10_000)).Where(s => s.DocStatus != DocStatus.Cancelled).ToList();
+        var all = (await m.AllAsync("Payslip", [new FilterClause("payroll_run", "=", c.Doc.Name)], ct)).Where(s => s.DocStatus != DocStatus.Cancelled).ToList();
         if (all.Any(s => s.DocStatus == DocStatus.Draft))
             throw Errors.One("name", $"{all.Count(s => s.DocStatus == DocStatus.Draft)} payslips are still draft; submit or delete them first");
         if (all.Count == 0) throw Errors.One("name", "There are no submitted payslips in this payroll run");
@@ -1028,7 +1028,7 @@ public sealed class PayrollRunSubmitPayslipsAction(IDocumentStore store) : IForm
 
     public async Task<FormActionResult> ExecuteAsync(FormActionContext ctx, CancellationToken ct)
     {
-        var drafts = (await new Masters(store, ctx.Doc.TenantId).QueryAsync("Payslip", [new FilterClause("payroll_run", "=", ctx.Doc.Name)], ct, take: 10_000))
+        var drafts = (await new Masters(store, ctx.Doc.TenantId).AllAsync("Payslip", [new FilterClause("payroll_run", "=", ctx.Doc.Name)], ct))
             .Where(s => s.DocStatus == DocStatus.Draft).ToList();
         int done = 0; var failed = new List<string>();
         foreach (var s in drafts)

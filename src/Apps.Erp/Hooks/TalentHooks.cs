@@ -1,5 +1,6 @@
 using Framework.Actions;
 using Framework.Documents;
+using Framework.Metadata;
 using Framework.Hooks;
 using Framework.Jobs;
 using Framework.Persistence;
@@ -500,9 +501,9 @@ public sealed class TrainingRequestHook(IDocumentStore store, IServiceProvider? 
         if (string.IsNullOrEmpty(unit)) return;
 
         var year = Hr.Today(clock ?? TimeProvider.System).Year;
-        var unitEmps = (await m.QueryAsync("Employee", [new FilterClause("organization_unit", "=", unit)], ct, take: 5000))
+        var unitEmps = (await m.AllAsync("Employee", [new FilterClause("organization_unit", "=", unit)], ct))
             .Select(e => e.Name).ToHashSet(StringComparer.Ordinal);
-        var spent = (await m.QueryAsync("TrainingRequest", [], ct, take: 5000))
+        var spent = (await m.AllAsync("TrainingRequest", [new FilterClause(StandardFields.WorkflowState, "=", "Approved")], ct))
             .Where(r => r.Name != c.Doc.Name && r.WorkflowState == "Approved" && r.Created.Year == year
                 && r.Data.Str("employee") is { } re && unitEmps.Contains(re))
             .Sum(r => r.Data.Dec("estimated_cost"));

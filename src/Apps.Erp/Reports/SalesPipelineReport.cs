@@ -26,7 +26,7 @@ public sealed class SalesPipelineReport : IReportProvider
         if (Rpt.DateOf(f, "from") is { } from) filters.Add(new("expected_close_date", ">=", D.Iso(from)));
         if (Rpt.DateOf(f, "to") is { } to) filters.Add(new("expected_close_date", "<=", D.Iso(to)));
         var status = Rpt.Opt(f, "status");
-        var opps = (await documents.QueryForReportAsync(user, DocType, filters, ct: ct)).Where(o => status switch
+        var opps = (await documents.QueryAllForReportAsync(user, DocType, filters, ct)).Where(o => status switch
         {
             "Open only" => o.Data.Str("stage_type") is not ("Won" or "Lost"),
             "Won only" => o.Data.Str("stage_type") == "Won",

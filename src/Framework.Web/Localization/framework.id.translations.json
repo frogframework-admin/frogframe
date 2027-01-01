@@ -1244,8 +1244,9 @@
     "Choose file": "Pilih file",
     "Download from": "Unduh dari",
     "In force": "Berlaku",
-    "Date of the rates": "Tanggal kurs",
-    "The Bank Indonesia file has no date: enter the date shown on the website.": "File Bank Indonesia tidak memuat tanggal: isi tanggal yang tertera di website.",
+    "'Update Terakhir' date on the Bank Indonesia website": "Tanggal 'Update Terakhir' di website BI",
+    "Enter the 'Update Terakhir' date of the Bank Indonesia website; it is not in the file": "Isi tanggal 'Update Terakhir' dari website BI; tanggal ini tidak ada di file",
+    "Required: the file has no date. Copy the date next to 'Update Terakhir' above the rate table.": "Wajib diisi: file tidak memuat tanggal. Salin tanggal di sebelah 'Update Terakhir' di atas tabel kurs.",
     "In the file": "Di file",
     "Sell / buy": "Jual / beli",
     "Rupiah for 1 unit": "Rupiah per 1 unit",
@@ -1263,6 +1264,8 @@
     "The date of the rates is in the future": "Tanggal kurs ada di masa depan",
     "Very different from the previous rate ({0})": "Jauh berbeda dari kurs sebelumnya ({0})",
     "Another tax rate starts on {0} ({1}) and is used from that day; delete or correct it": "Ada kurs pajak lain mulai {0} ({1}) yang dipakai sejak hari itu; hapus atau perbaiki",
-    "Decree number or source of the rate; filled in by the import": "Nomor KMK atau sumber kurs; diisi oleh impor"
+    "Decree number or source of the rate; filled in by the import": "Nomor KMK atau sumber kurs; diisi oleh impor",
+    "More than {0} {1} documents are needed for this calculation. Nothing was calculated, because the result would be incomplete": "Perhitungan ini memerlukan lebih dari {0} dokumen {1}. Tidak ada yang dihitung, karena hasilnya tidak akan lengkap",
+    "The report needs more than {0} {1} documents. Choose a shorter period; nothing is shown, because the totals would be incomplete": "Laporan ini memerlukan lebih dari {0} dokumen {1}. Pilih periode yang lebih pendek; laporan tidak ditampilkan karena totalnya tidak akan lengkap"
   }
 }

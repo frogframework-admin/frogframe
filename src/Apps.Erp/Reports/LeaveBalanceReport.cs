@@ -17,10 +17,10 @@ public sealed class LeaveBalanceReport(TimeProvider clock) : IReportProvider
     public async Task<ReportResult> RunAsync(UserContext user, IReadOnlyDictionary<string, string?> f, DocumentService documents, CancellationToken ct)
     {
         var asOf = Rpt.DateOf(f, "as_of") ?? Rpt.Today(clock);
-        var allocations = (await documents.QueryForReportAsync(user, DocType, [], ct: ct))
+        var allocations = (await documents.QueryAllForReportAsync(user, DocType, [], ct))
             .Where(a => a.DocStatus != DocStatus.Cancelled && a.Data.Date("from_date") <= asOf && a.Data.Date("to_date") >= asOf).ToList();
         IReadOnlyList<Document> applications;
-        try { applications = await documents.QueryForReportAsync(user, "LeaveApplication", [], ct: ct); }
+        try { applications = await documents.QueryAllForReportAsync(user, "LeaveApplication", [], ct); }
         catch (PermissionDeniedException) { applications = []; }
 
         var rows = new List<Dictionary<string, object?>>();

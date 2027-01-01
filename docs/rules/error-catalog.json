@@ -2,7 +2,7 @@
  "generatedBy": "tools/generate_ai_rules.py",
  "entries": [
   {
-   "id": "Ledger.cs:65",
+   "id": "Ledger.cs:78",
    "kind": "Error",
    "message": "Akun wajib diisi",
    "pattern": "Akun\\s+wajib\\s+diisi",
@@ -13,11 +13,11 @@
    "className": "LedgerException",
    "method": "ValidateShape",
    "file": "src/Apps.Erp/Accounting/Ledger.cs",
-   "line": 65,
+   "line": 78,
    "shared": true
   },
   {
-   "id": "Ledger.cs:66",
+   "id": "Ledger.cs:79",
    "kind": "Error",
    "message": "Debit dan kredit tidak boleh negatif",
    "pattern": "Debit\\s+dan\\s+kredit\\s+tidak\\s+boleh\\s+negatif",
@@ -28,11 +28,11 @@
    "className": "LedgerException",
    "method": "ValidateShape",
    "file": "src/Apps.Erp/Accounting/Ledger.cs",
-   "line": 66,
+   "line": 79,
    "shared": true
   },
   {
-   "id": "Ledger.cs:67",
+   "id": "Ledger.cs:80",
    "kind": "Error",
    "message": "Setiap baris harus berisi debit ATAU kredit (tidak boleh keduanya atau kosong)",
    "pattern": "Setiap\\s+baris\\s+harus\\s+berisi\\s+debit\\s+ATAU\\s+kredit\\s+\\(tidak\\s+boleh\\s+keduanya\\s+atau\\s+kosong\\)",
@@ -43,11 +43,11 @@
    "className": "LedgerException",
    "method": "ValidateShape",
    "file": "src/Apps.Erp/Accounting/Ledger.cs",
-   "line": 67,
+   "line": 80,
    "shared": true
   },
   {
-   "id": "Ledger.cs:68",
+   "id": "Ledger.cs:81",
    "kind": "Error",
    "message": "Nilai maksimal 2 desimal",
    "pattern": "Nilai\\s+maksimal\\s+2\\s+desimal",
@@ -58,11 +58,11 @@
    "className": "LedgerException",
    "method": "ValidateShape",
    "file": "src/Apps.Erp/Accounting/Ledger.cs",
-   "line": 68,
+   "line": 81,
    "shared": true
   },
   {
-   "id": "Ledger.cs:73",
+   "id": "Ledger.cs:86",
    "kind": "Error",
    "message": "Jurnal {g.Key.DocType} {g.Key.Name} tidak seimbang: debit {d} ≠ kredit {c}",
    "pattern": "Jurnal\\s+.+?\\s+.+?\\s+tidak\\s+seimbang:\\s+debit\\s+.+?\\s+≠\\s+kredit\\s+.+?",
@@ -73,7 +73,7 @@
    "className": "LedgerException",
    "method": "ValidateShape",
    "file": "src/Apps.Erp/Accounting/Ledger.cs",
-   "line": 73,
+   "line": 86,
    "shared": true
   },
   {
@@ -4121,7 +4121,148 @@
    "shared": true
   },
   {
-   "id": "Common.cs:194",
+   "id": "Common.cs:174",
+   "kind": "Error",
+   "message": "More than {max} {docType} documents are needed for this calculation. Nothing was calculated, because the result would be incomplete",
+   "pattern": "More\\s+than\\s+.+?\\s+.+?\\s+documents\\s+are\\s+needed\\s+for\\s+this\\s+calculation\\.\\s+Nothing\\s+was\\s+calculated,\\s+because\\s+the\\s+result\\s+would\\s+be\\s+incomplete",
+   "field": "",
+   "condition": null,
+   "docTypes": [
+    "Account",
+    "AccountingPeriod",
+    "AdditionalSalary",
+    "Address",
+    "Announcement",
+    "Appraisal",
+    "AppraisalCycle",
+    "Asset",
+    "AssetDisposal",
+    "Attendance",
+    "AttendanceCorrection",
+    "BankReconciliation",
+    "BankStatement",
+    "Batch",
+    "BillOfMaterials",
+    "BiodataChangeRequest",
+    "BlanketOrder",
+    "Budget",
+    "Campaign",
+    "Case",
+    "CaseTeam",
+    "CommissionStatement",
+    "CompensationCycle",
+    "CompensationWorksheet",
+    "Contact",
+    "CurrencyExchangeRate",
+    "CustomerContract",
+    "DeferredRecognitionRun",
+    "DeferredSchedule",
+    "DeliveryNote",
+    "DemandForecast",
+    "DepreciationRun",
+    "DevelopmentPlan",
+    "DisciplinaryAction",
+    "Employee",
+    "EmployeeAdvance",
+    "EmployeeAssignment",
+    "EmployeeDailySchedule",
+    "EmployeeSeparation",
+    "EmploymentContract",
+    "ExpenseClaim",
+    "FaceRegistration",
+    "FeedbackResponse",
+    "FiscalYear",
+    "GoodsReceipt",
+    "HRSettings",
+    "Interview",
+    "JobApplicant",
+    "JobCard",
+    "JobChange",
+    "JobOffer",
+    "JobProfile",
+    "JobRequisition",
+    "JournalEntry",
+    "LandedCostVoucher",
+    "Lead",
+    "LeaveAllocation",
+    "LeaveApplication",
+    "Location",
+    "MultiRaterReview",
+    "OffboardingList",
+    "OkrObjective",
+    "OnboardingList",
+    "OneOnOne",
+    "Opportunity",
+    "OrganizationUnit",
+    "OrganizationUnitType",
+    "OvertimeRequest",
+    "PackingSlip",
+    "PaymentEntry",
+    "PaymentReconciliation",
+    "PaymentRun",
+    "PayrollRun",
+    "PayrollSettings",
+    "Payslip",
+    "PeriodClosingVoucher",
+    "PickList",
+    "Position",
+    "ProbationEvaluation",
+    "ProcessDictionaryEntry",
+    "ProductionEntry",
+    "PurchaseDebitNote",
+    "PurchaseInvoice",
+    "PurchaseOrder",
+    "PurchaseOrderClosure",
+    "PurchaseRequest",
+    "PurchaseReturn",
+    "QualityInspection",
+    "Quotation",
+    "ReplenishmentPlan",
+    "RequestForQuotation",
+    "Routing",
+    "SalaryAssignment",
+    "SalaryComponent",
+    "SalaryRateTable",
+    "SalesCreditNote",
+    "SalesInvoice",
+    "SalesOrder",
+    "SalesReturn",
+    "ScheduleGeneration",
+    "ScheduleOptimization",
+    "SerialNumber",
+    "ShiftAssignment",
+    "ShiftGroup",
+    "ShiftOverride",
+    "ShiftPattern",
+    "ShiftPreference",
+    "ShiftSwapRequest",
+    "ShiftType",
+    "Shipment",
+    "StockClosing",
+    "StockEntry",
+    "StockReconciliation",
+    "StockReservation",
+    "SuccessionPlan",
+    "SupplierQuotation",
+    "SupplierScorecard",
+    "SupplyChainSettings",
+    "TDoc",
+    "TalentReview",
+    "TaxInvoice",
+    "TrainingEvent",
+    "TrainingRequest",
+    "WithholdingCertificate",
+    "WorkOrder"
+   ],
+   "event": "Pemeriksaan AllAsync",
+   "className": "Masters",
+   "method": "AllAsync",
+   "file": "src/Apps.Erp/Hooks/Common.cs",
+   "line": 174,
+   "shared": true
+  },
+  {
+   "id": "Common.cs:217",
    "kind": "Error",
    "message": "No {rateType} exchange rate {from}→{to} for {D.Iso(date)}. Add a Currency Exchange Rate or type the rate manually.",
    "pattern": "No\\s+.+?\\s+exchange\\s+rate\\s+.+?→.+?\\s+for\\s+.+?\\.\\s+Add\\s+a\\s+Currency\\s+Exchange\\s+Rate\\s+or\\s+type\\s+the\\s+rate\\s+manually\\.",
@@ -4144,11 +4285,11 @@
    "className": "Rates",
    "method": "GetAsync",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 194,
+   "line": 217,
    "shared": true
   },
   {
-   "id": "Common.cs:250",
+   "id": "Common.cs:273",
    "kind": "Error",
    "message": "No accounting period exists for {D.Iso(date)}",
    "pattern": "No\\s+accounting\\s+period\\s+exists\\s+for\\s+.+?",
@@ -4183,11 +4324,11 @@
    "className": "Periods",
    "method": "CheckAsync",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 250,
+   "line": 273,
    "shared": true
   },
   {
-   "id": "Common.cs:251",
+   "id": "Common.cs:274",
    "kind": "Error",
    "message": "Period {period.Name} is closed",
    "pattern": "Period\\s+.+?\\s+is\\s+closed",
@@ -4222,11 +4363,11 @@
    "className": "Periods",
    "method": "CheckAsync",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 251,
+   "line": 274,
    "shared": true
   },
   {
-   "id": "Common.cs:253",
+   "id": "Common.cs:276",
    "kind": "Error",
    "message": "Period {period.Name} is locked for this transaction (subledger close)",
    "pattern": "Period\\s+.+?\\s+is\\s+locked\\s+for\\s+this\\s+transaction\\s+\\(subledger\\s+close\\)",
@@ -4261,11 +4402,11 @@
    "className": "Periods",
    "method": "CheckAsync",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 253,
+   "line": 276,
    "shared": true
   },
   {
-   "id": "Common.cs:257",
+   "id": "Common.cs:280",
    "kind": "Error",
    "message": "Books are frozen until {D.Iso(frozen)}",
    "pattern": "Books\\s+are\\s+frozen\\s+until\\s+.+?",
@@ -4300,11 +4441,11 @@
    "className": "Periods",
    "method": "CheckAsync",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 257,
+   "line": 280,
    "shared": true
   },
   {
-   "id": "Common.cs:263",
+   "id": "Common.cs:286",
    "kind": "Error",
    "message": "The posting date cannot be in the future (see Accounting Settings)",
    "pattern": "The\\s+posting\\s+date\\s+cannot\\s+be\\s+in\\s+the\\s+future\\s+\\(see\\s+Accounting\\s+Settings\\)",
@@ -4339,11 +4480,11 @@
    "className": "Periods",
    "method": "CheckFutureAsync",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 263,
+   "line": 286,
    "shared": true
   },
   {
-   "id": "Common.cs:302",
+   "id": "Common.cs:325",
    "kind": "Error",
    "message": "Entry is out of balance by {diff} (exceeds the {what} tolerance of {tolerance})",
    "pattern": "Entry\\s+is\\s+out\\s+of\\s+balance\\s+by\\s+.+?\\s+\\(exceeds\\s+the\\s+.+?\\s+tolerance\\s+of\\s+.+?\\)",
@@ -4378,11 +4519,11 @@
    "className": "Posting",
    "method": "Balance",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 302,
+   "line": 325,
    "shared": true
   },
   {
-   "id": "Common.cs:304",
+   "id": "Common.cs:327",
    "kind": "Error",
    "message": "There is a {what} difference of {diff}; set the {what} account on the Company",
    "pattern": "There\\s+is\\s+a\\s+.+?\\s+difference\\s+of\\s+.+?;\\s+set\\s+the\\s+.+?\\s+account\\s+on\\s+the\\s+Company",
@@ -4417,11 +4558,11 @@
    "className": "Posting",
    "method": "Balance",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 304,
+   "line": 327,
    "shared": true
   },
   {
-   "id": "Common.cs:312",
+   "id": "Common.cs:335",
    "kind": "Error",
    "message": "A posting needs at least 2 lines",
    "pattern": "A\\s+posting\\s+needs\\s+at\\s+least\\s+2\\s+lines",
@@ -4456,11 +4597,11 @@
    "className": "Posting",
    "method": "Build",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 312,
+   "line": 335,
    "shared": true
   },
   {
-   "id": "Common.cs:498",
+   "id": "Common.cs:521",
    "kind": "Error",
    "message": "Account {acc.Name} is a group account",
    "pattern": "Account\\s+.+?\\s+is\\s+a\\s+group\\s+account",
@@ -4481,11 +4622,11 @@
    "className": "Accounts",
    "method": "RequirePostableAsync",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 498,
+   "line": 521,
    "shared": true
   },
   {
-   "id": "Common.cs:499",
+   "id": "Common.cs:522",
    "kind": "Error",
    "message": "Account {acc.Name} is inactive",
    "pattern": "Account\\s+.+?\\s+is\\s+inactive",
@@ -4506,11 +4647,11 @@
    "className": "Accounts",
    "method": "RequirePostableAsync",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 499,
+   "line": 522,
    "shared": true
   },
   {
-   "id": "Common.cs:500",
+   "id": "Common.cs:523",
    "kind": "Error",
    "message": "Account {acc.Name} is frozen",
    "pattern": "Account\\s+.+?\\s+is\\s+frozen",
@@ -4531,7 +4672,7 @@
    "className": "Accounts",
    "method": "RequirePostableAsync",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 500,
+   "line": 523,
    "shared": true
   },
   {
@@ -5181,7 +5322,7 @@
    "shared": false
   },
   {
-   "id": "CrmExtraHooks.cs:255",
+   "id": "CrmExtraHooks.cs:258",
    "kind": "Error",
    "message": "Commission is negative (credit notes exceed invoices); carry it to the next period instead",
    "pattern": "Commission\\s+is\\s+negative\\s+\\(credit\\s+notes\\s+exceed\\s+invoices\\);\\s+carry\\s+it\\s+to\\s+the\\s+next\\s+period\\s+instead",
@@ -5194,11 +5335,11 @@
    "className": "CommissionStatementHook",
    "method": "AfterSaveAsync",
    "file": "src/Apps.Erp/Hooks/CrmExtraHooks.cs",
-   "line": 255,
+   "line": 258,
    "shared": false
   },
   {
-   "id": "CrmExtraHooks.cs:257",
+   "id": "CrmExtraHooks.cs:260",
    "kind": "Error",
    "message": "Set the commission expense account on {plan.Name}",
    "pattern": "Set\\s+the\\s+commission\\s+expense\\s+account\\s+on\\s+.+?",
@@ -5211,11 +5352,11 @@
    "className": "CommissionStatementHook",
    "method": "AfterSaveAsync",
    "file": "src/Apps.Erp/Hooks/CrmExtraHooks.cs",
-   "line": 257,
+   "line": 260,
    "shared": false
   },
   {
-   "id": "CrmExtraHooks.cs:258",
+   "id": "CrmExtraHooks.cs:261",
    "kind": "Error",
    "message": "Set the commission payable account on {plan.Name}",
    "pattern": "Set\\s+the\\s+commission\\s+payable\\s+account\\s+on\\s+.+?",
@@ -5228,11 +5369,11 @@
    "className": "CommissionStatementHook",
    "method": "AfterSaveAsync",
    "file": "src/Apps.Erp/Hooks/CrmExtraHooks.cs",
-   "line": 258,
+   "line": 261,
    "shared": false
   },
   {
-   "id": "CrmExtraHooks.cs:259",
+   "id": "CrmExtraHooks.cs:262",
    "kind": "Error",
    "message": "The posting date is required",
    "pattern": "The\\s+posting\\s+date\\s+is\\s+required",
@@ -5245,7 +5386,7 @@
    "className": "CommissionStatementHook",
    "method": "AfterSaveAsync",
    "file": "src/Apps.Erp/Hooks/CrmExtraHooks.cs",
-   "line": 259,
+   "line": 262,
    "shared": false
   },
   {
@@ -6243,8 +6384,8 @@
   {
    "id": "ExchangeRateImport.cs:135",
    "kind": "Error",
-   "message": "Choose the date of the rates; it is not in the file",
-   "pattern": "Choose\\s+the\\s+date\\s+of\\s+the\\s+rates;\\s+it\\s+is\\s+not\\s+in\\s+the\\s+file",
+   "message": "Enter the 'Update Terakhir' date of the Bank Indonesia website; it is not in the file",
+   "pattern": "Enter\\s+the\\s+'Update\\s+Terakhir'\\s+date\\s+of\\s+the\\s+Bank\\s+Indonesia\\s+website;\\s+it\\s+is\\s+not\\s+in\\s+the\\s+file",
    "field": "rate_date",
    "condition": "file.Start ?? date tidak ditemukan/kosong",
    "docTypes": [],
@@ -6256,18 +6397,18 @@
    "shared": true
   },
   {
-   "id": "ExchangeRateImport.cs:136",
+   "id": "ExchangeRateImport.cs:137",
    "kind": "Error",
    "message": "The date of the rates is in the future",
    "pattern": "The\\s+date\\s+of\\s+the\\s+rates\\s+is\\s+in\\s+the\\s+future",
    "field": "rate_date",
-   "condition": "file.Start is null && start > DateOnly.FromDateTime(clock.GetLocalNow().Date).AddDays(1)",
+   "condition": "file.Start is null && start > DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime.AddHours(7))",
    "docTypes": [],
    "event": "Pemeriksaan PlanAsync",
    "className": "ExchangeRateImport",
    "method": "PlanAsync",
    "file": "src/Apps.Erp/Hooks/ExchangeRateImport.cs",
-   "line": 136,
+   "line": 137,
    "shared": true
   },
   {
@@ -8222,7 +8363,7 @@
    "shared": true
   },
   {
-   "id": "InvoiceHooks.cs:256",
+   "id": "InvoiceHooks.cs:255",
    "kind": "Error",
    "message": "Receivable of {customer.Name} becomes {open + thisInvoice}, exceeding the credit limit of {limit}",
    "pattern": "Receivable\\s+of\\s+.+?\\s+becomes\\s+.+?,\\s+exceeding\\s+the\\s+credit\\s+limit\\s+of\\s+.+?",
@@ -8238,11 +8379,11 @@
    "className": "InvoiceCore",
    "method": "CheckCreditLimitAsync",
    "file": "src/Apps.Erp/Hooks/InvoiceHooks.cs",
-   "line": 256,
+   "line": 255,
    "shared": true
   },
   {
-   "id": "InvoiceHooks.cs:257",
+   "id": "InvoiceHooks.cs:256",
    "kind": "Warning",
    "message": "Receivable of {customer.Name} becomes {open + thisInvoice}, exceeding the credit limit of {limit}",
    "pattern": "Receivable\\s+of\\s+.+?\\s+becomes\\s+.+?,\\s+exceeding\\s+the\\s+credit\\s+limit\\s+of\\s+.+?",
@@ -8258,11 +8399,11 @@
    "className": "InvoiceCore",
    "method": "CheckCreditLimitAsync",
    "file": "src/Apps.Erp/Hooks/InvoiceHooks.cs",
-   "line": 257,
+   "line": 256,
    "shared": true
   },
   {
-   "id": "InvoiceHooks.cs:300",
+   "id": "InvoiceHooks.cs:299",
    "kind": "Error",
    "message": "{c.Doc.Name} has payments or credit notes. Cancel those documents first.",
    "pattern": ".+?\\s+has\\s+payments\\s+or\\s+credit\\s+notes\\.\\s+Cancel\\s+those\\s+documents\\s+first\\.",
@@ -8275,11 +8416,11 @@
    "className": "SalesInvoiceHook",
    "method": "OnCancelAsync",
    "file": "src/Apps.Erp/Hooks/InvoiceHooks.cs",
-   "line": 300,
+   "line": 299,
    "shared": false
   },
   {
-   "id": "InvoiceHooks.cs:344",
+   "id": "InvoiceHooks.cs:343",
    "kind": "Error",
    "message": "{c.Doc.Name} has payments or debit notes. Cancel those documents first.",
    "pattern": ".+?\\s+has\\s+payments\\s+or\\s+debit\\s+notes\\.\\s+Cancel\\s+those\\s+documents\\s+first\\.",
@@ -8292,7 +8433,7 @@
    "className": "PurchaseInvoiceHook",
    "method": "OnCancelAsync",
    "file": "src/Apps.Erp/Hooks/InvoiceHooks.cs",
-   "line": 344,
+   "line": 343,
    "shared": false
   },
   {
@@ -13244,7 +13385,7 @@
    "message": "Set the inventory account on warehouse {warehouse} or in Stock Settings",
    "pattern": "Set\\s+the\\s+inventory\\s+account\\s+on\\s+warehouse\\s+.+?\\s+or\\s+in\\s+Stock\\s+Settings",
    "field": "name",
-   "condition": "null, string? Location = null, IReadOnlyList<string>? Serials = null); internal sealed class Bin { public decimal Qty, Value; public DateOnly LastDate = DateOnly.MinValue; public decimal Rate => Qty > 0 ? Value / Qty : 0m; } /// <summary> /// Perpetual inventory with moving average (PSAK 14 weighted average). There is no separate stock ledger table: balances are computed from /// submitted movement documents since the last Stock Closing. Each line's value is locked on its document upon submit. So moving-average /// values never need recomputing: backdated posting before an item-warehouse's last movement is rejected, and cancellation is only /// allowed when no subsequent movement exists. Concurrent postings are caught by the stock guard at commit. /// </summary> internal static class Stock { public const string ClosingDocType = \"StockClosing\"; /// <summary>Documents that move stock, with the field that holds their posting date.</summary> public static readonly (string DocType, string DateField)[] Sources = [ (\"StockEntry\", \"posting_date\"), (\"GoodsReceipt\", \"receipt_date\"), (\"SalesInvoice\", \"posting_date\"), (\"SalesCreditNote\", \"posting_date\"), (\"PurchaseInvoice\", \"posting_date\"), (\"StockReconciliation\", \"posting_date\"), (\"DeliveryNote\", \"posting_date\"), (\"SalesReturn\", \"posting_date\"), (\"PurchaseReturn\", \"posting_date\"), (\"LandedCostVoucher\", \"posting_date\"), (\"ProductionEntry\", \"posting_date\"), ]; public static bool HasStock(IDictionary<string, object?> row) => row.TryGetValue(\"stock_amount\", out var v) && v is not null; public static DateOnly DateOf(Document d) => d.Data.Date(\"posting_date\") ?? d.Data.Date(\"receipt_date\") ?? DateOnly.FromDateTime(d.Created.UtcDateTime); /// <summary>Quantity in stock UOM; documents from before UOM conversion have no stock_qty, their quantity is the stock quantity.</summary> public static decimal Qty(IDictionary<string, object?> r, string field = \"qty\") => r.Dec(\"stock_qty\") is > 0m and var q ? q : r.Dec(field); public static IReadOnlyList<string> Serials(IDictionary<string, object?> r) => (r.Str(\"serial_nos\") ?? \"\").Split(['\\n', '\\r', ',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries); /// <summary>Movements recorded on a single document (from values locked on submit).</summary> public static IEnumerable<Movement> Extract(Document doc) { var d = doc.Data; var date = DateOf(doc); Movement Mv(string? item, string? wh, decimal qty, decimal value, IDictionary<string, object?>? r = null, string? location = null) => new(item ?? \"\", wh ?? \"\", date, doc.Created, doc.DocType, doc.Name, qty, value, r?.Str(\"batch_no\"), location ?? r?.Str(\"location\"), r is null ? null : Serials(r)); switch (doc.DocType) { case \"StockEntry\": var purpose = d.Str(\"purpose\"); foreach (var r in d.Rows(\"items\")) { var s = purpose == \"Material Receipt\" ? null : r.Str(\"s_warehouse\") ?? d.Str(\"from_warehouse\"); var t = purpose == \"Material Issue\" ? null : r.Str(\"t_warehouse\") ?? d.Str(\"to_warehouse\"); if (s is not null) yield return Mv(r.Str(\"item\"), s, -Qty(r), -r.Dec(\"amount\"), r); if (t is not null) yield return Mv(r.Str(\"item\"), t, Qty(r), r.Dec(\"amount\"), r) with { Location = r.Str(\"to_location\") ?? (s is null ? r.Str(\"location\") : null) }; } break; case \"GoodsReceipt\": foreach (var r in d.Rows(\"items\").Where(r => r.Bool(\"is_stock_item\"))) yield return Mv(r.Str(\"item\"), d.Str(\"warehouse\"), Qty(r, \"received_qty\"), r.Dec(\"amount\"), r); break; case \"SalesInvoice\": case \"SalesCreditNote\": case \"PurchaseInvoice\": if (!d.Bool(\"update_stock\")) break; var sign = doc.DocType == \"SalesInvoice\" ? -1m : 1m; foreach (var r in d.Rows(\"items\").Where(HasStock)) yield return Mv(r.Str(\"item\"), d.Str(\"warehouse\"), sign * Qty(r), sign * r.Dec(\"stock_amount\"), r); break; case \"StockReconciliation\": foreach (var r in d.Rows(\"items\")) yield return Mv(r.Str(\"item\"), d.Str(\"warehouse\"), r.Dec(\"qty_difference\"), r.Dec(\"amount_difference\"), r); break; case \"DeliveryNote\": case \"PurchaseReturn\": foreach (var r in d.Rows(\"items\")) yield return Mv(r.Str(\"item\"), r.Str(\"warehouse\") ?? d.Str(\"warehouse\"), -Qty(r), -r.Dec(\"stock_amount\"), r); break; case \"SalesReturn\": foreach (var r in d.Rows(\"items\")) yield return Mv(r.Str(\"item\"), d.Str(r.Str(\"condition\") == \"Damaged\" ? \"damaged_warehouse\" : \"warehouse\"), Qty(r), r.Dec(\"stock_amount\"), r); break; case \"LandedCostVoucher\": foreach (var r in d.Rows(\"items\").Where(r => r.Dec(\"stock_amount\") != 0)) yield return Mv(r.Str(\"item\"), r.Str(\"warehouse\"), 0m, r.Dec(\"stock_amount\")); break; case \"ProductionEntry\": foreach (var r in d.Rows(\"items\")) { if (r.Str(\"line_type\") != \"Material\") { yield return Mv(r.Str(\"item\"), r.Str(\"warehouse\"), Qty(r), r.Dec(\"stock_amount\"), r); continue; } // Issue / return: between the materials and work in progress warehouses. Finish: consumed. yield return Mv(r.Str(\"item\"), r.Str(\"warehouse\"), -Qty(r), -r.Dec(\"stock_amount\"), r); if (d.Str(\"entry_type\") != \"Finish goods\") yield return Mv(r.Str(\"item\"), d.Str(\"other_warehouse\"), Qty(r), r.Dec(\"stock_amount\"), r) with { Location = null }; } break; } } /// <summary>Latest submitted Stock Closing, optionally the latest one before a date.</summary> public static async Task<Document?> LastClosingAsync(Masters m, DateOnly? before, CancellationToken ct) => (await m.QueryAsync(ClosingDocType, [], ct, \"closing_date\", \"desc\", 1000)) .FirstOrDefault(d => d.DocStatus == DocStatus.Submitted && (before is null || d.Data.Date(\"closing_date\") < before)); /// <summary> /// All movements from submitted documents (excluding one document), ordered by date then creation time. Starts from the balances of the /// last Stock Closing; pass <paramref name=\"from\"/> when individual movements since that date are needed (reports). /// </summary> public static async Task<List<Movement>> AllAsync(Masters m, string? exceptType, string? exceptName, CancellationToken ct, DateOnly? from = null) { var all = new List<Movement>(); var closing = await LastClosingAsync(m, from, ct); var since = closing?.Data.Date(\"closing_date\"); foreach (var r in closing?.Data.Rows(\"items\") ?? []) all.Add(new(r.Str(\"item\") ?? \"\", r.Str(\"warehouse\") ?? \"\", r.Date(\"last_date\") ?? since!.Value, DateTimeOffset.MinValue, ClosingDocType, closing!.Name, r.Dec(\"qty\"), r.Dec(\"amount\"), r.Str(\"batch_no\"), r.Str(\"location\"), Serials(r))); foreach (var (type, dateField) in Sources) { var filter = new List<FilterClause>(); if (type is \"SalesInvoice\" or \"SalesCreditNote\" or \"PurchaseInvoice\") filter.Add(new FilterClause(\"update_stock\", \"=\", true)); if (since is { } day) filter.Add(new FilterClause(dateField, \">\", D.Iso(day))); foreach (var doc in await m.QueryAsync(type, filter, ct, take: 200_000)) if (doc.DocStatus == DocStatus.Submitted && !(doc.DocType == exceptType && doc.Name == exceptName)) all.AddRange(Extract(doc)); } return all.Where(x => x.Item != \"\" && x.Warehouse != \"\").OrderBy(x => x.Date).ThenBy(x => x.Created).ToList(); } public static Dictionary<(string Item, string Wh), Bin> Bins(IEnumerable<Movement> moves, DateOnly? asOf = null) { var bins = new Dictionary<(string, string), Bin>(); foreach (var x in moves.Where(x => asOf is null || x.Date <= asOf)) { if (!bins.TryGetValue((x.Item, x.Warehouse), out var b)) bins[(x.Item, x.Warehouse)] = b = new Bin(); b.Qty += x.Qty; b.Value += x.Value; if (x.Date > b.LastDate) b.LastDate = x.Date; } return bins; } /// <summary>Quantity per item, warehouse, batch and storage location.</summary> public static Dictionary<(string Item, string Wh, string? Batch, string? Location), decimal> Details(IEnumerable<Movement> moves) => moves.GroupBy(x => (x.Item, x.Warehouse, x.Batch, x.Location)).ToDictionary(g => g.Key, g => g.Sum(x => x.Qty)); /// <summary>Warehouse that holds each serial number now.</summary> public static Dictionary<(string Item, string Serial), string> SerialsAt(IEnumerable<Movement> moves) { var at = new Dictionary<(string, string), string>(); // Within one transfer the outbound row comes first, so the inbound row decides the final place. foreach (var x in moves.Where(x => x.Serials is { Count: > 0 })) foreach (var sn in x.Serials!) if (x.Qty > 0) at[(x.Item, sn)] = x.Warehouse; else if (at.GetValueOrDefault((x.Item, sn)) == x.Warehouse) at.Remove((x.Item, sn)); return at; } public static async Task<IDictionary<string, object?>> SettingsAsync(Masters m, CancellationToken ct) => await m.SingleAsync(\"StockSettings\", ct); public static async Task<string> InventoryAccountAsync(Masters m, string warehouse, CancellationToken ct) => await m.StrAsync(\"Warehouse\", warehouse, \"inventory_account\", ct) ?? (await SettingsAsync(m, ct)).Str(\"inventory_account\") tidak ditemukan/kosong",
+   "condition": "null, string? Location = null, IReadOnlyList<string>? Serials = null); internal sealed class Bin { public decimal Qty, Value; public DateOnly LastDate = DateOnly.MinValue; public decimal Rate => Qty > 0 ? Value / Qty : 0m; } /// <summary> /// Perpetual inventory with moving average (PSAK 14 weighted average). There is no separate stock ledger table: balances are computed from /// submitted movement documents since the last Stock Closing. Each line's value is locked on its document upon submit. So moving-average /// values never need recomputing: backdated posting before an item-warehouse's last movement is rejected, and cancellation is only /// allowed when no subsequent movement exists. Concurrent postings are caught by the stock guard at commit. /// </summary> internal static class Stock { public const string ClosingDocType = \"StockClosing\"; /// <summary>Documents that move stock, with the field that holds their posting date.</summary> public static readonly (string DocType, string DateField)[] Sources = [ (\"StockEntry\", \"posting_date\"), (\"GoodsReceipt\", \"receipt_date\"), (\"SalesInvoice\", \"posting_date\"), (\"SalesCreditNote\", \"posting_date\"), (\"PurchaseInvoice\", \"posting_date\"), (\"StockReconciliation\", \"posting_date\"), (\"DeliveryNote\", \"posting_date\"), (\"SalesReturn\", \"posting_date\"), (\"PurchaseReturn\", \"posting_date\"), (\"LandedCostVoucher\", \"posting_date\"), (\"ProductionEntry\", \"posting_date\"), ]; public static bool HasStock(IDictionary<string, object?> row) => row.TryGetValue(\"stock_amount\", out var v) && v is not null; public static DateOnly DateOf(Document d) => d.Data.Date(\"posting_date\") ?? d.Data.Date(\"receipt_date\") ?? DateOnly.FromDateTime(d.Created.UtcDateTime); /// <summary>Quantity in stock UOM; documents from before UOM conversion have no stock_qty, their quantity is the stock quantity.</summary> public static decimal Qty(IDictionary<string, object?> r, string field = \"qty\") => r.Dec(\"stock_qty\") is > 0m and var q ? q : r.Dec(field); public static IReadOnlyList<string> Serials(IDictionary<string, object?> r) => (r.Str(\"serial_nos\") ?? \"\").Split(['\\n', '\\r', ',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries); /// <summary>Movements recorded on a single document (from values locked on submit).</summary> public static IEnumerable<Movement> Extract(Document doc) { var d = doc.Data; var date = DateOf(doc); Movement Mv(string? item, string? wh, decimal qty, decimal value, IDictionary<string, object?>? r = null, string? location = null) => new(item ?? \"\", wh ?? \"\", date, doc.Created, doc.DocType, doc.Name, qty, value, r?.Str(\"batch_no\"), location ?? r?.Str(\"location\"), r is null ? null : Serials(r)); switch (doc.DocType) { case \"StockEntry\": var purpose = d.Str(\"purpose\"); foreach (var r in d.Rows(\"items\")) { var s = purpose == \"Material Receipt\" ? null : r.Str(\"s_warehouse\") ?? d.Str(\"from_warehouse\"); var t = purpose == \"Material Issue\" ? null : r.Str(\"t_warehouse\") ?? d.Str(\"to_warehouse\"); if (s is not null) yield return Mv(r.Str(\"item\"), s, -Qty(r), -r.Dec(\"amount\"), r); if (t is not null) yield return Mv(r.Str(\"item\"), t, Qty(r), r.Dec(\"amount\"), r) with { Location = r.Str(\"to_location\") ?? (s is null ? r.Str(\"location\") : null) }; } break; case \"GoodsReceipt\": foreach (var r in d.Rows(\"items\").Where(r => r.Bool(\"is_stock_item\"))) yield return Mv(r.Str(\"item\"), d.Str(\"warehouse\"), Qty(r, \"received_qty\"), r.Dec(\"amount\"), r); break; case \"SalesInvoice\": case \"SalesCreditNote\": case \"PurchaseInvoice\": if (!d.Bool(\"update_stock\")) break; var sign = doc.DocType == \"SalesInvoice\" ? -1m : 1m; foreach (var r in d.Rows(\"items\").Where(HasStock)) yield return Mv(r.Str(\"item\"), d.Str(\"warehouse\"), sign * Qty(r), sign * r.Dec(\"stock_amount\"), r); break; case \"StockReconciliation\": foreach (var r in d.Rows(\"items\")) yield return Mv(r.Str(\"item\"), d.Str(\"warehouse\"), r.Dec(\"qty_difference\"), r.Dec(\"amount_difference\"), r); break; case \"DeliveryNote\": case \"PurchaseReturn\": foreach (var r in d.Rows(\"items\")) yield return Mv(r.Str(\"item\"), r.Str(\"warehouse\") ?? d.Str(\"warehouse\"), -Qty(r), -r.Dec(\"stock_amount\"), r); break; case \"SalesReturn\": foreach (var r in d.Rows(\"items\")) yield return Mv(r.Str(\"item\"), d.Str(r.Str(\"condition\") == \"Damaged\" ? \"damaged_warehouse\" : \"warehouse\"), Qty(r), r.Dec(\"stock_amount\"), r); break; case \"LandedCostVoucher\": foreach (var r in d.Rows(\"items\").Where(r => r.Dec(\"stock_amount\") != 0)) yield return Mv(r.Str(\"item\"), r.Str(\"warehouse\"), 0m, r.Dec(\"stock_amount\")); break; case \"ProductionEntry\": foreach (var r in d.Rows(\"items\")) { if (r.Str(\"line_type\") != \"Material\") { yield return Mv(r.Str(\"item\"), r.Str(\"warehouse\"), Qty(r), r.Dec(\"stock_amount\"), r); continue; } // Issue / return: between the materials and work in progress warehouses. Finish: consumed. yield return Mv(r.Str(\"item\"), r.Str(\"warehouse\"), -Qty(r), -r.Dec(\"stock_amount\"), r); if (d.Str(\"entry_type\") != \"Finish goods\") yield return Mv(r.Str(\"item\"), d.Str(\"other_warehouse\"), Qty(r), r.Dec(\"stock_amount\"), r) with { Location = null }; } break; } } /// <summary>Latest submitted Stock Closing, optionally the latest one before a date.</summary> public static async Task<Document?> LastClosingAsync(Masters m, DateOnly? before, CancellationToken ct) => (await m.QueryAsync(ClosingDocType, [], ct, \"closing_date\", \"desc\", 1000)) .FirstOrDefault(d => d.DocStatus == DocStatus.Submitted && (before is null || d.Data.Date(\"closing_date\") < before)); /// <summary> /// All movements from submitted documents (excluding one document), ordered by date then creation time. Starts from the balances of the /// last Stock Closing; pass <paramref name=\"from\"/> when individual movements since that date are needed (reports). /// </summary> public static async Task<List<Movement>> AllAsync(Masters m, string? exceptType, string? exceptName, CancellationToken ct, DateOnly? from = null) { var all = new List<Movement>(); var closing = await LastClosingAsync(m, from, ct); var since = closing?.Data.Date(\"closing_date\"); foreach (var r in closing?.Data.Rows(\"items\") ?? []) all.Add(new(r.Str(\"item\") ?? \"\", r.Str(\"warehouse\") ?? \"\", r.Date(\"last_date\") ?? since!.Value, DateTimeOffset.MinValue, ClosingDocType, closing!.Name, r.Dec(\"qty\"), r.Dec(\"amount\"), r.Str(\"batch_no\"), r.Str(\"location\"), Serials(r))); foreach (var (type, dateField) in Sources) { var filter = new List<FilterClause>(); if (type is \"SalesInvoice\" or \"SalesCreditNote\" or \"PurchaseInvoice\") filter.Add(new FilterClause(\"update_stock\", \"=\", true)); if (since is { } day) filter.Add(new FilterClause(dateField, \">\", D.Iso(day))); foreach (var doc in await m.AllAsync(type, filter, ct, 200_000)) // more: run a Stock Closing, older movements are then not read if (doc.DocStatus == DocStatus.Submitted && !(doc.DocType == exceptType && doc.Name == exceptName)) all.AddRange(Extract(doc)); } return all.Where(x => x.Item != \"\" && x.Warehouse != \"\").OrderBy(x => x.Date).ThenBy(x => x.Created).ToList(); } public static Dictionary<(string Item, string Wh), Bin> Bins(IEnumerable<Movement> moves, DateOnly? asOf = null) { var bins = new Dictionary<(string, string), Bin>(); foreach (var x in moves.Where(x => asOf is null || x.Date <= asOf)) { if (!bins.TryGetValue((x.Item, x.Warehouse), out var b)) bins[(x.Item, x.Warehouse)] = b = new Bin(); b.Qty += x.Qty; b.Value += x.Value; if (x.Date > b.LastDate) b.LastDate = x.Date; } return bins; } /// <summary>Quantity per item, warehouse, batch and storage location.</summary> public static Dictionary<(string Item, string Wh, string? Batch, string? Location), decimal> Details(IEnumerable<Movement> moves) => moves.GroupBy(x => (x.Item, x.Warehouse, x.Batch, x.Location)).ToDictionary(g => g.Key, g => g.Sum(x => x.Qty)); /// <summary>Warehouse that holds each serial number now.</summary> public static Dictionary<(string Item, string Serial), string> SerialsAt(IEnumerable<Movement> moves) { var at = new Dictionary<(string, string), string>(); // Within one transfer the outbound row comes first, so the inbound row decides the final place. foreach (var x in moves.Where(x => x.Serials is { Count: > 0 })) foreach (var sn in x.Serials!) if (x.Qty > 0) at[(x.Item, sn)] = x.Warehouse; else if (at.GetValueOrDefault((x.Item, sn)) == x.Warehouse) at.Remove((x.Item, sn)); return at; } public static async Task<IDictionary<string, object?>> SettingsAsync(Masters m, CancellationToken ct) => await m.SingleAsync(\"StockSettings\", ct); public static async Task<string> InventoryAccountAsync(Masters m, string warehouse, CancellationToken ct) => await m.StrAsync(\"Warehouse\", warehouse, \"inventory_account\", ct) ?? (await SettingsAsync(m, ct)).Str(\"inventory_account\") tidak ditemukan/kosong",
    "docTypes": [
     "Batch",
     "BillOfMaterials",
@@ -13291,7 +13432,7 @@
    "message": "Set '{label}' in Stock Settings",
    "pattern": "Set\\s+'.+?'\\s+in\\s+Stock\\s+Settings",
    "field": "name",
-   "condition": "null, string? Location = null, IReadOnlyList<string>? Serials = null); internal sealed class Bin { public decimal Qty, Value; public DateOnly LastDate = DateOnly.MinValue; public decimal Rate => Qty > 0 ? Value / Qty : 0m; } /// <summary> /// Perpetual inventory with moving average (PSAK 14 weighted average). There is no separate stock ledger table: balances are computed from /// submitted movement documents since the last Stock Closing. Each line's value is locked on its document upon submit. So moving-average /// values never need recomputing: backdated posting before an item-warehouse's last movement is rejected, and cancellation is only /// allowed when no subsequent movement exists. Concurrent postings are caught by the stock guard at commit. /// </summary> internal static class Stock { public const string ClosingDocType = \"StockClosing\"; /// <summary>Documents that move stock, with the field that holds their posting date.</summary> public static readonly (string DocType, string DateField)[] Sources = [ (\"StockEntry\", \"posting_date\"), (\"GoodsReceipt\", \"receipt_date\"), (\"SalesInvoice\", \"posting_date\"), (\"SalesCreditNote\", \"posting_date\"), (\"PurchaseInvoice\", \"posting_date\"), (\"StockReconciliation\", \"posting_date\"), (\"DeliveryNote\", \"posting_date\"), (\"SalesReturn\", \"posting_date\"), (\"PurchaseReturn\", \"posting_date\"), (\"LandedCostVoucher\", \"posting_date\"), (\"ProductionEntry\", \"posting_date\"), ]; public static bool HasStock(IDictionary<string, object?> row) => row.TryGetValue(\"stock_amount\", out var v) && v is not null; public static DateOnly DateOf(Document d) => d.Data.Date(\"posting_date\") ?? d.Data.Date(\"receipt_date\") ?? DateOnly.FromDateTime(d.Created.UtcDateTime); /// <summary>Quantity in stock UOM; documents from before UOM conversion have no stock_qty, their quantity is the stock quantity.</summary> public static decimal Qty(IDictionary<string, object?> r, string field = \"qty\") => r.Dec(\"stock_qty\") is > 0m and var q ? q : r.Dec(field); public static IReadOnlyList<string> Serials(IDictionary<string, object?> r) => (r.Str(\"serial_nos\") ?? \"\").Split(['\\n', '\\r', ',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries); /// <summary>Movements recorded on a single document (from values locked on submit).</summary> public static IEnumerable<Movement> Extract(Document doc) { var d = doc.Data; var date = DateOf(doc); Movement Mv(string? item, string? wh, decimal qty, decimal value, IDictionary<string, object?>? r = null, string? location = null) => new(item ?? \"\", wh ?? \"\", date, doc.Created, doc.DocType, doc.Name, qty, value, r?.Str(\"batch_no\"), location ?? r?.Str(\"location\"), r is null ? null : Serials(r)); switch (doc.DocType) { case \"StockEntry\": var purpose = d.Str(\"purpose\"); foreach (var r in d.Rows(\"items\")) { var s = purpose == \"Material Receipt\" ? null : r.Str(\"s_warehouse\") ?? d.Str(\"from_warehouse\"); var t = purpose == \"Material Issue\" ? null : r.Str(\"t_warehouse\") ?? d.Str(\"to_warehouse\"); if (s is not null) yield return Mv(r.Str(\"item\"), s, -Qty(r), -r.Dec(\"amount\"), r); if (t is not null) yield return Mv(r.Str(\"item\"), t, Qty(r), r.Dec(\"amount\"), r) with { Location = r.Str(\"to_location\") ?? (s is null ? r.Str(\"location\") : null) }; } break; case \"GoodsReceipt\": foreach (var r in d.Rows(\"items\").Where(r => r.Bool(\"is_stock_item\"))) yield return Mv(r.Str(\"item\"), d.Str(\"warehouse\"), Qty(r, \"received_qty\"), r.Dec(\"amount\"), r); break; case \"SalesInvoice\": case \"SalesCreditNote\": case \"PurchaseInvoice\": if (!d.Bool(\"update_stock\")) break; var sign = doc.DocType == \"SalesInvoice\" ? -1m : 1m; foreach (var r in d.Rows(\"items\").Where(HasStock)) yield return Mv(r.Str(\"item\"), d.Str(\"warehouse\"), sign * Qty(r), sign * r.Dec(\"stock_amount\"), r); break; case \"StockReconciliation\": foreach (var r in d.Rows(\"items\")) yield return Mv(r.Str(\"item\"), d.Str(\"warehouse\"), r.Dec(\"qty_difference\"), r.Dec(\"amount_difference\"), r); break; case \"DeliveryNote\": case \"PurchaseReturn\": foreach (var r in d.Rows(\"items\")) yield return Mv(r.Str(\"item\"), r.Str(\"warehouse\") ?? d.Str(\"warehouse\"), -Qty(r), -r.Dec(\"stock_amount\"), r); break; case \"SalesReturn\": foreach (var r in d.Rows(\"items\")) yield return Mv(r.Str(\"item\"), d.Str(r.Str(\"condition\") == \"Damaged\" ? \"damaged_warehouse\" : \"warehouse\"), Qty(r), r.Dec(\"stock_amount\"), r); break; case \"LandedCostVoucher\": foreach (var r in d.Rows(\"items\").Where(r => r.Dec(\"stock_amount\") != 0)) yield return Mv(r.Str(\"item\"), r.Str(\"warehouse\"), 0m, r.Dec(\"stock_amount\")); break; case \"ProductionEntry\": foreach (var r in d.Rows(\"items\")) { if (r.Str(\"line_type\") != \"Material\") { yield return Mv(r.Str(\"item\"), r.Str(\"warehouse\"), Qty(r), r.Dec(\"stock_amount\"), r); continue; } // Issue / return: between the materials and work in progress warehouses. Finish: consumed. yield return Mv(r.Str(\"item\"), r.Str(\"warehouse\"), -Qty(r), -r.Dec(\"stock_amount\"), r); if (d.Str(\"entry_type\") != \"Finish goods\") yield return Mv(r.Str(\"item\"), d.Str(\"other_warehouse\"), Qty(r), r.Dec(\"stock_amount\"), r) with { Location = null }; } break; } } /// <summary>Latest submitted Stock Closing, optionally the latest one before a date.</summary> public static async Task<Document?> LastClosingAsync(Masters m, DateOnly? before, CancellationToken ct) => (await m.QueryAsync(ClosingDocType, [], ct, \"closing_date\", \"desc\", 1000)) .FirstOrDefault(d => d.DocStatus == DocStatus.Submitted && (before is null || d.Data.Date(\"closing_date\") < before)); /// <summary> /// All movements from submitted documents (excluding one document), ordered by date then creation time. Starts from the balances of the /// last Stock Closing; pass <paramref name=\"from\"/> when individual movements since that date are needed (reports). /// </summary> public static async Task<List<Movement>> AllAsync(Masters m, string? exceptType, string? exceptName, CancellationToken ct, DateOnly? from = null) { var all = new List<Movement>(); var closing = await LastClosingAsync(m, from, ct); var since = closing?.Data.Date(\"closing_date\"); foreach (var r in closing?.Data.Rows(\"items\") ?? []) all.Add(new(r.Str(\"item\") ?? \"\", r.Str(\"warehouse\") ?? \"\", r.Date(\"last_date\") ?? since!.Value, DateTimeOffset.MinValue, ClosingDocType, closing!.Name, r.Dec(\"qty\"), r.Dec(\"amount\"), r.Str(\"batch_no\"), r.Str(\"location\"), Serials(r))); foreach (var (type, dateField) in Sources) { var filter = new List<FilterClause>(); if (type is \"SalesInvoice\" or \"SalesCreditNote\" or \"PurchaseInvoice\") filter.Add(new FilterClause(\"update_stock\", \"=\", true)); if (since is { } day) filter.Add(new FilterClause(dateField, \">\", D.Iso(day))); foreach (var doc in await m.QueryAsync(type, filter, ct, take: 200_000)) if (doc.DocStatus == DocStatus.Submitted && !(doc.DocType == exceptType && doc.Name == exceptName)) all.AddRange(Extract(doc)); } return all.Where(x => x.Item != \"\" && x.Warehouse != \"\").OrderBy(x => x.Date).ThenBy(x => x.Created).ToList(); } public static Dictionary<(string Item, string Wh), Bin> Bins(IEnumerable<Movement> moves, DateOnly? asOf = null) { var bins = new Dictionary<(string, string), Bin>(); foreach (var x in moves.Where(x => asOf is null || x.Date <= asOf)) { if (!bins.TryGetValue((x.Item, x.Warehouse), out var b)) bins[(x.Item, x.Warehouse)] = b = new Bin(); b.Qty += x.Qty; b.Value += x.Value; if (x.Date > b.LastDate) b.LastDate = x.Date; } return bins; } /// <summary>Quantity per item, warehouse, batch and storage location.</summary> public static Dictionary<(string Item, string Wh, string? Batch, string? Location), decimal> Details(IEnumerable<Movement> moves) => moves.GroupBy(x => (x.Item, x.Warehouse, x.Batch, x.Location)).ToDictionary(g => g.Key, g => g.Sum(x => x.Qty)); /// <summary>Warehouse that holds each serial number now.</summary> public static Dictionary<(string Item, string Serial), string> SerialsAt(IEnumerable<Movement> moves) { var at = new Dictionary<(string, string), string>(); // Within one transfer the outbound row comes first, so the inbound row decides the final place. foreach (var x in moves.Where(x => x.Serials is { Count: > 0 })) foreach (var sn in x.Serials!) if (x.Qty > 0) at[(x.Item, sn)] = x.Warehouse; else if (at.GetValueOrDefault((x.Item, sn)) == x.Warehouse) at.Remove((x.Item, sn)); return at; } public static async Task<IDictionary<string, object?>> SettingsAsync(Masters m, CancellationToken ct) => await m.SingleAsync(\"StockSettings\", ct); public static async Task<string> InventoryAccountAsync(Masters m, string warehouse, CancellationToken ct) => await m.StrAsync(\"Warehouse\", warehouse, \"inventory_account\", ct) ?? (await SettingsAsync(m, ct)).Str(\"inventory_account\") tidak ditemukan/kosong",
+   "condition": "null, string? Location = null, IReadOnlyList<string>? Serials = null); internal sealed class Bin { public decimal Qty, Value; public DateOnly LastDate = DateOnly.MinValue; public decimal Rate => Qty > 0 ? Value / Qty : 0m; } /// <summary> /// Perpetual inventory with moving average (PSAK 14 weighted average). There is no separate stock ledger table: balances are computed from /// submitted movement documents since the last Stock Closing. Each line's value is locked on its document upon submit. So moving-average /// values never need recomputing: backdated posting before an item-warehouse's last movement is rejected, and cancellation is only /// allowed when no subsequent movement exists. Concurrent postings are caught by the stock guard at commit. /// </summary> internal static class Stock { public const string ClosingDocType = \"StockClosing\"; /// <summary>Documents that move stock, with the field that holds their posting date.</summary> public static readonly (string DocType, string DateField)[] Sources = [ (\"StockEntry\", \"posting_date\"), (\"GoodsReceipt\", \"receipt_date\"), (\"SalesInvoice\", \"posting_date\"), (\"SalesCreditNote\", \"posting_date\"), (\"PurchaseInvoice\", \"posting_date\"), (\"StockReconciliation\", \"posting_date\"), (\"DeliveryNote\", \"posting_date\"), (\"SalesReturn\", \"posting_date\"), (\"PurchaseReturn\", \"posting_date\"), (\"LandedCostVoucher\", \"posting_date\"), (\"ProductionEntry\", \"posting_date\"), ]; public static bool HasStock(IDictionary<string, object?> row) => row.TryGetValue(\"stock_amount\", out var v) && v is not null; public static DateOnly DateOf(Document d) => d.Data.Date(\"posting_date\") ?? d.Data.Date(\"receipt_date\") ?? DateOnly.FromDateTime(d.Created.UtcDateTime); /// <summary>Quantity in stock UOM; documents from before UOM conversion have no stock_qty, their quantity is the stock quantity.</summary> public static decimal Qty(IDictionary<string, object?> r, string field = \"qty\") => r.Dec(\"stock_qty\") is > 0m and var q ? q : r.Dec(field); public static IReadOnlyList<string> Serials(IDictionary<string, object?> r) => (r.Str(\"serial_nos\") ?? \"\").Split(['\\n', '\\r', ',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries); /// <summary>Movements recorded on a single document (from values locked on submit).</summary> public static IEnumerable<Movement> Extract(Document doc) { var d = doc.Data; var date = DateOf(doc); Movement Mv(string? item, string? wh, decimal qty, decimal value, IDictionary<string, object?>? r = null, string? location = null) => new(item ?? \"\", wh ?? \"\", date, doc.Created, doc.DocType, doc.Name, qty, value, r?.Str(\"batch_no\"), location ?? r?.Str(\"location\"), r is null ? null : Serials(r)); switch (doc.DocType) { case \"StockEntry\": var purpose = d.Str(\"purpose\"); foreach (var r in d.Rows(\"items\")) { var s = purpose == \"Material Receipt\" ? null : r.Str(\"s_warehouse\") ?? d.Str(\"from_warehouse\"); var t = purpose == \"Material Issue\" ? null : r.Str(\"t_warehouse\") ?? d.Str(\"to_warehouse\"); if (s is not null) yield return Mv(r.Str(\"item\"), s, -Qty(r), -r.Dec(\"amount\"), r); if (t is not null) yield return Mv(r.Str(\"item\"), t, Qty(r), r.Dec(\"amount\"), r) with { Location = r.Str(\"to_location\") ?? (s is null ? r.Str(\"location\") : null) }; } break; case \"GoodsReceipt\": foreach (var r in d.Rows(\"items\").Where(r => r.Bool(\"is_stock_item\"))) yield return Mv(r.Str(\"item\"), d.Str(\"warehouse\"), Qty(r, \"received_qty\"), r.Dec(\"amount\"), r); break; case \"SalesInvoice\": case \"SalesCreditNote\": case \"PurchaseInvoice\": if (!d.Bool(\"update_stock\")) break; var sign = doc.DocType == \"SalesInvoice\" ? -1m : 1m; foreach (var r in d.Rows(\"items\").Where(HasStock)) yield return Mv(r.Str(\"item\"), d.Str(\"warehouse\"), sign * Qty(r), sign * r.Dec(\"stock_amount\"), r); break; case \"StockReconciliation\": foreach (var r in d.Rows(\"items\")) yield return Mv(r.Str(\"item\"), d.Str(\"warehouse\"), r.Dec(\"qty_difference\"), r.Dec(\"amount_difference\"), r); break; case \"DeliveryNote\": case \"PurchaseReturn\": foreach (var r in d.Rows(\"items\")) yield return Mv(r.Str(\"item\"), r.Str(\"warehouse\") ?? d.Str(\"warehouse\"), -Qty(r), -r.Dec(\"stock_amount\"), r); break; case \"SalesReturn\": foreach (var r in d.Rows(\"items\")) yield return Mv(r.Str(\"item\"), d.Str(r.Str(\"condition\") == \"Damaged\" ? \"damaged_warehouse\" : \"warehouse\"), Qty(r), r.Dec(\"stock_amount\"), r); break; case \"LandedCostVoucher\": foreach (var r in d.Rows(\"items\").Where(r => r.Dec(\"stock_amount\") != 0)) yield return Mv(r.Str(\"item\"), r.Str(\"warehouse\"), 0m, r.Dec(\"stock_amount\")); break; case \"ProductionEntry\": foreach (var r in d.Rows(\"items\")) { if (r.Str(\"line_type\") != \"Material\") { yield return Mv(r.Str(\"item\"), r.Str(\"warehouse\"), Qty(r), r.Dec(\"stock_amount\"), r); continue; } // Issue / return: between the materials and work in progress warehouses. Finish: consumed. yield return Mv(r.Str(\"item\"), r.Str(\"warehouse\"), -Qty(r), -r.Dec(\"stock_amount\"), r); if (d.Str(\"entry_type\") != \"Finish goods\") yield return Mv(r.Str(\"item\"), d.Str(\"other_warehouse\"), Qty(r), r.Dec(\"stock_amount\"), r) with { Location = null }; } break; } } /// <summary>Latest submitted Stock Closing, optionally the latest one before a date.</summary> public static async Task<Document?> LastClosingAsync(Masters m, DateOnly? before, CancellationToken ct) => (await m.QueryAsync(ClosingDocType, [], ct, \"closing_date\", \"desc\", 1000)) .FirstOrDefault(d => d.DocStatus == DocStatus.Submitted && (before is null || d.Data.Date(\"closing_date\") < before)); /// <summary> /// All movements from submitted documents (excluding one document), ordered by date then creation time. Starts from the balances of the /// last Stock Closing; pass <paramref name=\"from\"/> when individual movements since that date are needed (reports). /// </summary> public static async Task<List<Movement>> AllAsync(Masters m, string? exceptType, string? exceptName, CancellationToken ct, DateOnly? from = null) { var all = new List<Movement>(); var closing = await LastClosingAsync(m, from, ct); var since = closing?.Data.Date(\"closing_date\"); foreach (var r in closing?.Data.Rows(\"items\") ?? []) all.Add(new(r.Str(\"item\") ?? \"\", r.Str(\"warehouse\") ?? \"\", r.Date(\"last_date\") ?? since!.Value, DateTimeOffset.MinValue, ClosingDocType, closing!.Name, r.Dec(\"qty\"), r.Dec(\"amount\"), r.Str(\"batch_no\"), r.Str(\"location\"), Serials(r))); foreach (var (type, dateField) in Sources) { var filter = new List<FilterClause>(); if (type is \"SalesInvoice\" or \"SalesCreditNote\" or \"PurchaseInvoice\") filter.Add(new FilterClause(\"update_stock\", \"=\", true)); if (since is { } day) filter.Add(new FilterClause(dateField, \">\", D.Iso(day))); foreach (var doc in await m.AllAsync(type, filter, ct, 200_000)) // more: run a Stock Closing, older movements are then not read if (doc.DocStatus == DocStatus.Submitted && !(doc.DocType == exceptType && doc.Name == exceptName)) all.AddRange(Extract(doc)); } return all.Where(x => x.Item != \"\" && x.Warehouse != \"\").OrderBy(x => x.Date).ThenBy(x => x.Created).ToList(); } public static Dictionary<(string Item, string Wh), Bin> Bins(IEnumerable<Movement> moves, DateOnly? asOf = null) { var bins = new Dictionary<(string, string), Bin>(); foreach (var x in moves.Where(x => asOf is null || x.Date <= asOf)) { if (!bins.TryGetValue((x.Item, x.Warehouse), out var b)) bins[(x.Item, x.Warehouse)] = b = new Bin(); b.Qty += x.Qty; b.Value += x.Value; if (x.Date > b.LastDate) b.LastDate = x.Date; } return bins; } /// <summary>Quantity per item, warehouse, batch and storage location.</summary> public static Dictionary<(string Item, string Wh, string? Batch, string? Location), decimal> Details(IEnumerable<Movement> moves) => moves.GroupBy(x => (x.Item, x.Warehouse, x.Batch, x.Location)).ToDictionary(g => g.Key, g => g.Sum(x => x.Qty)); /// <summary>Warehouse that holds each serial number now.</summary> public static Dictionary<(string Item, string Serial), string> SerialsAt(IEnumerable<Movement> moves) { var at = new Dictionary<(string, string), string>(); // Within one transfer the outbound row comes first, so the inbound row decides the final place. foreach (var x in moves.Where(x => x.Serials is { Count: > 0 })) foreach (var sn in x.Serials!) if (x.Qty > 0) at[(x.Item, sn)] = x.Warehouse; else if (at.GetValueOrDefault((x.Item, sn)) == x.Warehouse) at.Remove((x.Item, sn)); return at; } public static async Task<IDictionary<string, object?>> SettingsAsync(Masters m, CancellationToken ct) => await m.SingleAsync(\"StockSettings\", ct); public static async Task<string> InventoryAccountAsync(Masters m, string warehouse, CancellationToken ct) => await m.StrAsync(\"Warehouse\", warehouse, \"inventory_account\", ct) ?? (await SettingsAsync(m, ct)).Str(\"inventory_account\") tidak ditemukan/kosong",
    "docTypes": [
     "Batch",
     "BillOfMaterials",
@@ -13984,7 +14125,7 @@
    "shared": false
   },
   {
-   "id": "TalentHooks.cs:138",
+   "id": "TalentHooks.cs:139",
    "kind": "Error",
    "message": "{d.Str(\"employee\")} already has appraisal {dup.Name} in this cycle",
    "pattern": ".+?\\s+already\\s+has\\s+appraisal\\s+.+?\\s+in\\s+this\\s+cycle",
@@ -13997,11 +14138,11 @@
    "className": "AppraisalHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
-   "line": 138,
+   "line": 139,
    "shared": false
   },
   {
-   "id": "TalentHooks.cs:150",
+   "id": "TalentHooks.cs:151",
    "kind": "Error",
    "message": "Only the reviewer fills the manager scores",
    "pattern": "Only\\s+the\\s+reviewer\\s+fills\\s+the\\s+manager\\s+scores",
@@ -14014,11 +14155,11 @@
    "className": "AppraisalHook",
    "method": "Sig",
    "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
-   "line": 150,
+   "line": 151,
    "shared": false
   },
   {
-   "id": "TalentHooks.cs:152",
+   "id": "TalentHooks.cs:153",
    "kind": "Error",
    "message": "Only the employee fills the self scores",
    "pattern": "Only\\s+the\\s+employee\\s+fills\\s+the\\s+self\\s+scores",
@@ -14031,11 +14172,11 @@
    "className": "AppraisalHook",
    "method": "Sig",
    "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
-   "line": 152,
+   "line": 153,
    "shared": false
   },
   {
-   "id": "TalentHooks.cs:157",
+   "id": "TalentHooks.cs:158",
    "kind": "Error",
    "message": "Only the reviewer fills the manager competency scores",
    "pattern": "Only\\s+the\\s+reviewer\\s+fills\\s+the\\s+manager\\s+competency\\s+scores",
@@ -14048,11 +14189,11 @@
    "className": "AppraisalHook",
    "method": "Sig",
    "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
-   "line": 157,
+   "line": 158,
    "shared": false
   },
   {
-   "id": "TalentHooks.cs:159",
+   "id": "TalentHooks.cs:160",
    "kind": "Error",
    "message": "Only the employee fills the self competency scores",
    "pattern": "Only\\s+the\\s+employee\\s+fills\\s+the\\s+self\\s+competency\\s+scores",
@@ -14065,11 +14206,11 @@
    "className": "AppraisalHook",
    "method": "Sig",
    "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
-   "line": 159,
+   "line": 160,
    "shared": false
   },
   {
-   "id": "TalentHooks.cs:202",
+   "id": "TalentHooks.cs:203",
    "kind": "Error",
    "message": "Fill the manager score for every goal before completing",
    "pattern": "Fill\\s+the\\s+manager\\s+score\\s+for\\s+every\\s+goal\\s+before\\s+completing",
@@ -14082,11 +14223,11 @@
    "className": "AppraisalHook",
    "method": "BeforeTransitionAsync",
    "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
-   "line": 202,
+   "line": 203,
    "shared": false
   },
   {
-   "id": "TalentHooks.cs:204",
+   "id": "TalentHooks.cs:205",
    "kind": "Error",
    "message": "Fill the manager score for every competency before completing",
    "pattern": "Fill\\s+the\\s+manager\\s+score\\s+for\\s+every\\s+competency\\s+before\\s+completing",
@@ -14099,11 +14240,11 @@
    "className": "AppraisalHook",
    "method": "BeforeTransitionAsync",
    "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
-   "line": 204,
+   "line": 205,
    "shared": false
   },
   {
-   "id": "TalentHooks.cs:207",
+   "id": "TalentHooks.cs:208",
    "kind": "Error",
    "message": "The appraisal cycle is {status}; appraisals can be completed only while it is In progress",
    "pattern": "The\\s+appraisal\\s+cycle\\s+is\\s+.+?;\\s+appraisals\\s+can\\s+be\\s+completed\\s+only\\s+while\\s+it\\s+is\\s+In\\s+progress",
@@ -14116,11 +14257,11 @@
    "className": "AppraisalHook",
    "method": "BeforeTransitionAsync",
    "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
-   "line": 207,
+   "line": 208,
    "shared": false
   },
   {
-   "id": "TalentHooks.cs:261",
+   "id": "TalentHooks.cs:262",
    "kind": "ActionFailure",
    "message": "Employee is required.",
    "pattern": "Employee\\s+is\\s+required\\.",
@@ -14133,11 +14274,11 @@
    "className": "AppraisalCreateJobChangeAction",
    "method": "ExecuteAsync",
    "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
-   "line": 261,
+   "line": 262,
    "shared": false
   },
   {
-   "id": "TalentHooks.cs:304",
+   "id": "TalentHooks.cs:305",
    "kind": "Error",
    "message": "{empId} already has talent review {dup.Name} in this cycle",
    "pattern": ".+?\\s+already\\s+has\\s+talent\\s+review\\s+.+?\\s+in\\s+this\\s+cycle",
@@ -14150,11 +14291,11 @@
    "className": "TalentReviewHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
-   "line": 304,
+   "line": 305,
    "shared": false
   },
   {
-   "id": "TalentHooks.cs:313",
+   "id": "TalentHooks.cs:314",
    "kind": "Error",
    "message": "Appraisal {appraisalId} belongs to a different employee",
    "pattern": "Appraisal\\s+.+?\\s+belongs\\s+to\\s+a\\s+different\\s+employee",
@@ -14167,11 +14308,11 @@
    "className": "TalentReviewHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
-   "line": 313,
+   "line": 314,
    "shared": false
   },
   {
-   "id": "TalentHooks.cs:315",
+   "id": "TalentHooks.cs:316",
    "kind": "Error",
    "message": "Appraisal {appraisalId} must be Completed before linking to a Talent Review",
    "pattern": "Appraisal\\s+.+?\\s+must\\s+be\\s+Completed\\s+before\\s+linking\\s+to\\s+a\\s+Talent\\s+Review",
@@ -14184,11 +14325,11 @@
    "className": "TalentReviewHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
-   "line": 315,
+   "line": 316,
    "shared": false
   },
   {
-   "id": "TalentHooks.cs:317",
+   "id": "TalentHooks.cs:318",
    "kind": "Error",
    "message": "Appraisal {appraisalId} belongs to a different appraisal cycle",
    "pattern": "Appraisal\\s+.+?\\s+belongs\\s+to\\s+a\\s+different\\s+appraisal\\s+cycle",
@@ -14201,11 +14342,11 @@
    "className": "TalentReviewHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
-   "line": 317,
+   "line": 318,
    "shared": false
   },
   {
-   "id": "TalentHooks.cs:338",
+   "id": "TalentHooks.cs:339",
    "kind": "Error",
    "message": "Calibration session {cal.Name} is cancelled",
    "pattern": "Calibration\\s+session\\s+.+?\\s+is\\s+cancelled",
@@ -14218,11 +14359,11 @@
    "className": "TalentReviewHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
-   "line": 338,
+   "line": 339,
    "shared": false
   },
   {
-   "id": "TalentHooks.cs:340",
+   "id": "TalentHooks.cs:341",
    "kind": "Error",
    "message": "Calibration session {cal.Name} is finalized; reviews cannot be added to it",
    "pattern": "Calibration\\s+session\\s+.+?\\s+is\\s+finalized;\\s+reviews\\s+cannot\\s+be\\s+added\\s+to\\s+it",
@@ -14235,11 +14376,11 @@
    "className": "TalentReviewHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
-   "line": 340,
+   "line": 341,
    "shared": false
   },
   {
-   "id": "TalentHooks.cs:342",
+   "id": "TalentHooks.cs:343",
    "kind": "Error",
    "message": "Calibration session {cal.Name} is for another appraisal cycle",
    "pattern": "Calibration\\s+session\\s+.+?\\s+is\\s+for\\s+another\\s+appraisal\\s+cycle",
@@ -14252,11 +14393,11 @@
    "className": "TalentReviewHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
-   "line": 342,
+   "line": 343,
    "shared": false
   },
   {
-   "id": "TalentHooks.cs:345",
+   "id": "TalentHooks.cs:346",
    "kind": "Error",
    "message": "{empId} is not in unit {calUnit} of calibration session {cal.Name}",
    "pattern": ".+?\\s+is\\s+not\\s+in\\s+unit\\s+.+?\\s+of\\s+calibration\\s+session\\s+.+?",
@@ -14269,11 +14410,11 @@
    "className": "TalentReviewHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
-   "line": 345,
+   "line": 346,
    "shared": false
   },
   {
-   "id": "TalentHooks.cs:351",
+   "id": "TalentHooks.cs:352",
    "kind": "Error",
    "message": "Calibration session {cal.Name} is finalized; 9-box levels are locked",
    "pattern": "Calibration\\s+session\\s+.+?\\s+is\\s+finalized;\\s+9\\-box\\s+levels\\s+are\\s+locked",
@@ -14286,11 +14427,11 @@
    "className": "TalentReviewHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
-   "line": 351,
+   "line": 352,
    "shared": false
   },
   {
-   "id": "TalentHooks.cs:355",
+   "id": "TalentHooks.cs:356",
    "kind": "Error",
    "message": "Calibration session {oldCal} is finalized; the review cannot be removed from it",
    "pattern": "Calibration\\s+session\\s+.+?\\s+is\\s+finalized;\\s+the\\s+review\\s+cannot\\s+be\\s+removed\\s+from\\s+it",
@@ -14303,11 +14444,11 @@
    "className": "TalentReviewHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
-   "line": 355,
+   "line": 356,
    "shared": false
   },
   {
-   "id": "TalentHooks.cs:396",
+   "id": "TalentHooks.cs:397",
    "kind": "Error",
    "message": "Position {pos} already has active succession plan {dup.Name}",
    "pattern": "Position\\s+.+?\\s+already\\s+has\\s+active\\s+succession\\s+plan\\s+.+?",
@@ -14320,11 +14461,11 @@
    "className": "SuccessionPlanHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
-   "line": 396,
+   "line": 397,
    "shared": false
   },
   {
-   "id": "TalentHooks.cs:407",
+   "id": "TalentHooks.cs:408",
    "kind": "Error",
    "message": "{g.Key} is listed more than once",
    "pattern": ".+?\\s+is\\s+listed\\s+more\\s+than\\s+once",
@@ -14337,11 +14478,11 @@
    "className": "SuccessionPlanHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
-   "line": 407,
+   "line": 408,
    "shared": false
   },
   {
-   "id": "TalentHooks.cs:414",
+   "id": "TalentHooks.cs:415",
    "kind": "Error",
    "message": "Current incumbent {emp} cannot be listed as a succession candidate",
    "pattern": "Current\\s+incumbent\\s+.+?\\s+cannot\\s+be\\s+listed\\s+as\\s+a\\s+succession\\s+candidate",
@@ -14354,11 +14495,11 @@
    "className": "SuccessionPlanHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
-   "line": 414,
+   "line": 415,
    "shared": false
   },
   {
-   "id": "TalentHooks.cs:417",
+   "id": "TalentHooks.cs:418",
    "kind": "Error",
    "message": "Candidate {emp} has already left the company",
    "pattern": "Candidate\\s+.+?\\s+has\\s+already\\s+left\\s+the\\s+company",
@@ -14371,11 +14512,11 @@
    "className": "SuccessionPlanHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
-   "line": 417,
+   "line": 418,
    "shared": false
   },
   {
-   "id": "TalentHooks.cs:440",
+   "id": "TalentHooks.cs:441",
    "kind": "Error",
    "message": "Completed development plans are locked and can only be modified by HR-Talent",
    "pattern": "Completed\\s+development\\s+plans\\s+are\\s+locked\\s+and\\s+can\\s+only\\s+be\\s+modified\\s+by\\s+HR\\-Talent",
@@ -14388,11 +14529,11 @@
    "className": "DevelopmentPlanHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
-   "line": 440,
+   "line": 441,
    "shared": false
   },
   {
-   "id": "TalentHooks.cs:452",
+   "id": "TalentHooks.cs:453",
    "kind": "Error",
    "message": "Only the mentor, manager, or HR-Talent can mark a development plan Completed",
    "pattern": "Only\\s+the\\s+mentor,\\s+manager,\\s+or\\s+HR\\-Talent\\s+can\\s+mark\\s+a\\s+development\\s+plan\\s+Completed",
@@ -14405,11 +14546,11 @@
    "className": "DevelopmentPlanHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
-   "line": 452,
+   "line": 453,
    "shared": false
   },
   {
-   "id": "TalentHooks.cs:455",
+   "id": "TalentHooks.cs:456",
    "kind": "Error",
    "message": "Add at least one development goal before completing",
    "pattern": "Add\\s+at\\s+least\\s+one\\s+development\\s+goal\\s+before\\s+completing",
@@ -14422,11 +14563,11 @@
    "className": "DevelopmentPlanHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
-   "line": 455,
+   "line": 456,
    "shared": false
   },
   {
-   "id": "TalentHooks.cs:457",
+   "id": "TalentHooks.cs:458",
    "kind": "Error",
    "message": "All development goals must be Completed before marking the plan Completed",
    "pattern": "All\\s+development\\s+goals\\s+must\\s+be\\s+Completed\\s+before\\s+marking\\s+the\\s+plan\\s+Completed",
@@ -14439,11 +14580,11 @@
    "className": "DevelopmentPlanHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
-   "line": 457,
+   "line": 458,
    "shared": false
   },
   {
-   "id": "TalentHooks.cs:511",
+   "id": "TalentHooks.cs:512",
    "kind": "Error",
    "message": "Annual training budget for {unit} exceeded ({spent + requested} > {budget})",
    "pattern": "Annual\\s+training\\s+budget\\s+for\\s+.+?\\s+exceeded\\s+\\(.+?\\s+>\\s+.+?\\)",
@@ -14456,11 +14597,11 @@
    "className": "TrainingRequestHook",
    "method": "BeforeTransitionAsync",
    "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
-   "line": 511,
+   "line": 512,
    "shared": false
   },
   {
-   "id": "TalentHooks.cs:582",
+   "id": "TalentHooks.cs:583",
    "kind": "Error",
    "message": "{g.Key} is listed more than once",
    "pattern": ".+?\\s+is\\s+listed\\s+more\\s+than\\s+once",
@@ -14473,7 +14614,7 @@
    "className": "TrainingEventHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/TalentHooks.cs",
-   "line": 582,
+   "line": 583,
    "shared": false
   },
   {
@@ -14649,7 +14790,7 @@
    "shared": false
   },
   {
-   "id": "TaxBankHooks.cs:244",
+   "id": "TaxBankHooks.cs:245",
    "kind": "Error",
    "message": "There is still a difference of {c.Doc.Data.Dec(\"difference\")}; the reconciliation cannot be submitted yet",
    "pattern": "There\\s+is\\s+still\\s+a\\s+difference\\s+of\\s+.+?;\\s+the\\s+reconciliation\\s+cannot\\s+be\\s+submitted\\s+yet",
@@ -14662,7 +14803,7 @@
    "className": "BankReconciliationHook",
    "method": "AfterSaveAsync",
    "file": "src/Apps.Erp/Hooks/TaxBankHooks.cs",
-   "line": 244,
+   "line": 245,
    "shared": false
   },
   {
@@ -14810,7 +14951,7 @@
    "shared": false
   },
   {
-   "id": "TimeHooks.cs:258",
+   "id": "TimeHooks.cs:257",
    "kind": "Error",
    "message": "Overtime would total {others + hours} hours in the week of {D.Iso(monday)}; the limit is {Overtime.MaxPerWeek} hours",
    "pattern": "Overtime\\s+would\\s+total\\s+.+?\\s+hours\\s+in\\s+the\\s+week\\s+of\\s+.+?;\\s+the\\s+limit\\s+is\\s+.+?\\s+hours",
@@ -14823,7 +14964,7 @@
    "className": "OvertimeRequestHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/TimeHooks.cs",
-   "line": 258,
+   "line": 257,
    "shared": false
   },
   {

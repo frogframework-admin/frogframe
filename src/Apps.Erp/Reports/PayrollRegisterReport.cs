@@ -19,7 +19,7 @@ public sealed class PayrollRegisterReport(TimeProvider clock) : IReportProvider
         var to = Rpt.DateOf(f, "to") ?? Rpt.Today(clock);
         var from = Rpt.DateOf(f, "from") ?? new DateOnly(to.Year, to.Month, 1);
         string fromP = $"{from:yyyy-MM}", toP = $"{to:yyyy-MM}";
-        var slips = (await documents.QueryForReportAsync(user, DocType, [], ct: ct))
+        var slips = (await documents.QueryAllForReportAsync(user, DocType, [new("period", ">=", fromP), new("period", "<=", toP)], ct))
             .Where(s => s.DocStatus == DocStatus.Submitted && s.Data.Str("period") is { } p && string.CompareOrdinal(p, fromP) >= 0 && string.CompareOrdinal(p, toP) <= 0)
             .OrderBy(s => s.Data.Str("period")).ThenBy(s => s.Data.Str("employee"), StringComparer.Ordinal).ToList();
         string[] money = ["taxable_gross", "pph21", "pph21_dtp", "pph21_withheld", "employee_contributions", "employer_contributions", "gross_earnings", "net_pay"];

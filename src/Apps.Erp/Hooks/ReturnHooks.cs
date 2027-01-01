@@ -19,7 +19,7 @@ public sealed class SalesReturnHook(ILedgerReader ledger, IDocumentStore store, 
     : IBeforeValidate<SalesReturn>, IAfterSave<SalesReturn>, IOnCancel<SalesReturn>
 {
     private static async Task<Dictionary<int, decimal>> ReturnedAsync(Masters m, string note, string? except, CancellationToken ct) =>
-        (await m.QueryAsync("SalesReturn", [new FilterClause("delivery_note", "=", note)], ct, take: 1000)).Where(x => x.DocStatus == DocStatus.Submitted && x.Name != except)
+        (await m.AllAsync("SalesReturn", [new FilterClause("delivery_note", "=", note)], ct)).Where(x => x.DocStatus == DocStatus.Submitted && x.Name != except)
             .SelectMany(x => x.Data.Rows("items")).GroupBy(r => (int)r.Dec("dn_line")).ToDictionary(g => g.Key, g => g.Sum(r => Stock.Qty(r)));
 
     public async Task BeforeValidateAsync(HookContext c, CancellationToken ct)
@@ -171,7 +171,7 @@ public sealed class PurchaseReturnHook(ILedgerReader ledger, IDocumentStore stor
         d.SetIfEmpty("company", po.Data.Str("company"));
         d.SetIfEmpty("warehouse", gr.Data.Str("warehouse"));
         var lines = gr.Data.Rows("items");
-        var returned = (await m.QueryAsync("PurchaseReturn", [new FilterClause("goods_receipt", "=", gr.Name)], ct, take: 1000)).Where(x => x.DocStatus == DocStatus.Submitted && x.Name != c.Doc.Name)
+        var returned = (await m.AllAsync("PurchaseReturn", [new FilterClause("goods_receipt", "=", gr.Name)], ct)).Where(x => x.DocStatus == DocStatus.Submitted && x.Name != c.Doc.Name)
             .SelectMany(x => x.Data.Rows("items")).GroupBy(r => (int)r.Dec("gr_line")).ToDictionary(g => g.Key, g => g.Sum(r => Stock.Qty(r)));
         decimal Left(int no) => Stock.Qty(lines[no - 1], "received_qty") - returned.GetValueOrDefault(no);
         if (d.Rows("items").Count == 0)
