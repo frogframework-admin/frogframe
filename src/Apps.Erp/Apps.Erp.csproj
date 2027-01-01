@@ -4,6 +4,7 @@
     <NoWarn>$(NoWarn);1591</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <Content Update="Metadata\*.json" CopyToOutputDirectory="Always" CopyToPublishDirectory="Always" />
     <EmbeddedResource Include="Migrations\*.sql" />
     <Content Include="..\..\docs\*.md" Link="KnowledgeBase\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="..\..\docs\guides\*.md" Link="KnowledgeBase\guides\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
