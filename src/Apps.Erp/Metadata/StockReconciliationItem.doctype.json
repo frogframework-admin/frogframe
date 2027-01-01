@@ -28,6 +28,17 @@
       "description": "Set by hook"
     },
     {
+      "name": "batch_no",
+      "type": "Data",
+      "label": "Batch / lot"
+    },
+    {
+      "name": "location",
+      "type": "Link",
+      "label": "Storage location",
+      "linkTo": "StorageLocation"
+    },
+    {
       "name": "current_qty",
       "type": "Float",
       "label": "System quantity",

@@ -78,6 +78,21 @@
       "section": "Order"
     },
     {
+      "name": "blanket_order",
+      "type": "Link",
+      "label": "Blanket order",
+      "linkTo": "BlanketOrder",
+      "linkFilters": [
+        {
+          "field": "docstatus",
+          "op": "=",
+          "value": 1
+        }
+      ],
+      "section": "Order",
+      "description": "Agreed prices and quantities"
+    },
+    {
       "name": "order_date",
       "type": "Date",
       "label": "Order date",
@@ -103,6 +118,32 @@
       "default": "IDR",
       "section": "Order",
       "column": 2
+    },
+    {
+      "name": "price_list",
+      "type": "Link",
+      "label": "Price list",
+      "linkTo": "PriceList",
+      "linkFilters": [
+        {
+          "field": "price_list_type",
+          "op": "=",
+          "value": "Purchase"
+        }
+      ],
+      "section": "Order",
+      "column": 2,
+      "description": "Fills empty rates; supplier prices come first"
+    },
+    {
+      "name": "exchange_rate",
+      "type": "Float",
+      "label": "Exchange rate",
+      "default": 1,
+      "min": 0,
+      "section": "Order",
+      "column": 2,
+      "description": "Empty or 1 = from the exchange rate table"
     },
     {
       "name": "payment_term",
@@ -198,6 +239,15 @@
       "column": 2
     },
     {
+      "name": "base_grand_total",
+      "type": "Currency",
+      "label": "Total in company currency",
+      "compute": "round(grand_total * coalesce(exchange_rate, 1), 2)",
+      "section": "Total",
+      "column": 2,
+      "description": "Decides whether approval is needed"
+    },
+    {
       "name": "received_amount",
       "type": "Currency",
       "label": "Received (before tax)",
@@ -219,7 +269,8 @@
       "options": [
         "Not received",
         "Partly received",
-        "Fully received"
+        "Fully received",
+        "Closed"
       ],
       "readOnlyWhen": "true",
       "inListView": true,

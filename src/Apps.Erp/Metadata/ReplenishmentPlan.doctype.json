@@ -1,0 +1,292 @@
+{
+  "name": "ReplenishmentPlan",
+  "version": 1,
+  "title": "Replenishment Plan",
+  "module": "STOCK",
+  "description": "What to buy or make: reorder points, or requirements from open orders and forecasts (MRP). Creates draft purchase requests and work orders.",
+  "naming": {
+    "pattern": "RPL-{YYYY}-{#####}"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": false,
+    "allowCancel": false,
+    "allowAmend": false,
+    "allowDelete": true
+  },
+  "fields": [
+    {
+      "name": "company",
+      "type": "Link",
+      "label": "Company",
+      "linkTo": "Company",
+      "requiredWhen": "true",
+      "section": "Plan"
+    },
+    {
+      "name": "method",
+      "type": "Select",
+      "label": "Method",
+      "options": [
+        "Reorder point",
+        "Requirements (MRP)"
+      ],
+      "default": "Reorder point",
+      "requiredWhen": "true",
+      "inListView": true,
+      "section": "Plan"
+    },
+    {
+      "name": "plan_date",
+      "type": "Date",
+      "label": "Plan date",
+      "requiredWhen": "true",
+      "default": "$today",
+      "inListView": true,
+      "section": "Plan",
+      "column": 2
+    },
+    {
+      "name": "horizon_days",
+      "type": "Int",
+      "label": "Horizon (days)",
+      "default": 30,
+      "min": 1,
+      "max": 730,
+      "section": "Plan",
+      "column": 2
+    },
+    {
+      "name": "requested_by",
+      "type": "Link",
+      "label": "Requested by",
+      "linkTo": "Employee",
+      "default": "$employee",
+      "section": "Plan",
+      "description": "Employee on the purchase requests"
+    },
+    {
+      "name": "status",
+      "type": "Select",
+      "label": "Status",
+      "options": [
+        "Draft",
+        "Documents created"
+      ],
+      "default": "Draft",
+      "inListView": true,
+      "section": "Plan",
+      "column": 2,
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "items",
+      "type": "Table",
+      "label": "Suggestions",
+      "childDocType": "ReplenishmentPlanItem",
+      "section": "Suggestions",
+      "description": "Filled by the Calculate button"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "Stock-Admin",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Procurement-Buyer",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Procurement-Admin",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Manufacturing-Admin",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Keeper",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Opname",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Quality",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Procurement-Receiving",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Manufacturing-Operator",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Admin",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Payable",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Receivable",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-Admin",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-General-Ledger",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-Audit",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "CRM-Admin",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "CRM-Sales",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Manager",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "searchFields": [
+      "name"
+    ],
+    "filters": [
+      "status",
+      "method",
+      "plan_date"
+    ],
+    "defaultSort": [
+      {
+        "field": "plan_date",
+        "direction": "desc"
+      }
+    ]
+  },
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update"
+    ]
+  }
+}

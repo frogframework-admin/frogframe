@@ -2,7 +2,7 @@
 
 # Aturan bersama Payroll
 
-Dipakai oleh: AdditionalSalary, CommissionStatement, CompensationCycle, CompensationWorksheet, JobOffer, PaymentEntry, PayrollRun, Payslip, SalaryAssignment, SalaryComponent, SalaryRateTable.
+Dipakai oleh: AdditionalSalary, Batch, BillOfMaterials, BlanketOrder, CommissionStatement, CompensationCycle, CompensationWorksheet, DeliveryNote, DemandForecast, GoodsReceipt, JobOffer, LandedCostVoucher, PackingSlip, PaymentEntry, PayrollRun, Payslip, PickList, ProductionEntry, PurchaseDebitNote, PurchaseInvoice, PurchaseOrder, PurchaseOrderClosure, PurchaseRequest, PurchaseReturn, QualityInspection, ReplenishmentPlan, SalaryAssignment, SalaryComponent, SalaryRateTable, SalesCreditNote, SalesInvoice, SalesOrder, SalesReturn, SerialNumber, StockClosing, StockEntry, StockReconciliation, StockReservation, SupplierScorecard, SupplyChainSettings, TDoc, WorkOrder.
 
 ## Validasi (dokumen ditolak)
 

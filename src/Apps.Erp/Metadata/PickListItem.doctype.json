@@ -1,0 +1,98 @@
+{
+  "name": "PickListItem",
+  "version": 1,
+  "title": "Pick List Item",
+  "module": "STOCK",
+  "isChild": true,
+  "fields": [
+    {
+      "name": "so_line",
+      "type": "Int",
+      "label": "Order line",
+      "min": 0,
+      "description": "Line number on the sales order"
+    },
+    {
+      "name": "item",
+      "type": "Link",
+      "label": "Item",
+      "linkTo": "Item",
+      "linkFilters": [
+        {
+          "field": "is_stock_item",
+          "op": "=",
+          "value": true
+        },
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "requiredWhen": "true",
+      "inListView": true
+    },
+    {
+      "name": "item_name",
+      "type": "Data",
+      "label": "Item name",
+      "inListView": true,
+      "description": "Set by hook"
+    },
+    {
+      "name": "qty",
+      "type": "Float",
+      "label": "Quantity",
+      "min": 0,
+      "inListView": true,
+      "requiredWhen": "true",
+      "description": "To pick"
+    },
+    {
+      "name": "uom",
+      "type": "Link",
+      "label": "UOM",
+      "linkTo": "UOM"
+    },
+    {
+      "name": "conversion_factor",
+      "type": "Float",
+      "label": "Conversion factor",
+      "description": "Stock units per UOM (from the item)",
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "stock_qty",
+      "type": "Float",
+      "label": "Quantity (stock UOM)",
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "location",
+      "type": "Link",
+      "label": "Storage location",
+      "linkTo": "StorageLocation",
+      "inListView": true
+    },
+    {
+      "name": "batch_no",
+      "type": "Data",
+      "label": "Batch / lot",
+      "inListView": true
+    },
+    {
+      "name": "serial_nos",
+      "type": "Text",
+      "label": "Serial numbers",
+      "description": "One per line"
+    },
+    {
+      "name": "picked_qty",
+      "type": "Float",
+      "label": "Picked",
+      "min": 0,
+      "inListView": true,
+      "description": "Empty = everything picked on submit"
+    }
+  ]
+}

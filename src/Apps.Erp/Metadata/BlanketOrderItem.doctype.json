@@ -1,0 +1,56 @@
+{
+  "name": "BlanketOrderItem",
+  "version": 1,
+  "title": "Blanket Order Item",
+  "module": "PROCUREMENT",
+  "isChild": true,
+  "fields": [
+    {
+      "name": "item",
+      "type": "Link",
+      "label": "Item",
+      "linkTo": "Item",
+      "requiredWhen": "true",
+      "inListView": true
+    },
+    {
+      "name": "item_name",
+      "type": "Data",
+      "label": "Item name",
+      "inListView": true,
+      "description": "Set by hook"
+    },
+    {
+      "name": "qty",
+      "type": "Float",
+      "label": "Quantity",
+      "min": 0,
+      "inListView": true,
+      "requiredWhen": "true",
+      "description": "Agreed total quantity"
+    },
+    {
+      "name": "uom",
+      "type": "Link",
+      "label": "UOM",
+      "linkTo": "UOM"
+    },
+    {
+      "name": "rate",
+      "type": "Currency",
+      "label": "Agreed rate",
+      "requiredWhen": "true",
+      "min": 0,
+      "inListView": true
+    },
+    {
+      "name": "ordered_qty",
+      "type": "Float",
+      "label": "Ordered",
+      "min": 0,
+      "inListView": true,
+      "description": "Computed when opened",
+      "readOnlyWhen": "true"
+    }
+  ]
+}

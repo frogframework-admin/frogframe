@@ -1,0 +1,69 @@
+{
+  "name": "StockReservationItem",
+  "version": 1,
+  "title": "Stock Reservation Item",
+  "module": "STOCK",
+  "isChild": true,
+  "fields": [
+    {
+      "name": "item",
+      "type": "Link",
+      "label": "Item",
+      "linkTo": "Item",
+      "linkFilters": [
+        {
+          "field": "is_stock_item",
+          "op": "=",
+          "value": true
+        },
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "requiredWhen": "true",
+      "inListView": true
+    },
+    {
+      "name": "item_name",
+      "type": "Data",
+      "label": "Item name",
+      "inListView": true,
+      "description": "Set by hook"
+    },
+    {
+      "name": "warehouse",
+      "type": "Link",
+      "label": "Warehouse",
+      "linkTo": "Warehouse",
+      "linkFilters": [
+        {
+          "field": "is_group",
+          "op": "=",
+          "value": false
+        }
+      ],
+      "requiredWhen": "true",
+      "inListView": true
+    },
+    {
+      "name": "qty",
+      "type": "Float",
+      "label": "Quantity",
+      "min": 0,
+      "inListView": true,
+      "requiredWhen": "true",
+      "description": "In stock UOM"
+    },
+    {
+      "name": "open_qty",
+      "type": "Float",
+      "label": "Still reserved",
+      "min": 0,
+      "inListView": true,
+      "description": "Computed when opened",
+      "readOnlyWhen": "true"
+    }
+  ]
+}

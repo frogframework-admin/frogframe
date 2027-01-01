@@ -11,12 +11,12 @@ Aturan yang dijalankan kode saat dokumen Supplier Quotation (SupplierQuotation) 
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 
-- `request_for_quotation`: "{rfq.Name} is not submitted or has been cancelled" — terjadi bila `c.Doc.DocStatus == DocStatus.Draft && rfq.DocStatus != DocStatus.Submitted` (SupplierQuotationHook, ProcurementHooks.cs:311)
-- `purchase_request`: "{pr.Name} is {pr.WorkflowState}, not Approved" — terjadi bila `c.Doc.DocStatus == DocStatus.Draft && pr.WorkflowState != Approval.Approved` (SupplierQuotationHook, ProcurementHooks.cs:324)
+- `request_for_quotation`: "{rfq.Name} is not submitted or has been cancelled" — terjadi bila `c.Doc.DocStatus == DocStatus.Draft && rfq.DocStatus != DocStatus.Submitted` (SupplierQuotationHook, ProcurementHooks.cs:382)
+- `purchase_request`: "{pr.Name} is {pr.WorkflowState}, not Approved" — terjadi bila `c.Doc.DocStatus == DocStatus.Draft && pr.WorkflowState != Approval.Approved` (SupplierQuotationHook, ProcurementHooks.cs:395)
 
 ## Tombol aksi gagal: Saat tombol aksi diklik
 
-- "Purchase order creation failed: {ex.Message}" (SupplierQuotationMakeOrderAction, ProcurementHooks.cs:431)
+- "Purchase order creation failed: {ex.Message}" (SupplierQuotationMakeOrderAction, ProcurementHooks.cs:505)
 
 ## Tombol aksi: Create purchase order
 
@@ -26,3 +26,4 @@ Tombol **Create purchase order** di form Supplier Quotation hanya tampil bila `d
 
 - Approval: lihat `_shared-Approval.md`
 - Masters: lihat `_shared-Masters.md`
+- Uoms: lihat `_shared-Uoms.md`

@@ -129,7 +129,7 @@ public sealed class QuotationMakeSalesOrderAction : IFormAction<Quotation>
 }
 
 /// <summary>"Create Sales Invoice" action from a sales order (remaining unbilled quantity is billed in full; adjust qty in draft for partial billing).</summary>
-public sealed class SalesOrderMakeInvoiceAction(TimeProvider clock) : IFormAction<SalesOrder>
+public sealed class SalesOrderMakeInvoiceAction(TimeProvider clock, IDocumentStore store) : IFormAction<SalesOrder>
 {
     public string ActionId => "erp.salesorder.make_invoice";
     public string Label => "Create Sales Invoice";
@@ -142,16 +142,22 @@ public sealed class SalesOrderMakeInvoiceAction(TimeProvider clock) : IFormActio
     {
         var so = ctx.Doc.Data;
         var today = D.Iso(DateOnly.FromDateTime(clock.GetLocalNow().Date));
+        var m = new Masters(store, ctx.Doc.TenantId);
+        var items = await Fulfilment.UnbilledAsync(m, ctx.Doc, ct);
+        if (items.Count == 0) return FormActionResult.Fail($"Every quantity on {ctx.Doc.Name} is already billed");
+        // Without delivery notes the invoice delivers the goods; otherwise the delivery note already did.
+        var deliver = !await Scm.OnAsync(m, Scm.DeliveryNotes, ct) && (await Fulfilment.LinesAsync(m, ctx.Doc, null, ct)).Any(l => l.Open > 0);
         try
         {
             var inv = await ctx.Docs.InsertAsync(ctx.User, "SalesInvoice", new Dictionary<string, object?>
             {
+                ["update_stock"] = deliver,
                 ["company"] = so.Str("company"), ["customer"] = so.Str("customer"), ["posting_date"] = today, ["due_date"] = today,
                 ["currency"] = so.Str("currency"), ["price_list"] = so.Str("price_list"), ["payment_term"] = so.Str("payment_term"),
                 ["sales_order"] = ctx.Doc.Name, ["quotation"] = so.Str("quotation"), ["sales_rep"] = so.Str("sales_rep"),
-                ["customer_po_no"] = so.Str("customer_po_no"), ["vat_code"] = so.Str("vat_code"), ["items"] = CrmLines.Copy(so.Rows("items")),
+                ["customer_po_no"] = so.Str("customer_po_no"), ["vat_code"] = so.Str("vat_code"), ["items"] = items,
             }, $"Created from sales order {ctx.Doc.Name}", ct);
-            var note = so.Dec("billed_amount") > 0 ? " Part of this order is already billed; adjust quantities." : "";
+            var note = so.Dec("billed_amount") > 0 ? " It contains the quantities not billed yet." : "";
             return FormActionResult.NavigateTo($"/app/SalesInvoice/{inv.Name}", $"Draft invoice {inv.Name} created.{note}");
         }
         catch (Exception ex) when (ex is ValidationFailedException or PermissionDeniedException or InvalidPayloadException)

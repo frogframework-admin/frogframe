@@ -1,0 +1,45 @@
+{
+  "name": "LandedCostCharge",
+  "version": 1,
+  "title": "Landed Cost Charge",
+  "module": "STOCK",
+  "isChild": true,
+  "fields": [
+    {
+      "name": "description",
+      "type": "Data",
+      "label": "Charge",
+      "requiredWhen": "true",
+      "inListView": true,
+      "description": "Freight, insurance, import duty"
+    },
+    {
+      "name": "amount",
+      "type": "Currency",
+      "label": "Amount (company currency)",
+      "requiredWhen": "true",
+      "min": 0,
+      "inListView": true,
+      "description": "Without recoverable VAT"
+    },
+    {
+      "name": "account",
+      "type": "Link",
+      "label": "Credit account",
+      "linkTo": "Account",
+      "linkFilters": [
+        {
+          "field": "is_group",
+          "op": "=",
+          "value": false
+        },
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "description": "Empty = landed cost clearing account"
+    }
+  ]
+}

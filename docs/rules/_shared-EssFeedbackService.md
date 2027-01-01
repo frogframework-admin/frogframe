@@ -2,7 +2,7 @@
 
 # Aturan bersama EssFeedbackService
 
-Dipakai oleh: Employee, HRSettings, Location, ShiftType.
+Dipakai oleh: Batch, BillOfMaterials, BlanketOrder, DeliveryNote, DemandForecast, Employee, GoodsReceipt, HRSettings, LandedCostVoucher, Location, PackingSlip, PickList, ProductionEntry, PurchaseDebitNote, PurchaseInvoice, PurchaseOrder, PurchaseOrderClosure, PurchaseRequest, PurchaseReturn, QualityInspection, ReplenishmentPlan, SalesCreditNote, SalesInvoice, SalesOrder, SalesReturn, SerialNumber, ShiftType, StockClosing, StockEntry, StockReconciliation, StockReservation, SupplierScorecard, SupplyChainSettings, TDoc, WorkOrder.
 
 ESS: 360 feedback requests the employee has to answer, and the results of their own closed 360 feedback (docs/guides/ess-mobile-api.md section 13). Everything runs with the employee's own permissions: a rater only reaches their own responses (scope rater = employee), the employee only the aggregated result of their review.
 

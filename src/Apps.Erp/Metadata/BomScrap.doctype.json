@@ -1,0 +1,52 @@
+{
+  "name": "BomScrap",
+  "version": 1,
+  "title": "BOM By-product",
+  "module": "MANUFACTURING",
+  "isChild": true,
+  "fields": [
+    {
+      "name": "item",
+      "type": "Link",
+      "label": "Item",
+      "linkTo": "Item",
+      "linkFilters": [
+        {
+          "field": "is_stock_item",
+          "op": "=",
+          "value": true
+        },
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "requiredWhen": "true",
+      "inListView": true
+    },
+    {
+      "name": "item_name",
+      "type": "Data",
+      "label": "Item name",
+      "inListView": true,
+      "description": "Set by hook"
+    },
+    {
+      "name": "qty",
+      "type": "Float",
+      "label": "Quantity",
+      "min": 0,
+      "inListView": true,
+      "requiredWhen": "true",
+      "description": "In stock UOM"
+    },
+    {
+      "name": "rate",
+      "type": "Currency",
+      "label": "Value per unit",
+      "default": 0,
+      "min": 0
+    }
+  ]
+}

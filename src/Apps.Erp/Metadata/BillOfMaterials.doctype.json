@@ -1,0 +1,356 @@
+{
+  "name": "BillOfMaterials",
+  "version": 1,
+  "title": "Bill of Materials",
+  "module": "MANUFACTURING",
+  "description": "Materials, operations and by-products to make an item. Materials can have their own bills (multi-level).",
+  "naming": {
+    "pattern": "BOM-{######}"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": false,
+    "allowCancel": false,
+    "allowAmend": false,
+    "allowDelete": true
+  },
+  "fields": [
+    {
+      "name": "item",
+      "type": "Link",
+      "label": "Item to make",
+      "linkTo": "Item",
+      "linkFilters": [
+        {
+          "field": "is_stock_item",
+          "op": "=",
+          "value": true
+        },
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "requiredWhen": "true",
+      "lookupDialog": true,
+      "inListView": true,
+      "section": "Bill"
+    },
+    {
+      "name": "item_name",
+      "type": "Data",
+      "label": "Item name",
+      "inListView": true,
+      "description": "Set by hook",
+      "section": "Bill"
+    },
+    {
+      "name": "qty",
+      "type": "Float",
+      "label": "Makes quantity",
+      "requiredWhen": "true",
+      "default": 1,
+      "min": 0,
+      "inListView": true,
+      "section": "Bill",
+      "description": "In stock UOM"
+    },
+    {
+      "name": "company",
+      "type": "Link",
+      "label": "Company",
+      "linkTo": "Company",
+      "requiredWhen": "true",
+      "section": "Bill"
+    },
+    {
+      "name": "is_active",
+      "type": "Check",
+      "label": "Active",
+      "default": true,
+      "inListView": true,
+      "section": "Bill",
+      "column": 2
+    },
+    {
+      "name": "is_default",
+      "type": "Check",
+      "label": "Default bill",
+      "default": true,
+      "inListView": true,
+      "section": "Bill",
+      "column": 2
+    },
+    {
+      "name": "routing",
+      "type": "Link",
+      "label": "Routing",
+      "linkTo": "Routing",
+      "section": "Bill",
+      "column": 2,
+      "description": "Fills the operations when empty"
+    },
+    {
+      "name": "items",
+      "type": "Table",
+      "label": "Materials",
+      "childDocType": "BomItem",
+      "section": "Materials",
+      "requiredWhen": "true",
+      "addFromLookup": {
+        "linkField": "item",
+        "map": {
+          "item_name": "item_name",
+          "uom": "uom"
+        },
+        "multiple": true,
+        "buttonLabel": "Add item"
+      }
+    },
+    {
+      "name": "operations",
+      "type": "Table",
+      "label": "Operations",
+      "childDocType": "BomOperation",
+      "section": "Operations"
+    },
+    {
+      "name": "scrap_items",
+      "type": "Table",
+      "label": "By-products and scrap",
+      "childDocType": "BomScrap",
+      "section": "By-products"
+    },
+    {
+      "name": "material_cost",
+      "type": "Currency",
+      "label": "Materials",
+      "section": "Cost",
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "operation_cost",
+      "type": "Currency",
+      "label": "Operations",
+      "section": "Cost",
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "scrap_value",
+      "type": "Currency",
+      "label": "By-products",
+      "section": "Cost",
+      "column": 2,
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "total_cost",
+      "type": "Currency",
+      "label": "Total cost",
+      "inListView": true,
+      "section": "Cost",
+      "column": 2,
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "unit_cost",
+      "type": "Currency",
+      "label": "Cost per unit",
+      "section": "Cost",
+      "column": 2,
+      "readOnlyWhen": "true"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "Manufacturing-Admin",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Admin",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Keeper",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Opname",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Quality",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Procurement-Admin",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Procurement-Buyer",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Procurement-Receiving",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Manufacturing-Operator",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Admin",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Payable",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Receivable",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-Admin",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-General-Ledger",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-Audit",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "CRM-Admin",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "CRM-Sales",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Manager",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "searchFields": [
+      "name",
+      "item_name"
+    ],
+    "filters": [
+      "item",
+      "is_active",
+      "is_default"
+    ],
+    "titleField": "item_name"
+  },
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update"
+    ]
+  }
+}

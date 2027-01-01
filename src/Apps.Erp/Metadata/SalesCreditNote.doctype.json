@@ -178,6 +178,22 @@
       "column": 2
     },
     {
+      "name": "sales_return",
+      "type": "Link",
+      "label": "Customer return",
+      "linkTo": "SalesReturn",
+      "linkFilters": [
+        {
+          "field": "docstatus",
+          "op": "=",
+          "value": 1
+        }
+      ],
+      "section": "Document",
+      "column": 2,
+      "description": "Goods already came back with this return"
+    },
+    {
       "name": "reason",
       "type": "Select",
       "label": "Reason",

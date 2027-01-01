@@ -14,8 +14,8 @@ Aturan yang dijalankan kode saat dokumen Quotation (Quotation) disimpan, di-subm
 ## Tombol aksi gagal: Saat tombol aksi diklik
 
 - "Sales order creation failed: {ex.Message}" (QuotationMakeSalesOrderAction, CrmExtraHooks.cs:126)
-- "This quotation is still for a lead; convert the lead to a customer first" — terjadi bila `q.Str("customer") is null` (QuotationMakeInvoiceAction, CrmHooks.cs:249)
-- "Invoice creation failed: {ex.Message}" (QuotationMakeInvoiceAction, CrmHooks.cs:269)
+- "This quotation is still for a lead; convert the lead to a customer first" — terjadi bila `q.Str("customer") is null` (QuotationMakeInvoiceAction, CrmHooks.cs:254)
+- "Invoice creation failed: {ex.Message}" (QuotationMakeInvoiceAction, CrmHooks.cs:274)
 
 ## Tombol aksi: Create sales order
 
@@ -28,3 +28,4 @@ Tombol **Create Sales Invoice** di form Quotation hanya tampil bila `doc.Workflo
 ## Aturan bersama yang juga berlaku
 
 - Masters: lihat `_shared-Masters.md`
+- Uoms: lihat `_shared-Uoms.md`

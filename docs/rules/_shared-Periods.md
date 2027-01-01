@@ -2,7 +2,7 @@
 
 # Aturan bersama Periods
 
-Dipakai oleh: AssetDisposal, CommissionStatement, DeferredRecognitionRun, DepreciationRun, EmployeeAdvance, ExpenseClaim, GoodsReceipt, JournalEntry, PaymentEntry, PaymentReconciliation, PayrollRun, PeriodClosingVoucher, PurchaseDebitNote, PurchaseInvoice, SalesCreditNote, SalesInvoice, StockEntry, StockReconciliation.
+Dipakai oleh: AssetDisposal, CommissionStatement, DeferredRecognitionRun, DeliveryNote, DepreciationRun, EmployeeAdvance, ExpenseClaim, GoodsReceipt, JournalEntry, LandedCostVoucher, PaymentEntry, PaymentReconciliation, PayrollRun, PeriodClosingVoucher, ProductionEntry, PurchaseDebitNote, PurchaseInvoice, PurchaseReturn, SalesCreditNote, SalesInvoice, SalesReturn, StockEntry, StockReconciliation.
 
 ## Validasi (dokumen ditolak)
 

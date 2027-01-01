@@ -30,7 +30,11 @@ internal static class Crm
                 .Where(p => (p.Data.Date("valid_from") ?? DateOnly.MinValue) <= date && date <= (p.Data.Date("valid_to") ?? DateOnly.MaxValue)
                             && (p.Data.Str("customer") is null || p.Data.Str("customer") == customer))
                 .OrderByDescending(p => p.Data.Str("customer") is not null).ThenByDescending(p => p.Data.Str("valid_from")).ToList();
-            if (prices.FirstOrDefault() is { } price) r["rate"] = price.Data.Dec("rate");
+            // A price in another UOM is converted: 120,000 per box of 12 = 10,000 per piece.
+            var price = prices.FirstOrDefault(p => p.Data.Str("uom") == r.Str("uom")) ?? prices.FirstOrDefault();
+            if (price is null) continue;
+            var ratio = (Uoms.Factor(item, r.Str("uom")) ?? 1m) / (Uoms.Factor(item, price.Data.Str("uom")) ?? 1m);
+            r["rate"] = ratio == 1m ? price.Data.Dec("rate") : D.R2(price.Data.Dec("rate") * ratio);
         }
     }
 
@@ -222,6 +226,7 @@ public sealed class QuotationHook(IDocumentStore store) : IBeforeValidate<Quotat
             d.SetIfEmpty("payment_term", customer.Data.Str("payment_term"));
         }
         await Crm.FillLinesAsync(m, d.Rows("items"), d.Str("price_list"), d.Str("customer"), date, ct);
+        await Uoms.ApplyAllAsync(m, d, ct);
         if (d.Str("vat_code") is null && await m.GetAsync("Company", d.Str("company"), ct) is { } co && co.Data.Bool("is_pkp"))
             d["vat_code"] = (await m.SingleAsync("FinanceSettings", ct)).Str("default_output_vat");
     }

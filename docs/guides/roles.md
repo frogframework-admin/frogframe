@@ -41,6 +41,9 @@ Two cross-module roles are unchanged:
 | `Stock-Admin` | Warehouses and stock settings. |
 | `Stock-Keeper` | Stock entries (receipts, issues, transfers) and goods receipts. |
 | `Stock-Opname` | Physical stock counts (stock reconciliation). |
+| `Stock-Quality` | Quality inspections and templates; blocks and releases batches. |
+| `Manufacturing-Admin` | Bills of materials, routings, workstations, work orders and production planning. |
+| `Manufacturing-Operator` | Shop floor: production entries and job cards. |
 | `IT-Admin` | IT setup: IT settings, assignment groups and rules, service categories, catalog items, SLA definitions, business schedules, escalation policies and on-call schedules. |
 | `IT-Service-Desk` | Service desk: works incidents, service requests, access requests and IT tasks; opens problems and changes. |
 | `IT-Problem-Manager` | Problems: root cause analysis, known errors and permanent fixes. |
@@ -68,6 +71,7 @@ Two of the roles proposed for CRM were not created:
 | `Sales` | all CRM-* roles |
 | `Purchasing` | all Procurement-* roles |
 | `Stock` | all Stock-* roles |
+| `Manufacturing` | all Manufacturing-* roles |
 | `IT` | all IT-* roles (new with the ITSM module, see [IT service management](it-service-management.md)) |
 | `Customer Service` | Case-Admin, Case-Supervisor, Case-Agent (see [case management](case-management.md)) |
 
@@ -114,6 +118,7 @@ These pairs should not be held by one person. The user page shows a warning when
 | Accounting-General-Ledger + Accounting-Closing | posts journals and locks the periods they are in |
 | Procurement-Buyer + Procurement-Receiving | orders goods and confirms their receipt |
 | Stock-Keeper + Stock-Opname | moves stock and counts it |
+| Stock-Keeper + Stock-Quality | receives goods and approves their quality |
 | Accounting-Audit + any other Finance or Accounting role | the auditor can change what they audit |
 
 A user who still holds the group `Finance` holds all of these at once. That is the old situation, now made visible.

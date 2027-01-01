@@ -1,0 +1,330 @@
+{
+  "name": "PurchaseReturn",
+  "version": 1,
+  "title": "Supplier Return",
+  "module": "PROCUREMENT",
+  "description": "Received goods sent back to the supplier. Submit issues the stock; create the debit note from it when the goods were already billed.",
+  "naming": {
+    "pattern": "PRT-{YYYY}-{######}"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": true,
+    "allowCancel": true,
+    "allowAmend": true,
+    "allowDelete": true
+  },
+  "fields": [
+    {
+      "name": "company",
+      "type": "Link",
+      "label": "Company",
+      "linkTo": "Company",
+      "requiredWhen": "true",
+      "section": "Return"
+    },
+    {
+      "name": "goods_receipt",
+      "type": "Link",
+      "label": "Goods receipt",
+      "linkTo": "GoodsReceipt",
+      "linkFilters": [
+        {
+          "field": "docstatus",
+          "op": "=",
+          "value": 1
+        }
+      ],
+      "requiredWhen": "true",
+      "lookupDialog": true,
+      "inListView": true,
+      "section": "Return"
+    },
+    {
+      "name": "vendor",
+      "type": "Link",
+      "label": "Supplier",
+      "linkTo": "Vendor",
+      "inListView": true,
+      "section": "Return",
+      "description": "From the receipt",
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "purchase_order",
+      "type": "Link",
+      "label": "Purchase order",
+      "linkTo": "PurchaseOrder",
+      "section": "Return",
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "posting_date",
+      "type": "Date",
+      "label": "Return date",
+      "requiredWhen": "true",
+      "default": "$today",
+      "inListView": true,
+      "section": "Return",
+      "column": 2
+    },
+    {
+      "name": "warehouse",
+      "type": "Link",
+      "label": "Warehouse",
+      "linkTo": "Warehouse",
+      "linkFilters": [
+        {
+          "field": "is_group",
+          "op": "=",
+          "value": false
+        }
+      ],
+      "section": "Return",
+      "column": 2,
+      "description": "Empty = warehouse of the receipt"
+    },
+    {
+      "name": "reason",
+      "type": "Select",
+      "label": "Reason",
+      "options": [
+        "Defective",
+        "Wrong item",
+        "Over-delivery",
+        "Expired",
+        "Other"
+      ],
+      "requiredWhen": "true",
+      "default": "Other",
+      "inListView": true,
+      "section": "Return",
+      "column": 2
+    },
+    {
+      "name": "replacement",
+      "type": "Check",
+      "label": "Supplier sends a replacement",
+      "default": false,
+      "section": "Return",
+      "column": 2,
+      "description": "Reopens the quantity on the purchase order"
+    },
+    {
+      "name": "items",
+      "type": "Table",
+      "label": "Items",
+      "childDocType": "PurchaseReturnItem",
+      "section": "Items",
+      "description": "Filled from the receipt when empty"
+    },
+    {
+      "name": "remarks",
+      "type": "Text",
+      "label": "Remarks",
+      "section": "Items"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "Stock-Keeper",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Admin",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Opname",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Quality",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Procurement-Admin",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Procurement-Buyer",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Procurement-Receiving",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Manufacturing-Admin",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Manufacturing-Operator",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Admin",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Payable",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Receivable",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-Admin",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-General-Ledger",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-Audit",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "CRM-Admin",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "CRM-Sales",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Manager",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "searchFields": [
+      "name",
+      "goods_receipt"
+    ],
+    "filters": [
+      "vendor",
+      "posting_date"
+    ],
+    "defaultSort": [
+      {
+        "field": "posting_date",
+        "direction": "desc"
+      }
+    ]
+  },
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update",
+      "action"
+    ]
+  }
+}

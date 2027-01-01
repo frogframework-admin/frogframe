@@ -1,0 +1,34 @@
+{
+  "name": "QualityParameter",
+  "version": 1,
+  "title": "Quality Parameter",
+  "module": "STOCK",
+  "isChild": true,
+  "fields": [
+    {
+      "name": "parameter",
+      "type": "Data",
+      "label": "Parameter",
+      "requiredWhen": "true",
+      "inListView": true
+    },
+    {
+      "name": "min_value",
+      "type": "Float",
+      "label": "Minimum",
+      "inListView": true
+    },
+    {
+      "name": "max_value",
+      "type": "Float",
+      "label": "Maximum",
+      "inListView": true
+    },
+    {
+      "name": "expected",
+      "type": "Data",
+      "label": "Expected result",
+      "description": "For checks without a number"
+    }
+  ]
+}

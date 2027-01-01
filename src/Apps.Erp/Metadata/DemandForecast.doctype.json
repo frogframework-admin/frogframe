@@ -1,0 +1,286 @@
+{
+  "name": "DemandForecast",
+  "version": 1,
+  "title": "Demand Forecast",
+  "module": "STOCK",
+  "description": "Expected demand per item and month. Submit it to use it in planning.",
+  "naming": {
+    "pattern": "DFC-{YYYY}-{#####}"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": true,
+    "allowCancel": true,
+    "allowAmend": true,
+    "allowDelete": true
+  },
+  "fields": [
+    {
+      "name": "title",
+      "type": "Data",
+      "label": "Title",
+      "requiredWhen": "true",
+      "inListView": true,
+      "section": "Forecast"
+    },
+    {
+      "name": "history_months",
+      "type": "Int",
+      "label": "History (months)",
+      "default": 6,
+      "min": 1,
+      "max": 36,
+      "section": "Forecast",
+      "description": "Average monthly outbound quantity over this period"
+    },
+    {
+      "name": "start_month",
+      "type": "Date",
+      "label": "First month",
+      "requiredWhen": "true",
+      "default": "$today",
+      "inListView": true,
+      "section": "Forecast",
+      "column": 2
+    },
+    {
+      "name": "horizon_months",
+      "type": "Int",
+      "label": "Months ahead",
+      "default": 3,
+      "min": 1,
+      "max": 24,
+      "section": "Forecast",
+      "column": 2
+    },
+    {
+      "name": "growth_percent",
+      "type": "Percent",
+      "label": "Growth",
+      "default": 0,
+      "min": -100,
+      "section": "Forecast",
+      "column": 2
+    },
+    {
+      "name": "items",
+      "type": "Table",
+      "label": "Forecast",
+      "childDocType": "DemandForecastItem",
+      "section": "Forecast lines",
+      "description": "Generated from history with the button, or entered by hand"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "Stock-Admin",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Manufacturing-Admin",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Procurement-Admin",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Keeper",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Opname",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Quality",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Procurement-Buyer",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Procurement-Receiving",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Manufacturing-Operator",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Admin",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Payable",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Receivable",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-Admin",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-General-Ledger",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-Audit",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "CRM-Admin",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "CRM-Sales",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Manager",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "searchFields": [
+      "name",
+      "title"
+    ],
+    "filters": [
+      "start_month"
+    ],
+    "titleField": "title",
+    "defaultSort": [
+      {
+        "field": "start_month",
+        "direction": "desc"
+      }
+    ]
+  },
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update",
+      "action"
+    ]
+  }
+}

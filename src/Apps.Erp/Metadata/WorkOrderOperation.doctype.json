@@ -1,0 +1,44 @@
+{
+  "name": "WorkOrderOperation",
+  "version": 1,
+  "title": "Work Order Operation",
+  "module": "MANUFACTURING",
+  "isChild": true,
+  "fields": [
+    {
+      "name": "operation",
+      "type": "Data",
+      "label": "Operation",
+      "inListView": true,
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "workstation",
+      "type": "Link",
+      "label": "Workstation",
+      "linkTo": "Workstation",
+      "inListView": true
+    },
+    {
+      "name": "planned_minutes",
+      "type": "Float",
+      "label": "Planned minutes",
+      "inListView": true,
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "hourly_rate",
+      "type": "Currency",
+      "label": "Cost per hour",
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "actual_minutes",
+      "type": "Float",
+      "label": "Actual minutes",
+      "inListView": true,
+      "description": "From job cards",
+      "readOnlyWhen": "true"
+    }
+  ]
+}

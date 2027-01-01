@@ -159,6 +159,146 @@
       "column": 2
     },
     {
+      "name": "barcode",
+      "type": "Data",
+      "label": "Barcode",
+      "maxLength": 60,
+      "visibleWhen": "is_stock_item",
+      "tab": "Stock",
+      "section": "Stock",
+      "description": "Scanned on stock documents"
+    },
+    {
+      "name": "has_batch_no",
+      "type": "Check",
+      "label": "Track batches",
+      "default": false,
+      "visibleWhen": "is_stock_item",
+      "tab": "Stock",
+      "section": "Tracking"
+    },
+    {
+      "name": "shelf_life_days",
+      "type": "Int",
+      "label": "Shelf life (days)",
+      "min": 0,
+      "visibleWhen": "has_batch_no",
+      "tab": "Stock",
+      "section": "Tracking",
+      "description": "Sets the expiry date of batches without one"
+    },
+    {
+      "name": "has_serial_no",
+      "type": "Check",
+      "label": "Track serial numbers",
+      "default": false,
+      "visibleWhen": "is_stock_item",
+      "tab": "Stock",
+      "section": "Tracking",
+      "column": 2
+    },
+    {
+      "name": "inspect_on_receipt",
+      "type": "Check",
+      "label": "Inspect on receipt",
+      "default": false,
+      "visibleWhen": "is_stock_item",
+      "tab": "Stock",
+      "section": "Quality"
+    },
+    {
+      "name": "inspect_on_delivery",
+      "type": "Check",
+      "label": "Inspect before delivery",
+      "default": false,
+      "visibleWhen": "is_stock_item",
+      "tab": "Stock",
+      "section": "Quality",
+      "column": 2
+    },
+    {
+      "name": "quality_template",
+      "type": "Link",
+      "label": "Quality template",
+      "linkTo": "QualityTemplate",
+      "visibleWhen": "is_stock_item",
+      "tab": "Stock",
+      "section": "Quality"
+    },
+    {
+      "name": "weight_kg",
+      "type": "Float",
+      "label": "Weight per unit (kg)",
+      "min": 0,
+      "visibleWhen": "is_stock_item",
+      "tab": "Stock",
+      "section": "Stock",
+      "description": "For landed cost and packing"
+    },
+    {
+      "name": "safety_stock",
+      "type": "Float",
+      "label": "Safety stock",
+      "min": 0,
+      "visibleWhen": "is_stock_item",
+      "tab": "Stock",
+      "section": "Planning"
+    },
+    {
+      "name": "lead_time_days",
+      "type": "Int",
+      "label": "Lead time (days)",
+      "min": 0,
+      "visibleWhen": "is_stock_item",
+      "tab": "Stock",
+      "section": "Planning"
+    },
+    {
+      "name": "preferred_vendor",
+      "type": "Link",
+      "label": "Preferred supplier",
+      "linkTo": "Vendor",
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "visibleWhen": "is_stock_item",
+      "tab": "Stock",
+      "section": "Planning",
+      "column": 2
+    },
+    {
+      "name": "min_order_qty",
+      "type": "Float",
+      "label": "Minimum order quantity",
+      "min": 0,
+      "visibleWhen": "is_stock_item",
+      "tab": "Stock",
+      "section": "Planning",
+      "column": 2
+    },
+    {
+      "name": "order_multiple",
+      "type": "Float",
+      "label": "Order in multiples of",
+      "min": 0,
+      "visibleWhen": "is_stock_item",
+      "tab": "Stock",
+      "section": "Planning",
+      "column": 2
+    },
+    {
+      "name": "uoms",
+      "type": "Table",
+      "label": "Other units of measure",
+      "childDocType": "ItemUom",
+      "section": "Units of measure",
+      "tab": "Stock"
+    },
+    {
       "name": "income_account",
       "type": "Link",
       "label": "Income account",
@@ -442,7 +582,8 @@
     "titleField": "item_name",
     "searchFields": [
       "item_code",
-      "item_name"
+      "item_name",
+      "barcode"
     ],
     "filters": [
       "item_group",

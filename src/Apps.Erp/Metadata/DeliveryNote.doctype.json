@@ -1,0 +1,402 @@
+{
+  "name": "DeliveryNote",
+  "version": 1,
+  "title": "Delivery Note",
+  "module": "STOCK",
+  "description": "Goods delivered to a customer (surat jalan). Submit issues the stock and posts cost of goods sold.",
+  "naming": {
+    "pattern": "DN-{YYYY}-{######}"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": true,
+    "allowCancel": true,
+    "allowAmend": true,
+    "allowDelete": true
+  },
+  "fields": [
+    {
+      "name": "company",
+      "type": "Link",
+      "label": "Company",
+      "linkTo": "Company",
+      "requiredWhen": "true",
+      "section": "Delivery"
+    },
+    {
+      "name": "customer",
+      "type": "Link",
+      "label": "Customer",
+      "linkTo": "Customer",
+      "requiredWhen": "true",
+      "lookupDialog": true,
+      "inListView": true,
+      "section": "Delivery"
+    },
+    {
+      "name": "customer_name",
+      "type": "Data",
+      "label": "Customer name",
+      "fetchFrom": "customer.customer_name",
+      "inListView": true,
+      "section": "Delivery"
+    },
+    {
+      "name": "sales_order",
+      "type": "Link",
+      "label": "Sales order",
+      "linkTo": "SalesOrder",
+      "linkFilters": [
+        {
+          "field": "docstatus",
+          "op": "=",
+          "value": 1
+        }
+      ],
+      "lookupDialog": true,
+      "inListView": true,
+      "section": "Delivery",
+      "description": "Lines are filled from the quantities still to deliver"
+    },
+    {
+      "name": "pick_list",
+      "type": "Link",
+      "label": "Pick list",
+      "linkTo": "PickList",
+      "linkFilters": [
+        {
+          "field": "docstatus",
+          "op": "=",
+          "value": 1
+        }
+      ],
+      "section": "Delivery"
+    },
+    {
+      "name": "posting_date",
+      "type": "Date",
+      "label": "Delivery date",
+      "requiredWhen": "true",
+      "default": "$today",
+      "inListView": true,
+      "section": "Delivery",
+      "column": 2
+    },
+    {
+      "name": "warehouse",
+      "type": "Link",
+      "label": "Warehouse",
+      "linkTo": "Warehouse",
+      "linkFilters": [
+        {
+          "field": "is_group",
+          "op": "=",
+          "value": false
+        }
+      ],
+      "section": "Delivery",
+      "column": 2
+    },
+    {
+      "name": "scan_barcode",
+      "type": "Data",
+      "label": "Scan barcode",
+      "noCopy": true,
+      "section": "Items",
+      "description": "Barcode, serial number or item code: adds the item or one more unit"
+    },
+    {
+      "name": "items",
+      "type": "Table",
+      "label": "Items",
+      "childDocType": "DeliveryNoteItem",
+      "section": "Items",
+      "addFromLookup": {
+        "linkField": "item",
+        "map": {
+          "item_name": "item_name",
+          "uom": "uom"
+        },
+        "multiple": true,
+        "buttonLabel": "Add item"
+      }
+    },
+    {
+      "name": "total_qty",
+      "type": "Float",
+      "label": "Total quantity",
+      "compute": "sum(items.stock_qty)",
+      "section": "Items"
+    },
+    {
+      "name": "shipping_address",
+      "type": "Link",
+      "label": "Shipping address",
+      "linkTo": "Address",
+      "tab": "Shipping",
+      "section": "Shipping"
+    },
+    {
+      "name": "driver_name",
+      "type": "Data",
+      "label": "Driver",
+      "tab": "Shipping",
+      "section": "Shipping"
+    },
+    {
+      "name": "vehicle_no",
+      "type": "Data",
+      "label": "Vehicle number",
+      "tab": "Shipping",
+      "section": "Shipping",
+      "column": 2
+    },
+    {
+      "name": "shipping_status",
+      "type": "Data",
+      "label": "Shipment",
+      "tab": "Shipping",
+      "section": "Shipping",
+      "column": 2,
+      "description": "Computed from the shipment",
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "billing_status",
+      "type": "Select",
+      "label": "Billing",
+      "options": [
+        "Not billed",
+        "Billed"
+      ],
+      "section": "Items",
+      "description": "Computed when opened",
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "remarks",
+      "type": "Text",
+      "label": "Remarks",
+      "section": "Items"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "Stock-Keeper",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Admin",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Opname",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Quality",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Procurement-Admin",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Procurement-Buyer",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Procurement-Receiving",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Manufacturing-Admin",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Manufacturing-Operator",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Admin",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Payable",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Receivable",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-Admin",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-General-Ledger",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-Audit",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "CRM-Admin",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "CRM-Sales",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Manager",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "searchFields": [
+      "name",
+      "customer_name",
+      "sales_order"
+    ],
+    "filters": [
+      "customer",
+      "posting_date",
+      "sales_order"
+    ],
+    "defaultSort": [
+      {
+        "field": "posting_date",
+        "direction": "desc"
+      }
+    ]
+  },
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update",
+      "action"
+    ]
+  },
+  "printFormat": {
+    "title": "Delivery Note",
+    "tableColumns": {
+      "items": [
+        "item",
+        "item_name",
+        "qty",
+        "uom",
+        "batch_no",
+        "serial_nos"
+      ]
+    },
+    "footerNote": "Goods received in good condition. Name, date and signature:",
+    "watermark": true
+  }
+}

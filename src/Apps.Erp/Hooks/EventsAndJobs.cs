@@ -77,6 +77,14 @@ public sealed class ErpEventHandler(IServiceProvider services, IDocumentStore st
                 }
                 break;
 
+            case ErpEvents.StockMasters:
+                await Batches.CreateMastersAsync(sys, m, p.GetValueOrDefault("docType") ?? "", name, ct);
+                break;
+
+            case ErpEvents.ScmNavigation:
+                if (services.GetService<Framework.Navigation.INavigationMenuStore>() is { } menus) await Scm.SyncNavigationAsync(menus, m, ct);
+                break;
+
             case ErpEvents.PaymentRunExecute:
                 await PaymentRunExecutor.ExecuteAsync(sys, m, name, ct);
                 break;

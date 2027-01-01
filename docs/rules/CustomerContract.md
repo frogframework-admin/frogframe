@@ -10,7 +10,7 @@ Aturan yang dijalankan kode saat dokumen Customer Contract (CustomerContract) di
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 
-- `renewal_of`: "{prev.Name} belongs to another customer" — terjadi bila `await m.GetAsync("CustomerContract", d.Str("renewal_of"), ct) is { } prev && prev.Data.Str("customer") != d.Str("customer")` (CustomerContractHook, CrmExtraHooks.cs:172)
+- `renewal_of`: "{prev.Name} belongs to another customer" — terjadi bila `await m.GetAsync("CustomerContract", d.Str("renewal_of"), ct) is { } prev && prev.Data.Str("customer") != d.Str("customer")` (CustomerContractHook, CrmExtraHooks.cs:178)
 
 ## Aturan bersama yang juga berlaku
 

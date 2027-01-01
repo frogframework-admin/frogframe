@@ -6,29 +6,45 @@ Aturan yang dijalankan kode saat dokumen Purchase Debit Note (PurchaseDebitNote)
 
 ## Ringkasan perilaku
 
-- **PurchaseStockHook**: Purchase invoices &amp; stock items. Update stock: stock lines are posted to the warehouse inventory account (inbound at line amount × exchange rate). With PO and without Update stock: stock lines go to the goods-received-not-billed account (receipt is via Goods Receipt). Debit notes (return to supplier) do not change stock: issue goods via Stock Entry Material Issue. Registered before PurchaseInvoiceHook so line accounts are populated when the invoice hook fills in the remaining accounts.
+- **PurchaseStockHook**: Purchase invoices &amp; stock items. Update stock: stock lines are posted to the warehouse inventory account (inbound at line amount × exchange rate). With PO and without Update stock: stock lines go to the goods-received-not-billed account (receipt is via Goods Receipt). Debit notes (return to supplier) do not change stock: the goods leave with a Supplier Return. Registered before PurchaseInvoiceHook so line accounts are populated when the invoice hook fills in the remaining accounts.
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 
-- `warehouse`: "Choose the warehouse for 'Update stock'" — terjadi bila `d.Str("warehouse") is null` (PurchaseStockHook, StockHooks.cs:484)
-- `update_stock`: "{po} is already received with goods receipts; untick 'Update stock' so the invoice clears 'stock received not billed'" — terjadi bila `!(d.Str("warehouse") is null) && d.Str("purchase_order") is { } po && (await m.QueryAsync("GoodsReceipt", [new FilterClause("purchase_order", "=", po)], ct, take: 50)) .Any(g => g.DocStatus == DocStatus.Submitted && g.Data.Rows("items").Any(r => r.Bool("is_stock_item")))` (PurchaseStockHook, StockHooks.cs:487)
-
-## Validasi (dokumen ditolak): Setelah simpan/submit (posting, efek ke dokumen lain)
-
-- `update_stock`: "Debit notes do not move stock; issue the returned goods with a Material Issue stock entry" — terjadi bila `!(d.Str("warehouse") is null) && !(c.Doc.DocStatus != DocStatus.Submitted || c.Previous?.DocStatus != DocStatus.Draft || !c.Doc.Data.Bool("update_stock")) && !((await m.GetAsync("Item", r.Str("item"), ct))?.Data.Bool("is_stock_item") != true)` (PurchaseStockHook, StockHooks.cs:526)
+- `warehouse`: "Choose the warehouse for 'Update stock'" — terjadi bila `d.Str("warehouse") is null` (PurchaseStockHook, StockHooks.cs:754)
+- `update_stock`: "{po} is already received with goods receipts; untick 'Update stock' so the invoice clears 'stock received not billed'" — terjadi bila `!(d.Str("warehouse") is null) && d.Str("purchase_order") is { } po && (await m.QueryAsync("GoodsReceipt", [new FilterClause("purchase_order", "=", po)], ct, take: 50)) .Any(g => g.DocStatus == DocStatus.Submitted && g.Data.Rows("items").Any(r => r.Bool("is_stock_item")))` (PurchaseStockHook, StockHooks.cs:757)
+- `update_stock`: "Debit notes do not move stock; return the goods with a Supplier Return, or issue them with a Material Issue stock entry" — terjadi bila `d.Bool("update_stock")` (PurchaseStockHook, StockHooks.cs:801)
 
 ## Peringatan (dokumen tetap tersimpan): Saat simpan/submit (validasi)
 
-- "{item.Name} is a stock item but this invoice does not update stock; it is booked to {r.Str("expense_account") ?? "the expense account"}" (PurchaseStockHook, StockHooks.cs:497)
+- "{item.Name} is a stock item but this invoice does not update stock; it is booked to {r.Str("expense_account") ?? "the expense account"}" (PurchaseStockHook, StockHooks.cs:768)
 
 ## Aturan bersama yang juga berlaku
 
 - Accounts: lihat `_shared-Accounts.md`
+- Approval: lihat `_shared-Approval.md`
 - BudgetControl: lihat `_shared-BudgetControl.md`
+- EssAdvanceService: lihat `_shared-EssAdvanceService.md`
+- EssAttendanceService: lihat `_shared-EssAttendanceService.md`
+- EssClaimService: lihat `_shared-EssClaimService.md`
+- EssEndpoints: lihat `_shared-EssEndpoints.md`
+- EssFeedbackService: lihat `_shared-EssFeedbackService.md`
+- EssGoalService: lihat `_shared-EssGoalService.md`
+- EssMobileEndpoints: lihat `_shared-EssMobileEndpoints.md`
+- EssRequestService: lihat `_shared-EssRequestService.md`
+- FaceTemplates: lihat `_shared-FaceTemplates.md`
+- Fulfilment: lihat `_shared-Fulfilment.md`
+- HrApply: lihat `_shared-HrApply.md`
 - InvoiceCore: lihat `_shared-InvoiceCore.md`
 - Masters: lihat `_shared-Masters.md`
+- Overtime: lihat `_shared-Overtime.md`
+- PaymentRunExecutor: lihat `_shared-PaymentRunExecutor.md`
+- Payroll: lihat `_shared-Payroll.md`
 - Periods: lihat `_shared-Periods.md`
 - Posting: lihat `_shared-Posting.md`
+- Procure: lihat `_shared-Procure.md`
 - Rates: lihat `_shared-Rates.md`
+- Replenishment: lihat `_shared-Replenishment.md`
+- Scm: lihat `_shared-Scm.md`
 - Stock: lihat `_shared-Stock.md`
 - StockPlan: lihat `_shared-StockPlan.md`
+- Uoms: lihat `_shared-Uoms.md`

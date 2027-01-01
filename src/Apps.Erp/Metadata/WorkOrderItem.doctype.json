@@ -1,0 +1,59 @@
+{
+  "name": "WorkOrderItem",
+  "version": 1,
+  "title": "Work Order Material",
+  "module": "MANUFACTURING",
+  "isChild": true,
+  "fields": [
+    {
+      "name": "item",
+      "type": "Link",
+      "label": "Item",
+      "linkTo": "Item",
+      "linkFilters": [
+        {
+          "field": "is_stock_item",
+          "op": "=",
+          "value": true
+        },
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "requiredWhen": "true",
+      "inListView": true
+    },
+    {
+      "name": "item_name",
+      "type": "Data",
+      "label": "Item name",
+      "inListView": true,
+      "description": "Set by hook"
+    },
+    {
+      "name": "required_qty",
+      "type": "Float",
+      "label": "Required",
+      "inListView": true,
+      "description": "In stock UOM",
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "issued_qty",
+      "type": "Float",
+      "label": "Issued",
+      "inListView": true,
+      "description": "Computed when opened",
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "consumed_qty",
+      "type": "Float",
+      "label": "Consumed",
+      "inListView": true,
+      "readOnlyWhen": "true"
+    }
+  ]
+}

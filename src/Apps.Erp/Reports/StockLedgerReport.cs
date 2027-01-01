@@ -19,7 +19,7 @@ public sealed class StockLedgerReport(IDocumentStore store, TimeProvider clock) 
     {
         var to = Rpt.DateOf(f, "to") ?? Rpt.Today(clock);
         var from = Rpt.DateOf(f, "from") ?? new DateOnly(to.Year, to.Month, 1);
-        var moves = await Stock.AllAsync(new Masters(store, user.TenantId), null, null, ct);
+        var moves = await Stock.AllAsync(new Masters(store, user.TenantId), null, null, ct, from);
         var rows = new List<Dictionary<string, object?>>();
         foreach (var g in moves.Where(x => x.Date <= to).GroupBy(x => (x.Item, x.Warehouse)).OrderBy(g => g.Key.Item, StringComparer.Ordinal).ThenBy(g => g.Key.Warehouse))
         {

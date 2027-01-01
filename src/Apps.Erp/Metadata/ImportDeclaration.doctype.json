@@ -1,0 +1,381 @@
+{
+  "name": "ImportDeclaration",
+  "version": 1,
+  "title": "Import Declaration",
+  "module": "PROCUREMENT",
+  "description": "Customs and shipping documents of an import: bill of lading, PIB, duty and clearance status.",
+  "naming": {
+    "pattern": "IMP-{YYYY}-{#####}"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": false,
+    "allowCancel": false,
+    "allowAmend": false,
+    "allowDelete": true
+  },
+  "fields": [
+    {
+      "name": "company",
+      "type": "Link",
+      "label": "Company",
+      "linkTo": "Company",
+      "requiredWhen": "true",
+      "section": "Import"
+    },
+    {
+      "name": "purchase_order",
+      "type": "Link",
+      "label": "Purchase order",
+      "linkTo": "PurchaseOrder",
+      "linkFilters": [
+        {
+          "field": "docstatus",
+          "op": "=",
+          "value": 1
+        }
+      ],
+      "requiredWhen": "true",
+      "lookupDialog": true,
+      "inListView": true,
+      "section": "Import"
+    },
+    {
+      "name": "vendor",
+      "type": "Data",
+      "label": "Supplier",
+      "fetchFrom": "purchase_order.vendor",
+      "section": "Import"
+    },
+    {
+      "name": "incoterm",
+      "type": "Select",
+      "label": "Incoterm",
+      "options": [
+        "EXW",
+        "FCA",
+        "FAS",
+        "FOB",
+        "CFR",
+        "CIF",
+        "CPT",
+        "CIP",
+        "DAP",
+        "DPU",
+        "DDP"
+      ],
+      "section": "Import"
+    },
+    {
+      "name": "status",
+      "type": "Select",
+      "label": "Status",
+      "options": [
+        "Ordered",
+        "In transit",
+        "Arrived",
+        "Customs clearance",
+        "Released"
+      ],
+      "default": "Ordered",
+      "requiredWhen": "true",
+      "inListView": true,
+      "section": "Import",
+      "column": 2
+    },
+    {
+      "name": "eta",
+      "type": "Date",
+      "label": "Expected arrival",
+      "inListView": true,
+      "section": "Import",
+      "column": 2
+    },
+    {
+      "name": "arrival_date",
+      "type": "Date",
+      "label": "Arrived on",
+      "section": "Import",
+      "column": 2
+    },
+    {
+      "name": "bill_of_lading",
+      "type": "Data",
+      "label": "Bill of lading / AWB",
+      "section": "Shipping"
+    },
+    {
+      "name": "container_nos",
+      "type": "Data",
+      "label": "Container numbers",
+      "section": "Shipping"
+    },
+    {
+      "name": "port_of_loading",
+      "type": "Data",
+      "label": "Port of loading",
+      "section": "Shipping",
+      "column": 2
+    },
+    {
+      "name": "port_of_discharge",
+      "type": "Data",
+      "label": "Port of discharge",
+      "section": "Shipping",
+      "column": 2
+    },
+    {
+      "name": "declaration_no",
+      "type": "Data",
+      "label": "PIB number",
+      "requiredWhen": "status == 'Released'",
+      "section": "Customs"
+    },
+    {
+      "name": "declaration_date",
+      "type": "Date",
+      "label": "PIB date",
+      "section": "Customs"
+    },
+    {
+      "name": "hs_codes",
+      "type": "Data",
+      "label": "HS codes",
+      "section": "Customs"
+    },
+    {
+      "name": "duty_amount",
+      "type": "Currency",
+      "label": "Import duty",
+      "min": 0,
+      "section": "Customs",
+      "column": 2
+    },
+    {
+      "name": "import_vat",
+      "type": "Currency",
+      "label": "Import VAT",
+      "min": 0,
+      "section": "Customs",
+      "column": 2
+    },
+    {
+      "name": "income_tax_22",
+      "type": "Currency",
+      "label": "PPh 22 import",
+      "min": 0,
+      "section": "Customs",
+      "column": 2
+    },
+    {
+      "name": "documents",
+      "type": "Attach",
+      "label": "Documents",
+      "section": "Customs"
+    },
+    {
+      "name": "remarks",
+      "type": "Text",
+      "label": "Remarks",
+      "section": "Customs"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "Procurement-Buyer",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Procurement-Admin",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Admin",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Keeper",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Opname",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Quality",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Procurement-Receiving",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Manufacturing-Admin",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Manufacturing-Operator",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Admin",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Payable",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Receivable",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-Admin",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-General-Ledger",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-Audit",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "CRM-Admin",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "CRM-Sales",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Manager",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "searchFields": [
+      "name",
+      "bill_of_lading",
+      "declaration_no"
+    ],
+    "filters": [
+      "status",
+      "eta"
+    ],
+    "defaultSort": [
+      {
+        "field": "eta",
+        "direction": "desc"
+      }
+    ]
+  },
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update"
+    ]
+  }
+}

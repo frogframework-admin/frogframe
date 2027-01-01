@@ -53,6 +53,19 @@
       "inListView": true
     },
     {
+      "name": "conversion_factor",
+      "type": "Float",
+      "label": "Conversion factor",
+      "description": "Stock units per UOM (from the item)",
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "stock_qty",
+      "type": "Float",
+      "label": "Quantity (stock UOM)",
+      "readOnlyWhen": "true"
+    },
+    {
       "name": "required_by",
       "type": "Date",
       "label": "Required by"

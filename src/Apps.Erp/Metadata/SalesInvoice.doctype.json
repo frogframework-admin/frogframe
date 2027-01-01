@@ -223,6 +223,22 @@
       "column": 2
     },
     {
+      "name": "delivery_note",
+      "type": "Link",
+      "label": "Delivery note",
+      "linkTo": "DeliveryNote",
+      "linkFilters": [
+        {
+          "field": "docstatus",
+          "op": "=",
+          "value": 1
+        }
+      ],
+      "section": "Document",
+      "column": 2,
+      "description": "Goods already left the warehouse with this note"
+    },
+    {
       "name": "sales_rep",
       "type": "Link",
       "label": "Sales rep",

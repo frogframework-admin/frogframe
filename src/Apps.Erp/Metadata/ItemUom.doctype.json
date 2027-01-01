@@ -1,0 +1,26 @@
+{
+  "name": "ItemUom",
+  "version": 1,
+  "title": "Item UOM",
+  "module": "STOCK",
+  "isChild": true,
+  "fields": [
+    {
+      "name": "uom",
+      "type": "Link",
+      "label": "UOM",
+      "linkTo": "UOM",
+      "requiredWhen": "true",
+      "inListView": true
+    },
+    {
+      "name": "conversion_factor",
+      "type": "Float",
+      "label": "Stock units per UOM",
+      "requiredWhen": "true",
+      "min": 0,
+      "inListView": true,
+      "description": "1 box = 12 pcs: enter 12"
+    }
+  ]
+}

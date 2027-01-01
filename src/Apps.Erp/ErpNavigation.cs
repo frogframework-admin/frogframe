@@ -5,7 +5,7 @@ namespace Apps.Erp;
 
 /// <summary>
 /// Default navigation of the ERP application: the HRM, CRM, Finance, Accounting and IT applications, their modules
-/// (Core, HR, Procurement, Accounting, Finance, CRM, Stock, Case Management, ITSM), menu groups and menu items.
+/// (Core, HR, Procurement, Accounting, Finance, CRM, Stock, Manufacturing, Case Management, ITSM), menu groups and menu items.
 /// Registered with <see cref="NavigationMenuDefaults.Register"/> by <see cref="ErpRegistration.AddErpFoundation"/>; the
 /// framework seeds it for every tenant next to its own Administration module. IDs are unchanged from the time these
 /// defaults lived in the framework, so existing databases keep their rows.
@@ -23,6 +23,7 @@ public static class ErpNavigation
     public static string ModuleFinanceId(string tenantId) => $"mod_{tenantId}_finance";
     public static string ModuleCrmId(string tenantId) => $"mod_{tenantId}_crm";
     public static string ModuleStockId(string tenantId) => $"mod_{tenantId}_stock";
+    public static string ModuleManufacturingId(string tenantId) => $"mod_{tenantId}_manufacturing";
     public static string ModuleItsmId(string tenantId) => $"mod_{tenantId}_itsm";
     public static string ModuleCaseId(string tenantId) => $"mod_{tenantId}_case";
 
@@ -79,6 +80,13 @@ public static class ErpNavigation
     // Modern Group IDs — STOCK
     public static string GroupStockOpsId(string tenantId) => $"grp_{tenantId}_stock_ops";
     public static string GroupStockMasterId(string tenantId) => $"grp_{tenantId}_stock_master";
+    public static string GroupStockOutboundId(string tenantId) => $"grp_{tenantId}_stock_outbound";
+    public static string GroupStockPlanningId(string tenantId) => $"grp_{tenantId}_stock_planning";
+    public static string GroupStockQualityId(string tenantId) => $"grp_{tenantId}_stock_quality";
+
+    // Modern Group IDs — MANUFACTURING
+    public static string GroupMfgProductionId(string tenantId) => $"grp_{tenantId}_mfg_production";
+    public static string GroupMfgSetupId(string tenantId) => $"grp_{tenantId}_mfg_setup";
 
     // Modern Group IDs — Case Management
     public static string GroupCaseWorkId(string tenantId) => $"grp_{tenantId}_case_work";
@@ -235,6 +243,23 @@ public static class ErpNavigation
             CreatedAt = now,
             UpdatedAt = now
         },
+        // Hidden until a tenant switches manufacturing on (Supply Chain Settings, Scm.SyncNavigationAsync).
+        new()
+        {
+            Id = ModuleManufacturingId(tenantId),
+            TenantId = tenantId,
+            ApplicationId = AppFinanceId(tenantId),
+            Code = "MANUFACTURING",
+            Name = "Manufacturing",
+            Description = "Bills of materials, work orders, and production",
+            Icon = "factory",
+            SortOrder = 29,
+            AllowedRoles = ["Manufacturing-Admin", "Manufacturing-Operator", "Stock-Admin", "Accounting-Audit", UserContext.SystemManager],
+            IsSystem = true,
+            IsActive = false,
+            CreatedAt = now,
+            UpdatedAt = now
+        },
         new()
         {
             Id = ModuleCaseId(tenantId),
@@ -319,6 +344,13 @@ public static class ErpNavigation
         // STOCK
         new() { Id = GroupStockOpsId(tenantId), TenantId = tenantId, ModuleId = ModuleStockId(tenantId), Name = "Inventory Operations", Icon = "boxes", SortOrder = 10, IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
         new() { Id = GroupStockMasterId(tenantId), TenantId = tenantId, ModuleId = ModuleStockId(tenantId), Name = "Warehouses & Catalog", Icon = "warehouse", SortOrder = 20, IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+        new() { Id = GroupStockOutboundId(tenantId), TenantId = tenantId, ModuleId = ModuleStockId(tenantId), Name = "Delivery & Returns", Icon = "truck", SortOrder = 12, IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+        new() { Id = GroupStockPlanningId(tenantId), TenantId = tenantId, ModuleId = ModuleStockId(tenantId), Name = "Stock Planning", Icon = "calendar-clock", SortOrder = 14, IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+        new() { Id = GroupStockQualityId(tenantId), TenantId = tenantId, ModuleId = ModuleStockId(tenantId), Name = "Quality & Traceability", Icon = "badge-check", SortOrder = 16, IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+
+        // MANUFACTURING
+        new() { Id = GroupMfgProductionId(tenantId), TenantId = tenantId, ModuleId = ModuleManufacturingId(tenantId), Name = "Production", Icon = "factory", SortOrder = 10, IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+        new() { Id = GroupMfgSetupId(tenantId), TenantId = tenantId, ModuleId = ModuleManufacturingId(tenantId), Name = "Production Setup", Icon = "settings-2", SortOrder = 20, IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
 
         // Case Management
         new() { Id = GroupCaseWorkId(tenantId), TenantId = tenantId, ModuleId = ModuleCaseId(tenantId), Name = "Cases", Icon = "message-square", SortOrder = 10, IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
@@ -571,6 +603,35 @@ public static class ErpNavigation
             new() { Id = $"menu_{tenantId}_warehouse", TenantId = tenantId, Title = "Warehouse", Href = "app/Warehouse", Icon = "warehouse", GroupId = GroupStockMasterId(tenantId), GroupName = "Warehouses & Catalog", SortOrder = 10, AllowedRoles = ["Stock-Admin", "Stock-Keeper", "Stock-Opname", "Procurement-Admin", "Accounting-Audit", UserContext.SystemManager], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
             new() { Id = $"menu_{tenantId}_stock_item", TenantId = tenantId, Title = "Item Catalog", Href = "app/Item", Icon = "package", GroupId = GroupStockMasterId(tenantId), GroupName = "Warehouses & Catalog", SortOrder = 20, AllowedRoles = ["Stock-Admin", "Stock-Keeper", "Stock-Opname", "Procurement-Admin", UserContext.SystemManager], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
             new() { Id = $"menu_{tenantId}_stock_settings", TenantId = tenantId, Title = "Stock Settings", Href = "app/StockSettings", Icon = "settings", GroupId = GroupStockMasterId(tenantId), GroupName = "Warehouses & Catalog", SortOrder = 30, AllowedRoles = ["Stock-Admin", "Accounting-Admin", "Accounting-Audit", UserContext.SystemManager], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+
+            // Supply chain features: inactive until switched on in Supply Chain Settings (Scm.Menus).
+            new() { Id = $"menu_{tenantId}_delivery_note", TenantId = tenantId, Title = "Delivery Note", Href = "app/DeliveryNote", Icon = "truck", GroupId = GroupStockOutboundId(tenantId), GroupName = "Delivery & Returns", SortOrder = 10, AllowedRoles = ["Stock-Keeper", "Stock-Admin", "Finance-Receivable", "CRM-Sales", "Accounting-Audit", UserContext.SystemManager], IsSystem = true, IsActive = false, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_pick_list", TenantId = tenantId, Title = "Pick List", Href = "app/PickList", Icon = "list-checks", GroupId = GroupStockOutboundId(tenantId), GroupName = "Delivery & Returns", SortOrder = 20, AllowedRoles = ["Stock-Keeper", "Stock-Admin", UserContext.SystemManager], IsSystem = true, IsActive = false, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_packing_slip", TenantId = tenantId, Title = "Packing Slip", Href = "app/PackingSlip", Icon = "package", GroupId = GroupStockOutboundId(tenantId), GroupName = "Delivery & Returns", SortOrder = 30, AllowedRoles = ["Stock-Keeper", "Stock-Admin", UserContext.SystemManager], IsSystem = true, IsActive = false, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_shipment", TenantId = tenantId, Title = "Shipment", Href = "app/Shipment", Icon = "ship", GroupId = GroupStockOutboundId(tenantId), GroupName = "Delivery & Returns", SortOrder = 40, AllowedRoles = ["Stock-Keeper", "Stock-Admin", "CRM-Sales", UserContext.SystemManager], IsSystem = true, IsActive = false, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_sales_return", TenantId = tenantId, Title = "Customer Return", Href = "app/SalesReturn", Icon = "undo-2", GroupId = GroupStockOutboundId(tenantId), GroupName = "Delivery & Returns", SortOrder = 50, AllowedRoles = ["Stock-Keeper", "Stock-Admin", "Finance-Receivable", "CRM-Sales", "Accounting-Audit", UserContext.SystemManager], IsSystem = true, IsActive = false, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_purchase_return", TenantId = tenantId, Title = "Supplier Return", Href = "app/PurchaseReturn", Icon = "redo-2", GroupId = GroupStockOutboundId(tenantId), GroupName = "Delivery & Returns", SortOrder = 60, AllowedRoles = ["Stock-Keeper", "Stock-Admin", "Finance-Payable", "Procurement-Buyer", "Procurement-Admin", "Accounting-Audit", UserContext.SystemManager], IsSystem = true, IsActive = false, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_stock_reservation", TenantId = tenantId, Title = "Stock Reservation", Href = "app/StockReservation", Icon = "lock", GroupId = GroupStockOutboundId(tenantId), GroupName = "Delivery & Returns", SortOrder = 70, AllowedRoles = ["Stock-Keeper", "Stock-Admin", "CRM-Sales", UserContext.SystemManager], IsSystem = true, IsActive = false, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_replenishment_plan", TenantId = tenantId, Title = "Replenishment Plan", Href = "app/ReplenishmentPlan", Icon = "refresh-cw", GroupId = GroupStockPlanningId(tenantId), GroupName = "Stock Planning", SortOrder = 10, AllowedRoles = ["Stock-Admin", "Procurement-Buyer", "Procurement-Admin", "Manufacturing-Admin", UserContext.SystemManager], IsSystem = true, IsActive = false, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_demand_forecast", TenantId = tenantId, Title = "Demand Forecast", Href = "app/DemandForecast", Icon = "trending-up", GroupId = GroupStockPlanningId(tenantId), GroupName = "Stock Planning", SortOrder = 20, AllowedRoles = ["Stock-Admin", "Procurement-Admin", "Manufacturing-Admin", UserContext.SystemManager], IsSystem = true, IsActive = false, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_quality_inspection", TenantId = tenantId, Title = "Quality Inspection", Href = "app/QualityInspection", Icon = "clipboard-check", GroupId = GroupStockQualityId(tenantId), GroupName = "Quality & Traceability", SortOrder = 10, AllowedRoles = ["Stock-Quality", "Stock-Keeper", "Stock-Admin", UserContext.SystemManager], IsSystem = true, IsActive = false, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_quality_template", TenantId = tenantId, Title = "Quality Template", Href = "app/QualityTemplate", Icon = "list", GroupId = GroupStockQualityId(tenantId), GroupName = "Quality & Traceability", SortOrder = 20, AllowedRoles = ["Stock-Quality", "Stock-Admin", UserContext.SystemManager], IsSystem = true, IsActive = false, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_batch", TenantId = tenantId, Title = "Batch", Href = "app/Batch", Icon = "layers", GroupId = GroupStockQualityId(tenantId), GroupName = "Quality & Traceability", SortOrder = 30, AllowedRoles = ["Stock-Keeper", "Stock-Admin", "Stock-Quality", UserContext.SystemManager], IsSystem = true, IsActive = false, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_serial_number", TenantId = tenantId, Title = "Serial Number", Href = "app/SerialNumber", Icon = "hash", GroupId = GroupStockQualityId(tenantId), GroupName = "Quality & Traceability", SortOrder = 40, AllowedRoles = ["Stock-Keeper", "Stock-Admin", UserContext.SystemManager], IsSystem = true, IsActive = false, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_landed_cost_voucher", TenantId = tenantId, Title = "Landed Cost Voucher", Href = "app/LandedCostVoucher", Icon = "coins", GroupId = GroupStockOpsId(tenantId), GroupName = "Inventory Operations", SortOrder = 40, AllowedRoles = ["Stock-Admin", "Finance-Payable", "Accounting-Audit", UserContext.SystemManager], IsSystem = true, IsActive = false, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_stock_closing", TenantId = tenantId, Title = "Stock Closing", Href = "app/StockClosing", Icon = "calendar-check", GroupId = GroupStockOpsId(tenantId), GroupName = "Inventory Operations", SortOrder = 50, AllowedRoles = ["Stock-Admin", "Accounting-Closing", "Accounting-Audit", UserContext.SystemManager], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_storage_location", TenantId = tenantId, Title = "Storage Location", Href = "app/StorageLocation", Icon = "map-pin", GroupId = GroupStockMasterId(tenantId), GroupName = "Warehouses & Catalog", SortOrder = 15, AllowedRoles = ["Stock-Keeper", "Stock-Admin", UserContext.SystemManager], IsSystem = true, IsActive = false, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_supply_chain_settings", TenantId = tenantId, Title = "Supply Chain Settings", Href = "app/SupplyChainSettings", Icon = "sliders-horizontal", GroupId = GroupStockMasterId(tenantId), GroupName = "Warehouses & Catalog", SortOrder = 40, AllowedRoles = ["Stock-Admin", "Accounting-Admin", UserContext.SystemManager], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_blanket_order", TenantId = tenantId, Title = "Blanket Order", Href = "app/BlanketOrder", Icon = "file-pen-line", GroupId = GroupProcOrdersId(tenantId), GroupName = "Purchasing", SortOrder = 24, AllowedRoles = ["Procurement-Buyer", "Procurement-Admin", UserContext.SystemManager], IsSystem = true, IsActive = false, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_purchase_order_closure", TenantId = tenantId, Title = "Purchase Order Closure", Href = "app/PurchaseOrderClosure", Icon = "circle-x", GroupId = GroupProcOrdersId(tenantId), GroupName = "Purchasing", SortOrder = 26, AllowedRoles = ["Procurement-Buyer", "Procurement-Admin", UserContext.SystemManager], IsSystem = true, IsActive = true, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_supplier_scorecard", TenantId = tenantId, Title = "Supplier Scorecard", Href = "app/SupplierScorecard", Icon = "star", GroupId = GroupProcOrdersId(tenantId), GroupName = "Purchasing", SortOrder = 40, AllowedRoles = ["Procurement-Buyer", "Procurement-Admin", UserContext.SystemManager], IsSystem = true, IsActive = false, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_import_declaration", TenantId = tenantId, Title = "Import Declaration", Href = "app/ImportDeclaration", Icon = "ship", GroupId = GroupProcReceiptsId(tenantId), GroupName = "Receiving & Invoicing", SortOrder = 15, AllowedRoles = ["Procurement-Buyer", "Procurement-Admin", "Finance-Payable", UserContext.SystemManager], IsSystem = true, IsActive = false, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_work_order", TenantId = tenantId, Title = "Work Order", Href = "app/WorkOrder", Icon = "hammer", GroupId = GroupMfgProductionId(tenantId), GroupName = "Production", SortOrder = 10, AllowedRoles = ["Manufacturing-Admin", "Manufacturing-Operator", "Stock-Admin", "Accounting-Audit", UserContext.SystemManager], IsSystem = true, IsActive = false, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_production_entry", TenantId = tenantId, Title = "Production Entry", Href = "app/ProductionEntry", Icon = "factory", GroupId = GroupMfgProductionId(tenantId), GroupName = "Production", SortOrder = 20, AllowedRoles = ["Manufacturing-Admin", "Manufacturing-Operator", "Accounting-Audit", UserContext.SystemManager], IsSystem = true, IsActive = false, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_job_card", TenantId = tenantId, Title = "Job Card", Href = "app/JobCard", Icon = "timer", GroupId = GroupMfgProductionId(tenantId), GroupName = "Production", SortOrder = 30, AllowedRoles = ["Manufacturing-Admin", "Manufacturing-Operator", UserContext.SystemManager], IsSystem = true, IsActive = false, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_bill_of_materials", TenantId = tenantId, Title = "Bill of Materials", Href = "app/BillOfMaterials", Icon = "network", GroupId = GroupMfgSetupId(tenantId), GroupName = "Production Setup", SortOrder = 10, AllowedRoles = ["Manufacturing-Admin", UserContext.SystemManager], IsSystem = true, IsActive = false, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_routing", TenantId = tenantId, Title = "Routing", Href = "app/Routing", Icon = "route", GroupId = GroupMfgSetupId(tenantId), GroupName = "Production Setup", SortOrder = 20, AllowedRoles = ["Manufacturing-Admin", UserContext.SystemManager], IsSystem = true, IsActive = false, CreatedAt = now, UpdatedAt = now },
+            new() { Id = $"menu_{tenantId}_workstation", TenantId = tenantId, Title = "Workstation", Href = "app/Workstation", Icon = "wrench", GroupId = GroupMfgSetupId(tenantId), GroupName = "Production Setup", SortOrder = 30, AllowedRoles = ["Manufacturing-Admin", UserContext.SystemManager], IsSystem = true, IsActive = false, CreatedAt = now, UpdatedAt = now },
 
             // ==================== IT SERVICE MANAGEMENT ====================
             // IT Service Desk

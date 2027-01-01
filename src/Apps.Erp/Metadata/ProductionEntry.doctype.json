@@ -1,0 +1,332 @@
+{
+  "name": "ProductionEntry",
+  "version": 1,
+  "title": "Production Entry",
+  "module": "MANUFACTURING",
+  "description": "Material issue to work in progress, or finished goods with the materials they used. Submit posts stock and cost.",
+  "naming": {
+    "pattern": "PRD-{YYYY}-{######}"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": true,
+    "allowCancel": true,
+    "allowAmend": true,
+    "allowDelete": true
+  },
+  "fields": [
+    {
+      "name": "work_order",
+      "type": "Link",
+      "label": "Work order",
+      "linkTo": "WorkOrder",
+      "linkFilters": [
+        {
+          "field": "docstatus",
+          "op": "=",
+          "value": 1
+        }
+      ],
+      "requiredWhen": "true",
+      "lookupDialog": true,
+      "inListView": true,
+      "section": "Entry"
+    },
+    {
+      "name": "company",
+      "type": "Data",
+      "label": "Company",
+      "fetchFrom": "work_order.company",
+      "section": "Entry"
+    },
+    {
+      "name": "entry_type",
+      "type": "Select",
+      "label": "Type",
+      "options": [
+        "Issue materials",
+        "Return materials",
+        "Finish goods"
+      ],
+      "default": "Finish goods",
+      "requiredWhen": "true",
+      "inListView": true,
+      "section": "Entry"
+    },
+    {
+      "name": "posting_date",
+      "type": "Date",
+      "label": "Posting date",
+      "requiredWhen": "true",
+      "default": "$today",
+      "inListView": true,
+      "section": "Entry",
+      "column": 2
+    },
+    {
+      "name": "qty",
+      "type": "Float",
+      "label": "Quantity",
+      "min": 0,
+      "inListView": true,
+      "section": "Entry",
+      "column": 2,
+      "description": "Finished quantity, or quantity to issue materials for. Empty = what is left"
+    },
+    {
+      "name": "items",
+      "type": "Table",
+      "label": "Items",
+      "childDocType": "ProductionEntryItem",
+      "section": "Items",
+      "description": "Filled from the work order when empty"
+    },
+    {
+      "name": "other_warehouse",
+      "type": "Link",
+      "label": "Other warehouse",
+      "linkTo": "Warehouse",
+      "section": "Cost",
+      "description": "Destination of issued or returned materials",
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "material_cost",
+      "type": "Currency",
+      "label": "Materials used",
+      "section": "Cost",
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "operating_cost",
+      "type": "Currency",
+      "label": "Operations",
+      "section": "Cost",
+      "column": 2,
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "total_cost",
+      "type": "Currency",
+      "label": "Finished goods value",
+      "inListView": true,
+      "section": "Cost",
+      "column": 2,
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "remarks",
+      "type": "Text",
+      "label": "Remarks",
+      "section": "Cost"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "Manufacturing-Operator",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Manufacturing-Admin",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Admin",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Keeper",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Opname",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Quality",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Procurement-Admin",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Procurement-Buyer",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Procurement-Receiving",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Admin",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Payable",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Receivable",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-Admin",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-General-Ledger",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-Audit",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "CRM-Admin",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "CRM-Sales",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Manager",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "searchFields": [
+      "name",
+      "work_order"
+    ],
+    "filters": [
+      "entry_type",
+      "posting_date",
+      "work_order"
+    ],
+    "defaultSort": [
+      {
+        "field": "posting_date",
+        "direction": "desc"
+      }
+    ]
+  },
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update",
+      "action"
+    ]
+  }
+}

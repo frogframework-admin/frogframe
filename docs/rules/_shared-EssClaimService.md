@@ -2,7 +2,7 @@
 
 # Aturan bersama EssClaimService
 
-Dipakai oleh: Employee, HRSettings, Location, ShiftType.
+Dipakai oleh: Batch, BillOfMaterials, BlanketOrder, DeliveryNote, DemandForecast, Employee, GoodsReceipt, HRSettings, LandedCostVoucher, Location, PackingSlip, PickList, ProductionEntry, PurchaseDebitNote, PurchaseInvoice, PurchaseOrder, PurchaseOrderClosure, PurchaseRequest, PurchaseReturn, QualityInspection, ReplenishmentPlan, SalesCreditNote, SalesInvoice, SalesOrder, SalesReturn, SerialNumber, ShiftType, StockClosing, StockEntry, StockReconciliation, StockReservation, SupplierScorecard, SupplyChainSettings, TDoc, WorkOrder.
 
 Expense claims of the ESS app. Claims are created and submitted as the employee, so the workflow (project approver → line manager → Finance), the ExpenseClaim hook validation and row permissions apply exactly as on the desk.
 

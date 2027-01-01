@@ -483,6 +483,20 @@
       "scope": "match:account_owner=employee"
     },
     {
+      "role": "Stock-Admin",
+      "actions": [
+        "read"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Keeper",
+      "actions": [
+        "read"
+      ],
+      "scope": "all"
+    },
+    {
       "role": "Manager",
       "actions": [
         "read",

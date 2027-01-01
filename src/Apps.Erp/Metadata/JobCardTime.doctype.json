@@ -1,0 +1,39 @@
+{
+  "name": "JobCardTime",
+  "version": 1,
+  "title": "Job Card Time",
+  "module": "MANUFACTURING",
+  "isChild": true,
+  "fields": [
+    {
+      "name": "employee",
+      "type": "Link",
+      "label": "Employee",
+      "linkTo": "Employee",
+      "inListView": true
+    },
+    {
+      "name": "work_date",
+      "type": "Date",
+      "label": "Date",
+      "requiredWhen": "true",
+      "default": "$today",
+      "inListView": true
+    },
+    {
+      "name": "minutes",
+      "type": "Float",
+      "label": "Minutes",
+      "requiredWhen": "true",
+      "min": 0,
+      "inListView": true
+    },
+    {
+      "name": "completed_qty",
+      "type": "Float",
+      "label": "Completed",
+      "min": 0,
+      "inListView": true
+    }
+  ]
+}

@@ -91,6 +91,27 @@
       "default": true,
       "inListView": true,
       "column": 2
+    },
+    {
+      "name": "warehouse_type",
+      "type": "Select",
+      "label": "Type",
+      "options": [
+        "Storage",
+        "Transit",
+        "Damaged goods",
+        "Work in progress",
+        "Consignment at customer"
+      ],
+      "default": "Storage",
+      "description": "Only Storage counts as available in planning"
+    },
+    {
+      "name": "customer",
+      "type": "Link",
+      "label": "Consignment customer",
+      "linkTo": "Customer",
+      "visibleWhen": "warehouse_type == 'Consignment at customer'"
     }
   ],
   "permissions": [

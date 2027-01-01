@@ -2,7 +2,7 @@
 
 # Aturan bersama FaceTemplates
 
-Dipakai oleh: Employee, FaceRegistration, HRSettings, Location, ShiftType.
+Dipakai oleh: Batch, BillOfMaterials, BlanketOrder, DeliveryNote, DemandForecast, Employee, FaceRegistration, GoodsReceipt, HRSettings, LandedCostVoucher, Location, PackingSlip, PickList, ProductionEntry, PurchaseDebitNote, PurchaseInvoice, PurchaseOrder, PurchaseOrderClosure, PurchaseRequest, PurchaseReturn, QualityInspection, ReplenishmentPlan, SalesCreditNote, SalesInvoice, SalesOrder, SalesReturn, SerialNumber, ShiftType, StockClosing, StockEntry, StockReconciliation, StockReservation, SupplierScorecard, SupplyChainSettings, TDoc, WorkOrder.
 
 Face templates (embeddings) produced by the ESS app's face model. Stored encrypted with ASP.NET Data Protection (purpose Purpose), so a copy of the file store or database alone does not reveal biometric data. The plain template is only returned to the employee's own app through the ESS API.
 

@@ -1,0 +1,24 @@
+{
+  "name": "LandedCostReceipt",
+  "version": 1,
+  "title": "Landed Cost Receipt",
+  "module": "STOCK",
+  "isChild": true,
+  "fields": [
+    {
+      "name": "goods_receipt",
+      "type": "Link",
+      "label": "Goods receipt",
+      "linkTo": "GoodsReceipt",
+      "linkFilters": [
+        {
+          "field": "docstatus",
+          "op": "=",
+          "value": 1
+        }
+      ],
+      "requiredWhen": "true",
+      "inListView": true
+    }
+  ]
+}

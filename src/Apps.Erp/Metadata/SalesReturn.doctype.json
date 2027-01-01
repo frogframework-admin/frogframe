@@ -1,0 +1,352 @@
+{
+  "name": "SalesReturn",
+  "version": 1,
+  "title": "Customer Return",
+  "module": "STOCK",
+  "description": "Goods back from a customer (RMA). Submit puts them into stock at their original cost; damaged goods go to the damaged goods warehouse.",
+  "naming": {
+    "pattern": "RMA-{YYYY}-{######}"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": true,
+    "allowCancel": true,
+    "allowAmend": true,
+    "allowDelete": true
+  },
+  "fields": [
+    {
+      "name": "company",
+      "type": "Link",
+      "label": "Company",
+      "linkTo": "Company",
+      "requiredWhen": "true",
+      "section": "Return"
+    },
+    {
+      "name": "delivery_note",
+      "type": "Link",
+      "label": "Delivery note",
+      "linkTo": "DeliveryNote",
+      "linkFilters": [
+        {
+          "field": "docstatus",
+          "op": "=",
+          "value": 1
+        }
+      ],
+      "requiredWhen": "true",
+      "lookupDialog": true,
+      "inListView": true,
+      "section": "Return"
+    },
+    {
+      "name": "customer",
+      "type": "Link",
+      "label": "Customer",
+      "linkTo": "Customer",
+      "inListView": true,
+      "section": "Return",
+      "description": "From the delivery note",
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "sales_invoice",
+      "type": "Link",
+      "label": "Sales invoice",
+      "linkTo": "SalesInvoice",
+      "linkFilters": [
+        {
+          "field": "docstatus",
+          "op": "=",
+          "value": 1
+        }
+      ],
+      "section": "Return",
+      "description": "Needed to create the credit note"
+    },
+    {
+      "name": "posting_date",
+      "type": "Date",
+      "label": "Return date",
+      "requiredWhen": "true",
+      "default": "$today",
+      "inListView": true,
+      "section": "Return",
+      "column": 2
+    },
+    {
+      "name": "warehouse",
+      "type": "Link",
+      "label": "Warehouse",
+      "linkTo": "Warehouse",
+      "linkFilters": [
+        {
+          "field": "is_group",
+          "op": "=",
+          "value": false
+        }
+      ],
+      "section": "Return",
+      "column": 2,
+      "description": "Resalable goods"
+    },
+    {
+      "name": "damaged_warehouse",
+      "type": "Link",
+      "label": "Damaged goods warehouse",
+      "linkTo": "Warehouse",
+      "linkFilters": [
+        {
+          "field": "is_group",
+          "op": "=",
+          "value": false
+        }
+      ],
+      "section": "Return",
+      "column": 2
+    },
+    {
+      "name": "reason",
+      "type": "Select",
+      "label": "Reason",
+      "options": [
+        "Damaged in transit",
+        "Defective",
+        "Wrong item",
+        "Not ordered",
+        "Other"
+      ],
+      "requiredWhen": "true",
+      "default": "Other",
+      "inListView": true,
+      "section": "Return"
+    },
+    {
+      "name": "replacement",
+      "type": "Check",
+      "label": "Send a replacement",
+      "default": false,
+      "section": "Return",
+      "column": 2,
+      "description": "Reopens the quantity on the sales order"
+    },
+    {
+      "name": "items",
+      "type": "Table",
+      "label": "Items",
+      "childDocType": "SalesReturnItem",
+      "section": "Items",
+      "description": "Filled from the delivery note when empty"
+    },
+    {
+      "name": "remarks",
+      "type": "Text",
+      "label": "Inspection notes",
+      "section": "Items"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "Stock-Keeper",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Admin",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Opname",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Quality",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Procurement-Admin",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Procurement-Buyer",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Procurement-Receiving",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Manufacturing-Admin",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Manufacturing-Operator",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Admin",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Payable",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Receivable",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-Admin",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-General-Ledger",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-Audit",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "CRM-Admin",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "CRM-Sales",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Manager",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "searchFields": [
+      "name",
+      "delivery_note"
+    ],
+    "filters": [
+      "customer",
+      "posting_date",
+      "reason"
+    ],
+    "defaultSort": [
+      {
+        "field": "posting_date",
+        "direction": "desc"
+      }
+    ]
+  },
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update",
+      "action"
+    ]
+  }
+}

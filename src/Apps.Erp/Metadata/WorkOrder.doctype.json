@@ -1,0 +1,434 @@
+{
+  "name": "WorkOrder",
+  "version": 1,
+  "title": "Work Order",
+  "module": "MANUFACTURING",
+  "description": "Order to make a quantity of an item. Issue materials to work in progress, then finish goods into stock.",
+  "naming": {
+    "pattern": "WO-{YYYY}-{######}"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": true,
+    "allowCancel": true,
+    "allowAmend": true,
+    "allowDelete": true
+  },
+  "fields": [
+    {
+      "name": "company",
+      "type": "Link",
+      "label": "Company",
+      "linkTo": "Company",
+      "requiredWhen": "true",
+      "section": "Order"
+    },
+    {
+      "name": "item",
+      "type": "Link",
+      "label": "Item to make",
+      "linkTo": "Item",
+      "linkFilters": [
+        {
+          "field": "is_stock_item",
+          "op": "=",
+          "value": true
+        },
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "requiredWhen": "true",
+      "lookupDialog": true,
+      "inListView": true,
+      "section": "Order"
+    },
+    {
+      "name": "item_name",
+      "type": "Data",
+      "label": "Item name",
+      "inListView": true,
+      "description": "Set by hook",
+      "section": "Order"
+    },
+    {
+      "name": "bom",
+      "type": "Link",
+      "label": "Bill of materials",
+      "linkTo": "BillOfMaterials",
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "section": "Order",
+      "description": "Empty = the item's default bill"
+    },
+    {
+      "name": "qty",
+      "type": "Float",
+      "label": "Quantity to make",
+      "requiredWhen": "true",
+      "default": 1,
+      "min": 0,
+      "inListView": true,
+      "section": "Order"
+    },
+    {
+      "name": "sales_order",
+      "type": "Link",
+      "label": "Sales order",
+      "linkTo": "SalesOrder",
+      "linkFilters": [
+        {
+          "field": "docstatus",
+          "op": "=",
+          "value": 1
+        }
+      ],
+      "section": "Order"
+    },
+    {
+      "name": "replenishment_plan",
+      "type": "Link",
+      "label": "Replenishment plan",
+      "linkTo": "ReplenishmentPlan",
+      "section": "Order",
+      "description": "Set by planning"
+    },
+    {
+      "name": "start_date",
+      "type": "Date",
+      "label": "Planned start",
+      "requiredWhen": "true",
+      "default": "$today",
+      "inListView": true,
+      "section": "Order",
+      "column": 2
+    },
+    {
+      "name": "due_date",
+      "type": "Date",
+      "label": "Due date",
+      "inListView": true,
+      "section": "Order",
+      "column": 2
+    },
+    {
+      "name": "status",
+      "type": "Select",
+      "label": "Status",
+      "options": [
+        "Draft",
+        "Not started",
+        "In progress",
+        "Completed",
+        "Cancelled"
+      ],
+      "inListView": true,
+      "section": "Order",
+      "column": 2,
+      "description": "Computed when opened",
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "produced_qty",
+      "type": "Float",
+      "label": "Finished",
+      "section": "Order",
+      "column": 2,
+      "description": "Computed when opened",
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "source_warehouse",
+      "type": "Link",
+      "label": "Materials warehouse",
+      "linkTo": "Warehouse",
+      "linkFilters": [
+        {
+          "field": "is_group",
+          "op": "=",
+          "value": false
+        }
+      ],
+      "section": "Warehouses"
+    },
+    {
+      "name": "wip_warehouse",
+      "type": "Link",
+      "label": "Work in progress warehouse",
+      "linkTo": "Warehouse",
+      "linkFilters": [
+        {
+          "field": "is_group",
+          "op": "=",
+          "value": false
+        }
+      ],
+      "section": "Warehouses",
+      "description": "Its inventory account is the work in progress account. Empty = consume directly from the materials warehouse"
+    },
+    {
+      "name": "target_warehouse",
+      "type": "Link",
+      "label": "Finished goods warehouse",
+      "linkTo": "Warehouse",
+      "linkFilters": [
+        {
+          "field": "is_group",
+          "op": "=",
+          "value": false
+        }
+      ],
+      "section": "Warehouses",
+      "column": 2
+    },
+    {
+      "name": "cost_basis",
+      "type": "Select",
+      "label": "Operation cost",
+      "options": [
+        "Planned",
+        "Actual (job cards)"
+      ],
+      "default": "Planned",
+      "section": "Warehouses",
+      "column": 2
+    },
+    {
+      "name": "required_items",
+      "type": "Table",
+      "label": "Materials",
+      "childDocType": "WorkOrderItem",
+      "section": "Materials",
+      "readOnlyWhen": "true",
+      "description": "From the bill of materials"
+    },
+    {
+      "name": "operations",
+      "type": "Table",
+      "label": "Operations",
+      "childDocType": "WorkOrderOperation",
+      "section": "Operations",
+      "readOnlyWhen": "true"
+    }
+  ],
+  "rules": [
+    {
+      "name": "dates",
+      "expr": "empty(due_date) || due_date >= start_date",
+      "message": "The due date must be on or after the start",
+      "field": "due_date"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "Manufacturing-Admin",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Admin",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Keeper",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Opname",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Quality",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Procurement-Admin",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Procurement-Buyer",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Procurement-Receiving",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Manufacturing-Operator",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Admin",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Payable",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Receivable",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-Admin",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-General-Ledger",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-Audit",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "CRM-Admin",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "CRM-Sales",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Manager",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "searchFields": [
+      "name",
+      "item_name",
+      "sales_order"
+    ],
+    "filters": [
+      "item",
+      "start_date",
+      "due_date"
+    ],
+    "titleField": "item_name",
+    "defaultSort": [
+      {
+        "field": "start_date",
+        "direction": "desc"
+      }
+    ]
+  },
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update",
+      "action"
+    ]
+  }
+}

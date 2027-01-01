@@ -1,0 +1,281 @@
+{
+  "name": "PackingSlip",
+  "version": 1,
+  "title": "Packing Slip",
+  "module": "STOCK",
+  "description": "Contents of one package of a delivery note.",
+  "naming": {
+    "pattern": "PACK-{YYYY}-{######}"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": true,
+    "allowCancel": true,
+    "allowAmend": true,
+    "allowDelete": true
+  },
+  "fields": [
+    {
+      "name": "delivery_note",
+      "type": "Link",
+      "label": "Delivery note",
+      "linkTo": "DeliveryNote",
+      "requiredWhen": "true",
+      "lookupDialog": true,
+      "inListView": true,
+      "section": "Package"
+    },
+    {
+      "name": "package_no",
+      "type": "Int",
+      "label": "Package number",
+      "requiredWhen": "true",
+      "min": 1,
+      "default": 1,
+      "inListView": true,
+      "section": "Package"
+    },
+    {
+      "name": "package_type",
+      "type": "Data",
+      "label": "Package type",
+      "section": "Package",
+      "description": "Carton, pallet, crate"
+    },
+    {
+      "name": "gross_weight_kg",
+      "type": "Float",
+      "label": "Gross weight (kg)",
+      "min": 0,
+      "inListView": true,
+      "section": "Package",
+      "column": 2
+    },
+    {
+      "name": "net_weight_kg",
+      "type": "Float",
+      "label": "Net weight (kg)",
+      "min": 0,
+      "section": "Package",
+      "column": 2
+    },
+    {
+      "name": "dimensions_cm",
+      "type": "Data",
+      "label": "Dimensions L×W×H (cm)",
+      "section": "Package",
+      "column": 2
+    },
+    {
+      "name": "items",
+      "type": "Table",
+      "label": "Contents",
+      "childDocType": "PackingSlipItem",
+      "section": "Items",
+      "requiredWhen": "true"
+    }
+  ],
+  "rules": [
+    {
+      "name": "gross_net",
+      "expr": "empty(net_weight_kg) || empty(gross_weight_kg) || gross_weight_kg >= net_weight_kg",
+      "message": "Gross weight cannot be less than net weight",
+      "field": "gross_weight_kg"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "Stock-Keeper",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Admin",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Opname",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Quality",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Procurement-Admin",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Procurement-Buyer",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Procurement-Receiving",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Manufacturing-Admin",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Manufacturing-Operator",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Admin",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Payable",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Receivable",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-Admin",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-General-Ledger",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-Audit",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "CRM-Admin",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "CRM-Sales",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Manager",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "searchFields": [
+      "name",
+      "delivery_note"
+    ],
+    "filters": [
+      "delivery_note"
+    ]
+  },
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update",
+      "action"
+    ]
+  }
+}

@@ -71,6 +71,14 @@
       "description": "Empty = Stock Settings stock adjustment. First stock take: the opening balance equity account"
     },
     {
+      "name": "scan_barcode",
+      "type": "Data",
+      "label": "Scan barcode",
+      "noCopy": true,
+      "section": "Items",
+      "description": "Barcode or item code: counts one unit"
+    },
+    {
       "name": "items",
       "type": "Table",
       "label": "Items",

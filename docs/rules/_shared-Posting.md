@@ -2,7 +2,7 @@
 
 # Aturan bersama Posting
 
-Dipakai oleh: AssetDisposal, CommissionStatement, DeferredRecognitionRun, DepreciationRun, EmployeeAdvance, ExpenseClaim, GoodsReceipt, JournalEntry, PaymentEntry, PaymentReconciliation, PayrollRun, PeriodClosingVoucher, PurchaseDebitNote, PurchaseInvoice, SalesCreditNote, SalesInvoice, StockEntry, StockReconciliation.
+Dipakai oleh: AssetDisposal, CommissionStatement, DeferredRecognitionRun, DeliveryNote, DepreciationRun, EmployeeAdvance, ExpenseClaim, GoodsReceipt, JournalEntry, LandedCostVoucher, PaymentEntry, PaymentReconciliation, PayrollRun, PeriodClosingVoucher, ProductionEntry, PurchaseDebitNote, PurchaseInvoice, PurchaseReturn, SalesCreditNote, SalesInvoice, SalesReturn, StockEntry, StockReconciliation.
 
 Ledger line builder in functional currency. Merges lines with the same key, drops zeroes, and balances rounding/exchange-rate differences to the specified account. Dimensions: cost center is passed as LedgerLine.Department until LedgerLine supports generic dimensions.
 

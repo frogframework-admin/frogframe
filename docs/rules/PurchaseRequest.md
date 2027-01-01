@@ -13,10 +13,10 @@ Aturan yang dijalankan kode saat dokumen Purchase Request (PurchaseRequest) disi
 
 ## Tombol aksi gagal: Saat tombol aksi diklik
 
-- "Choose the suggested supplier on the request first, or create the order manually" — terjadi bila `ctx.Doc.Data.Str("suggested_vendor") is not { } vendor` (PurchaseRequestMakeOrderAction, ProcurementHooks.cs:220)
-- "Purchase order creation failed: {ex.Message}" (PurchaseRequestMakeOrderAction, ProcurementHooks.cs:232)
-- "Set a suggested supplier on the request first, or create the RFQ manually and add suppliers" — terjadi bila `vendors.Count == 0` (PurchaseRequestCreateRfqAction, ProcurementHooks.cs:353)
-- "RFQ creation failed: {ex.Message}" (PurchaseRequestCreateRfqAction, ProcurementHooks.cs:367)
+- "Choose the suggested supplier on the request first, or create the order manually" — terjadi bila `ctx.Doc.Data.Str("suggested_vendor") is not { } vendor` (PurchaseRequestMakeOrderAction, ProcurementHooks.cs:279)
+- "Purchase order creation failed: {ex.Message}" (PurchaseRequestMakeOrderAction, ProcurementHooks.cs:291)
+- "Set a suggested supplier on the request first, or create the RFQ manually and add suppliers" — terjadi bila `vendors.Count == 0` (PurchaseRequestCreateRfqAction, ProcurementHooks.cs:425)
+- "RFQ creation failed: {ex.Message}" (PurchaseRequestCreateRfqAction, ProcurementHooks.cs:439)
 
 ## Tombol aksi: Create purchase order
 
@@ -29,4 +29,23 @@ Tombol **Create RFQ** di form Purchase Request hanya tampil bila `doc.WorkflowSt
 ## Aturan bersama yang juga berlaku
 
 - Approval: lihat `_shared-Approval.md`
+- EssAdvanceService: lihat `_shared-EssAdvanceService.md`
+- EssAttendanceService: lihat `_shared-EssAttendanceService.md`
+- EssClaimService: lihat `_shared-EssClaimService.md`
+- EssEndpoints: lihat `_shared-EssEndpoints.md`
+- EssFeedbackService: lihat `_shared-EssFeedbackService.md`
+- EssGoalService: lihat `_shared-EssGoalService.md`
+- EssMobileEndpoints: lihat `_shared-EssMobileEndpoints.md`
+- EssRequestService: lihat `_shared-EssRequestService.md`
+- FaceTemplates: lihat `_shared-FaceTemplates.md`
+- Fulfilment: lihat `_shared-Fulfilment.md`
+- HrApply: lihat `_shared-HrApply.md`
 - Masters: lihat `_shared-Masters.md`
+- Overtime: lihat `_shared-Overtime.md`
+- PaymentRunExecutor: lihat `_shared-PaymentRunExecutor.md`
+- Payroll: lihat `_shared-Payroll.md`
+- Procure: lihat `_shared-Procure.md`
+- Replenishment: lihat `_shared-Replenishment.md`
+- Scm: lihat `_shared-Scm.md`
+- Stock: lihat `_shared-Stock.md`
+- Uoms: lihat `_shared-Uoms.md`

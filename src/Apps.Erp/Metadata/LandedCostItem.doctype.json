@@ -1,0 +1,66 @@
+{
+  "name": "LandedCostItem",
+  "version": 1,
+  "title": "Landed Cost Item",
+  "module": "STOCK",
+  "isChild": true,
+  "fields": [
+    {
+      "name": "goods_receipt",
+      "type": "Data",
+      "label": "Goods receipt",
+      "inListView": true,
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "item",
+      "type": "Link",
+      "label": "Item",
+      "linkTo": "Item",
+      "inListView": true,
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "warehouse",
+      "type": "Link",
+      "label": "Warehouse",
+      "linkTo": "Warehouse",
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "qty",
+      "type": "Float",
+      "label": "Quantity",
+      "inListView": true,
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "basis",
+      "type": "Float",
+      "label": "Basis",
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "allocated",
+      "type": "Currency",
+      "label": "Allocated cost",
+      "inListView": true,
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "stock_amount",
+      "type": "Currency",
+      "label": "Added to stock",
+      "inListView": true,
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "expensed",
+      "type": "Currency",
+      "label": "To cost of goods sold",
+      "inListView": true,
+      "description": "Share of goods already sold",
+      "readOnlyWhen": "true"
+    }
+  ]
+}

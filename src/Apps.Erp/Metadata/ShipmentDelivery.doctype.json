@@ -1,0 +1,32 @@
+{
+  "name": "ShipmentDelivery",
+  "version": 1,
+  "title": "Shipment Delivery Note",
+  "module": "STOCK",
+  "isChild": true,
+  "fields": [
+    {
+      "name": "delivery_note",
+      "type": "Link",
+      "label": "Delivery note",
+      "linkTo": "DeliveryNote",
+      "linkFilters": [
+        {
+          "field": "docstatus",
+          "op": "=",
+          "value": 1
+        }
+      ],
+      "requiredWhen": "true",
+      "inListView": true
+    },
+    {
+      "name": "customer_name",
+      "type": "Data",
+      "label": "Customer",
+      "inListView": true,
+      "description": "Set by hook",
+      "readOnlyWhen": "true"
+    }
+  ]
+}

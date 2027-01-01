@@ -1,0 +1,103 @@
+{
+  "name": "ReplenishmentPlanItem",
+  "version": 1,
+  "title": "Replenishment Plan Item",
+  "module": "STOCK",
+  "isChild": true,
+  "fields": [
+    {
+      "name": "include",
+      "type": "Check",
+      "label": "Create",
+      "default": true,
+      "inListView": true
+    },
+    {
+      "name": "item",
+      "type": "Link",
+      "label": "Item",
+      "linkTo": "Item",
+      "requiredWhen": "true",
+      "inListView": true
+    },
+    {
+      "name": "item_name",
+      "type": "Data",
+      "label": "Item name",
+      "inListView": true,
+      "description": "Set by hook"
+    },
+    {
+      "name": "on_hand",
+      "type": "Float",
+      "label": "On hand",
+      "inListView": true,
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "incoming",
+      "type": "Float",
+      "label": "Incoming",
+      "inListView": true,
+      "description": "Open orders, requests and work orders",
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "demand",
+      "type": "Float",
+      "label": "Demand",
+      "inListView": true,
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "safety_stock",
+      "type": "Float",
+      "label": "Minimum",
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "qty",
+      "type": "Float",
+      "label": "Quantity",
+      "min": 0,
+      "inListView": true,
+      "requiredWhen": "true",
+      "description": "Suggested; in stock UOM"
+    },
+    {
+      "name": "action",
+      "type": "Select",
+      "label": "Action",
+      "options": [
+        "Purchase",
+        "Manufacture"
+      ],
+      "default": "Purchase",
+      "inListView": true
+    },
+    {
+      "name": "required_by",
+      "type": "Date",
+      "label": "Required by",
+      "inListView": true
+    },
+    {
+      "name": "vendor",
+      "type": "Link",
+      "label": "Supplier",
+      "linkTo": "Vendor"
+    },
+    {
+      "name": "bom",
+      "type": "Link",
+      "label": "Bill of materials",
+      "linkTo": "BillOfMaterials"
+    },
+    {
+      "name": "created_document",
+      "type": "Data",
+      "label": "Created",
+      "readOnlyWhen": "true"
+    }
+  ]
+}

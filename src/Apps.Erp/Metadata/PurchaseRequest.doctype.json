@@ -94,6 +94,14 @@
       "column": 3
     },
     {
+      "name": "replenishment_plan",
+      "type": "Link",
+      "label": "Replenishment plan",
+      "linkTo": "ReplenishmentPlan",
+      "section": "General",
+      "description": "Set by planning"
+    },
+    {
       "name": "order_status",
       "type": "Select",
       "label": "Order status",

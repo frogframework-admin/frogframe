@@ -1,0 +1,294 @@
+{
+  "name": "JobCard",
+  "version": 1,
+  "title": "Job Card",
+  "module": "MANUFACTURING",
+  "description": "Time and output of one operation of a work order.",
+  "naming": {
+    "pattern": "JC-{YYYY}-{######}"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": true,
+    "allowCancel": true,
+    "allowAmend": true,
+    "allowDelete": true
+  },
+  "fields": [
+    {
+      "name": "work_order",
+      "type": "Link",
+      "label": "Work order",
+      "linkTo": "WorkOrder",
+      "linkFilters": [
+        {
+          "field": "docstatus",
+          "op": "=",
+          "value": 1
+        }
+      ],
+      "requiredWhen": "true",
+      "lookupDialog": true,
+      "inListView": true,
+      "section": "Job"
+    },
+    {
+      "name": "operation",
+      "type": "Data",
+      "label": "Operation",
+      "requiredWhen": "true",
+      "inListView": true,
+      "section": "Job",
+      "description": "As named on the work order"
+    },
+    {
+      "name": "workstation",
+      "type": "Link",
+      "label": "Workstation",
+      "linkTo": "Workstation",
+      "inListView": true,
+      "section": "Job",
+      "column": 2
+    },
+    {
+      "name": "hourly_rate",
+      "type": "Currency",
+      "label": "Cost per hour",
+      "section": "Job",
+      "column": 2,
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "time_logs",
+      "type": "Table",
+      "label": "Time",
+      "childDocType": "JobCardTime",
+      "section": "Time",
+      "requiredWhen": "true"
+    },
+    {
+      "name": "total_minutes",
+      "type": "Float",
+      "label": "Total minutes",
+      "compute": "sum(time_logs.minutes)",
+      "inListView": true,
+      "section": "Time"
+    },
+    {
+      "name": "completed_qty",
+      "type": "Float",
+      "label": "Completed quantity",
+      "compute": "sum(time_logs.completed_qty)",
+      "section": "Time"
+    },
+    {
+      "name": "cost",
+      "type": "Currency",
+      "label": "Cost",
+      "compute": "round(total_minutes / 60 * coalesce(hourly_rate, 0), 2)",
+      "section": "Time"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "Manufacturing-Operator",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Manufacturing-Admin",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Admin",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Keeper",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Opname",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Quality",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Procurement-Admin",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Procurement-Buyer",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Procurement-Receiving",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Admin",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Payable",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Receivable",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-Admin",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-General-Ledger",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-Audit",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "CRM-Admin",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "CRM-Sales",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Manager",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "searchFields": [
+      "name",
+      "work_order",
+      "operation"
+    ],
+    "filters": [
+      "workstation",
+      "work_order"
+    ]
+  },
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update",
+      "action"
+    ]
+  }
+}

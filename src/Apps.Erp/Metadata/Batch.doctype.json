@@ -1,0 +1,315 @@
+{
+  "name": "Batch",
+  "version": 1,
+  "title": "Batch",
+  "module": "STOCK",
+  "description": "Batch / lot of an item with its expiry date. Created automatically on receipt.",
+  "naming": {
+    "pattern": "BAT-{YYYY}-{######}"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": false,
+    "allowCancel": false,
+    "allowAmend": false,
+    "allowDelete": true
+  },
+  "fields": [
+    {
+      "name": "item",
+      "type": "Link",
+      "label": "Item",
+      "linkTo": "Item",
+      "linkFilters": [
+        {
+          "field": "is_stock_item",
+          "op": "=",
+          "value": true
+        },
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "requiredWhen": "true",
+      "inListView": true,
+      "section": "Batch"
+    },
+    {
+      "name": "batch_no",
+      "type": "Data",
+      "label": "Batch / lot",
+      "requiredWhen": "true",
+      "maxLength": 60,
+      "inListView": true,
+      "section": "Batch"
+    },
+    {
+      "name": "vendor",
+      "type": "Link",
+      "label": "Supplier",
+      "linkTo": "Vendor",
+      "section": "Batch"
+    },
+    {
+      "name": "manufacturing_date",
+      "type": "Date",
+      "label": "Manufactured on",
+      "section": "Batch",
+      "column": 2
+    },
+    {
+      "name": "expiry_date",
+      "type": "Date",
+      "label": "Expires on",
+      "inListView": true,
+      "section": "Batch",
+      "column": 2
+    },
+    {
+      "name": "is_blocked",
+      "type": "Check",
+      "label": "Blocked / recalled",
+      "default": false,
+      "inListView": true,
+      "section": "Batch",
+      "column": 2,
+      "description": "Blocked batches cannot be delivered or consumed"
+    },
+    {
+      "name": "available_qty",
+      "type": "Float",
+      "label": "Quantity in stock",
+      "section": "Batch",
+      "column": 2,
+      "description": "Computed when opened",
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "source",
+      "type": "Data",
+      "label": "Received with",
+      "section": "Batch",
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "notes",
+      "type": "Text",
+      "label": "Notes",
+      "section": "Notes"
+    }
+  ],
+  "rules": [
+    {
+      "name": "expiry_after_mfg",
+      "expr": "empty(expiry_date) || empty(manufacturing_date) || expiry_date >= manufacturing_date",
+      "message": "The expiry date must be after the manufacturing date",
+      "field": "expiry_date"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "Stock-Admin",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Keeper",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Quality",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Opname",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Procurement-Admin",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Procurement-Buyer",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Procurement-Receiving",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Manufacturing-Admin",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Manufacturing-Operator",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Admin",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Payable",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Receivable",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-Admin",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-General-Ledger",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-Audit",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "CRM-Admin",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "CRM-Sales",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Manager",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "searchFields": [
+      "name",
+      "batch_no",
+      "item"
+    ],
+    "filters": [
+      "item",
+      "is_blocked",
+      "expiry_date"
+    ],
+    "titleField": "batch_no"
+  },
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update"
+    ]
+  },
+  "indexes": [
+    {
+      "fields": [
+        "item",
+        "batch_no"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,355 @@
+{
+  "name": "QualityInspection",
+  "version": 1,
+  "title": "Quality Inspection",
+  "module": "STOCK",
+  "description": "Inspection of incoming, outgoing or produced goods. Items that require inspection cannot be received or delivered without it.",
+  "naming": {
+    "pattern": "QI-{YYYY}-{######}"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": true,
+    "allowCancel": true,
+    "allowAmend": true,
+    "allowDelete": true
+  },
+  "fields": [
+    {
+      "name": "reference_type",
+      "type": "Select",
+      "label": "Document type",
+      "options": [
+        "GoodsReceipt",
+        "DeliveryNote",
+        "ProductionEntry"
+      ],
+      "requiredWhen": "true",
+      "default": "GoodsReceipt",
+      "inListView": true,
+      "section": "Inspection"
+    },
+    {
+      "name": "reference_name",
+      "type": "DynamicLink",
+      "label": "Document",
+      "linkToField": "reference_type",
+      "requiredWhen": "true",
+      "inListView": true,
+      "section": "Inspection"
+    },
+    {
+      "name": "item",
+      "type": "Link",
+      "label": "Item",
+      "linkTo": "Item",
+      "linkFilters": [
+        {
+          "field": "is_stock_item",
+          "op": "=",
+          "value": true
+        },
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "requiredWhen": "true",
+      "inListView": true,
+      "section": "Inspection"
+    },
+    {
+      "name": "batch_no",
+      "type": "Data",
+      "label": "Batch / lot",
+      "section": "Inspection"
+    },
+    {
+      "name": "inspection_date",
+      "type": "Date",
+      "label": "Inspection date",
+      "requiredWhen": "true",
+      "default": "$today",
+      "inListView": true,
+      "section": "Inspection",
+      "column": 2
+    },
+    {
+      "name": "inspector",
+      "type": "Link",
+      "label": "Inspector",
+      "linkTo": "Employee",
+      "default": "$employee",
+      "section": "Inspection",
+      "column": 2
+    },
+    {
+      "name": "template",
+      "type": "Link",
+      "label": "Template",
+      "linkTo": "QualityTemplate",
+      "section": "Inspection",
+      "column": 2,
+      "description": "Empty = the item's template"
+    },
+    {
+      "name": "sample_size",
+      "type": "Float",
+      "label": "Sample size",
+      "min": 0,
+      "section": "Inspection",
+      "column": 2
+    },
+    {
+      "name": "readings",
+      "type": "Table",
+      "label": "Readings",
+      "childDocType": "QualityReading",
+      "section": "Readings"
+    },
+    {
+      "name": "accepted_qty",
+      "type": "Float",
+      "label": "Accepted quantity",
+      "min": 0,
+      "requiredWhen": "true",
+      "default": 0,
+      "inListView": true,
+      "section": "Result",
+      "description": "In stock UOM"
+    },
+    {
+      "name": "rejected_qty",
+      "type": "Float",
+      "label": "Rejected quantity",
+      "min": 0,
+      "default": 0,
+      "section": "Result",
+      "column": 2
+    },
+    {
+      "name": "result",
+      "type": "Select",
+      "label": "Result",
+      "options": [
+        "Accepted",
+        "Partly accepted",
+        "Rejected"
+      ],
+      "inListView": true,
+      "section": "Result",
+      "column": 2,
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "remarks",
+      "type": "Text",
+      "label": "Remarks",
+      "section": "Result"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "Stock-Quality",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Admin",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Keeper",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Opname",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Procurement-Admin",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Procurement-Buyer",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Procurement-Receiving",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Manufacturing-Admin",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Manufacturing-Operator",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Admin",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Payable",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Receivable",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-Admin",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-General-Ledger",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-Audit",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "CRM-Admin",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "CRM-Sales",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Manager",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "submit",
+        "cancel",
+        "amend",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "searchFields": [
+      "name",
+      "item"
+    ],
+    "filters": [
+      "result",
+      "item",
+      "inspection_date"
+    ],
+    "defaultSort": [
+      {
+        "field": "inspection_date",
+        "direction": "desc"
+      }
+    ]
+  },
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update",
+      "action"
+    ]
+  }
+}

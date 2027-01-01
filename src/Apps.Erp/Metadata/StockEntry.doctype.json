@@ -23,12 +23,14 @@
       "options": [
         "Material Receipt",
         "Material Issue",
-        "Material Transfer"
+        "Material Transfer",
+        "Transit Dispatch",
+        "Transit Receipt"
       ],
       "default": "Material Issue",
       "inListView": true,
       "section": "Entry",
-      "description": "Receipt: opening stock, found items, production output. Issue: consumption, samples, write-off. Transfer: between warehouses"
+      "description": "Receipt: opening stock, found items, production output. Issue: consumption, samples, write-off. Transfer: between warehouses. Transit: dispatch and receive in two steps. Transit: dispatch and receive in two steps"
     },
     {
       "name": "company",
@@ -97,7 +99,7 @@
           "value": true
         }
       ],
-      "visibleWhen": "purpose != 'Material Transfer'",
+      "visibleWhen": "purpose == 'Material Receipt' || purpose == 'Material Issue'",
       "section": "Entry",
       "description": "Empty = Stock Settings stock adjustment. Opening stock: use the opening balance equity account"
     },
@@ -115,6 +117,35 @@
       ],
       "section": "Entry",
       "column": 2
+    },
+    {
+      "name": "transit_entry",
+      "type": "Link",
+      "label": "Dispatch being received",
+      "linkTo": "StockEntry",
+      "linkFilters": [
+        {
+          "field": "docstatus",
+          "op": "=",
+          "value": 1
+        },
+        {
+          "field": "purpose",
+          "op": "=",
+          "value": "Transit Dispatch"
+        }
+      ],
+      "visibleWhen": "purpose == 'Transit Receipt'",
+      "requiredWhen": "purpose == 'Transit Receipt'",
+      "section": "Entry"
+    },
+    {
+      "name": "scan_barcode",
+      "type": "Data",
+      "label": "Scan barcode",
+      "noCopy": true,
+      "section": "Items",
+      "description": "Barcode, serial number or item code: adds the item or one more unit"
     },
     {
       "name": "items",

@@ -2,7 +2,7 @@
 
 # Aturan bersama Rates
 
-Dipakai oleh: GoodsReceipt, JournalEntry, PaymentEntry, PurchaseDebitNote, PurchaseInvoice, SalesCreditNote, SalesInvoice.
+Dipakai oleh: GoodsReceipt, JournalEntry, PaymentEntry, PurchaseDebitNote, PurchaseInvoice, PurchaseOrder, SalesCreditNote, SalesInvoice.
 
 ## Validasi (dokumen ditolak)
 

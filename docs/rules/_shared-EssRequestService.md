@@ -2,7 +2,7 @@
 
 # Aturan bersama EssRequestService
 
-Dipakai oleh: Employee, HRSettings, Location, ShiftType.
+Dipakai oleh: Batch, BillOfMaterials, BlanketOrder, DeliveryNote, DemandForecast, Employee, GoodsReceipt, HRSettings, LandedCostVoucher, Location, PackingSlip, PickList, ProductionEntry, PurchaseDebitNote, PurchaseInvoice, PurchaseOrder, PurchaseOrderClosure, PurchaseRequest, PurchaseReturn, QualityInspection, ReplenishmentPlan, SalesCreditNote, SalesInvoice, SalesOrder, SalesReturn, SerialNumber, ShiftType, StockClosing, StockEntry, StockReconciliation, StockReservation, SupplierScorecard, SupplyChainSettings, TDoc, WorkOrder.
 
 Self-service requests of the ESS app: face registration, overtime, attendance correction and biodata change. Every document is created and submitted as the employee, so permissions, workflow conditions and hooks apply as on the desk.
 

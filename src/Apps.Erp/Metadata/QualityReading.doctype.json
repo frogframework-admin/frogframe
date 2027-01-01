@@ -1,0 +1,54 @@
+{
+  "name": "QualityReading",
+  "version": 1,
+  "title": "Quality Reading",
+  "module": "STOCK",
+  "isChild": true,
+  "fields": [
+    {
+      "name": "parameter",
+      "type": "Data",
+      "label": "Parameter",
+      "requiredWhen": "true",
+      "inListView": true
+    },
+    {
+      "name": "min_value",
+      "type": "Float",
+      "label": "Minimum",
+      "inListView": true
+    },
+    {
+      "name": "max_value",
+      "type": "Float",
+      "label": "Maximum",
+      "inListView": true
+    },
+    {
+      "name": "expected",
+      "type": "Data",
+      "label": "Expected result",
+      "description": "For checks without a number"
+    },
+    {
+      "name": "reading",
+      "type": "Float",
+      "label": "Reading",
+      "inListView": true
+    },
+    {
+      "name": "observed",
+      "type": "Data",
+      "label": "Observed result",
+      "inListView": true
+    },
+    {
+      "name": "passed",
+      "type": "Check",
+      "label": "Passed",
+      "default": false,
+      "inListView": true,
+      "description": "Computed when limits or an expected result are given"
+    }
+  ]
+}

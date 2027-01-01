@@ -1,0 +1,63 @@
+{
+  "name": "StockClosingItem",
+  "version": 1,
+  "title": "Stock Closing Item",
+  "module": "STOCK",
+  "isChild": true,
+  "fields": [
+    {
+      "name": "item",
+      "type": "Link",
+      "label": "Item",
+      "linkTo": "Item",
+      "inListView": true,
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "warehouse",
+      "type": "Link",
+      "label": "Warehouse",
+      "linkTo": "Warehouse",
+      "inListView": true,
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "batch_no",
+      "type": "Data",
+      "label": "Batch / lot",
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "location",
+      "type": "Data",
+      "label": "Storage location",
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "qty",
+      "type": "Float",
+      "label": "Quantity",
+      "inListView": true,
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "amount",
+      "type": "Currency",
+      "label": "Value",
+      "inListView": true,
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "last_date",
+      "type": "Date",
+      "label": "Last movement",
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "serial_nos",
+      "type": "Text",
+      "label": "Serial numbers",
+      "readOnlyWhen": "true"
+    }
+  ]
+}

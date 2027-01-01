@@ -40,7 +40,7 @@
         "Procurement-Admin",
         "System Manager"
       ],
-      "condition": "grand_total <= 10000000"
+      "condition": "coalesce(base_grand_total, 999999999999) <= 10000000"
     },
     {
       "from": "Draft",
@@ -51,7 +51,7 @@
         "Procurement-Admin",
         "System Manager"
       ],
-      "condition": "grand_total > 10000000"
+      "condition": "coalesce(base_grand_total, 999999999999) > 10000000"
     },
     {
       "from": "Pending Approval",

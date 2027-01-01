@@ -2,7 +2,7 @@
 
 # Aturan bersama PaymentRunExecutor
 
-Dipakai oleh: beberapa proses (job/event).
+Dipakai oleh: Batch, BillOfMaterials, BlanketOrder, DeliveryNote, DemandForecast, GoodsReceipt, LandedCostVoucher, PackingSlip, PickList, ProductionEntry, PurchaseDebitNote, PurchaseInvoice, PurchaseOrder, PurchaseOrderClosure, PurchaseRequest, PurchaseReturn, QualityInspection, ReplenishmentPlan, SalesCreditNote, SalesInvoice, SalesOrder, SalesReturn, SerialNumber, StockClosing, StockEntry, StockReconciliation, StockReservation, SupplierScorecard, SupplyChainSettings, TDoc, WorkOrder.
 
 Event: one Payment Entry per party from a submitted run. Idempotent per (run, party); partial failures are rethrown for outbox retry.
 

@@ -10,16 +10,16 @@ Aturan yang dijalankan kode saat dokumen Commission Statement (CommissionStateme
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 
-- `commission_plan`: "{plan.Name} is not valid in {period}" — terjadi bila `!(rep is null || period is null || company is null) && plan.Data.Date("valid_from") > end || (plan.Data.Date("valid_to") is { } to && to < start)` (CommissionStatementHook, CrmExtraHooks.cs:209)
-- `sales_rep`: "{rep} is not a participant of {plan.Name}" — terjadi bila `!(rep is null || period is null || company is null) && reps.Count > 0 && mine is null` (CommissionStatementHook, CrmExtraHooks.cs:212)
-- `period`: "{dup.Name} already covers {rep} for {period}" — terjadi bila `!(rep is null || period is null || company is null) && dup is not null` (CommissionStatementHook, CrmExtraHooks.cs:218)
+- `commission_plan`: "{plan.Name} is not valid in {period}" — terjadi bila `!(rep is null || period is null || company is null) && plan.Data.Date("valid_from") > end || (plan.Data.Date("valid_to") is { } to && to < start)` (CommissionStatementHook, CrmExtraHooks.cs:215)
+- `sales_rep`: "{rep} is not a participant of {plan.Name}" — terjadi bila `!(rep is null || period is null || company is null) && reps.Count > 0 && mine is null` (CommissionStatementHook, CrmExtraHooks.cs:218)
+- `period`: "{dup.Name} already covers {rep} for {period}" — terjadi bila `!(rep is null || period is null || company is null) && dup is not null` (CommissionStatementHook, CrmExtraHooks.cs:224)
 
 ## Validasi (dokumen ditolak): Setelah simpan/submit (posting, efek ke dokumen lain)
 
-- `total_commission`: "Commission is negative (credit notes exceed invoices); carry it to the next period instead" — terjadi bila `!(c.Doc.DocStatus != DocStatus.Submitted || c.Previous?.DocStatus != DocStatus.Draft) && !(total == 0) && total < 0` (CommissionStatementHook, CrmExtraHooks.cs:249)
-- `commission_plan`: "Set the commission expense account on {plan.Name}" — terjadi bila `!(c.Doc.DocStatus != DocStatus.Submitted || c.Previous?.DocStatus != DocStatus.Draft) && !(total == 0) && !(total < 0)` (CommissionStatementHook, CrmExtraHooks.cs:251)
-- `commission_plan`: "Set the commission payable account on {plan.Name}" — terjadi bila `!(c.Doc.DocStatus != DocStatus.Submitted || c.Previous?.DocStatus != DocStatus.Draft) && !(total == 0) && !(total < 0)` (CommissionStatementHook, CrmExtraHooks.cs:252)
-- `posting_date`: "The posting date is required" — terjadi bila `!(c.Doc.DocStatus != DocStatus.Submitted || c.Previous?.DocStatus != DocStatus.Draft) && !(total == 0) && !(total < 0)` (CommissionStatementHook, CrmExtraHooks.cs:253)
+- `total_commission`: "Commission is negative (credit notes exceed invoices); carry it to the next period instead" — terjadi bila `!(c.Doc.DocStatus != DocStatus.Submitted || c.Previous?.DocStatus != DocStatus.Draft) && !(total == 0) && total < 0` (CommissionStatementHook, CrmExtraHooks.cs:255)
+- `commission_plan`: "Set the commission expense account on {plan.Name}" — terjadi bila `!(c.Doc.DocStatus != DocStatus.Submitted || c.Previous?.DocStatus != DocStatus.Draft) && !(total == 0) && !(total < 0)` (CommissionStatementHook, CrmExtraHooks.cs:257)
+- `commission_plan`: "Set the commission payable account on {plan.Name}" — terjadi bila `!(c.Doc.DocStatus != DocStatus.Submitted || c.Previous?.DocStatus != DocStatus.Draft) && !(total == 0) && !(total < 0)` (CommissionStatementHook, CrmExtraHooks.cs:258)
+- `posting_date`: "The posting date is required" — terjadi bila `!(c.Doc.DocStatus != DocStatus.Submitted || c.Previous?.DocStatus != DocStatus.Draft) && !(total == 0) && !(total < 0)` (CommissionStatementHook, CrmExtraHooks.cs:259)
 
 ## Aturan bersama yang juga berlaku
 

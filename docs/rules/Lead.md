@@ -11,16 +11,16 @@ Aturan yang dijalankan kode saat dokumen Lead (Lead) disimpan, di-submit, dibata
 
 ## Validasi (dokumen ditolak): Saat tombol aksi diklik
 
-- `name`: "Set the default company (General Settings) and sales stages" — terjadi bila `company is null || stage is null` (LeadConvertAction, CrmHooks.cs:123)
+- `name`: "Set the default company (General Settings) and sales stages" — terjadi bila `company is null || stage is null` (LeadConvertAction, CrmHooks.cs:127)
 
 ## Tombol aksi gagal: Saat tombol aksi diklik
 
-- "Set 'Customer group for converted leads' in CRM Settings" — terjadi bila `group is null` (LeadConvertAction, CrmHooks.cs:94)
-- "Conversion failed: {ex.Message}.{tail}" (LeadConvertAction, CrmHooks.cs:142)
+- "Set 'Customer group for converted leads' in CRM Settings" — terjadi bila `group is null` (LeadConvertAction, CrmHooks.cs:98)
+- "Conversion failed: {ex.Message}.{tail}" (LeadConvertAction, CrmHooks.cs:146)
 
 ## Peringatan (dokumen tetap tersimpan): Saat dokumen baru disimpan
 
-- "Possible duplicate: {docType} {dup.Name} has the same {field} ({value})" — terjadi bila `!(mode == "No") && (await m.QueryAsync(docType, [new FilterClause(field, "=", value)], ct, take: 1)).FirstOrDefault() is { } dup` (LeadHook, CrmHooks.cs:55)
+- "Possible duplicate: {docType} {dup.Name} has the same {field} ({value})" — terjadi bila `!(mode == "No") && (await m.QueryAsync(docType, [new FilterClause(field, "=", value)], ct, take: 1)).FirstOrDefault() is { } dup` (LeadHook, CrmHooks.cs:59)
 
 ## Tombol aksi: Convert to customer
 
@@ -29,3 +29,4 @@ Tombol **Convert to customer** di form Lead hanya tampil bila `doc.Data.Str("sta
 ## Aturan bersama yang juga berlaku
 
 - Masters: lihat `_shared-Masters.md`
+- Uoms: lihat `_shared-Uoms.md`

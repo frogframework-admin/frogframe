@@ -17,27 +17,79 @@ internal static class Procure
     public static decimal LineNet(IDictionary<string, object?> r) => r.Dec("qty") * r.Dec("rate") * (1 - r.Dec("discount_percent") / 100m);
     public static decimal UnitNet(IDictionary<string, object?> r) => r.Dec("rate") * (1 - r.Dec("discount_percent") / 100m);
 
-    /// <summary>Received quantity per PO line (1-based index) from submitted goods receipts, excluding one document.</summary>
-    public static async Task<Dictionary<int, decimal>> ReceivedAsync(Masters m, string po, string? except, CancellationToken ct)
+    /// <summary>
+    /// Received quantity per PO line (1-based index, in the order's UOM) from submitted goods receipts, excluding one document.
+    /// Goods returned to the supplier count as not received when a replacement is coming; <paramref name="allReturns"/> deducts every return.
+    /// </summary>
+    public static async Task<Dictionary<int, decimal>> ReceivedAsync(Masters m, string po, string? except, CancellationToken ct, bool allReturns = false)
     {
         var map = new Dictionary<int, decimal>();
         foreach (var gr in (await m.QueryAsync("GoodsReceipt", [new FilterClause("purchase_order", "=", po)], ct, take: 2000))
                  .Where(g => g.DocStatus == DocStatus.Submitted && g.Name != except))
-            foreach (var r in gr.Data.Rows("items"))
+        {
+            var rows = gr.Data.Rows("items");
+            foreach (var r in rows)
                 map[(int)r.Dec("po_line")] = map.GetValueOrDefault((int)r.Dec("po_line")) + r.Dec("received_qty");
+            foreach (var ret in (await m.QueryAsync("PurchaseReturn", [new FilterClause("goods_receipt", "=", gr.Name)], ct, take: 1000))
+                     .Where(x => x.DocStatus == DocStatus.Submitted && (allReturns || x.Data.Bool("replacement"))))
+                foreach (var r in ret.Data.Rows("items"))
+                {
+                    var no = (int)r.Dec("gr_line");
+                    if (no < 1 || no > rows.Count) continue;
+                    var factor = rows[no - 1].Dec("conversion_factor") is > 0m and var f ? f : 1m;
+                    var line = (int)rows[no - 1].Dec("po_line");
+                    map[line] = map.GetValueOrDefault(line) - Stock.Qty(r) / factor;
+                }
+        }
         return map;
     }
 
     public static async Task<decimal> ReceivedValueAsync(Masters m, Document po, CancellationToken ct)
     {
         var lines = po.Data.Rows("items");
-        return (await ReceivedAsync(m, po.Name, null, ct)).Where(kv => kv.Key >= 1 && kv.Key <= lines.Count)
+        return (await ReceivedAsync(m, po.Name, null, ct, allReturns: true)).Where(kv => kv.Key >= 1 && kv.Key <= lines.Count)
             .Sum(kv => D.R2(kv.Value * UnitNet(lines[kv.Key - 1])));
     }
 
     public static async Task<decimal> BilledAsync(Masters m, string po, string? except, CancellationToken ct) =>
         (await m.QueryAsync("PurchaseInvoice", [new FilterClause("purchase_order", "=", po)], ct, take: 2000))
             .Where(i => i.DocStatus == DocStatus.Submitted && i.Name != except).Sum(i => i.Data.Dec("total"));
+
+    /// <summary>The order was closed before full delivery (Purchase Order Closure).</summary>
+    public static async Task<bool> IsClosedAsync(Masters m, string po, CancellationToken ct) =>
+        (await m.QueryAsync("PurchaseOrderClosure", [new FilterClause("purchase_order", "=", po)], ct, take: 50)).Any(x => x.DocStatus == DocStatus.Submitted);
+
+    private static string RequestKey(IDictionary<string, object?> r) => r.Str("item") ?? r.Str("item_name") ?? "";
+
+    /// <summary>Lines of a purchase request with the quantity not yet on submitted purchase orders (in the request's UOM).</summary>
+    public static async Task<List<(Dictionary<string, object?> Row, decimal Open)>> OpenRequestLinesAsync(Masters m, Document pr, string? exceptOrder, CancellationToken ct)
+    {
+        var ordered = (await m.QueryAsync("PurchaseOrder", [new FilterClause("purchase_request", "=", pr.Name)], ct, take: 1000))
+            .Where(p => p.DocStatus == DocStatus.Submitted && p.Name != exceptOrder).SelectMany(p => p.Data.Rows("items"))
+            .GroupBy(RequestKey).ToDictionary(g => g.Key, g => g.Sum(r => Stock.Qty(r)));
+        var result = new List<(Dictionary<string, object?>, decimal)>();
+        foreach (var r in pr.Data.Rows("items"))
+        {
+            var used = Math.Min(Stock.Qty(r), ordered.GetValueOrDefault(RequestKey(r)));
+            ordered[RequestKey(r)] = ordered.GetValueOrDefault(RequestKey(r)) - used;
+            var factor = r.Dec("conversion_factor") is > 0m and var f ? f : 1m;
+            result.Add((r, Math.Round((Stock.Qty(r) - used) / factor, 6)));
+        }
+        return result;
+    }
+
+    /// <summary>Refuses (or warns about) an order for more than what is still open on its purchase request.</summary>
+    public static async Task CheckRequestAsync(HookContext c, Masters m, Document pr, CancellationToken ct)
+    {
+        var open = (await OpenRequestLinesAsync(m, pr, c.Doc.Name, ct)).GroupBy(x => RequestKey(x.Row))
+            .ToDictionary(g => g.Key, g => g.Sum(x => x.Open * (x.Row.Dec("conversion_factor") is > 0m and var f ? f : 1m)));
+        var over = c.Doc.Data.Rows("items").GroupBy(RequestKey).Where(g => open.TryGetValue(g.Key, out var left) && g.Sum(r => Stock.Qty(r)) > left)
+            .Select(g => $"{g.Key}: {g.Sum(r => Stock.Qty(r)):0.###} ordered, {open[g.Key]:0.###} still open").ToList();
+        if (over.Count == 0) return;
+        var message = $"More than requested on {pr.Name}. {string.Join("; ", over)}";
+        if (((await Scm.SettingsAsync(m, ct)).Str("over_order_action") ?? "Stop") == "Stop") throw Errors.One("items", message);
+        c.Messages.Add(message);
+    }
 
     public static string Status(decimal done, decimal total, string none, string part, string full) =>
         done <= 0 ? none : done < total ? part : full;
@@ -50,6 +102,7 @@ public sealed class PurchaseRequestHook(IDocumentStore store, TimeProvider clock
     {
         var m = new Masters(store, c.Doc.TenantId);
         var d = c.Doc.Data;
+        await Uoms.ApplyAllAsync(m, d, ct);
         if (await m.GetAsync("Employee", d.Str("requested_by"), ct) is { } emp)
         {
             d.SetIfEmpty("company", emp.Data.Str("company"));
@@ -67,11 +120,8 @@ public sealed class PurchaseRequestHook(IDocumentStore store, TimeProvider clock
 
     public async Task OnLoadAsync(HookContext c, CancellationToken ct)
     {
-        var ordered = (await new Masters(store, c.Doc.TenantId).QueryAsync("PurchaseOrder", [new FilterClause("purchase_request", "=", c.Doc.Name)], ct, take: 200))
-            .Where(p => p.DocStatus == DocStatus.Submitted).ToList();
-        var estimate = c.Doc.Data.Dec("total_estimate");
-        c.Doc.Data["order_status"] = ordered.Count == 0 ? "Not ordered"
-            : estimate > 0 && ordered.Sum(p => p.Data.Dec("total")) < estimate * 0.999m ? "Partly ordered" : "Ordered";
+        var lines = await Procure.OpenRequestLinesAsync(new Masters(store, c.Doc.TenantId), c.Doc, null, ct);
+        c.Doc.Data["order_status"] = lines.All(l => l.Open >= l.Row.Dec("qty")) ? "Not ordered" : lines.Any(l => l.Open > 0) ? "Partly ordered" : "Ordered";
     }
 }
 
@@ -105,12 +155,14 @@ public sealed class PurchaseOrderHook(IDocumentStore store) : IBeforeValidate<Pu
             d.SetIfEmpty("company", pr.Data.Str("company"));
             d.SetIfEmpty("vendor", pr.Data.Str("suggested_vendor"));
             if (d.Rows("items").Count == 0)
-                d["items"] = pr.Data.Rows("items").Select(r => new Dictionary<string, object?>
+                d["items"] = (await Procure.OpenRequestLinesAsync(m, pr, c.Doc.Name, ct)).Where(x => x.Open > 0).Select(x => new Dictionary<string, object?>
                 {
-                    ["item"] = r.Str("item"), ["item_name"] = r.Str("item_name"), ["description"] = r.Str("description"), ["qty"] = r.Dec("qty"),
-                    ["uom"] = r.Str("uom"), ["rate"] = r.Dec("estimated_rate"), ["is_vat_applicable"] = true, ["cost_center"] = pr.Data.Str("cost_center"),
+                    ["item"] = x.Row.Str("item"), ["item_name"] = x.Row.Str("item_name"), ["description"] = x.Row.Str("description"), ["qty"] = x.Open,
+                    ["uom"] = x.Row.Str("uom"), ["rate"] = x.Row.Dec("estimated_rate"), ["is_vat_applicable"] = true, ["cost_center"] = pr.Data.Str("cost_center"),
                 }).ToList();
+            if (d.Rows("items").Count == 0) throw Errors.One("purchase_request", $"Everything on {pr.Name} is already ordered");
         }
+        await PurchaseTerms.ApplyAsync(c, m, ct);
         if (await m.GetAsync("Vendor", d.Str("vendor"), ct) is { } vendor)
         {
             d.SetIfEmpty("payment_term", vendor.Data.Str("payment_term"));
@@ -118,6 +170,9 @@ public sealed class PurchaseOrderHook(IDocumentStore store) : IBeforeValidate<Pu
                 d["vat_code"] = (await m.SingleAsync("FinanceSettings", ct)).Str("default_input_vat");
             if (vendor.Data.Bool("on_hold")) c.Messages.Add($"Supplier {vendor.Name} is on hold: invoices can be recorded but payments are blocked");
         }
+        // The approval limit is in company currency.
+        if (d.Str("company") is { } companyName) await Rates.ApplyAsync(m, d, await CompanyInfo.LoadAsync(m, companyName, ct), d.Date("order_date") ?? DateOnly.FromDateTime(DateTime.UtcNow), ct);
+        if (await m.GetAsync("PurchaseRequest", d.Str("purchase_request"), ct) is { } request) await Procure.CheckRequestAsync(c, m, request, ct);
     }
 
     public async Task OnLoadAsync(HookContext c, CancellationToken ct)
@@ -133,6 +188,7 @@ public sealed class PurchaseOrderHook(IDocumentStore store) : IBeforeValidate<Pu
         var billed = await Procure.BilledAsync(m, c.Doc.Name, null, ct);
         d["received_amount"] = received; d["billed_amount"] = billed;
         d["receipt_status"] = Procure.Status(received, total * 0.999m, "Not received", "Partly received", "Fully received");
+        if (d.Str("receipt_status") != "Fully received" && await Procure.IsClosedAsync(m, c.Doc.Name, ct)) d["receipt_status"] = "Closed";
         d["billing_status"] = Procure.Status(billed, total * 0.999m, "Not billed", "Partly billed", "Fully billed");
     }
 }
@@ -148,6 +204,8 @@ public sealed class GoodsReceiptHook(IDocumentStore store) : IBeforeValidate<Goo
         if (po.DocStatus != DocStatus.Submitted) throw Errors.One("purchase_order", $"{po.Name} is not submitted or has been cancelled");
         if (po.WorkflowState is not null && po.WorkflowState != Approval.Approved)
             throw Errors.One("purchase_order", $"{po.Name} is {po.WorkflowState}, not Approved");
+        if (await Procure.IsClosedAsync(m, po.Name, ct)) throw Errors.One("purchase_order", $"{po.Name} is closed; cancel its Purchase Order Closure to receive more");
+        var tolerance = (await Scm.SettingsAsync(m, ct)).Dec("over_receipt_percent") / 100m;
         var lines = po.Data.Rows("items");
         var received = await Procure.ReceivedAsync(m, po.Name, c.Doc.Name, ct);
         decimal Pending(int i) => lines[i - 1].Dec("qty") - received.GetValueOrDefault(i);
@@ -164,7 +222,8 @@ public sealed class GoodsReceiptHook(IDocumentStore store) : IBeforeValidate<Goo
             r["item_name"] = lines[line - 1].Str("item_name");
             r["ordered_qty"] = lines[line - 1].Dec("qty");
             r["pending_qty"] = Pending(line);
-            if (r.Dec("received_qty") > Pending(line)) errors.Add($"items[{k}].received_qty", $"Line {line}: only {Pending(line):0.##} not yet received");
+            var listed = rows.Where(x => (int)x.Dec("po_line") == line).Sum(x => x.Dec("received_qty")); // several batches of one line
+            if (listed > Pending(line) + lines[line - 1].Dec("qty") * tolerance) errors.Add($"items[{k}].received_qty", $"Line {line}: only {Pending(line):0.##} not yet received");
         }
         errors.ThrowIfAny();
     }
@@ -244,7 +303,7 @@ public sealed class PurchaseOrderReceiveAction : IFormAction<PurchaseOrder>
     public bool IsVisible(UserContext user, Document doc) =>
         doc.DocStatus == DocStatus.Submitted
         && (doc.WorkflowState is null || doc.WorkflowState == Approval.Approved)
-        && doc.Data.Str("receipt_status") != "Fully received"
+        && doc.Data.Str("receipt_status") is not ("Fully received" or "Closed")
         && (user.HasRole(ErpRoles.ProcurementReceiving) || user.HasRole(ErpRoles.StockKeeper));
 
     public async Task<FormActionResult> ExecuteAsync(FormActionContext ctx, CancellationToken ct)
@@ -263,8 +322,19 @@ public sealed class PurchaseOrderReceiveAction : IFormAction<PurchaseOrder>
 }
 
 /// <summary>Request for Quotation: copies items from an approved Purchase Request when empty and validates suppliers.</summary>
-public sealed class RequestForQuotationHook(IDocumentStore store) : IBeforeValidate<RequestForQuotation>
+public sealed class RequestForQuotationHook(IDocumentStore store) : IBeforeValidate<RequestForQuotation>, IOnLoad<RequestForQuotation>
 {
+    /// <summary>Suppliers with a quotation (draft or submitted) for this request.</summary>
+    internal static async Task<HashSet<string>> QuotedAsync(Masters m, string rfq, CancellationToken ct) =>
+        (await m.QueryAsync("SupplierQuotation", [new FilterClause("request_for_quotation", "=", rfq)], ct, take: 1000))
+            .Where(q => q.DocStatus != DocStatus.Cancelled).Select(q => q.Data.Str("vendor")).OfType<string>().ToHashSet(StringComparer.Ordinal);
+
+    public async Task OnLoadAsync(HookContext c, CancellationToken ct)
+    {
+        var quoted = await QuotedAsync(new Masters(store, c.Doc.TenantId), c.Doc.Name, ct);
+        foreach (var r in c.Doc.Data.Rows("vendors")) if (quoted.Contains(r.Str("vendor") ?? "")) r["quote_status"] = "Quoted";
+    }
+
     public async Task BeforeValidateAsync(HookContext c, CancellationToken ct)
     {
         var m = new Masters(store, c.Doc.TenantId);
@@ -295,6 +365,7 @@ public sealed class RequestForQuotationHook(IDocumentStore store) : IBeforeValid
         }
         if (d.Rows("items").Count == 0) errors.Add("items", "Add at least one item line");
         errors.ThrowIfAny();
+        await Uoms.ApplyAllAsync(m, d, ct);
     }
 }
 
@@ -332,6 +403,7 @@ public sealed class SupplierQuotationHook(IDocumentStore store) : IBeforeValidat
         }
         if (await m.GetAsync("Vendor", d.Str("vendor"), ct) is { } vendor)
             d.SetIfEmpty("payment_term", vendor.Data.Str("payment_term"));
+        await Uoms.ApplyAllAsync(m, d, ct);
     }
 }
 
@@ -370,7 +442,7 @@ public sealed class PurchaseRequestCreateRfqAction : IFormAction<PurchaseRequest
 }
 
 /// <summary>Action "Record supplier quote" on a submitted Request for Quotation.</summary>
-public sealed class RequestForQuotationCreateQuoteAction : IFormAction<RequestForQuotation>
+public sealed class RequestForQuotationCreateQuoteAction(IDocumentStore store) : IFormAction<RequestForQuotation>
 {
     public string ActionId => "erp.rfq.create_quote";
     public string Label => "Record supplier quote";
@@ -381,9 +453,11 @@ public sealed class RequestForQuotationCreateQuoteAction : IFormAction<RequestFo
     public async Task<FormActionResult> ExecuteAsync(FormActionContext ctx, CancellationToken ct)
     {
         var vendors = ctx.Doc.Data.Rows("vendors");
-        var target = vendors.FirstOrDefault(v => v.Str("quote_status") == "Pending") ?? vendors.FirstOrDefault();
+        var quoted = await RequestForQuotationHook.QuotedAsync(new Masters(store, ctx.Doc.TenantId), ctx.Doc.Name, ct);
+        if (vendors.Count == 0) return FormActionResult.Fail("No supplier listed on this RFQ");
+        var target = vendors.FirstOrDefault(v => v.Str("quote_status") != "Declined" && !quoted.Contains(v.Str("vendor") ?? ""));
         if (target?.Str("vendor") is not { } vendor)
-            return FormActionResult.Fail("No supplier listed on this RFQ");
+            return FormActionResult.Fail("Every supplier on this RFQ has quoted or declined");
         try
         {
             var sqt = await ctx.Docs.InsertAsync(ctx.User, "SupplierQuotation", new Dictionary<string, object?>

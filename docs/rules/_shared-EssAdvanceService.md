@@ -2,7 +2,7 @@
 
 # Aturan bersama EssAdvanceService
 
-Dipakai oleh: Employee, HRSettings, Location, ShiftType.
+Dipakai oleh: Batch, BillOfMaterials, BlanketOrder, DeliveryNote, DemandForecast, Employee, GoodsReceipt, HRSettings, LandedCostVoucher, Location, PackingSlip, PickList, ProductionEntry, PurchaseDebitNote, PurchaseInvoice, PurchaseOrder, PurchaseOrderClosure, PurchaseRequest, PurchaseReturn, QualityInspection, ReplenishmentPlan, SalesCreditNote, SalesInvoice, SalesOrder, SalesReturn, SerialNumber, ShiftType, StockClosing, StockEntry, StockReconciliation, StockReservation, SupplierScorecard, SupplyChainSettings, TDoc, WorkOrder.
 
 Employee advances (cash advances) of the ESS app. Created and submitted as the employee, so the EmployeeAdvance hook (line approver, advance account), the EmployeeAdvanceApproval workflow (line manager → Finance) and row permissions apply exactly as on the desk. Settlement can be attached directly from ESS expense claims; payment posting stays on the web desk.
 

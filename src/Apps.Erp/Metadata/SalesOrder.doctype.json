@@ -219,6 +219,21 @@
       "column": 2
     },
     {
+      "name": "delivery_status",
+      "type": "Select",
+      "label": "Delivery",
+      "options": [
+        "Not applicable",
+        "Not delivered",
+        "Partly delivered",
+        "Fully delivered"
+      ],
+      "section": "Billing",
+      "column": 2,
+      "description": "Computed when opened",
+      "readOnlyWhen": "true"
+    },
+    {
       "name": "terms",
       "type": "TextEditor",
       "label": "Terms & conditions",
@@ -395,6 +410,38 @@
     },
     {
       "role": "Accounting-Audit",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Admin",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Keeper",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Procurement-Buyer",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Manufacturing-Admin",
       "actions": [
         "read",
         "report"

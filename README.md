@@ -7,14 +7,14 @@
 [![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet)](https://dotnet.microsoft.com/)
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL_3.0-blue.svg)](https://github.com/frogframework-admin/frogframe/blob/main/LICENSE)
 [![Build & Test](https://img.shields.io/badge/Tests-498%20Passing-brightgreen.svg)]()
-[![DocTypes](https://img.shields.io/badge/DocTypes-266-0ea5e9.svg)](docs/guides/doctype-and-workflow-catalog.md)
+[![DocTypes](https://img.shields.io/badge/DocTypes-326-0ea5e9.svg)](docs/guides/doctype-and-workflow-catalog.md)
 [![Workflows](https://img.shields.io/badge/Workflows-24-8b5cf6.svg)](docs/guides/doctype-and-workflows.md)
 [![Documentation](https://img.shields.io/badge/Docs-DocFX-informational.svg)](docs/index.md)
 [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/frogframework-admin/frogframe)
 
 **FrogFramework** is an extensible, metadata-driven enterprise business application framework built on **.NET 10**, **ASP.NET Core**, **Blazor Server (Interactive)**, and **[Blazor Blueprint UI](https://blazorblueprintui.com)** (shadcn/ui-styled components for Blazor).
 
-It ships with **`Apps.Erp`**, a full-featured enterprise suite spanning **266 DocTypes** and **24 approval/lifecycle workflows** across **Human Capital Management (HCM & Indonesian Payroll)**, **Finance & Accounting**, **IT Service Management (ITSM)**, **CRM**, **Case Management**, **Procurement**, and **Inventory/Stock**.
+It ships with **`Apps.Erp`**, a full-featured enterprise suite spanning **326 DocTypes** and **24 approval/lifecycle workflows** across **Human Capital Management (HCM & Indonesian Payroll)**, **Finance & Accounting**, **IT Service Management (ITSM)**, **CRM**, **Case Management**, **Procurement**, **Inventory/Stock**, and **Manufacturing**. Each tenant chooses its industry, which switches on the [supply chain features](docs/guides/supply-chain.md) it needs.
 
 Engineered around **The "Two Worlds" Architecture**, FrogFramework establishes a strict separation of concerns between **World 1 (OLTP operational workflows)** and **World 2 (OLAP analytical reporting)**:
 - **World 1 (OLTP)** guarantees single-document transactional agility, optimistic concurrency, dynamic schema validation, and atomic multi-step mutations.
@@ -74,7 +74,7 @@ For deep-dive architectural specifications, benchmarks, and indexing strategies,
 - **Multi-Language & UX**: Runtime UI localization (`UiText` & Translation Admin), Unified Awesomebar (`Ctrl+K` / `Alt+Q`), user-pinned sidebar shortcuts, and dark/light OKLCH themes.
 - **Production Security & Operations**: Separation of DB schema migration owner (`migrate`) from least-privilege runtime role (`frogframe_app`), TOTP Two-Factor Authentication (2FA) & Google/Microsoft SSO, endpoint rate limiting, OpenTelemetry/Prometheus observability & alerting rules, and automated pre-migration DB backups.
 
-### Built-in Enterprise Modules (`Apps.Erp` — 266 DocTypes, 24 Workflows)
+### Built-in Enterprise Modules (`Apps.Erp` — 326 DocTypes, 24 Workflows)
 
 | Module | DocTypes | Highlights |
 |---|---:|---|
@@ -85,8 +85,9 @@ For deep-dive architectural specifications, benchmarks, and indexing strategies,
 | **CRM** | 20 | Leads, Opportunities, Campaigns, Contacts & Addresses, Quotations, Sales Orders, Customer Contracts, Commissions |
 | **Accounting** | 16 | Chart of Accounts, Double-Entry General Ledger, Journal Entries, Fiscal Years & Accounting Periods, Fixed Assets & Depreciation Runs, Budgets, Tax Invoices, VAT Register & Withholding Certificates |
 | **Case Management** | 9 | Customer/Internal Cases, Case Teams, Escalations, and SLA lifecycles |
-| **Procurement** | 6 | Suppliers, Purchase Requests, Purchase Orders, Goods Receipts, and multi-tier approval matrices |
-| **Stock / Inventory** | 6 | Warehouses, Products/Items, Stock Entries, Stock Ledger, and Stock Reconciliation |
+| **Procurement** | 18 | Suppliers, Purchase Requests, Requests for Quotation and quotation comparison, Purchase Orders with approval in company currency, Blanket Orders, Goods Receipts, Supplier Returns, Supplier Scorecards, Import Declarations |
+| **Stock / Inventory** | 37 | Warehouses, Stock Entries and two-step transfers, Stock Opname, Delivery Notes, Pick Lists, Shipments, Customer Returns, Reservations, Batches with expiry (FEFO), Serial Numbers, Storage Locations, Quality Inspection, Landed Cost, Replenishment & MRP, Stock Closing |
+| **Manufacturing** | 13 | Multi-level Bills of Materials, Routings, Workstations, Work Orders, Production Entries with work in progress, Job Cards |
 
 See the complete [DocType and Workflow Catalog](docs/guides/doctype-and-workflow-catalog.md).
 
@@ -186,7 +187,7 @@ FrogFramework/
 │   ├── Framework.Web/                    # Blazor Server UI, Identity, Print/PDF engine, REST & OpenAPI
 │   ├── Framework.AppHost/                # Generic web host: pipeline, migration step, seeding, Blazor root component
 │   ├── Framework.Server/                 # FrogFrame on its own (no application), runnable
-│   └── Apps.Erp/                         # Enterprise ERP application (266 DocTypes, 24 Workflows, ESS & Careers APIs)
+│   └── Apps.Erp/                         # Enterprise ERP application (326 DocTypes, 24 Workflows, ESS & Careers APIs)
 ├── tests/
 │   ├── Framework.Standalone.Tests/       # 12 framework-only tests: no application assembly loaded
 │   └── Framework.Tests/                  # 486 unit, integration, permission matrix, render & PostgreSQL tests (451 in-memory + 35 PostgreSQL)
@@ -316,6 +317,7 @@ Complete technical documentation, architecture blueprints, domain guides, and .N
 - **Framework without the ERP & building your own application**: [docs/guides/framework-standalone.md](docs/guides/framework-standalone.md)
 - **DocType & Workflow Catalog**: [docs/guides/doctype-and-workflow-catalog.md](docs/guides/doctype-and-workflow-catalog.md)
 - **Payroll Formulas & Attendance Codes**: [docs/guides/payroll-formulas.md](docs/guides/payroll-formulas.md) · [docs/guides/attendance-codes.md](docs/guides/attendance-codes.md)
+- **Supply Chain & Industry Settings**: [docs/guides/supply-chain.md](docs/guides/supply-chain.md)
 - **Print Designer & PDF Printing**: [docs/guides/print-designer.md](docs/guides/print-designer.md) · [docs/guides/pdf-printing.md](docs/guides/pdf-printing.md)
 - **Process Modeling & Mining**: [docs/guides/process-modeling.md](docs/guides/process-modeling.md)
 - **AI Assistant & AI Designer**: [docs/guides/ai-assistant.md](docs/guides/ai-assistant.md) · [docs/guides/ai-designer.md](docs/guides/ai-designer.md)

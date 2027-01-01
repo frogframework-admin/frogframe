@@ -12,3 +12,4 @@ Aturan yang dijalankan kode saat dokumen Opportunity (Opportunity) disimpan, di-
 ## Aturan bersama yang juga berlaku
 
 - Masters: lihat `_shared-Masters.md`
+- Uoms: lihat `_shared-Uoms.md`

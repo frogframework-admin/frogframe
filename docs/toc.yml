@@ -20,6 +20,8 @@
   items:
     - name: Framework Without the ERP
       href: guides/framework-standalone.md
+    - name: Supply Chain & Industry Settings
+      href: guides/supply-chain.md
     - name: DocTypes & Visual Workflows
       href: guides/doctype-and-workflows.md
     - name: Deployment Checks
@@ -88,8 +90,6 @@
       href: guides/kpi-catalog-and-dashboards.md
     - name: Saved Query REST APIs
       href: guides/saved-query-apis.md
-    - name: Bookkeeping & Journal Playbook
-      href: guides/bookkeeping-playbook.md
     - name: AI Assistant
       href: guides/ai-assistant.md
     - name: AI Designer

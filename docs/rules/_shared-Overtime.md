@@ -2,7 +2,7 @@
 
 # Aturan bersama Overtime
 
-Dipakai oleh: Attendance, AttendanceCorrection, Employee, EmployeeDailySchedule, HRSettings, Location, OvertimeRequest, Payslip, ScheduleOptimization, ShiftOverride, ShiftSwapRequest, ShiftType.
+Dipakai oleh: Attendance, AttendanceCorrection, Batch, BillOfMaterials, BlanketOrder, DeliveryNote, DemandForecast, Employee, EmployeeDailySchedule, GoodsReceipt, HRSettings, LandedCostVoucher, Location, OvertimeRequest, PackingSlip, Payslip, PickList, ProductionEntry, PurchaseDebitNote, PurchaseInvoice, PurchaseOrder, PurchaseOrderClosure, PurchaseRequest, PurchaseReturn, QualityInspection, ReplenishmentPlan, SalesCreditNote, SalesInvoice, SalesOrder, SalesReturn, ScheduleOptimization, SerialNumber, ShiftOverride, ShiftSwapRequest, ShiftType, StockClosing, StockEntry, StockReconciliation, StockReservation, SupplierScorecard, SupplyChainSettings, TDoc, WorkOrder.
 
 Overtime calculation under PP 35/2021: tier multipliers (Art. 31), hour caps (Art. 26), and hourly wage 1/173 (Art. 32).
 

@@ -116,6 +116,12 @@ public static class ErpRegistration
         services.TryAddSingleton<ILedgerReader>(sp => sp.GetService<NpgsqlDataSource>() is { } db
             ? new PostgresLedgerReader(db)
             : new InMemoryLedgerReader(sp.GetRequiredService<IDocumentStore>()));
+        // Stock guard: concurrent stock postings on the same item and warehouse are refused at commit.
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IInMemoryUnitOfWorkExtensionHandler, InMemoryStockGuardHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IPostgresUnitOfWorkExtensionHandler, PostgresStockGuardHandler>());
+        services.TryAddSingleton<IStockGuard>(sp => sp.GetService<NpgsqlDataSource>() is { } db
+            ? new PostgresStockGuard(db)
+            : new InMemoryStockGuard(sp.GetRequiredService<IDocumentStore>()));
         // A posted voucher's name is inside the ledger's hash chain, so it must not be renamed.
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IDocumentRenameGuard, LedgerRenameGuard>());
         return services;
@@ -180,6 +186,90 @@ public static class ErpRegistration
     }
 
     /// <summary>
+    /// Supply chain features (docs/guides/supply-chain.md): settings per tenant with industry presets, delivery, returns, landed cost,
+    /// traceability, quality, planning, sourcing and manufacturing. The core stock and procurement hooks are in <see cref="AddErpHooks"/>.
+    /// </summary>
+    public static IServiceCollection AddErpSupplyChain(this IServiceCollection services)
+    {
+        services.AddDocHook<SupplyChainSettings, SupplyChainSettingsHook>();
+        services.AddDocHook<DeliveryNote, ScmFeatureGateHook<DeliveryNote>>();
+        services.AddDocHook<SalesReturn, ScmFeatureGateHook<SalesReturn>>();
+        services.AddDocHook<PurchaseReturn, ScmFeatureGateHook<PurchaseReturn>>();
+        services.AddDocHook<LandedCostVoucher, ScmFeatureGateHook<LandedCostVoucher>>();
+        services.AddDocHook<StockReservation, ScmFeatureGateHook<StockReservation>>();
+        services.AddDocHook<ReplenishmentPlan, ScmFeatureGateHook<ReplenishmentPlan>>();
+        services.AddDocHook<DemandForecast, ScmFeatureGateHook<DemandForecast>>();
+        services.AddDocHook<StorageLocation, ScmFeatureGateHook<StorageLocation>>();
+        services.AddDocHook<PickList, ScmFeatureGateHook<PickList>>();
+        services.AddDocHook<PackingSlip, ScmFeatureGateHook<PackingSlip>>();
+        services.AddDocHook<Shipment, ScmFeatureGateHook<Shipment>>();
+        services.AddDocHook<QualityInspection, ScmFeatureGateHook<QualityInspection>>();
+        services.AddDocHook<QualityTemplate, ScmFeatureGateHook<QualityTemplate>>();
+        services.AddDocHook<BlanketOrder, ScmFeatureGateHook<BlanketOrder>>();
+        services.AddDocHook<SupplierScorecard, ScmFeatureGateHook<SupplierScorecard>>();
+        services.AddDocHook<ImportDeclaration, ScmFeatureGateHook<ImportDeclaration>>();
+        services.AddDocHook<BillOfMaterials, ScmFeatureGateHook<BillOfMaterials>>();
+        services.AddDocHook<Routing, ScmFeatureGateHook<Routing>>();
+        services.AddDocHook<Workstation, ScmFeatureGateHook<Workstation>>();
+        services.AddDocHook<WorkOrder, ScmFeatureGateHook<WorkOrder>>();
+        services.AddDocHook<ProductionEntry, ScmFeatureGateHook<ProductionEntry>>();
+        services.AddDocHook<JobCard, ScmFeatureGateHook<JobCard>>();
+
+        // Traceability
+        services.AddDocHook<Batch, BatchHook>();
+        services.AddDocHook<SerialNumber, SerialNumberHook>();
+        services.AddDocHook<QualityInspection, QualityInspectionHook>();
+        services.AddDocHook<StockClosing, StockClosingHook>();
+        // Delivery
+        services.AddDocHook<DeliveryNote, BarcodeScanHook<DeliveryNote>>();
+        services.AddDocHook<StockEntry, BarcodeScanHook<StockEntry>>();
+        services.AddDocHook<StockReconciliation, BarcodeScanHook<StockReconciliation>>();
+        services.AddDocHook<DeliveryNote, DeliveryNoteHook>();
+        services.AddDocHook<SalesOrder, SalesOrderFulfilmentHook>();
+        services.AddDocHook<SalesInvoice, SalesInvoiceDeliveryHook>();
+        services.AddDocHook<PickList, PickListHook>();
+        services.AddDocHook<PackingSlip, PackingSlipHook>();
+        services.AddDocHook<Shipment, ShipmentHook>();
+        services.AddDocHook<StockReservation, StockReservationHook>();
+        services.AddFormAction<SalesOrder, SalesOrderMakeDeliveryAction>();
+        services.AddFormAction<SalesOrder, SalesOrderMakePickListAction>();
+        services.AddFormAction<SalesOrder, SalesOrderReserveAction>();
+        services.AddFormAction<PickList, PickListMakeDeliveryAction>();
+        services.AddFormAction<DeliveryNote, DeliveryNoteMakeInvoiceAction>();
+        // Returns and landed cost
+        services.AddDocHook<SalesReturn, SalesReturnHook>();
+        services.AddDocHook<PurchaseReturn, PurchaseReturnHook>();
+        services.AddDocHook<LandedCostVoucher, LandedCostVoucherHook>();
+        services.AddFormAction<DeliveryNote, DeliveryNoteReturnAction>();
+        services.AddFormAction<SalesReturn, SalesReturnMakeCreditNoteAction>();
+        services.AddFormAction<GoodsReceipt, GoodsReceiptReturnAction>();
+        services.AddFormAction<PurchaseReturn, PurchaseReturnMakeDebitNoteAction>();
+        // Sourcing
+        services.AddDocHook<PurchaseOrderClosure, PurchaseOrderClosureHook>();
+        services.AddDocHook<BlanketOrder, BlanketOrderHook>();
+        services.AddDocHook<SupplierScorecard, SupplierScorecardHook>();
+        // Planning
+        services.AddDocHook<DemandForecast, DemandForecastHook>();
+        services.AddDocHook<ReplenishmentPlan, ReplenishmentPlanHook>();
+        services.AddFormAction<ReplenishmentPlan, ReplenishmentCalculateAction>();
+        services.AddFormAction<ReplenishmentPlan, ReplenishmentCreateAction>();
+        services.AddScheduledJob<ReplenishmentJob>();
+        // Manufacturing
+        services.AddDocHook<BillOfMaterials, BillOfMaterialsHook>();
+        services.AddDocHook<Routing, RoutingHook>();
+        services.AddDocHook<WorkOrder, WorkOrderHook>();
+        services.AddDocHook<ProductionEntry, ProductionEntryHook>();
+        services.AddDocHook<JobCard, JobCardHook>();
+        services.AddFormAction<WorkOrder, WorkOrderIssueAction>();
+        services.AddFormAction<WorkOrder, WorkOrderFinishAction>();
+        // Reports
+        services.AddReport<StockTraceabilityReport>();
+        services.AddReport<OrderFulfilmentReport>();
+        services.AddReport<QuotationComparisonReport>();
+        return services;
+    }
+
+    /// <summary>
     /// Daftarkan semua hook, form action, handler event, job, dan laporan ERP.
     /// Panggil di Program.cs host: builder.Services.AddErpHooks();
     /// </summary>
@@ -218,6 +308,8 @@ public static class ErpRegistration
         services.AddFormAction<PurchaseOrder, PurchaseOrderReceiveAction>();
         services.AddDocHook<GoodsReceipt, GoodsReceiptHook>();
         services.AddDocHook<GoodsReceipt, GoodsReceiptStockHook>();
+
+        services.AddErpSupplyChain();
 
         // PERSEDIAAN
         services.AddDocHook<SalesInvoice, SalesStockHook>();

@@ -54,6 +54,11 @@ public static class ErpRoles
     public const string StockAdmin = "Stock-Admin";
     public const string StockKeeper = "Stock-Keeper";
     public const string StockOpname = "Stock-Opname";
+    public const string StockQuality = "Stock-Quality";
+
+    // Manufacturing
+    public const string ManufacturingAdmin = "Manufacturing-Admin";
+    public const string ManufacturingOperator = "Manufacturing-Operator";
 
     // IT service management (ITSM module)
     public const string ItAdmin = "IT-Admin";
@@ -80,6 +85,7 @@ public static class ErpRoles
     public const string SalesGroup = "Sales";
     public const string PurchasingGroup = "Purchasing";
     public const string StockGroup = "Stock";
+    public const string ManufacturingGroup = "Manufacturing";
     public const string ItGroup = "IT";
     public const string CustomerServiceGroup = "Customer Service";
 
@@ -115,6 +121,9 @@ public static class ErpRoles
         (StockAdmin, "Warehouses and stock settings."),
         (StockKeeper, "Stock entries (receipts, issues, transfers) and goods receipts."),
         (StockOpname, "Physical stock counts (stock reconciliation)."),
+        (StockQuality, "Quality inspections and templates; blocks and releases batches."),
+        (ManufacturingAdmin, "Manufacturing: bills of materials, routings, workstations, work orders and production planning."),
+        (ManufacturingOperator, "Shop floor: production entries and job cards."),
         (ItAdmin, "IT setup: IT settings, assignment groups and rules, service categories, catalog items, SLA definitions, business schedules, escalation policies and on-call schedules."),
         (ItServiceDesk, "Service desk: works incidents, service requests, access requests and IT tasks; opens problems and changes."),
         (ItProblemManager, "Problems: root cause analysis, known errors and permanent fixes."),
@@ -141,7 +150,8 @@ public static class ErpRoles
         ],
         [SalesGroup] = [CrmAdmin, CrmLeadManagement, CrmSales, CrmMarketing],
         [PurchasingGroup] = [ProcurementAdmin, ProcurementBuyer, ProcurementReceiving],
-        [StockGroup] = [StockAdmin, StockKeeper, StockOpname],
+        [StockGroup] = [StockAdmin, StockKeeper, StockOpname, StockQuality],
+        [ManufacturingGroup] = [ManufacturingAdmin, ManufacturingOperator],
         [ItGroup] = [ItAdmin, ItServiceDesk, ItProblemManager, ItChangeManager, ItAssetManager, ItConfigurationManager, ItKnowledgeManager],
         [CustomerServiceGroup] = [CaseAdmin, CaseSupervisor, CaseAgent],
     };
@@ -159,6 +169,7 @@ public static class ErpRoles
         (AccountingGeneralLedger, AccountingClosing, "posts journals and locks the periods they are in"),
         (ProcurementBuyer, ProcurementReceiving, "orders goods and confirms their receipt"),
         (StockKeeper, StockOpname, "moves stock and counts it"),
+        (StockKeeper, StockQuality, "receives goods and approves their quality"),
     ];
 
     /// <summary>
@@ -187,6 +198,7 @@ public static class ErpRoles
         // IT and Customer Service are groups too; add them to the role list so they can be assigned like the other groups.
         RoleDefaults.RegisterAppRoles([(ItGroup, "IT department: every IT-* role (service desk, problems, changes, assets, CMDB, knowledge, IT setup).")]);
         RoleDefaults.RegisterAppRoles([(CustomerServiceGroup, "Customer service department: every Case-* role (agents, supervisors, case setup).")]);
+        RoleDefaults.RegisterAppRoles([(ManufacturingGroup, "Production department: every Manufacturing-* role (bills of materials, work orders, shop floor).")]);
         foreach (var (group, members) in Groups) RoleGroups.Register(group, members);
         foreach (var (a, b, why) in Conflicts) RoleGroups.RegisterConflict(a, b, why);
         foreach (var r in Groups[FinanceGroup].Where(r => r != AccountingAudit))

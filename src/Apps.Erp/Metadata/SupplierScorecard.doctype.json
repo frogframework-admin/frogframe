@@ -1,0 +1,344 @@
+{
+  "name": "SupplierScorecard",
+  "version": 1,
+  "title": "Supplier Scorecard",
+  "module": "PROCUREMENT",
+  "description": "Delivery and quality performance of a supplier in a period, computed from orders and receipts.",
+  "naming": {
+    "pattern": "SSC-{YYYY}-{#####}"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": false,
+    "allowCancel": false,
+    "allowAmend": false,
+    "allowDelete": true
+  },
+  "fields": [
+    {
+      "name": "vendor",
+      "type": "Link",
+      "label": "Supplier",
+      "linkTo": "Vendor",
+      "requiredWhen": "true",
+      "lookupDialog": true,
+      "inListView": true,
+      "section": "Scorecard"
+    },
+    {
+      "name": "period_from",
+      "type": "Date",
+      "label": "From",
+      "requiredWhen": "true",
+      "section": "Scorecard",
+      "column": 2
+    },
+    {
+      "name": "period_to",
+      "type": "Date",
+      "label": "To",
+      "requiredWhen": "true",
+      "inListView": true,
+      "section": "Scorecard",
+      "column": 2
+    },
+    {
+      "name": "on_time_weight",
+      "type": "Percent",
+      "label": "Weight: on time",
+      "default": 40,
+      "min": 0,
+      "max": 100,
+      "section": "Weights"
+    },
+    {
+      "name": "in_full_weight",
+      "type": "Percent",
+      "label": "Weight: in full",
+      "default": 30,
+      "min": 0,
+      "max": 100,
+      "section": "Weights"
+    },
+    {
+      "name": "quality_weight",
+      "type": "Percent",
+      "label": "Weight: quality",
+      "default": 30,
+      "min": 0,
+      "max": 100,
+      "section": "Weights",
+      "column": 2
+    },
+    {
+      "name": "orders_evaluated",
+      "type": "Int",
+      "label": "Orders due",
+      "section": "Result",
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "on_time_percent",
+      "type": "Percent",
+      "label": "On time",
+      "section": "Result",
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "in_full_percent",
+      "type": "Percent",
+      "label": "In full",
+      "section": "Result",
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "quality_percent",
+      "type": "Percent",
+      "label": "Quality accepted",
+      "section": "Result",
+      "column": 2,
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "score",
+      "type": "Percent",
+      "label": "Score",
+      "inListView": true,
+      "section": "Result",
+      "column": 2,
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "standing",
+      "type": "Select",
+      "label": "Standing",
+      "options": [
+        "Not rated",
+        "Preferred",
+        "Approved",
+        "Watch",
+        "At risk"
+      ],
+      "inListView": true,
+      "section": "Result",
+      "column": 2,
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "notes",
+      "type": "Text",
+      "label": "Notes",
+      "section": "Result"
+    }
+  ],
+  "rules": [
+    {
+      "name": "weights",
+      "expr": "on_time_weight + in_full_weight + quality_weight == 100",
+      "message": "The weights must add up to 100",
+      "field": "quality_weight"
+    },
+    {
+      "name": "dates",
+      "expr": "period_to >= period_from",
+      "message": "The end date must be on or after the start date",
+      "field": "period_to"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "Procurement-Admin",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Procurement-Buyer",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Admin",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Keeper",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Opname",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Stock-Quality",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Procurement-Receiving",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Manufacturing-Admin",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Manufacturing-Operator",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Admin",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Payable",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Finance-Receivable",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-Admin",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-General-Ledger",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-Audit",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "CRM-Admin",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "CRM-Sales",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Manager",
+      "actions": [
+        "read",
+        "report"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "searchFields": [
+      "name"
+    ],
+    "filters": [
+      "vendor",
+      "standing"
+    ],
+    "defaultSort": [
+      {
+        "field": "period_to",
+        "direction": "desc"
+      }
+    ]
+  },
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update"
+    ]
+  }
+}

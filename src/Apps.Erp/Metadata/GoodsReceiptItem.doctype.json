@@ -68,6 +68,60 @@
       "inListView": true
     },
     {
+      "name": "uom",
+      "type": "Data",
+      "label": "UOM",
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "conversion_factor",
+      "type": "Float",
+      "label": "Conversion factor",
+      "description": "Stock units per UOM (from the item)",
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "stock_qty",
+      "type": "Float",
+      "label": "Quantity (stock UOM)",
+      "readOnlyWhen": "true"
+    },
+    {
+      "name": "batch_no",
+      "type": "Data",
+      "label": "Batch / lot",
+      "maxLength": 60
+    },
+    {
+      "name": "manufacturing_date",
+      "type": "Date",
+      "label": "Manufactured on"
+    },
+    {
+      "name": "expiry_date",
+      "type": "Date",
+      "label": "Expires on"
+    },
+    {
+      "name": "serial_nos",
+      "type": "Text",
+      "label": "Serial numbers",
+      "description": "One per line"
+    },
+    {
+      "name": "location",
+      "type": "Link",
+      "label": "Storage location",
+      "linkTo": "StorageLocation",
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ]
+    },
+    {
       "name": "rejected_qty",
       "type": "Float",
       "label": "Rejected",

@@ -8,8 +8,8 @@ DocTypes define schema structures, permissions, child tables, and behaviors. Wor
 
 | Metric | Count | Details |
 |---|---|---|
-| **Total Modules** | `9` | Core, HR, Procurement, Accounting, Finance, CRM, Stock, ITSM, Case Management |
-| **Total DocTypes** | `264` | Document schemas and child tables |
+| **Total Modules** | `10` | Core, HR, Procurement, Accounting, Finance, CRM, Stock, Manufacturing, ITSM, Case Management |
+| **Total DocTypes** | `326` | Document schemas and child tables |
 | **Active Workflows** | `24` | State machine lifecycles with role-based transitions |
 
 ---
@@ -250,6 +250,65 @@ Multi-warehouse stock movements, inventory entries (receipts, issues, transfers)
 | `StockReconciliationItem` | Stock Opname Item | Document | No | - | Stock Opname Item entity. |
 | `StockSettings` | Stock Settings | Document | No | - | Defaults and accounts for perpetual inventory. |
 | `Warehouse` | Warehouse | Document | No | - | Warehouse or stock location tree. |
+
+
+### Supply Chain Features (51 DocTypes)
+
+Switched on per tenant in **Supply Chain Settings**; see the [Supply Chain guide](supply-chain.md).
+
+| DocType | Label / Title | Module | Type | Submittable | Description |
+|---|---|---|---|---|---|
+| `Batch` | Batch | STOCK | Document | No | Batch / lot of an item with its expiry date. Created automatically on receipt. |
+| `BillOfMaterials` | Bill of Materials | MANUFACTURING | Document | No | Materials, operations and by-products to make an item. Materials can have their own bills (multi-level). |
+| `BlanketOrder` | Blanket Purchase Order | PROCUREMENT | Document | Yes | Framework agreement with a supplier: prices and total quantities for a period. |
+| `BlanketOrderItem` | Blanket Order Item | PROCUREMENT | Child | No | Lines of its parent document. |
+| `BomItem` | BOM Material | MANUFACTURING | Child | No | Lines of its parent document. |
+| `BomOperation` | Operation | MANUFACTURING | Child | No | Lines of its parent document. |
+| `BomScrap` | BOM By-product | MANUFACTURING | Child | No | Lines of its parent document. |
+| `DeliveryNote` | Delivery Note | STOCK | Document | Yes | Goods delivered to a customer (surat jalan). Submit issues the stock and posts cost of goods sold. |
+| `DeliveryNoteItem` | Delivery Note Item | STOCK | Child | No | Lines of its parent document. |
+| `DemandForecast` | Demand Forecast | STOCK | Document | Yes | Expected demand per item and month. Submit it to use it in planning. |
+| `DemandForecastItem` | Demand Forecast Item | STOCK | Child | No | Lines of its parent document. |
+| `ImportDeclaration` | Import Declaration | PROCUREMENT | Document | No | Customs and shipping documents of an import: bill of lading, PIB, duty and clearance status. |
+| `ItemUom` | Item UOM | STOCK | Child | No | Lines of its parent document. |
+| `JobCard` | Job Card | MANUFACTURING | Document | Yes | Time and output of one operation of a work order. |
+| `JobCardTime` | Job Card Time | MANUFACTURING | Child | No | Lines of its parent document. |
+| `LandedCostCharge` | Landed Cost Charge | STOCK | Child | No | Lines of its parent document. |
+| `LandedCostItem` | Landed Cost Item | STOCK | Child | No | Lines of its parent document. |
+| `LandedCostReceipt` | Landed Cost Receipt | STOCK | Child | No | Lines of its parent document. |
+| `LandedCostVoucher` | Landed Cost Voucher | STOCK | Document | Yes | Spreads freight, insurance and duty over received goods. The share of goods already sold goes to cost of goods sold. |
+| `PackingSlip` | Packing Slip | STOCK | Document | Yes | Contents of one package of a delivery note. |
+| `PackingSlipItem` | Packing Slip Item | STOCK | Child | No | Lines of its parent document. |
+| `PickList` | Pick List | STOCK | Document | Yes | Tells warehouse staff what to pick, from which location and batch (first expired first). |
+| `PickListItem` | Pick List Item | STOCK | Child | No | Lines of its parent document. |
+| `ProductionEntry` | Production Entry | MANUFACTURING | Document | Yes | Material issue to work in progress, or finished goods with the materials they used. Submit posts stock and cost. |
+| `ProductionEntryItem` | Production Entry Item | MANUFACTURING | Child | No | Lines of its parent document. |
+| `PurchaseOrderClosure` | Purchase Order Closure | PROCUREMENT | Document | Yes | Closes an order that will not be delivered in full. Cancel it to reopen the order. |
+| `PurchaseReturn` | Supplier Return | PROCUREMENT | Document | Yes | Received goods sent back to the supplier. Submit issues the stock; create the debit note from it when the goods were already billed. |
+| `PurchaseReturnItem` | Supplier Return Item | PROCUREMENT | Child | No | Lines of its parent document. |
+| `QualityInspection` | Quality Inspection | STOCK | Document | Yes | Inspection of incoming, outgoing or produced goods. Items that require inspection cannot be received or delivered without it. |
+| `QualityParameter` | Quality Parameter | STOCK | Child | No | Lines of its parent document. |
+| `QualityReading` | Quality Reading | STOCK | Child | No | Lines of its parent document. |
+| `QualityTemplate` | Quality Template | STOCK | Document | No | Parameters to check for an item. |
+| `ReplenishmentPlan` | Replenishment Plan | STOCK | Document | No | What to buy or make: reorder points, or requirements from open orders and forecasts (MRP). Creates draft purchase requests and work orders. |
+| `ReplenishmentPlanItem` | Replenishment Plan Item | STOCK | Child | No | Lines of its parent document. |
+| `Routing` | Routing | MANUFACTURING | Document | No | Reusable sequence of operations. |
+| `SalesReturn` | Customer Return | STOCK | Document | Yes | Goods back from a customer (RMA). Submit puts them into stock at their original cost; damaged goods go to the damaged goods warehouse. |
+| `SalesReturnItem` | Customer Return Item | STOCK | Child | No | Lines of its parent document. |
+| `SerialNumber` | Serial Number | STOCK | Document | No | One serial-numbered unit. Created automatically on receipt. |
+| `Shipment` | Shipment | STOCK | Document | No | One trip or consignment with a carrier: tracking and proof of delivery. |
+| `ShipmentDelivery` | Shipment Delivery Note | STOCK | Child | No | Lines of its parent document. |
+| `StockClosing` | Stock Closing | STOCK | Document | Yes | Freezes stock balances at a date. Later postings start from it, which keeps stock transactions fast; earlier dates are locked. |
+| `StockClosingItem` | Stock Closing Item | STOCK | Child | No | Lines of its parent document. |
+| `StockReservation` | Stock Reservation | STOCK | Document | Yes | Stock kept for a sales order. Delivery releases it; cancel to release it by hand. |
+| `StockReservationItem` | Stock Reservation Item | STOCK | Child | No | Lines of its parent document. |
+| `StorageLocation` | Storage Location | STOCK | Document | No | Rack or bin inside a warehouse. |
+| `SupplierScorecard` | Supplier Scorecard | PROCUREMENT | Document | No | Delivery and quality performance of a supplier in a period, computed from orders and receipts. |
+| `SupplyChainSettings` | Supply Chain Settings | STOCK | Single | No | Industry and supply chain features of this tenant. Switching a feature on shows its menus and allows its documents. |
+| `WorkOrder` | Work Order | MANUFACTURING | Document | Yes | Order to make a quantity of an item. Issue materials to work in progress, then finish goods into stock. |
+| `WorkOrderItem` | Work Order Material | MANUFACTURING | Child | No | Lines of its parent document. |
+| `WorkOrderOperation` | Work Order Operation | MANUFACTURING | Child | No | Lines of its parent document. |
+| `Workstation` | Workstation | MANUFACTURING | Document | No | Machine, line or work center with its hourly cost. |
 
 
 ### IT Service Management (ITSM) (35 DocTypes)

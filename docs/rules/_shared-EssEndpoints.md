@@ -2,7 +2,7 @@
 
 # Aturan bersama EssEndpoints
 
-Dipakai oleh: Employee, HRSettings, Location, ShiftType.
+Dipakai oleh: Batch, BillOfMaterials, BlanketOrder, DeliveryNote, DemandForecast, Employee, GoodsReceipt, HRSettings, LandedCostVoucher, Location, PackingSlip, PickList, ProductionEntry, PurchaseDebitNote, PurchaseInvoice, PurchaseOrder, PurchaseOrderClosure, PurchaseRequest, PurchaseReturn, QualityInspection, ReplenishmentPlan, SalesCreditNote, SalesInvoice, SalesOrder, SalesReturn, SerialNumber, ShiftType, StockClosing, StockEntry, StockReconciliation, StockReservation, SupplierScorecard, SupplyChainSettings, TDoc, WorkOrder.
 
 ESS (Employee Self-Service) Mobile Application API, version 1: /api/ess/v1. Documentation: docs/guides/ess-mobile-api.md. All endpoints use Bearer tokens from POST /api/auth/login (refreshed via POST /api/auth/refresh) and always operate in the context of the employee bound to the account (employee claim); API keys are rejected.
 

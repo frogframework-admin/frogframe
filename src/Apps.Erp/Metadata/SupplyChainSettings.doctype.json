@@ -1,0 +1,440 @@
+{
+  "name": "SupplyChainSettings",
+  "version": 1,
+  "title": "Supply Chain Settings",
+  "module": "STOCK",
+  "description": "Industry and supply chain features of this tenant. Switching a feature on shows its menus and allows its documents.",
+  "isSingle": true,
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": false,
+    "allowCancel": false,
+    "allowAmend": false,
+    "allowDelete": false
+  },
+  "fields": [
+    {
+      "name": "industry",
+      "type": "Select",
+      "label": "Industry",
+      "options": [
+        "Trading & Distribution",
+        "Retail",
+        "Manufacturing",
+        "Food & Beverage",
+        "Pharmaceutical & Healthcare",
+        "Electronics & Equipment",
+        "Construction & Projects",
+        "Professional Services",
+        "Custom"
+      ],
+      "requiredWhen": "true",
+      "default": "Custom",
+      "section": "Industry",
+      "description": "Choosing an industry switches on its usual features below. You can still change each one. Custom leaves them as they are"
+    },
+    {
+      "name": "feature_inventory",
+      "type": "Check",
+      "label": "Inventory",
+      "default": true,
+      "section": "Features",
+      "column": 1,
+      "description": "Stock menus: stock entries, stock counts, warehouses"
+    },
+    {
+      "name": "feature_delivery_notes",
+      "type": "Check",
+      "label": "Delivery notes",
+      "default": false,
+      "section": "Features",
+      "column": 2,
+      "description": "Goods leave on a delivery note; cost of goods sold is posted at delivery, not at invoicing"
+    },
+    {
+      "name": "feature_returns",
+      "type": "Check",
+      "label": "Physical returns",
+      "default": false,
+      "section": "Features",
+      "column": 1,
+      "description": "Customer returns (RMA) and returns to suppliers"
+    },
+    {
+      "name": "feature_landed_cost",
+      "type": "Check",
+      "label": "Landed cost",
+      "default": false,
+      "section": "Features",
+      "column": 2,
+      "description": "Freight, insurance and duty added to stock value"
+    },
+    {
+      "name": "feature_reservations",
+      "type": "Check",
+      "label": "Stock reservations",
+      "default": false,
+      "section": "Features",
+      "column": 1,
+      "description": "Reserve stock for sales orders"
+    },
+    {
+      "name": "feature_replenishment",
+      "type": "Check",
+      "label": "Automatic replenishment",
+      "default": false,
+      "section": "Features",
+      "column": 2,
+      "description": "Reorder point and safety stock; creates draft purchase requests"
+    },
+    {
+      "name": "feature_demand_planning",
+      "type": "Check",
+      "label": "Demand planning & MRP",
+      "default": false,
+      "section": "Features",
+      "column": 1,
+      "description": "Demand forecasts and material requirements from open orders"
+    },
+    {
+      "name": "feature_batch_tracking",
+      "type": "Check",
+      "label": "Batch / lot & expiry",
+      "default": false,
+      "section": "Features",
+      "column": 2,
+      "description": "Batch numbers with expiry dates, issued first-expired-first-out"
+    },
+    {
+      "name": "feature_serial_tracking",
+      "type": "Check",
+      "label": "Serial numbers",
+      "default": false,
+      "section": "Features",
+      "column": 1,
+      "description": "Serial number tracking and warranty"
+    },
+    {
+      "name": "feature_storage_locations",
+      "type": "Check",
+      "label": "Storage locations",
+      "default": false,
+      "section": "Features",
+      "column": 2,
+      "description": "Rack / bin locations inside a warehouse"
+    },
+    {
+      "name": "feature_picking_packing",
+      "type": "Check",
+      "label": "Pick lists & packing slips",
+      "default": false,
+      "section": "Features",
+      "column": 1,
+      "description": "Guided picking and packing before delivery"
+    },
+    {
+      "name": "feature_shipments",
+      "type": "Check",
+      "label": "Shipments",
+      "default": false,
+      "section": "Features",
+      "column": 2,
+      "description": "Carrier, tracking and proof of delivery"
+    },
+    {
+      "name": "feature_quality_inspection",
+      "type": "Check",
+      "label": "Quality inspection",
+      "default": false,
+      "section": "Features",
+      "column": 1,
+      "description": "Inspection before receipt or delivery is accepted"
+    },
+    {
+      "name": "feature_transit_transfers",
+      "type": "Check",
+      "label": "Two-step transfers",
+      "default": false,
+      "section": "Features",
+      "column": 2,
+      "description": "Dispatch and receipt of transfers, with goods in transit"
+    },
+    {
+      "name": "feature_blanket_orders",
+      "type": "Check",
+      "label": "Blanket purchase orders",
+      "default": false,
+      "section": "Features",
+      "column": 1,
+      "description": "Agreed prices and quantities with a supplier"
+    },
+    {
+      "name": "feature_supplier_scorecards",
+      "type": "Check",
+      "label": "Supplier scorecards",
+      "default": false,
+      "section": "Features",
+      "column": 2,
+      "description": "On-time, in-full and quality scores"
+    },
+    {
+      "name": "feature_import_documents",
+      "type": "Check",
+      "label": "Import documents",
+      "default": false,
+      "section": "Features",
+      "column": 1,
+      "description": "Customs declarations and shipping documents for imports"
+    },
+    {
+      "name": "feature_manufacturing",
+      "type": "Check",
+      "label": "Manufacturing",
+      "default": false,
+      "section": "Features",
+      "column": 2,
+      "description": "Bills of materials, work orders, job cards and work in progress"
+    },
+    {
+      "name": "transit_warehouse",
+      "type": "Link",
+      "label": "Transit warehouse",
+      "linkTo": "Warehouse",
+      "linkFilters": [
+        {
+          "field": "is_group",
+          "op": "=",
+          "value": false
+        }
+      ],
+      "visibleWhen": "feature_transit_transfers",
+      "tab": "Rules",
+      "section": "Warehouses"
+    },
+    {
+      "name": "damaged_warehouse",
+      "type": "Link",
+      "label": "Damaged goods warehouse",
+      "linkTo": "Warehouse",
+      "linkFilters": [
+        {
+          "field": "is_group",
+          "op": "=",
+          "value": false
+        }
+      ],
+      "visibleWhen": "feature_returns",
+      "tab": "Rules",
+      "section": "Warehouses",
+      "column": 2,
+      "description": "Default for returned goods that cannot be resold"
+    },
+    {
+      "name": "over_receipt_percent",
+      "type": "Percent",
+      "label": "Over-receipt allowed",
+      "default": 0,
+      "min": 0,
+      "max": 100,
+      "tab": "Rules",
+      "section": "Tolerances"
+    },
+    {
+      "name": "over_delivery_percent",
+      "type": "Percent",
+      "label": "Over-delivery allowed",
+      "default": 0,
+      "min": 0,
+      "max": 100,
+      "tab": "Rules",
+      "section": "Tolerances",
+      "column": 2
+    },
+    {
+      "name": "over_order_action",
+      "type": "Select",
+      "label": "Ordering more than requested",
+      "options": [
+        "Stop",
+        "Warn"
+      ],
+      "default": "Stop",
+      "tab": "Rules",
+      "section": "Tolerances",
+      "description": "When purchase orders exceed the purchase request"
+    },
+    {
+      "name": "over_production_percent",
+      "type": "Percent",
+      "label": "Over-production allowed",
+      "default": 0,
+      "min": 0,
+      "max": 100,
+      "visibleWhen": "feature_manufacturing",
+      "tab": "Rules",
+      "section": "Tolerances",
+      "column": 2
+    },
+    {
+      "name": "auto_replenish",
+      "type": "Check",
+      "label": "Run every day",
+      "default": false,
+      "visibleWhen": "feature_replenishment",
+      "tab": "Planning",
+      "section": "Replenishment",
+      "description": "Creates a replenishment plan and its draft purchase requests each night"
+    },
+    {
+      "name": "replenishment_requester",
+      "type": "Link",
+      "label": "Requested by",
+      "linkTo": "Employee",
+      "visibleWhen": "feature_replenishment",
+      "tab": "Planning",
+      "section": "Replenishment",
+      "column": 2,
+      "description": "Employee on purchase requests created by planning; their approvers decide"
+    },
+    {
+      "name": "planning_company",
+      "type": "Link",
+      "label": "Company",
+      "linkTo": "Company",
+      "visibleWhen": "feature_replenishment",
+      "tab": "Planning",
+      "section": "Replenishment",
+      "column": 2
+    },
+    {
+      "name": "expiry_warning_days",
+      "type": "Int",
+      "label": "Warn before expiry (days)",
+      "default": 30,
+      "min": 0,
+      "visibleWhen": "feature_batch_tracking",
+      "tab": "Planning",
+      "section": "Batches"
+    },
+    {
+      "name": "price_variance_account",
+      "type": "Link",
+      "label": "Purchase price variance",
+      "linkTo": "Account",
+      "linkFilters": [
+        {
+          "field": "is_group",
+          "op": "=",
+          "value": false
+        },
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "tab": "Accounts",
+      "section": "Accounts",
+      "description": "Difference between receipt value and supplier invoice or return. Empty = stock adjustment account"
+    },
+    {
+      "name": "landed_cost_account",
+      "type": "Link",
+      "label": "Landed cost clearing",
+      "linkTo": "Account",
+      "linkFilters": [
+        {
+          "field": "is_group",
+          "op": "=",
+          "value": false
+        },
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "visibleWhen": "feature_landed_cost",
+      "tab": "Accounts",
+      "section": "Accounts",
+      "description": "Default account credited by landed cost vouchers; book the freight or duty bill to the same account"
+    },
+    {
+      "name": "overhead_account",
+      "type": "Link",
+      "label": "Production cost absorbed",
+      "linkTo": "Account",
+      "linkFilters": [
+        {
+          "field": "is_group",
+          "op": "=",
+          "value": false
+        },
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "visibleWhen": "feature_manufacturing",
+      "tab": "Accounts",
+      "section": "Accounts",
+      "column": 2,
+      "description": "Credited with operation cost added to finished goods"
+    }
+  ],
+  "permissions": [
+    {
+      "role": "Stock-Admin",
+      "actions": [
+        "read",
+        "write"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-Admin",
+      "actions": [
+        "read"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Accounting-Audit",
+      "actions": [
+        "read"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Procurement-Admin",
+      "actions": [
+        "read"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "Manufacturing-Admin",
+      "actions": [
+        "read"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "write"
+      ],
+      "scope": "all"
+    }
+  ],
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "update"
+    ]
+  }
+}

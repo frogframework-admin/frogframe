@@ -1,0 +1,54 @@
+{
+  "name": "BomOperation",
+  "version": 1,
+  "title": "Operation",
+  "module": "MANUFACTURING",
+  "isChild": true,
+  "fields": [
+    {
+      "name": "operation",
+      "type": "Data",
+      "label": "Operation",
+      "requiredWhen": "true",
+      "inListView": true
+    },
+    {
+      "name": "workstation",
+      "type": "Link",
+      "label": "Workstation",
+      "linkTo": "Workstation",
+      "linkFilters": [
+        {
+          "field": "is_active",
+          "op": "=",
+          "value": true
+        }
+      ],
+      "inListView": true
+    },
+    {
+      "name": "minutes",
+      "type": "Float",
+      "label": "Minutes",
+      "requiredWhen": "true",
+      "default": 0,
+      "min": 0,
+      "inListView": true,
+      "description": "For the bill's quantity"
+    },
+    {
+      "name": "hourly_rate",
+      "type": "Currency",
+      "label": "Cost per hour",
+      "min": 0,
+      "description": "Empty = the workstation's"
+    },
+    {
+      "name": "cost",
+      "type": "Currency",
+      "label": "Cost",
+      "inListView": true,
+      "readOnlyWhen": "true"
+    }
+  ]
+}
