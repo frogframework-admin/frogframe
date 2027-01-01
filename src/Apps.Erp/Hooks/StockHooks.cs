@@ -634,7 +634,7 @@ public sealed class GoodsReceiptStockHook(ILedgerReader ledger, IDocumentStore s
         var company = await CompanyInfo.LoadAsync(m, po.Data.Str("company"), ct);
         var currency = po.Data.Str("currency") ?? company.BaseCurrency;
         var type = (await m.SingleAsync("AccountingSettings", ct)).Str("default_exchange_rate_type") ?? "BI Middle Rate";
-        var fx = await Rates.GetAsync(m, currency, company.BaseCurrency, date, type, ct);
+        var fx = await Rates.GetAsync(m, currency, company.BaseCurrency, date, type, ct, c.Messages);
         var lines = po.Data.Rows("items");
         var wh = d.Str("warehouse")!;
         var plan = await StockPlan.CreateAsync(m, guard, c.Doc, ct);

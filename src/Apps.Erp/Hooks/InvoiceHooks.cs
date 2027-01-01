@@ -80,7 +80,7 @@ internal static class InvoiceCore
             d.SetIfEmpty("vat_code", origin.Data.Str("vat_code"));
             if (!k.IsSales) d.SetIfEmpty("wht_code", origin.Data.Str("wht_code"));
         }
-        else await Rates.ApplyAsync(m, d, company, date, ct);
+        else await Rates.ApplyAsync(m, c, company, date, ct);
 
         // Receivable/payable account: document → party → party group → company default.
         var partyAccount = d.Str(k.PartyAccountField)

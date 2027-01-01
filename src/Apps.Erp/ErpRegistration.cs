@@ -7,6 +7,7 @@ using Framework.Persistence;
 using Framework.Persistence.PostgreSql;
 using Framework.Web;
 using Framework.Web.Home;
+using Framework.Web.Imports;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
@@ -280,6 +281,9 @@ public static class ErpRegistration
         services.AddErpAccounting();
         // CORE
         services.AddDocHook<CurrencyExchangeRate, CurrencyExchangeRateRulesHook>();
+        services.AddScheduledJob<TaxRateReminderJob>();
+        services.AddSingleton<ExchangeRateImport>();
+        services.AddImportPanel<Components.Import.ExchangeRateImportPanel>("CurrencyExchangeRate");
         services.AddDocHook<Address, PartyPrimaryHook>();
         services.AddDocHook<Contact, PartyPrimaryHook>();
 

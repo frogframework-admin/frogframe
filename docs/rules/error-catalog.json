@@ -3025,7 +3025,7 @@
    "shared": true
   },
   {
-   "id": "AccountingExtraHooks.cs:20",
+   "id": "AccountingExtraHooks.cs:35",
    "kind": "Error",
    "message": "The same exchange rate already exists in {dup.Name}",
    "pattern": "The\\s+same\\s+exchange\\s+rate\\s+already\\s+exists\\s+in\\s+.+?",
@@ -3038,11 +3038,11 @@
    "className": "CurrencyExchangeRateRulesHook",
    "method": "CheckAsync",
    "file": "src/Apps.Erp/Hooks/AccountingExtraHooks.cs",
-   "line": 20,
+   "line": 35,
    "shared": false
   },
   {
-   "id": "AccountingExtraHooks.cs:38",
+   "id": "AccountingExtraHooks.cs:84",
    "kind": "Error",
    "message": "{r.Str(\"link_name\")} already has a primary {c.Meta.Def.Title.ToLowerInvariant()}: {o.Name}",
    "pattern": ".+?\\s+already\\s+has\\s+a\\s+primary\\s+.+?:\\s+.+?",
@@ -3056,11 +3056,11 @@
    "className": "PartyPrimaryHook",
    "method": "CheckAsync",
    "file": "src/Apps.Erp/Hooks/AccountingExtraHooks.cs",
-   "line": 38,
+   "line": 84,
    "shared": false
   },
   {
-   "id": "AccountingExtraHooks.cs:58",
+   "id": "AccountingExtraHooks.cs:104",
    "kind": "Error",
    "message": "Fiscal year {fy.Name} is already closed",
    "pattern": "Fiscal\\s+year\\s+.+?\\s+is\\s+already\\s+closed",
@@ -3073,11 +3073,11 @@
    "className": "PeriodClosingVoucherHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/AccountingExtraHooks.cs",
-   "line": 58,
+   "line": 104,
    "shared": false
   },
   {
-   "id": "AccountingExtraHooks.cs:61",
+   "id": "AccountingExtraHooks.cs:107",
    "kind": "Error",
    "message": "The posting date must be the last day of the fiscal year ({fy.Data.Str(\"end_date\")})",
    "pattern": "The\\s+posting\\s+date\\s+must\\s+be\\s+the\\s+last\\s+day\\s+of\\s+the\\s+fiscal\\s+year\\s+\\(.+?\\)",
@@ -3090,11 +3090,11 @@
    "className": "PeriodClosingVoucherHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/AccountingExtraHooks.cs",
-   "line": 61,
+   "line": 107,
    "shared": false
   },
   {
-   "id": "AccountingExtraHooks.cs:64",
+   "id": "AccountingExtraHooks.cs:110",
    "kind": "Error",
    "message": "Fiscal year {fy.Name} was already closed by {dup.Name}",
    "pattern": "Fiscal\\s+year\\s+.+?\\s+was\\s+already\\s+closed\\s+by\\s+.+?",
@@ -3107,11 +3107,11 @@
    "className": "PeriodClosingVoucherHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/AccountingExtraHooks.cs",
-   "line": 64,
+   "line": 110,
    "shared": false
   },
   {
-   "id": "AccountingExtraHooks.cs:76",
+   "id": "AccountingExtraHooks.cs:122",
    "kind": "Error",
    "message": "The retained earnings account is required",
    "pattern": "The\\s+retained\\s+earnings\\s+account\\s+is\\s+required",
@@ -3124,11 +3124,11 @@
    "className": "PeriodClosingVoucherHook",
    "method": "AfterSaveAsync",
    "file": "src/Apps.Erp/Hooks/AccountingExtraHooks.cs",
-   "line": 76,
+   "line": 122,
    "shared": false
   },
   {
-   "id": "AccountingExtraHooks.cs:91",
+   "id": "AccountingExtraHooks.cs:137",
    "kind": "Error",
    "message": "The closing entry is out of balance",
    "pattern": "The\\s+closing\\s+entry\\s+is\\s+out\\s+of\\s+balance",
@@ -3141,7 +3141,7 @@
    "className": "PeriodClosingVoucherHook",
    "method": "AfterSaveAsync",
    "file": "src/Apps.Erp/Hooks/AccountingExtraHooks.cs",
-   "line": 91,
+   "line": 137,
    "shared": false
   },
   {
@@ -4121,13 +4121,14 @@
    "shared": true
   },
   {
-   "id": "Common.cs:193",
+   "id": "Common.cs:194",
    "kind": "Error",
-   "message": "No {rateType} exchange rate {from}→{to} for {day}. Add a Currency Exchange Rate or type the rate manually.",
+   "message": "No {rateType} exchange rate {from}→{to} for {D.Iso(date)}. Add a Currency Exchange Rate or type the rate manually.",
    "pattern": "No\\s+.+?\\s+exchange\\s+rate\\s+.+?→.+?\\s+for\\s+.+?\\.\\s+Add\\s+a\\s+Currency\\s+Exchange\\s+Rate\\s+or\\s+type\\s+the\\s+rate\\s+manually\\.",
    "field": "exchange_rate",
-   "condition": "!(from == to) && !(await Find(from, to) is { } direct) && !(await Find(to, from) is { } inverse)",
+   "condition": "!(from == to)",
    "docTypes": [
+    "CurrencyExchangeRate",
     "GoodsReceipt",
     "JournalEntry",
     "PaymentEntry",
@@ -4135,17 +4136,19 @@
     "PurchaseInvoice",
     "PurchaseOrder",
     "SalesCreditNote",
-    "SalesInvoice"
+    "SalesInvoice",
+    "TaxInvoice",
+    "WithholdingCertificate"
    ],
-   "event": "Pemeriksaan Find",
+   "event": "Pemeriksaan GetAsync",
    "className": "Rates",
-   "method": "Find",
+   "method": "GetAsync",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 193,
+   "line": 194,
    "shared": true
   },
   {
-   "id": "Common.cs:221",
+   "id": "Common.cs:250",
    "kind": "Error",
    "message": "No accounting period exists for {D.Iso(date)}",
    "pattern": "No\\s+accounting\\s+period\\s+exists\\s+for\\s+.+?",
@@ -4180,11 +4183,11 @@
    "className": "Periods",
    "method": "CheckAsync",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 221,
+   "line": 250,
    "shared": true
   },
   {
-   "id": "Common.cs:222",
+   "id": "Common.cs:251",
    "kind": "Error",
    "message": "Period {period.Name} is closed",
    "pattern": "Period\\s+.+?\\s+is\\s+closed",
@@ -4219,11 +4222,11 @@
    "className": "Periods",
    "method": "CheckAsync",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 222,
+   "line": 251,
    "shared": true
   },
   {
-   "id": "Common.cs:224",
+   "id": "Common.cs:253",
    "kind": "Error",
    "message": "Period {period.Name} is locked for this transaction (subledger close)",
    "pattern": "Period\\s+.+?\\s+is\\s+locked\\s+for\\s+this\\s+transaction\\s+\\(subledger\\s+close\\)",
@@ -4258,11 +4261,11 @@
    "className": "Periods",
    "method": "CheckAsync",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 224,
+   "line": 253,
    "shared": true
   },
   {
-   "id": "Common.cs:228",
+   "id": "Common.cs:257",
    "kind": "Error",
    "message": "Books are frozen until {D.Iso(frozen)}",
    "pattern": "Books\\s+are\\s+frozen\\s+until\\s+.+?",
@@ -4297,11 +4300,11 @@
    "className": "Periods",
    "method": "CheckAsync",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 228,
+   "line": 257,
    "shared": true
   },
   {
-   "id": "Common.cs:234",
+   "id": "Common.cs:263",
    "kind": "Error",
    "message": "The posting date cannot be in the future (see Accounting Settings)",
    "pattern": "The\\s+posting\\s+date\\s+cannot\\s+be\\s+in\\s+the\\s+future\\s+\\(see\\s+Accounting\\s+Settings\\)",
@@ -4336,11 +4339,11 @@
    "className": "Periods",
    "method": "CheckFutureAsync",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 234,
+   "line": 263,
    "shared": true
   },
   {
-   "id": "Common.cs:273",
+   "id": "Common.cs:302",
    "kind": "Error",
    "message": "Entry is out of balance by {diff} (exceeds the {what} tolerance of {tolerance})",
    "pattern": "Entry\\s+is\\s+out\\s+of\\s+balance\\s+by\\s+.+?\\s+\\(exceeds\\s+the\\s+.+?\\s+tolerance\\s+of\\s+.+?\\)",
@@ -4375,11 +4378,11 @@
    "className": "Posting",
    "method": "Balance",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 273,
+   "line": 302,
    "shared": true
   },
   {
-   "id": "Common.cs:275",
+   "id": "Common.cs:304",
    "kind": "Error",
    "message": "There is a {what} difference of {diff}; set the {what} account on the Company",
    "pattern": "There\\s+is\\s+a\\s+.+?\\s+difference\\s+of\\s+.+?;\\s+set\\s+the\\s+.+?\\s+account\\s+on\\s+the\\s+Company",
@@ -4414,11 +4417,11 @@
    "className": "Posting",
    "method": "Balance",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 275,
+   "line": 304,
    "shared": true
   },
   {
-   "id": "Common.cs:283",
+   "id": "Common.cs:312",
    "kind": "Error",
    "message": "A posting needs at least 2 lines",
    "pattern": "A\\s+posting\\s+needs\\s+at\\s+least\\s+2\\s+lines",
@@ -4453,11 +4456,11 @@
    "className": "Posting",
    "method": "Build",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 283,
+   "line": 312,
    "shared": true
   },
   {
-   "id": "Common.cs:469",
+   "id": "Common.cs:498",
    "kind": "Error",
    "message": "Account {acc.Name} is a group account",
    "pattern": "Account\\s+.+?\\s+is\\s+a\\s+group\\s+account",
@@ -4478,11 +4481,11 @@
    "className": "Accounts",
    "method": "RequirePostableAsync",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 469,
+   "line": 498,
    "shared": true
   },
   {
-   "id": "Common.cs:470",
+   "id": "Common.cs:499",
    "kind": "Error",
    "message": "Account {acc.Name} is inactive",
    "pattern": "Account\\s+.+?\\s+is\\s+inactive",
@@ -4503,11 +4506,11 @@
    "className": "Accounts",
    "method": "RequirePostableAsync",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 470,
+   "line": 499,
    "shared": true
   },
   {
-   "id": "Common.cs:471",
+   "id": "Common.cs:500",
    "kind": "Error",
    "message": "Account {acc.Name} is frozen",
    "pattern": "Account\\s+.+?\\s+is\\s+frozen",
@@ -4528,7 +4531,7 @@
    "className": "Accounts",
    "method": "RequirePostableAsync",
    "file": "src/Apps.Erp/Hooks/Common.cs",
-   "line": 471,
+   "line": 500,
    "shared": true
   },
   {
@@ -6236,6 +6239,36 @@
    "file": "src/Apps.Erp/Hooks/EssRequestHooks.cs",
    "line": 250,
    "shared": false
+  },
+  {
+   "id": "ExchangeRateImport.cs:135",
+   "kind": "Error",
+   "message": "Choose the date of the rates; it is not in the file",
+   "pattern": "Choose\\s+the\\s+date\\s+of\\s+the\\s+rates;\\s+it\\s+is\\s+not\\s+in\\s+the\\s+file",
+   "field": "rate_date",
+   "condition": "file.Start ?? date tidak ditemukan/kosong",
+   "docTypes": [],
+   "event": "Pemeriksaan PlanAsync",
+   "className": "ExchangeRateImport",
+   "method": "PlanAsync",
+   "file": "src/Apps.Erp/Hooks/ExchangeRateImport.cs",
+   "line": 135,
+   "shared": true
+  },
+  {
+   "id": "ExchangeRateImport.cs:136",
+   "kind": "Error",
+   "message": "The date of the rates is in the future",
+   "pattern": "The\\s+date\\s+of\\s+the\\s+rates\\s+is\\s+in\\s+the\\s+future",
+   "field": "rate_date",
+   "condition": "file.Start is null && start > DateOnly.FromDateTime(clock.GetLocalNow().Date).AddDays(1)",
+   "docTypes": [],
+   "event": "Pemeriksaan PlanAsync",
+   "className": "ExchangeRateImport",
+   "method": "PlanAsync",
+   "file": "src/Apps.Erp/Hooks/ExchangeRateImport.cs",
+   "line": 136,
+   "shared": true
   },
   {
    "id": "FeedbackHooks.cs:230",
@@ -14444,7 +14477,43 @@
    "shared": false
   },
   {
-   "id": "TaxBankHooks.cs:18",
+   "id": "TaxBankHooks.cs:46",
+   "kind": "Error",
+   "message": "No {KmkType} exchange rate {currency}→{Rupiah} for {d.Str(\"tax_rate_date\")}: add it to Currency Exchange Rate and save again, or type the tax rate",
+   "pattern": "No\\s+.+?\\s+exchange\\s+rate\\s+.+?→.+?\\s+for\\s+.+?:\\s+add\\s+it\\s+to\\s+Currency\\s+Exchange\\s+Rate\\s+and\\s+save\\s+again,\\s+or\\s+type\\s+the\\s+tax\\s+rate",
+   "field": "tax_exchange_rate",
+   "condition": "c.Doc.DocStatus == DocStatus.Submitted && c.Previous?.DocStatus == DocStatus.Draft",
+   "docTypes": [
+    "TaxInvoice",
+    "WithholdingCertificate"
+   ],
+   "event": "Pemeriksaan ApplyAsync",
+   "className": "TaxRate",
+   "method": "ApplyAsync",
+   "file": "src/Apps.Erp/Hooks/TaxBankHooks.cs",
+   "line": 46,
+   "shared": true
+  },
+  {
+   "id": "TaxBankHooks.cs:47",
+   "kind": "Warning",
+   "message": "No {KmkType} exchange rate {currency}→{Rupiah} for {d.Str(\"tax_rate_date\")}: add it to Currency Exchange Rate and save again, or type the tax rate. The rate of the invoice is used for now",
+   "pattern": "No\\s+.+?\\s+exchange\\s+rate\\s+.+?→.+?\\s+for\\s+.+?:\\s+add\\s+it\\s+to\\s+Currency\\s+Exchange\\s+Rate\\s+and\\s+save\\s+again,\\s+or\\s+type\\s+the\\s+tax\\s+rate\\.\\s+The\\s+rate\\s+of\\s+the\\s+invoice\\s+is\\s+used\\s+for\\s+now",
+   "field": null,
+   "condition": "!(c.Doc.DocStatus == DocStatus.Submitted && c.Previous?.DocStatus == DocStatus.Draft)",
+   "docTypes": [
+    "TaxInvoice",
+    "WithholdingCertificate"
+   ],
+   "event": "Pemeriksaan ApplyAsync",
+   "className": "TaxRate",
+   "method": "ApplyAsync",
+   "file": "src/Apps.Erp/Hooks/TaxBankHooks.cs",
+   "line": 47,
+   "shared": true
+  },
+  {
+   "id": "TaxBankHooks.cs:64",
    "kind": "Error",
    "message": "{refName} is not submitted or has been cancelled",
    "pattern": ".+?\\s+is\\s+not\\s+submitted\\s+or\\s+has\\s+been\\s+cancelled",
@@ -14457,11 +14526,11 @@
    "className": "TaxInvoiceHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/TaxBankHooks.cs",
-   "line": 18,
+   "line": 64,
    "shared": false
   },
   {
-   "id": "TaxBankHooks.cs:35",
+   "id": "TaxBankHooks.cs:76",
    "kind": "Error",
    "message": "{refName} already has tax invoice {others[0].Name}; create a replacement by filling 'Replacement for'",
    "pattern": ".+?\\s+already\\s+has\\s+tax\\s+invoice\\s+.+?;\\s+create\\s+a\\s+replacement\\s+by\\s+filling\\s+'Replacement\\s+for'",
@@ -14474,11 +14543,11 @@
    "className": "TaxInvoiceHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/TaxBankHooks.cs",
-   "line": 35,
+   "line": 76,
    "shared": false
   },
   {
-   "id": "TaxBankHooks.cs:44",
+   "id": "TaxBankHooks.cs:85",
    "kind": "Warning",
    "message": "The original invoice {origin} has no active tax invoice yet; fill 'Original tax invoice (return)' manually",
    "pattern": "The\\s+original\\s+invoice\\s+.+?\\s+has\\s+no\\s+active\\s+tax\\s+invoice\\s+yet;\\s+fill\\s+'Original\\s+tax\\s+invoice\\s+\\(return\\)'\\s+manually",
@@ -14491,11 +14560,11 @@
    "className": "TaxInvoiceHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/TaxBankHooks.cs",
-   "line": 44,
+   "line": 85,
    "shared": false
   },
   {
-   "id": "TaxBankHooks.cs:61",
+   "id": "TaxBankHooks.cs:109",
    "kind": "Error",
    "message": "{refName} is not submitted or has been cancelled",
    "pattern": ".+?\\s+is\\s+not\\s+submitted\\s+or\\s+has\\s+been\\s+cancelled",
@@ -14508,11 +14577,11 @@
    "className": "WithholdingCertificateHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/TaxBankHooks.cs",
-   "line": 61,
+   "line": 109,
    "shared": false
   },
   {
-   "id": "TaxBankHooks.cs:77",
+   "id": "TaxBankHooks.cs:129",
    "kind": "Error",
    "message": "{code.Name} bukan kode PPh potong/pungut",
    "pattern": ".+?\\s+bukan\\s+kode\\s+PPh\\s+potong/pungut",
@@ -14525,11 +14594,11 @@
    "className": "WithholdingCertificateHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/TaxBankHooks.cs",
-   "line": 77,
+   "line": 129,
    "shared": false
   },
   {
-   "id": "TaxBankHooks.cs:141",
+   "id": "TaxBankHooks.cs:193",
    "kind": "Error",
    "message": "Reconciling foreign-currency bank accounts is not supported yet",
    "pattern": "Reconciling\\s+foreign\\-currency\\s+bank\\s+accounts\\s+is\\s+not\\s+supported\\s+yet",
@@ -14542,11 +14611,11 @@
    "className": "BankReconciliationHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/TaxBankHooks.cs",
-   "line": 141,
+   "line": 193,
    "shared": false
   },
   {
-   "id": "TaxBankHooks.cs:142",
+   "id": "TaxBankHooks.cs:194",
    "kind": "Error",
    "message": "The bank account is not linked to a GL account",
    "pattern": "The\\s+bank\\s+account\\s+is\\s+not\\s+linked\\s+to\\s+a\\s+GL\\s+account",
@@ -14559,11 +14628,11 @@
    "className": "BankReconciliationHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/TaxBankHooks.cs",
-   "line": 142,
+   "line": 194,
    "shared": false
   },
   {
-   "id": "TaxBankHooks.cs:143",
+   "id": "TaxBankHooks.cs:195",
    "kind": "Error",
    "message": "The date is required",
    "pattern": "The\\s+date\\s+is\\s+required",
@@ -14576,11 +14645,11 @@
    "className": "BankReconciliationHook",
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/TaxBankHooks.cs",
-   "line": 143,
+   "line": 195,
    "shared": false
   },
   {
-   "id": "TaxBankHooks.cs:192",
+   "id": "TaxBankHooks.cs:244",
    "kind": "Error",
    "message": "There is still a difference of {c.Doc.Data.Dec(\"difference\")}; the reconciliation cannot be submitted yet",
    "pattern": "There\\s+is\\s+still\\s+a\\s+difference\\s+of\\s+.+?;\\s+the\\s+reconciliation\\s+cannot\\s+be\\s+submitted\\s+yet",
@@ -14593,7 +14662,7 @@
    "className": "BankReconciliationHook",
    "method": "AfterSaveAsync",
    "file": "src/Apps.Erp/Hooks/TaxBankHooks.cs",
-   "line": 192,
+   "line": 244,
    "shared": false
   },
   {

@@ -6,12 +6,13 @@ Aturan yang dijalankan kode saat dokumen Currency Exchange Rate (CurrencyExchang
 
 ## Ringkasan perilaku
 
-- **CurrencyExchangeRateRulesHook**: Exchange rate is unique per (date, type, from, to).
+- **CurrencyExchangeRateRulesHook**: Exchange rate is unique per (date, type, from, to). Only tax rates have an end date; empty = the first Tuesday.
 
 ## Validasi (dokumen ditolak): Pemeriksaan CheckAsync
 
-- `rate_date`: "The same exchange rate already exists in {dup.Name}" — terjadi bila `dup is not null` (CurrencyExchangeRateRulesHook, AccountingExtraHooks.cs:20)
+- `rate_date`: "The same exchange rate already exists in {dup.Name}" — terjadi bila `dup is not null` (CurrencyExchangeRateRulesHook, AccountingExtraHooks.cs:35)
 
 ## Aturan bersama yang juga berlaku
 
 - Masters: lihat `_shared-Masters.md`
+- Rates: lihat `_shared-Rates.md`

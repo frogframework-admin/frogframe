@@ -10,14 +10,14 @@ Aturan yang dijalankan kode saat dokumen Period Closing Voucher (PeriodClosingVo
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 
-- `fiscal_year`: "Fiscal year {fy.Name} is already closed" — terjadi bila `fy.Data.Str("status") == "Closed"` (PeriodClosingVoucherHook, AccountingExtraHooks.cs:58)
-- `posting_date`: "The posting date must be the last day of the fiscal year ({fy.Data.Str("end_date")})" — terjadi bila `d.Date("posting_date") != fy.Data.Date("end_date")` (PeriodClosingVoucherHook, AccountingExtraHooks.cs:61)
-- `fiscal_year`: "Fiscal year {fy.Name} was already closed by {dup.Name}" — terjadi bila `dup is not null` (PeriodClosingVoucherHook, AccountingExtraHooks.cs:64)
+- `fiscal_year`: "Fiscal year {fy.Name} is already closed" — terjadi bila `fy.Data.Str("status") == "Closed"` (PeriodClosingVoucherHook, AccountingExtraHooks.cs:104)
+- `posting_date`: "The posting date must be the last day of the fiscal year ({fy.Data.Str("end_date")})" — terjadi bila `d.Date("posting_date") != fy.Data.Date("end_date")` (PeriodClosingVoucherHook, AccountingExtraHooks.cs:107)
+- `fiscal_year`: "Fiscal year {fy.Name} was already closed by {dup.Name}" — terjadi bila `dup is not null` (PeriodClosingVoucherHook, AccountingExtraHooks.cs:110)
 
 ## Validasi (dokumen ditolak): Setelah simpan/submit (posting, efek ke dokumen lain)
 
-- `closing_account`: "The retained earnings account is required" — terjadi bila `!(c.Doc.DocStatus != DocStatus.Submitted || c.Previous?.DocStatus != DocStatus.Draft)` (PeriodClosingVoucherHook, AccountingExtraHooks.cs:76)
-- `name`: "The closing entry is out of balance" — terjadi bila `!(c.Doc.DocStatus != DocStatus.Submitted || c.Previous?.DocStatus != DocStatus.Draft) && !(acc?.Data.Str("report_type") != "Profit and Loss") && posting.Difference != 0` (PeriodClosingVoucherHook, AccountingExtraHooks.cs:91)
+- `closing_account`: "The retained earnings account is required" — terjadi bila `!(c.Doc.DocStatus != DocStatus.Submitted || c.Previous?.DocStatus != DocStatus.Draft)` (PeriodClosingVoucherHook, AccountingExtraHooks.cs:122)
+- `name`: "The closing entry is out of balance" — terjadi bila `!(c.Doc.DocStatus != DocStatus.Submitted || c.Previous?.DocStatus != DocStatus.Draft) && !(acc?.Data.Str("report_type") != "Profit and Loss") && posting.Difference != 0` (PeriodClosingVoucherHook, AccountingExtraHooks.cs:137)
 
 ## Aturan bersama yang juga berlaku
 

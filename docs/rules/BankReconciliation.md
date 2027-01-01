@@ -10,13 +10,13 @@ Aturan yang dijalankan kode saat dokumen Bank Reconciliation (BankReconciliation
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 
-- `bank_account`: "Reconciling foreign-currency bank accounts is not supported yet" — terjadi bila `bank.Data.Str("currency") != company.BaseCurrency` (BankReconciliationHook, TaxBankHooks.cs:141)
-- `bank_account`: "The bank account is not linked to a GL account" — terjadi bila `!(bank.Data.Str("currency") != company.BaseCurrency)` (BankReconciliationHook, TaxBankHooks.cs:142)
-- `period_end`: "The date is required" — terjadi bila `!(bank.Data.Str("currency") != company.BaseCurrency)` (BankReconciliationHook, TaxBankHooks.cs:143)
+- `bank_account`: "Reconciling foreign-currency bank accounts is not supported yet" — terjadi bila `bank.Data.Str("currency") != company.BaseCurrency` (BankReconciliationHook, TaxBankHooks.cs:193)
+- `bank_account`: "The bank account is not linked to a GL account" — terjadi bila `!(bank.Data.Str("currency") != company.BaseCurrency)` (BankReconciliationHook, TaxBankHooks.cs:194)
+- `period_end`: "The date is required" — terjadi bila `!(bank.Data.Str("currency") != company.BaseCurrency)` (BankReconciliationHook, TaxBankHooks.cs:195)
 
 ## Validasi (dokumen ditolak): Setelah simpan/submit (posting, efek ke dokumen lain)
 
-- `difference`: "There is still a difference of {c.Doc.Data.Dec("difference")}; the reconciliation cannot be submitted yet" — terjadi bila `c.Doc.DocStatus == DocStatus.Submitted && c.Previous?.DocStatus == DocStatus.Draft && c.Doc.Data.Dec("difference") != 0` (BankReconciliationHook, TaxBankHooks.cs:192)
+- `difference`: "There is still a difference of {c.Doc.Data.Dec("difference")}; the reconciliation cannot be submitted yet" — terjadi bila `c.Doc.DocStatus == DocStatus.Submitted && c.Previous?.DocStatus == DocStatus.Draft && c.Doc.Data.Dec("difference") != 0` (BankReconciliationHook, TaxBankHooks.cs:244)
 
 ## Aturan bersama yang juga berlaku
 

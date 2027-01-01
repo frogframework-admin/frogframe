@@ -175,33 +175,62 @@ internal sealed record CompanyInfo(string Name, string BaseCurrency, IDictionary
 
 internal static class Rates
 {
+    /// <summary>Weekly rate of the Minister of Finance, the only type with an end date.</summary>
+    public const string TaxType = "Tax Rate (KMK)";
+
+    /// <summary>Days an accounting rate may be old before the user is warned (empty setting).</summary>
+    private const int DefaultWarningDays = 3;
+
+    public sealed record Found(decimal Rate, DateOnly Start, DateOnly? ValidUntil);
+
+    /// <summary>Tax rates are in force from Wednesday to Tuesday: without an end date, up to the first Tuesday.</summary>
+    public static DateOnly TaxRateEnd(DateOnly start) => start.AddDays(((int)DayOfWeek.Tuesday - (int)start.DayOfWeek + 7) % 7);
+
     /// <summary>Latest from→to exchange rate on or before the date for a given rate type; tries the inverse pair if needed.</summary>
-    public static async Task<decimal> GetAsync(Masters m, string from, string to, DateOnly date, string rateType, CancellationToken ct)
+    public static async Task<decimal> GetAsync(Masters m, string from, string to, DateOnly date, string rateType, CancellationToken ct, List<string>? messages = null)
     {
         if (from == to) return 1m;
-        var day = D.Iso(date);
-        async Task<decimal?> Find(string a, string b)
+        var found = await LatestAsync(m, from, to, date, rateType, ct)
+            ?? throw Errors.One("exchange_rate", $"No {rateType} exchange rate {from}→{to} for {D.Iso(date)}. Add a Currency Exchange Rate or type the rate manually.");
+        if (messages is not null)
         {
-            var rows = await m.QueryAsync("CurrencyExchangeRate",
+            var setting = (await m.SingleAsync("AccountingSettings", ct)).TryGetValue("exchange_rate_warning_days", out var v) && v is not null
+                ? (int)(Framework.Expressions.Values.ToDecimal(v) ?? DefaultWarningDays) : DefaultWarningDays;
+            var age = date.DayNumber - found.Start.DayNumber;
+            if (setting > 0 && (found.ValidUntil is { } end ? date > end : age > setting))
+                messages.Add($"The {rateType} exchange rate {from}→{to} used is from {D.Iso(found.Start)}, {age} days before {D.Iso(date)}. Check the rate, or add a newer Currency Exchange Rate");
+        }
+        return found.Rate;
+    }
+
+    /// <summary>Tax rate in force on the date; null when there is none.</summary>
+    public static async Task<decimal?> TaxRateAsync(Masters m, string from, string to, DateOnly date, CancellationToken ct) =>
+        from == to ? 1m : await LatestAsync(m, from, to, date, TaxType, ct) is { } found && date <= found.ValidUntil ? found.Rate : null;
+
+    private static async Task<Found?> LatestAsync(Masters m, string from, string to, DateOnly date, string rateType, CancellationToken ct)
+    {
+        async Task<Found?> Find(string a, string b)
+        {
+            var row = (await m.QueryAsync("CurrencyExchangeRate",
                 [new FilterClause("from_currency", "=", a), new FilterClause("to_currency", "=", b),
-                 new FilterClause("rate_type", "=", rateType), new FilterClause("rate_date", "<=", day)], ct, "rate_date", "desc", 1);
-            var r = rows.FirstOrDefault()?.Data.Dec("exchange_rate");
-            return r is > 0m ? r : null;
+                 new FilterClause("rate_type", "=", rateType), new FilterClause("rate_date", "<=", D.Iso(date))], ct, "rate_date", "desc", 1)).FirstOrDefault()?.Data;
+            if (row is null || row.Dec("exchange_rate") <= 0 || row.Date("rate_date") is not { } start) return null;
+            return new(row.Dec("exchange_rate"), start, rateType == TaxType ? row.Date("valid_until") ?? TaxRateEnd(start) : null);
         }
         if (await Find(from, to) is { } direct) return direct;
-        if (await Find(to, from) is { } inverse) return Math.Round(1m / inverse, 6, MidpointRounding.AwayFromZero);
-        throw Errors.One("exchange_rate", $"No {rateType} exchange rate {from}→{to} for {day}. Add a Currency Exchange Rate or type the rate manually.");
+        return await Find(to, from) is { } inverse ? inverse with { Rate = Math.Round(1m / inverse.Rate, 6, MidpointRounding.AwayFromZero) } : null;
     }
 
     /// <summary>Populates document exchange_rate: 1 when currency = functional currency; from exchange rate master if still 1/empty.</summary>
-    public static async Task ApplyAsync(Masters m, IDictionary<string, object?> d, CompanyInfo company, DateOnly date, CancellationToken ct)
+    public static async Task ApplyAsync(Masters m, HookContext c, CompanyInfo company, DateOnly date, CancellationToken ct)
     {
+        var d = c.Doc.Data;
         var currency = d.Str("currency") ?? company.BaseCurrency;
         if (currency == company.BaseCurrency) { d["exchange_rate"] = 1m; return; }
         var current = d.Dec("exchange_rate");
         if (current > 0 && current != 1m) return; // manually entered rate is respected
         var type = (await m.SingleAsync("AccountingSettings", ct)).Str("default_exchange_rate_type") ?? "BI Middle Rate";
-        d["exchange_rate"] = await GetAsync(m, currency, company.BaseCurrency, date, type, ct);
+        d["exchange_rate"] = await GetAsync(m, currency, company.BaseCurrency, date, type, ct, c.Messages);
     }
 }
 

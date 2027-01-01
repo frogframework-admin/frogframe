@@ -132,7 +132,7 @@ public sealed class JournalEntryHook(ILedgerReader ledger, IDocumentStore store,
         var d = c.Doc.Data;
         var company = await CompanyInfo.LoadAsync(m, d.Str("company"), ct);
         var date = d.Date("posting_date") ?? Today;
-        await Rates.ApplyAsync(m, d, company, date, ct);
+        await Rates.ApplyAsync(m, c, company, date, ct);
 
         var settings = await m.SingleAsync("AccountingSettings", ct);
         var enforcePl = !settings.ContainsKey("enforce_cost_center_on_pl") || settings.Bool("enforce_cost_center_on_pl");

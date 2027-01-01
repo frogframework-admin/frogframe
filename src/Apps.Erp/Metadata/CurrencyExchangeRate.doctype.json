@@ -24,6 +24,14 @@
       "inListView": true
     },
     {
+      "name": "valid_until",
+      "type": "Date",
+      "label": "Valid until",
+      "visibleWhen": "rate_type == 'Tax Rate (KMK)'",
+      "inListView": true,
+      "description": "Last day of the tax rate; empty = the first Tuesday. Change it when the decree covers two weeks"
+    },
+    {
       "name": "rate_type",
       "type": "Select",
       "label": "Rate type",
@@ -66,6 +74,14 @@
       "description": "1 unit 'from' = X units 'to'",
       "inListView": true,
       "column": 2
+    },
+    {
+      "name": "reference",
+      "type": "Data",
+      "label": "Reference",
+      "maxLength": 140,
+      "column": 2,
+      "description": "Decree number or source of the rate; filled in by the import"
     }
   ],
   "rules": [
@@ -80,6 +96,12 @@
       "expr": "exchange_rate > 0",
       "message": "Exchange rate must be greater than 0",
       "field": "exchange_rate"
+    },
+    {
+      "name": "valid_period",
+      "expr": "empty(valid_until) || valid_until >= rate_date",
+      "message": "'Valid until' cannot be before the rate date",
+      "field": "valid_until"
     }
   ],
   "permissions": [

@@ -10,9 +10,11 @@ Aturan yang dijalankan kode saat dokumen Withholding Tax Certificate (Withholdin
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 
-- `reference_name`: "{refName} is not submitted or has been cancelled" — terjadi bila `src.DocStatus != DocStatus.Submitted` (WithholdingCertificateHook, TaxBankHooks.cs:61)
-- `tax_code`: "{code.Name} bukan kode PPh potong/pungut" — terjadi bila `code is not null && !code.Data.Bool("is_withholding")` (WithholdingCertificateHook, TaxBankHooks.cs:77)
+- `reference_name`: "{refName} is not submitted or has been cancelled" — terjadi bila `src.DocStatus != DocStatus.Submitted` (WithholdingCertificateHook, TaxBankHooks.cs:109)
+- `tax_code`: "{code.Name} bukan kode PPh potong/pungut" — terjadi bila `code is not null && !code.Data.Bool("is_withholding")` (WithholdingCertificateHook, TaxBankHooks.cs:129)
 
 ## Aturan bersama yang juga berlaku
 
 - Masters: lihat `_shared-Masters.md`
+- Rates: lihat `_shared-Rates.md`
+- TaxRate: lihat `_shared-TaxRate.md`

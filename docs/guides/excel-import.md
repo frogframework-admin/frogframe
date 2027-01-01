@@ -41,3 +41,16 @@ Importing records in FrogFramework executes through the standard `DocumentServic
 - **Link Fields**: Matches document names or document titles (ambiguous titles throw validation errors).
 - **Child Tables**: Linked via an **Import Key** column (e.g., `1`, `2`, `3`) connecting child rows to their parent record.
 
+---
+
+## Files with a Layout of Their Own
+
+A file that does not have one header row with one document per line can get its own box above the generic import:
+
+```csharp
+services.AddImportPanel<MyImportPanel>("MyDocType");
+```
+
+The component takes no parameters and is shown only to users who may import the DocType. It must save through
+`DocumentService` with the current user. Example: `ExchangeRateImportPanel` for the rate files of the Ministry of Finance and
+Bank Indonesia ([foreign-currency tax](foreign-currency-tax.md)).

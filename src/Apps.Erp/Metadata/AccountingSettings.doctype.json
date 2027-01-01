@@ -57,6 +57,16 @@
       "default": "BI Middle Rate",
       "section": "Dimensions",
       "column": 2
+    },
+    {
+      "name": "exchange_rate_warning_days",
+      "type": "Int",
+      "label": "Warn when the exchange rate is older than (days)",
+      "min": 0,
+      "default": 3,
+      "section": "Dimensions",
+      "column": 2,
+      "description": "The document is saved with a warning; 0 = no warning"
     }
   ],
   "permissions": [

@@ -126,6 +126,8 @@
       href: custom-views.md
     - name: Excel & CSV Data Import
       href: guides/excel-import.md
+    - name: Foreign Currency & Tax
+      href: guides/foreign-currency-tax.md
     - name: Custom Code Reports (IReportProvider)
       href: guides/custom-reports.md
     - name: Template Reporting (Excel & Word)

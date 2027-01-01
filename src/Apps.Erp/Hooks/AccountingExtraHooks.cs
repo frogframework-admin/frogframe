@@ -3,13 +3,28 @@ using Framework.Documents;
 using Framework.Hooks;
 using Framework.Jobs;
 using Framework.Metadata;
+using Framework.Notifications;
 using Framework.Persistence;
+using Framework.Security;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Apps.Erp.Hooks;
 
-/// <summary>Exchange rate is unique per (date, type, from, to).</summary>
-public sealed class CurrencyExchangeRateRulesHook(IDocumentStore store) : IBeforeInsert<CurrencyExchangeRate>, IBeforeUpdate<CurrencyExchangeRate>
+/// <summary>Exchange rate is unique per (date, type, from, to). Only tax rates have an end date; empty = the first Tuesday.</summary>
+public sealed class CurrencyExchangeRateRulesHook(IDocumentStore store) : IBeforeValidate<CurrencyExchangeRate>, IBeforeInsert<CurrencyExchangeRate>, IBeforeUpdate<CurrencyExchangeRate>
 {
+    public Task BeforeValidateAsync(HookContext c, CancellationToken ct)
+    {
+        var d = c.Doc.Data;
+        if (d.Str("rate_type") != Rates.TaxType) { d["valid_until"] = null; return Task.CompletedTask; }
+        if (d.Date("rate_date") is not { } start) return Task.CompletedTask;
+        // An end date that was filled in automatically follows the start date.
+        var before = c.Previous?.Data;
+        var automatic = before?.Date("rate_date") is { } old && old != start && d.Str("valid_until") == D.Iso(Rates.TaxRateEnd(old)) && before.Str("valid_until") == d.Str("valid_until");
+        if (automatic || d.Date("valid_until") is null) d["valid_until"] = D.Iso(Rates.TaxRateEnd(start));
+        return Task.CompletedTask;
+    }
+
     private async Task CheckAsync(HookContext c, CancellationToken ct)
     {
         var d = c.Doc.Data;
@@ -21,6 +36,37 @@ public sealed class CurrencyExchangeRateRulesHook(IDocumentStore store) : IBefor
     }
     public Task BeforeInsertAsync(HookContext c, CancellationToken ct) => CheckAsync(c, ct);
     public Task BeforeUpdateAsync(HookContext c, IReadOnlyList<FieldChange> changes, CancellationToken ct) => CheckAsync(c, ct);
+}
+
+/// <summary>Daily: reminds finance once a week when a currency of recent invoices has no tax rate (KMK) in force.</summary>
+public sealed class TaxRateReminderJob : IScheduledJob
+{
+    private const int RecentDays = 60;
+    public string Name => "Erp.TaxRateReminder";
+    public string Schedule => "@daily";
+
+    public async Task ExecuteAsync(ScheduledJobContext context, CancellationToken ct)
+    {
+        var m = new Masters(context.Services.GetRequiredService<IDocumentStore>(), context.TenantId);
+        var today = DateOnly.FromDateTime(context.ScheduledTime.Date);
+        var used = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var type in new[] { "SalesInvoice", "PurchaseInvoice" })
+            foreach (var d in await m.QueryAsync(type, [new FilterClause("posting_date", ">=", D.Iso(today.AddDays(-RecentDays))), new FilterClause("currency", "!=", TaxRate.Rupiah)], ct, take: 5000))
+                if (d.DocStatus != DocStatus.Cancelled && d.Data.Str("currency") is { } currency && currency != TaxRate.Rupiah) used.Add(currency);
+        var missing = new List<string>();
+        foreach (var currency in used)
+            if (await Rates.TaxRateAsync(m, currency, TaxRate.Rupiah, today, ct) is null) missing.Add(currency);
+        if (missing.Count == 0) return;
+
+        var list = string.Join(", ", missing); var end = D.Iso(Rates.TaxRateEnd(today));
+        var users = context.Services.GetRequiredService<IUserDirectory>();
+        var inbox = context.Services.GetRequiredService<INotificationStore>();
+        // Same key for every role: a user with several roles gets one notification.
+        foreach (var role in new[] { ErpRoles.FinanceTreasury, ErpRoles.FinanceAdmin, ErpRoles.FinanceTax })
+            await Notify.ToRoleAsync(users, inbox, context.TenantId, role, $"Tax rate (KMK) is missing for {list}",
+                $"There is no tax rate in force on {D.Iso(today)}. Add it to Currency Exchange Rate; tax invoices in {list} cannot be submitted without it.",
+                null, null, $"tax-rate|{list}|{end}", ct);
+    }
 }
 
 /// <summary>Only one primary Address/Contact per linked party (PartyLink child).</summary>

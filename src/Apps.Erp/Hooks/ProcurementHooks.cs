@@ -171,7 +171,7 @@ public sealed class PurchaseOrderHook(IDocumentStore store) : IBeforeValidate<Pu
             if (vendor.Data.Bool("on_hold")) c.Messages.Add($"Supplier {vendor.Name} is on hold: invoices can be recorded but payments are blocked");
         }
         // The approval limit is in company currency.
-        if (d.Str("company") is { } companyName) await Rates.ApplyAsync(m, d, await CompanyInfo.LoadAsync(m, companyName, ct), d.Date("order_date") ?? DateOnly.FromDateTime(DateTime.UtcNow), ct);
+        if (d.Str("company") is { } companyName) await Rates.ApplyAsync(m, c, await CompanyInfo.LoadAsync(m, companyName, ct), d.Date("order_date") ?? DateOnly.FromDateTime(DateTime.UtcNow), ct);
         if (await m.GetAsync("PurchaseRequest", d.Str("purchase_request"), ct) is { } request) await Procure.CheckRequestAsync(c, m, request, ct);
     }
 

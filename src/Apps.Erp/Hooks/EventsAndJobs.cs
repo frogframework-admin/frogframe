@@ -243,7 +243,7 @@ public sealed class ErpEventHandler(IServiceProvider services, IDocumentStore st
                     {
                         ["direction"] = "We withhold", ["company"] = d.Str("company"), ["tax_code"] = d.Str("wht_code"),
                         ["party_type"] = "Vendor", ["party"] = d.Str("vendor"), ["reference_doctype"] = "PurchaseInvoice", ["reference_name"] = name,
-                        ["tax_period"] = d.Str("posting_date")?[..7], ["gross_amount"] = d.Dec("wht_base"),
+                        ["tax_period"] = d.Str("posting_date")?[..7],
                     }, "Created automatically from invoice", ct);
 
                 var assetLines = d.Rows("items").Where(r => r.Str("asset_category") is not null).ToList();

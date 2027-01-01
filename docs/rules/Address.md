@@ -10,7 +10,7 @@ Aturan yang dijalankan kode saat dokumen Address (Address) disimpan, di-submit, 
 
 ## Validasi (dokumen ditolak): Pemeriksaan CheckAsync
 
-- `is_primary`: "{r.Str("link_name")} already has a primary {c.Meta.Def.Title.ToLowerInvariant()}: {o.Name}" — terjadi bila `!(!c.Doc.Data.Bool("is_primary")) && mine.Contains((r.Str("link_doctype"), r.Str("link_name")))` (PartyPrimaryHook, AccountingExtraHooks.cs:38)
+- `is_primary`: "{r.Str("link_name")} already has a primary {c.Meta.Def.Title.ToLowerInvariant()}: {o.Name}" — terjadi bila `!(!c.Doc.Data.Bool("is_primary")) && mine.Contains((r.Str("link_doctype"), r.Str("link_name")))` (PartyPrimaryHook, AccountingExtraHooks.cs:84)
 
 ## Aturan bersama yang juga berlaku
 

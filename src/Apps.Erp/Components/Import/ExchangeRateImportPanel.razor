@@ -1,0 +1,153 @@
+@using System.Globalization
+@using Apps.Erp.Hooks
+@using Framework.Localization
+@using Framework.Reports
+@using Microsoft.AspNetCore.Components.Forms
+@inject ExchangeRateImport Importer
+@inject CurrentUser Current
+@inject UiText T
+
+@* Import page of Currency Exchange Rate: the Excel files of the Ministry of Finance and Bank Indonesia as downloaded. *@
+<BbCard Class="props-block">
+    <BbCardHeader>
+        <BbCardTitle Class="card-title">@T["Import downloaded rates"]</BbCardTitle>
+        <BbCardDescription>@T["Choose the Excel file as downloaded; the kind of file is recognized. Nothing is saved until you click Save."]</BbCardDescription>
+    </BbCardHeader>
+    <BbCardContent>
+        <div class="row" style="gap:.75rem;flex-wrap:wrap;align-items:center">
+            <label class="image-pick">
+                <InputFile id="rate-file" accept=".xlsx" OnChange="UploadAsync" />
+                <LucideIcon Name="upload" Size="15" /> @T["Choose file"]
+            </label>
+            <span class="muted small">@T["Download from"]:
+                <a href="https://fiskal.kemenkeu.go.id/informasi-publik/kurs-pajak" target="_blank" rel="noopener noreferrer">Kurs Pajak (Kemenkeu)</a> ·
+                <a href="https://www.bi.go.id/id/statistik/informasi-kurs/transaksi-bi/default.aspx" target="_blank" rel="noopener noreferrer">Kurs Transaksi (Bank Indonesia)</a>
+            </span>
+        </div>
+
+        @if (error is not null)
+        {
+            <BbAlert Variant="AlertVariant.Danger" Style="margin-top:1rem"><BbAlertDescription>@T.Message(error)</BbAlertDescription></BbAlert>
+        }
+
+        @if (file is not null)
+        {
+            <p style="margin:1rem 0 .5rem"><strong>@file.Reference</strong> <span class="muted">@fileName</span></p>
+            @if (file.Start is { } start)
+            {
+                <p class="small">@T["In force"]: <strong>@Show(start)</strong> – <strong>@Show(file.End!.Value)</strong></p>
+            }
+            else
+            {
+                <div class="row" style="gap:.5rem;align-items:center;flex-wrap:wrap">
+                    <label for="rate-date"><strong>@T["Date of the rates"]</strong></label>
+                    <input id="rate-date" type="date" class="auth-input" style="width:auto" value="@dateText" @onchange="ChangeDateAsync" disabled="@busy" />
+                    <span class="muted small">@T["The Bank Indonesia file has no date: enter the date shown on the website."]</span>
+                </div>
+            }
+        }
+
+        @if (plan is not null)
+        {
+            <div class="result-grid" style="max-height:26rem;margin-top:1rem">
+                <table class="data">
+                    <thead><tr><th>@T["Currency"]</th><th class="num">@T[plan.File.IsTaxRate ? "In the file" : "Sell / buy"]</th><th class="num">@T["Rupiah for 1 unit"]</th><th>@T["Status"]</th></tr></thead>
+                    <tbody>
+                        @foreach (var line in plan.Lines)
+                        {
+                            <tr class="@(line.Status == RateImportStatus.NoCurrency ? "muted" : "")">
+                                <td>@line.Row.Currency</td>
+                                <td class="num">@line.Row.Shown @(line.Row.Unit > 1 ? $"/ {line.Row.Unit}" : "")</td>
+                                <td class="num">@Number(line.Row.Rate)</td>
+                                <td>
+                                    @Status(line)
+                                    @if (line.Warning is not null) { <div class="small" style="color:var(--destructive)">@T.Message(line.Warning)</div> }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (plan.Lines.Any(l => l.Status == RateImportStatus.NoCurrency))
+            {
+                <p class="muted small" style="margin:.5rem 0 0">@T["Currencies that are not active in the Currency list are skipped. Add the ones you use there, then choose the file again."] <a href="/app/Currency">@T["Currency"]</a></p>
+            }
+            @if (result is null)
+            {
+                <div class="row" style="margin-top:1rem">
+                    <span class="spacer"></span>
+                    <BbButton Disabled="@(busy || plan.ToSave == 0)" OnClick="SaveAsync"><LucideIcon Name="save" Size="16" /> @T["Save"] (@plan.ToSave)</BbButton>
+                </div>
+            }
+        }
+
+        @if (result is not null)
+        {
+            <BbAlert Variant="@(result.Errors.Count == 0 ? AlertVariant.Success : AlertVariant.Warning)" Style="margin-top:1rem">
+                <BbAlertDescription>
+                    @T["New"]: @result.Created · @T["Changed"]: @result.Updated. <a href="/app/CurrencyExchangeRate">@T["Open the list"]</a>
+                    @if (result.Errors.Count > 0) { <ul class="error-list">@foreach (var e in result.Errors) { <li>@e</li> }</ul> }
+                </BbAlertDescription>
+            </BbAlert>
+        }
+    </BbCardContent>
+</BbCard>
+
+@code {
+    private const long MaxBytes = 2 * 1024 * 1024;
+    private RateFile? file;
+    private RateImportPlan? plan;
+    private RateImportResult? result;
+    private string? fileName, error;
+    private string dateText = "";
+    private bool busy;
+
+    private static string Show(DateOnly d) => d.ToString("d MMM yyyy", Fmt.Id);
+    private static string Number(decimal d) => d.ToString("#,0.######", Fmt.Id);
+
+    private string Status(RateImportLine line) => line.Status switch
+    {
+        RateImportStatus.New => T["New"],
+        RateImportStatus.Changed => $"{T["Changed"]} ({Number(line.Existing ?? 0)} → {Number(line.Row.Rate)})",
+        RateImportStatus.Same => T["Already stored"],
+        _ => T["Skipped: not in Currency"],
+    };
+
+    private async Task UploadAsync(InputFileChangeEventArgs e)
+    {
+        file = null; plan = null; result = null; error = null; dateText = ""; fileName = e.File.Name;
+        try
+        {
+            if (e.File.Size > MaxBytes) throw new TemplateException("The file is too large for a rate file");
+            await using var stream = e.File.OpenReadStream(MaxBytes);
+            using var bytes = new MemoryStream();
+            await stream.CopyToAsync(bytes);
+            file = RateFileReader.Read(bytes.ToArray(), e.File.Name);
+        }
+        catch (Exception ex) when (ex is TemplateException or IOException) { error = ex.Message; return; }
+        if (file.Start is not null) await PlanAsync(null);
+    }
+
+    private async Task ChangeDateAsync(ChangeEventArgs e)
+    {
+        dateText = e.Value as string ?? "";
+        plan = null; result = null; error = null;
+        if (DateOnly.TryParseExact(dateText, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)) await PlanAsync(date);
+    }
+
+    private async Task PlanAsync(DateOnly? date)
+    {
+        busy = true;
+        try { plan = await Importer.PlanAsync(Current.Required, file!, date); }
+        catch (ValidationFailedException ex) { error = string.Join(" ", ex.Errors.Select(x => x.Message)); }
+        catch (PermissionDeniedException ex) { error = ex.Message; }
+        finally { busy = false; }
+    }
+
+    private async Task SaveAsync()
+    {
+        busy = true; error = null;
+        try { result = await Importer.SaveAsync(Current.Required, plan!); }
+        finally { busy = false; }
+    }
+}

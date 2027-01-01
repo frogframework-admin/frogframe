@@ -169,6 +169,42 @@
       "description": "Credit/debit notes: the active tax invoice of the original invoice, filled in automatically"
     },
     {
+      "name": "source_currency",
+      "type": "Link",
+      "label": "Invoice currency",
+      "linkTo": "Currency",
+      "readOnlyWhen": "true",
+      "section": "Tax rate"
+    },
+    {
+      "name": "tax_rate_date",
+      "type": "Date",
+      "label": "Tax rate date",
+      "section": "Tax rate",
+      "description": "Date on which the tax rate applies; defaults to the invoice date"
+    },
+    {
+      "name": "tax_exchange_rate",
+      "type": "Float",
+      "label": "Tax exchange rate",
+      "min": 0,
+      "section": "Tax rate",
+      "column": 2
+    },
+    {
+      "name": "tax_rate_source",
+      "type": "Select",
+      "label": "Rate source",
+      "options": [
+        "Tax Rate (KMK)",
+        "Invoice rate",
+        "Manual",
+        "Original tax invoice"
+      ],
+      "section": "Tax rate",
+      "column": 2
+    },
+    {
       "name": "tax_base",
       "type": "Currency",
       "label": "DPP",

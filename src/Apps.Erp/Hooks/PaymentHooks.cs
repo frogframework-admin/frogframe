@@ -110,7 +110,7 @@ public sealed class PaymentEntryHook(ILedgerReader ledger, IDocumentStore store,
         if (bank.Data.Str("company") != company.Name) errors.Add("bank_account", $"Bank account {bank.Name} belongs to another company");
         if (bank.Data.TryGetValue("is_active", out var active) && active is false) errors.Add("bank_account", $"Bank account {bank.Name} is inactive");
         if (bank.Data.Str("currency") != currency) errors.Add("currency", $"The payment currency must match the bank account ({bank.Data.Str("currency")})");
-        await Rates.ApplyAsync(m, d, company, date, ct);
+        await Rates.ApplyAsync(m, c, company, date, ct);
 
         if (type == Transfer)
         {

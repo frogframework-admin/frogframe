@@ -7,6 +7,7 @@
 @inject IMetadataProvider Metadata
 @inject CurrentUser Current
 @inject ToastService Toasts
+@inject IEnumerable<ImportPanel> Panels
 
 <PageTitle>Import @(meta?.Title ?? DocType) · FrogFrame</PageTitle>
 
@@ -22,6 +23,11 @@ else
             <p>Every row is validated using the same rules as form entry. Nothing is saved until you click <strong>Import</strong>.</p>
         </div>
     </header>
+
+    @if (step == 1)
+    {
+        foreach (var panel in Panels.Where(p => p.DocType == DocType)) { <DynamicComponent @key="panel" Type="panel.Component" /> }
+    }
 
     <ol class="wizard-steps" aria-label="Steps">
         @foreach (var (n, title) in Steps)

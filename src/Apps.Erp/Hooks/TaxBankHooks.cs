@@ -5,7 +5,53 @@ using Framework.Persistence;
 
 namespace Apps.Erp.Hooks;
 
-/// <summary>Tax Invoice (Faktur Pajak): amount, party, and tax period from the source document; one active tax invoice per document (except replacements).</summary>
+/// <summary>
+/// Rupiah rate of tax documents of foreign-currency invoices: the Minister of Finance rate (KMK) of the day the tax invoice is due,
+/// not the rate of the books (Pasal 21 PP 44/2022). Returns use the rate of the original tax invoice.
+/// </summary>
+internal static class TaxRate
+{
+    public const string Rupiah = "IDR", KmkType = Rates.TaxType;
+    public const string FromKmk = Rates.TaxType, FromOriginal = "Original tax invoice", FromInvoice = "Invoice rate", Manual = "Manual";
+
+    /// <summary>Fills currency, rate date, rate and rate source of the tax document; returns the rate.</summary>
+    public static async Task<decimal> ApplyAsync(HookContext c, Masters m, Document src, string? originalTaxInvoice, CancellationToken ct)
+    {
+        var d = c.Doc.Data; var before = c.Previous?.Data;
+        var currency = src.Data.Str("currency") ?? Rupiah;
+        d["source_currency"] = currency;
+        if (currency == Rupiah) { d["tax_exchange_rate"] = 1m; d["tax_rate_source"] = null; d["tax_rate_date"] = null; return 1m; }
+
+        if (before is not null && before.Str("reference_name") != d.Str("reference_name") && before.Str("tax_rate_date") == d.Str("tax_rate_date")) d["tax_rate_date"] = null;
+        if (d.Date("tax_rate_date") is null)
+        {
+            var origin = src.Data.Str("return_against") is { } name
+                ? await m.GetAsync(src.DocType.StartsWith("Sales", StringComparison.Ordinal) ? "SalesInvoice" : "PurchaseInvoice", name, ct) : null;
+            d["tax_rate_date"] = (origin ?? src).Data.Str("posting_date");
+        }
+
+        // A typed rate stays until the user chooses another source.
+        var typed = d.Dec("tax_exchange_rate");
+        if (typed > 0 && (typed != (before?.Dec("tax_exchange_rate") ?? 0m) || d.Str("tax_rate_source") == Manual)) { d["tax_rate_source"] = Manual; return typed; }
+
+        var (rate, source) = (0m, FromInvoice);
+        if (await m.GetAsync("TaxInvoice", originalTaxInvoice, ct) is { } original && original.Data.Str("source_currency") == currency && original.Data.Dec("tax_exchange_rate") is > 0m and var first)
+            (rate, source) = (first, FromOriginal);
+        else if (d.Date("tax_rate_date") is { } day && await Rates.TaxRateAsync(m, currency, Rupiah, day, ct) is { } kmk)
+            (rate, source) = (kmk, FromKmk);
+        else
+        {
+            rate = src.Data.Dec("exchange_rate") is > 0m and var x ? x : 1m;
+            var text = $"No {KmkType} exchange rate {currency}→{Rupiah} for {d.Str("tax_rate_date")}: add it to Currency Exchange Rate and save again, or type the tax rate";
+            if (c.Doc.DocStatus == DocStatus.Submitted && c.Previous?.DocStatus == DocStatus.Draft) throw Errors.One("tax_exchange_rate", text);
+            c.Messages.Add(text + ". The rate of the invoice is used for now");
+        }
+        d["tax_exchange_rate"] = rate; d["tax_rate_source"] = source;
+        return rate;
+    }
+}
+
+/// <summary>Tax Invoice (Faktur Pajak): amount in rupiah, party, and tax period from the source document; one active tax invoice per document (except replacements).</summary>
 public sealed class TaxInvoiceHook(IDocumentStore store) : IBeforeValidate<TaxInvoice>
 {
     public async Task BeforeValidateAsync(HookContext c, CancellationToken ct)
@@ -21,11 +67,6 @@ public sealed class TaxInvoiceHook(IDocumentStore store) : IBeforeValidate<TaxIn
         d["party_type"] = sales ? "Customer" : "Vendor";
         d["party"] = src.Data.Str(sales ? "customer" : "vendor");
         d["company"] = src.Data.Str("company");
-        var taxable = src.Data.Rows("items").Sum(r => r.Dec("taxable_amount"));
-        var dpp = src.Data.Dec("tax_base");
-        d["tax_base"] = taxable;
-        d["other_tax_base"] = dpp != taxable ? (object?)dpp : null;
-        d["vat_amount"] = src.Data.Dec("vat_amount");
         var date = d.Date("tax_invoice_date") ?? src.Data.Date("posting_date");
         if (date is { } t) d.SetIfEmpty("tax_period", $"{t:yyyy-MM}");
 
@@ -43,6 +84,13 @@ public sealed class TaxInvoiceHook(IDocumentStore store) : IBeforeValidate<TaxIn
             if (original is not null) d["return_of"] = original.Name;
             else c.Messages.Add($"The original invoice {origin} has no active tax invoice yet; fill 'Original tax invoice (return)' manually");
         }
+
+        var rate = await TaxRate.ApplyAsync(c, m, src, d.Str("return_of"), ct);
+        var taxable = src.Data.Rows("items").Sum(r => r.Dec("taxable_amount"));
+        var dpp = src.Data.Dec("tax_base");
+        d["tax_base"] = D.R2(taxable * rate);
+        d["other_tax_base"] = dpp != taxable ? (object?)D.R2(dpp * rate) : null;
+        d["vat_amount"] = D.R2(src.Data.Dec("vat_amount") * rate);
     }
 }
 
@@ -64,7 +112,11 @@ public sealed class WithholdingCertificateHook(IDocumentStore store) : IBeforeVa
             {
                 d["direction"] = "We withhold"; d["party_type"] = "Vendor"; d["party"] = src.Data.Str("vendor");
                 d.SetIfEmpty("tax_code", src.Data.Str("wht_code"));
-                if (d.Dec("gross_amount") == 0) d["gross_amount"] = src.Data.Dec("wht_base");
+                var before = c.Previous?.Data.Dec("tax_exchange_rate") is > 0m and var b ? b : 1m;
+                var rate = await TaxRate.ApplyAsync(c, m, src, null, ct);
+                // Follows the rate as long as nobody typed another amount.
+                var gross = d.Dec("gross_amount"); var withheldBase = src.Data.Dec("wht_base");
+                if (gross == 0 || (c.Previous is not null && gross == c.Previous.Data.Dec("gross_amount") && gross == D.R2(withheldBase * before))) d["gross_amount"] = D.R2(withheldBase * rate);
             }
             else if (refType is "SalesInvoice" or "SalesCreditNote")
             {

@@ -2,8 +2,8 @@
 
 # Aturan bersama Rates
 
-Dipakai oleh: GoodsReceipt, JournalEntry, PaymentEntry, PurchaseDebitNote, PurchaseInvoice, PurchaseOrder, SalesCreditNote, SalesInvoice.
+Dipakai oleh: CurrencyExchangeRate, GoodsReceipt, JournalEntry, PaymentEntry, PurchaseDebitNote, PurchaseInvoice, PurchaseOrder, SalesCreditNote, SalesInvoice, TaxInvoice, WithholdingCertificate.
 
 ## Validasi (dokumen ditolak)
 
-- `exchange_rate`: "No {rateType} exchange rate {from}→{to} for {day}. Add a Currency Exchange Rate or type the rate manually." — terjadi bila `!(from == to) && !(await Find(from, to) is { } direct) && !(await Find(to, from) is { } inverse)` (Rates, Common.cs:193)
+- `exchange_rate`: "No {rateType} exchange rate {from}→{to} for {D.Iso(date)}. Add a Currency Exchange Rate or type the rate manually." — terjadi bila `!(from == to)` (Rates, Common.cs:194)
