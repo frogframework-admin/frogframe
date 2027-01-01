@@ -37,6 +37,12 @@ Tambahkan baris baru bila AI gagal menemukan jawaban karena perbedaan istilah.
 | termin, termin pembayaran, jatuh tempo | PaymentTerm due_date InvoicePaymentSchedule | |
 | umur piutang | Accounts Receivable Aging | |
 | umur utang, umur hutang | Accounts Payable Aging | |
+| pembukuan, pencatatan biaya, debit kredit, jurnal biaya, catat biaya | bookkeeping-playbook JournalEntry PurchaseInvoice Account | Panduan pola jurnal Debit/Kredit dan pemilihan DocType |
+| sewa aws, sewa cloud, sewa server, vps, saas, langganan software | bookkeeping-playbook PurchaseInvoice JournalEntry DeferredSchedule | Bulanan pakai PurchaseInvoice/JournalEntry; tahunan pakai DeferredSchedule |
+| biaya dibayar di muka, biaya dibayar dimuka, prepaid, amortisasi beban | DeferredSchedule DeferredRecognitionRun Prepaid Expense | Pengakuan beban bertahap multi-periode |
+| pendapatan diterima di muka, unearned revenue, deferred revenue | DeferredSchedule DeferredRecognitionRun Deferred Revenue | Pengakuan pendapatan bertahap multi-periode |
+| akrual, biaya masih harus dibayar, accrued expense | JournalEntry Accruals auto_reverse | Gunakan akun Accruals (2160) dan auto_reverse |
+| selisih kurs, forex, kurs usd, valas | CurrencyExchangeRate Exchange Gain/Loss | Otomatis saat kurs faktur dan pembayaran berbeda |
 
 ## Pajak
 

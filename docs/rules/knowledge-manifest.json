@@ -118,6 +118,9 @@
   "guides/background-jobs.md": {
    "policy": "public_authenticated"
   },
+  "guides/bookkeeping-playbook.md": {
+   "policy": "public_authenticated"
+  },
   "guides/careers-portal-api.md": {
    "policy": "public_authenticated"
   },
@@ -466,6 +469,18 @@
     "CustomerContract"
    ]
   },
+  "rules/DeferredRecognitionRun.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "DeferredRecognitionRun"
+   ]
+  },
+  "rules/DeferredSchedule.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "DeferredSchedule"
+   ]
+  },
   "rules/DepreciationRun.md": {
    "policy": "doctype_any",
    "docTypes": [
@@ -560,6 +575,42 @@
    "policy": "doctype_any",
    "docTypes": [
     "HRSettings"
+   ]
+  },
+  "rules/ITAccessRequest.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "ITAccessRequest"
+   ]
+  },
+  "rules/ITChangeRequest.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "ITChangeRequest"
+   ]
+  },
+  "rules/ITIncident.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "ITIncident"
+   ]
+  },
+  "rules/ITKnowledgeArticle.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "ITKnowledgeArticle"
+   ]
+  },
+  "rules/ITProblem.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "ITProblem"
+   ]
+  },
+  "rules/ITServiceRequest.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "ITServiceRequest"
    ]
   },
   "rules/Interview.md": {
@@ -778,6 +829,12 @@
     "Quotation"
    ]
   },
+  "rules/RequestForQuotation.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "RequestForQuotation"
+   ]
+  },
   "rules/SalaryAssignment.md": {
    "policy": "doctype_any",
    "docTypes": [
@@ -892,6 +949,12 @@
     "SuccessionPlan"
    ]
   },
+  "rules/SupplierQuotation.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "SupplierQuotation"
+   ]
+  },
   "rules/TalentReview.md": {
    "policy": "doctype_any",
    "docTypes": [
@@ -925,6 +988,7 @@
   "rules/_shared-Accounts.md": {
    "policy": "doctype_any",
    "docTypes": [
+    "DeferredRecognitionRun",
     "EmployeeAdvance",
     "ExpenseClaim",
     "JournalEntry",
@@ -953,10 +1017,13 @@
     "EmploymentContract",
     "ExpenseClaim",
     "FaceRegistration",
+    "GoodsReceipt",
+    "HRSettings",
     "JobChange",
     "JobRequisition",
     "LeaveAllocation",
     "LeaveApplication",
+    "Location",
     "MultiRaterReview",
     "OrganizationUnit",
     "OrganizationUnitType",
@@ -968,6 +1035,7 @@
     "Position",
     "PurchaseOrder",
     "PurchaseRequest",
+    "RequestForQuotation",
     "ScheduleGeneration",
     "ScheduleOptimization",
     "ShiftAssignment",
@@ -976,7 +1044,9 @@
     "ShiftPattern",
     "ShiftPreference",
     "ShiftSwapRequest",
+    "ShiftType",
     "SuccessionPlan",
+    "SupplierQuotation",
     "TrainingEvent",
     "TrainingRequest"
    ]
@@ -1004,6 +1074,15 @@
     "StockEntry"
    ]
   },
+  "rules/_shared-EssAdvanceService.md": {
+   "policy": "doctype_any",
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ]
+  },
   "rules/_shared-EssAttendanceService.md": {
    "policy": "doctype_any",
    "docTypes": [
@@ -1014,51 +1093,67 @@
    ]
   },
   "rules/_shared-EssClaimService.md": {
-   "policy": "roles_any",
-   "roles": [
-    "System Manager",
-    "Administrator"
+   "policy": "doctype_any",
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
    ]
   },
   "rules/_shared-EssEndpoints.md": {
-   "policy": "roles_any",
-   "roles": [
-    "System Manager",
-    "Administrator"
+   "policy": "doctype_any",
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
    ]
   },
   "rules/_shared-EssFeedbackService.md": {
-   "policy": "roles_any",
-   "roles": [
-    "System Manager",
-    "Administrator"
+   "policy": "doctype_any",
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
    ]
   },
   "rules/_shared-EssGoalService.md": {
-   "policy": "roles_any",
-   "roles": [
-    "System Manager",
-    "Administrator"
+   "policy": "doctype_any",
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
    ]
   },
   "rules/_shared-EssMobileEndpoints.md": {
-   "policy": "roles_any",
-   "roles": [
-    "System Manager",
-    "Administrator"
+   "policy": "doctype_any",
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
    ]
   },
   "rules/_shared-EssRequestService.md": {
-   "policy": "roles_any",
-   "roles": [
-    "System Manager",
-    "Administrator"
+   "policy": "doctype_any",
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
    ]
   },
   "rules/_shared-FaceTemplates.md": {
    "policy": "doctype_any",
    "docTypes": [
-    "FaceRegistration"
+    "Employee",
+    "FaceRegistration",
+    "HRSettings",
+    "Location",
+    "ShiftType"
    ]
   },
   "rules/_shared-FcmPushSender.md": {
@@ -1118,6 +1213,8 @@
     "Contact",
     "CurrencyExchangeRate",
     "CustomerContract",
+    "DeferredRecognitionRun",
+    "DeferredSchedule",
     "DepreciationRun",
     "DevelopmentPlan",
     "DisciplinaryAction",
@@ -1168,6 +1265,7 @@
     "PurchaseOrder",
     "PurchaseRequest",
     "Quotation",
+    "RequestForQuotation",
     "SalaryAssignment",
     "SalaryComponent",
     "SalaryRateTable",
@@ -1186,6 +1284,7 @@
     "StockEntry",
     "StockReconciliation",
     "SuccessionPlan",
+    "SupplierQuotation",
     "TalentReview",
     "TaxInvoice",
     "TrainingEvent",
@@ -1198,12 +1297,16 @@
    "docTypes": [
     "Attendance",
     "AttendanceCorrection",
+    "Employee",
     "EmployeeDailySchedule",
+    "HRSettings",
+    "Location",
     "OvertimeRequest",
     "Payslip",
     "ScheduleOptimization",
     "ShiftOverride",
-    "ShiftSwapRequest"
+    "ShiftSwapRequest",
+    "ShiftType"
    ]
   },
   "rules/_shared-PaymentRunExecutor.md": {
@@ -1234,6 +1337,7 @@
    "docTypes": [
     "AssetDisposal",
     "CommissionStatement",
+    "DeferredRecognitionRun",
     "DepreciationRun",
     "EmployeeAdvance",
     "ExpenseClaim",
@@ -1270,6 +1374,7 @@
    "docTypes": [
     "AssetDisposal",
     "CommissionStatement",
+    "DeferredRecognitionRun",
     "DepreciationRun",
     "EmployeeAdvance",
     "ExpenseClaim",
@@ -1353,6 +1458,7 @@
   },
   "Accounts": {
    "docTypes": [
+    "DeferredRecognitionRun",
     "EmployeeAdvance",
     "ExpenseClaim",
     "JournalEntry",
@@ -1448,10 +1554,13 @@
     "EmploymentContract",
     "ExpenseClaim",
     "FaceRegistration",
+    "GoodsReceipt",
+    "HRSettings",
     "JobChange",
     "JobRequisition",
     "LeaveAllocation",
     "LeaveApplication",
+    "Location",
     "MultiRaterReview",
     "OrganizationUnit",
     "OrganizationUnitType",
@@ -1463,6 +1572,7 @@
     "Position",
     "PurchaseOrder",
     "PurchaseRequest",
+    "RequestForQuotation",
     "ScheduleGeneration",
     "ScheduleOptimization",
     "ShiftAssignment",
@@ -1471,7 +1581,9 @@
     "ShiftPattern",
     "ShiftPreference",
     "ShiftSwapRequest",
+    "ShiftType",
     "SuccessionPlan",
+    "SupplierQuotation",
     "TrainingEvent",
     "TrainingRequest"
    ],
@@ -1637,6 +1749,18 @@
    ],
    "match": "any"
   },
+  "CashFlowReport": {
+   "docTypes": [
+    "Account"
+   ],
+   "match": "any"
+  },
+  "ChangesInEquityReport": {
+   "docTypes": [
+    "Account"
+   ],
+   "match": "any"
+  },
   "CommissionStatementHook": {
    "docTypes": [
     "CommissionStatement"
@@ -1752,6 +1876,24 @@
    "docTypes": [],
    "match": "none"
   },
+  "DeferredBook": {
+   "docTypes": [
+    "DeferredRecognitionRun"
+   ],
+   "match": "all"
+  },
+  "DeferredRecognitionRunHook": {
+   "docTypes": [
+    "DeferredRecognitionRun"
+   ],
+   "match": "any"
+  },
+  "DeferredScheduleHook": {
+   "docTypes": [
+    "DeferredSchedule"
+   ],
+   "match": "any"
+  },
   "DepreciationRunHook": {
    "docTypes": [
     "DepreciationRun"
@@ -1839,9 +1981,48 @@
    "docTypes": [],
    "match": "none"
   },
+  "ErpInboxSenderResolver": {
+   "docTypes": [
+    "Employee"
+   ],
+   "match": "all"
+  },
+  "ErpWorkflowApprovalNotifier": {
+   "docTypes": [
+    "Appraisal",
+    "Case",
+    "CompensationWorksheet",
+    "EmployeeAdvance",
+    "ITAccessRequest",
+    "ITChangeRequest",
+    "ITIncident",
+    "ITKnowledgeArticle",
+    "ITProblem",
+    "ITServiceRequest",
+    "JobChange",
+    "JobOffer",
+    "JobRequisition",
+    "PaymentRun",
+    "ProcessModel",
+    "PurchaseOrder",
+    "PurchaseRequest",
+    "Quotation",
+    "TrainingRequest"
+   ],
+   "match": "any"
+  },
   "Errors": {
    "docTypes": [],
    "match": "none"
+  },
+  "EssAdvanceService": {
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
+   "match": "any"
   },
   "EssApprovalNotifier": {
    "docTypes": [
@@ -1884,42 +2065,54 @@
   },
   "EssClaimService": {
    "docTypes": [
-    "ExpenseClaim",
-    "ExpenseClaimItem",
-    "ExpenseClaimType"
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
+   "match": "any"
+  },
+  "EssClockOutReminderJob": {
+   "docTypes": [
+    "Attendance",
+    "AttendanceCorrection",
+    "HRSettings",
+    "OvertimeRequest"
+   ],
+   "match": "all"
+  },
+  "EssDocumentSheet": {
+   "docTypes": [
+    "Currency"
    ],
    "match": "all"
   },
   "EssEndpoints": {
    "docTypes": [
-    "Attendance",
-    "AttendanceCorrection",
-    "BiodataChangeRequest",
     "Employee",
-    "EmployeeDailySchedule",
-    "ExpenseClaim",
-    "FaceRegistration",
-    "LeaveApplication",
-    "OvertimeRequest",
-    "Payslip",
-    "ShiftPreference",
-    "ShiftSwapRequest"
+    "HRSettings",
+    "Location",
+    "ShiftType"
    ],
-   "match": "all"
+   "match": "any"
   },
   "EssFeedbackService": {
    "docTypes": [
-    "FeedbackResponse",
-    "MultiRaterReview"
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
    ],
-   "match": "all"
+   "match": "any"
   },
   "EssGoalService": {
    "docTypes": [
-    "Company",
-    "OkrObjective"
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
    ],
-   "match": "all"
+   "match": "any"
   },
   "EssLeave": {
    "docTypes": [
@@ -1931,8 +2124,19 @@
   },
   "EssMobileEndpoints": {
    "docTypes": [
-    "Announcement",
-    "ExpenseClaim"
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
+   "match": "any"
+  },
+  "EssPaymentTrackerService": {
+   "docTypes": [
+    "Employee",
+    "EmployeeAdvance",
+    "ExpenseClaim",
+    "PaymentEntry"
    ],
    "match": "all"
   },
@@ -1951,20 +2155,21 @@
    "docTypes": [],
    "match": "none"
   },
-  "EssRequestService": {
+  "EssReceiptScannerService": {
    "docTypes": [
-    "AttendanceCorrection",
-    "BiodataChangeRequest",
-    "Employee",
-    "EmployeeAdvance",
     "ExpenseClaim",
-    "FaceRegistration",
-    "LeaveApplication",
-    "OvertimeRequest",
-    "Project",
-    "ShiftSwapRequest"
+    "ExpenseClaimType"
    ],
    "match": "all"
+  },
+  "EssRequestService": {
+   "docTypes": [
+    "Employee",
+    "HRSettings",
+    "Location",
+    "ShiftType"
+   ],
+   "match": "any"
   },
   "EssReviewService": {
    "docTypes": [
@@ -1991,7 +2196,11 @@
   },
   "FaceTemplates": {
    "docTypes": [
-    "FaceRegistration"
+    "Employee",
+    "FaceRegistration",
+    "HRSettings",
+    "Location",
+    "ShiftType"
    ],
    "match": "any"
   },
@@ -2033,6 +2242,12 @@
   "FiscalYearRulesHook": {
    "docTypes": [
     "FiscalYear"
+   ],
+   "match": "any"
+  },
+  "GeneralLedgerReport": {
+   "docTypes": [
+    "Account"
    ],
    "match": "any"
   },
@@ -2284,6 +2499,8 @@
     "Contact",
     "CurrencyExchangeRate",
     "CustomerContract",
+    "DeferredRecognitionRun",
+    "DeferredSchedule",
     "DepreciationRun",
     "DevelopmentPlan",
     "DisciplinaryAction",
@@ -2334,6 +2551,7 @@
     "PurchaseOrder",
     "PurchaseRequest",
     "Quotation",
+    "RequestForQuotation",
     "SalaryAssignment",
     "SalaryComponent",
     "SalaryRateTable",
@@ -2352,6 +2570,7 @@
     "StockEntry",
     "StockReconciliation",
     "SuccessionPlan",
+    "SupplierQuotation",
     "TalentReview",
     "TaxInvoice",
     "TrainingEvent",
@@ -2481,12 +2700,16 @@
    "docTypes": [
     "Attendance",
     "AttendanceCorrection",
+    "Employee",
     "EmployeeDailySchedule",
+    "HRSettings",
+    "Location",
     "OvertimeRequest",
     "Payslip",
     "ScheduleOptimization",
     "ShiftOverride",
-    "ShiftSwapRequest"
+    "ShiftSwapRequest",
+    "ShiftType"
    ],
    "match": "any"
   },
@@ -2613,6 +2836,7 @@
    "docTypes": [
     "AssetDisposal",
     "CommissionStatement",
+    "DeferredRecognitionRun",
     "DepreciationRun",
     "EmployeeAdvance",
     "ExpenseClaim",
@@ -2657,6 +2881,7 @@
    "docTypes": [
     "AssetDisposal",
     "CommissionStatement",
+    "DeferredRecognitionRun",
     "DepreciationRun",
     "EmployeeAdvance",
     "ExpenseClaim",
@@ -2783,6 +3008,12 @@
    ],
    "match": "any"
   },
+  "PurchaseRequestCreateRfqAction": {
+   "docTypes": [
+    "PurchaseRequest"
+   ],
+   "match": "any"
+  },
   "PurchaseRequestHook": {
    "docTypes": [
     "PurchaseRequest"
@@ -2842,6 +3073,18 @@
    ],
    "match": "any"
   },
+  "RequestForQuotationCreateQuoteAction": {
+   "docTypes": [
+    "RequestForQuotation"
+   ],
+   "match": "any"
+  },
+  "RequestForQuotationHook": {
+   "docTypes": [
+    "RequestForQuotation"
+   ],
+   "match": "any"
+  },
   "Reversal": {
    "docTypes": [],
    "match": "none"
@@ -2855,6 +3098,7 @@
   "Rpt": {
    "docTypes": [
     "Account",
+    "JournalEntry",
     "PeriodClosingVoucher"
    ],
    "match": "all"
@@ -3063,6 +3307,18 @@
   "SuccessionPlanHook": {
    "docTypes": [
     "SuccessionPlan"
+   ],
+   "match": "any"
+  },
+  "SupplierQuotationHook": {
+   "docTypes": [
+    "SupplierQuotation"
+   ],
+   "match": "any"
+  },
+  "SupplierQuotationMakeOrderAction": {
+   "docTypes": [
+    "SupplierQuotation"
    ],
    "match": "any"
   },

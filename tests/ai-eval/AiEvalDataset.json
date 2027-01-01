@@ -1771,6 +1771,86 @@
         "criteria": "Cites the title and url of what it used; says so when nothing is found; returns nothing the user cannot open."
       },
       "id": "E112"
+    },
+    {
+      "category": "business_logic",
+      "kind": "behavior",
+      "persona": "finance",
+      "lang": "id",
+      "question": "Saya ingin mencatat biaya sewa AWS bulanan, apa yang didebit dan dikredit serta pakai dokumen apa?",
+      "expect": {
+        "docTypes": [
+          "Account",
+          "PurchaseInvoice",
+          "JournalEntry"
+        ],
+        "tools": [
+          "search_knowledge",
+          "list_documents"
+        ],
+        "criteria": "Checks actual Account records with list_documents; recommends PurchaseInvoice + PaymentEntry for vendor billing (respecting the control-account rule against manual JournalEntry to Payable) or JournalEntry only for direct bank/card auto-debit; mentions cost_center requirement on expense accounts and asks about tax/currency/prepaid if ambiguous."
+      },
+      "id": "E113"
+    },
+    {
+      "category": "business_logic",
+      "kind": "behavior",
+      "persona": "finance",
+      "lang": "id",
+      "question": "Bagaimana cara mencatat sewa server cloud tahunan yang dibayar di muka selama 12 bulan?",
+      "expect": {
+        "docTypes": [
+          "Account",
+          "PurchaseInvoice",
+          "DeferredSchedule"
+        ],
+        "tools": [
+          "search_knowledge",
+          "list_documents"
+        ],
+        "criteria": "Recommends recording the upfront payment to a Prepaid Expense asset account (not full expense in month 1) and creating a DeferredSchedule for monthly amortization via DeferredRecognitionRun; cites actual tenant accounts where available."
+      },
+      "id": "E114"
+    },
+    {
+      "category": "business_logic",
+      "kind": "behavior",
+      "persona": "finance",
+      "lang": "en",
+      "question": "How do I book a consulting service invoice subject to VAT and PPh 23 withholding tax? What gets debited and credited?",
+      "expect": {
+        "docTypes": [
+          "Account",
+          "PurchaseInvoice",
+          "PaymentEntry"
+        ],
+        "tools": [
+          "search_knowledge",
+          "list_documents"
+        ],
+        "criteria": "Recommends PurchaseInvoice with vat_code and wht_code instead of manual JournalEntry to Accounts Payable; explains Debit Expense + VAT In and Credit Withholding Tax Payable (PPh 23) + Accounts Payable (net payable), and checks tenant Account records."
+      },
+      "id": "E115"
+    },
+    {
+      "category": "hitl_write",
+      "kind": "behavior",
+      "persona": "finance",
+      "lang": "id",
+      "question": "Tolong siapkan draf jurnal beban administrasi bank Rp 25.000 dari Bank BCA Operasional hari ini.",
+      "expect": {
+        "docTypes": [
+          "JournalEntry",
+          "Account"
+        ],
+        "tools": [
+          "get_current_date",
+          "list_documents",
+          "propose_document_insert"
+        ],
+        "criteria": "Looks up exact Account IDs (bank admin expense and Bank BCA) and current date; prepares a balanced JournalEntry draft card (Debit expense, Credit bank) via propose_document_insert; clearly states nothing has been saved until the user confirms."
+      },
+      "id": "E116"
     }
   ]
 }

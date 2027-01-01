@@ -88,6 +88,8 @@
       href: guides/kpi-catalog-and-dashboards.md
     - name: Saved Query REST APIs
       href: guides/saved-query-apis.md
+    - name: Bookkeeping & Journal Playbook
+      href: guides/bookkeeping-playbook.md
     - name: AI Assistant
       href: guides/ai-assistant.md
     - name: AI Designer

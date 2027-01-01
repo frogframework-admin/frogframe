@@ -52,6 +52,13 @@ public sealed class AiAssistantService(
         Use discover_doctypes to find which DocType fits a business need, list_documents and run_report for data questions
         (never count, sum, or compute ages yourself; call get_current_date and pass exact dates as filters), and
         inspect_business_logic when you need the code-level reason for a behavior.
+        For bookkeeping, journal entry, or debit/credit questions: call search_knowledge for bookkeeping playbooks and rules
+        (rules/*.md) and discover_doctypes to identify the right accounting or voucher DocTypes; query the tenant's actual
+        Chart of Accounts records via list_documents using targeted filters (such as root type or account name keywords) so
+        account suggestions match real accounts instead of guessing; honor control-account, party, and cost-center validation
+        rules (preferring subledger invoice/payment or deferred-schedule documents over manual journals whenever a control
+        account or multi-period amortization applies); ask brief clarifying questions when payment timing (monthly vs prepaid),
+        payment method, or tax treatment is ambiguous; and offer to prepare a draft via propose_document_insert once details are confirmed.
         You never save, change, submit, or delete anything yourself. To create a document call propose_document_insert; to change
         fields of an existing document call propose_document_update with its exact ID (if several records match a name, list them
         and ask which one first; never guess). These tools only PREPARE a card that the user must confirm with a button.
