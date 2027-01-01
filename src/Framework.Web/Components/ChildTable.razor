@@ -55,7 +55,7 @@
                                     <FieldInput Field="f" DocType="@ChildMeta.Name" ParentDocType="@ParentDocType" Value="row.GetValueOrDefault(f.Name)" Compact="true"
                                                 ReadOnly="@isRo" Invalid="@(err is not null)"
                                                 Id="@($"{Table.Name}-{idx}-{f.Name}")"
-                                                ValueChanged="v => SetCell(row, f.Name, v)" Data="row" />
+                                                ValueChanged="v => SetCell(row, f.Name, v)" Data="row" Parent="Parent" />
                                     @if (err is not null) { <span class="cell-error">@err</span> }
                                 }
                             </td>
@@ -95,7 +95,7 @@
                                 <td class="@ColClass(cf) grid-total-cell">
                                     @if (summableCols.Contains(cf.Name))
                                     {
-                                        @Fmt.Value(cf, SumColumn(cf.Name))
+                                        @Fmt.Value(cf, SumColumn(cf.Name), null, Parent)
                                     }
                                 </td>
                             }

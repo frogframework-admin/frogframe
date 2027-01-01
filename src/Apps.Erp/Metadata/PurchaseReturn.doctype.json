@@ -14,6 +14,59 @@
     "allowAmend": true,
     "allowDelete": true
   },
+  "printFormat": {
+    "title": "Purchase Return",
+    "compact": true,
+    "party": [
+      {
+        "field": "vendor",
+        "addressLink": "primary_address",
+        "addressLines": [
+          "address_line1",
+          "address_line2",
+          "city province postal_code",
+          "country"
+        ],
+        "fields": [
+          "phone",
+          "tax_id"
+        ],
+        "languageField": "print_language"
+      }
+    ],
+    "infoFields": [
+      "posting_date",
+      "goods_receipt",
+      "reason"
+    ],
+    "tableColumns": {
+      "items": [
+        "qty",
+        "uom",
+        "batch_no",
+        "serial_nos"
+      ]
+    },
+    "lineText": {
+      "items": {
+        "code": "item",
+        "title": "item_name",
+        "label": "Description"
+      }
+    },
+    "sections": [
+      {
+        "title": "Notes",
+        "fields": [
+          "remarks"
+        ]
+      }
+    ],
+    "signLines": [
+      "Delivered by",
+      "Received by"
+    ]
+  },
   "fields": [
     {
       "name": "company",

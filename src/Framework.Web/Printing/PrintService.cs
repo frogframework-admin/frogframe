@@ -35,7 +35,7 @@ public sealed record Letterhead(string CompanyName, string? Address = null, stri
         { LogoDataUri = d.LogoDataUri, Align = d.Align, Accent = d.Accent, Rule = d.Rule, FooterText = d.FooterText };
 }
 
-public sealed record PrintField(string Label, string Value, bool Wide = false);
+public sealed record PrintField(string Label, string Value, bool Wide = false, bool Strong = false);
 public sealed record PrintSection(string? Title, IReadOnlyList<PrintField> Fields);
 public sealed record PrintColumn(string Label, bool Numeric);
 public sealed record PrintTable(string Title, IReadOnlyList<PrintColumn> Columns, IReadOnlyList<IReadOnlyList<string>> Rows);
@@ -76,6 +76,19 @@ public sealed record PrintModel
     public bool TwoLineFields { get; init; }
     /// <summary>Child tables print one block per row (label/value lines) instead of columns.</summary>
     public bool TablesAsRecords { get; init; }
+    /// <summary>Plain business layout (<see cref="PrintFormatDef.Compact"/>).</summary>
+    public bool Compact { get; init; }
+    /// <summary>Compact layout: name, address, phone and tax ID of the party, one text per line.</summary>
+    public IReadOnlyList<string> Party { get; init; } = [];
+    /// <summary>Compact layout: key data in one row under the title.</summary>
+    public IReadOnlyList<PrintField> Info { get; init; } = [];
+    /// <summary>Compact layout: places for a handwritten signature.</summary>
+    public IReadOnlyList<string> SignLines { get; init; } = [];
+    /// <summary>Language of the paper ("id"/"en"); null = texts as written in the metadata.</summary>
+    public string? Language { get; init; }
+    /// <summary>Translates the fixed texts of the layout.</summary>
+    public Func<string, string> Text { get; init; } = s => s;
+    public CultureInfo Culture => Language == Framework.Localization.Languages.Indonesian ? Fmt.Id : CultureInfo.InvariantCulture;
     /// <summary>Name of the designed print format used, if any.</summary>
     public string? FormatName { get; init; }
     /// <summary>Rendered HTML body when <see cref="PrintFormatDesign.UseCustomHtml"/> is active.</summary>
@@ -103,7 +116,7 @@ public sealed class ConfigLetterheadProvider(IConfiguration config) : ILetterhea
 
 public sealed class PrintService(DocumentService docs, IMetadataProvider metadata, IPermissionService permissions,
     ILetterheadProvider letterheads, TimeProvider clock, Framework.Printing.PrintDesignService? designs = null,
-    IEnumerable<IPrintContextEnricher>? enrichers = null)
+    IEnumerable<IPrintContextEnricher>? enrichers = null, Framework.Localization.TranslationCatalog? translations = null, IConfiguration? config = null)
 {
     public IPrintContextEnricher? GetEnricher(string docType) =>
         enrichers?.FirstOrDefault(e => string.Equals(e.DocType, docType, StringComparison.OrdinalIgnoreCase));
@@ -114,6 +127,7 @@ public sealed class PrintService(DocumentService docs, IMetadataProvider metadat
     /// </summary>
     public static List<string> DefaultTableColumns(CompiledDocType child) =>
         child.Fields
+            .Where(c => c.Def.Visible) // columns hidden on the form (accounts, cost prices, …) are not for paper either
             .Where(c => !c.IsLayout && c.Def.Type is not ("Check" or "Table" or "Password" or "Image" or "Attach" or "Signature"))
             .Where(c => !(c.Name.EndsWith("_name", StringComparison.Ordinal)
                           && child.ByName.TryGetValue(c.Name[..^5], out var link) && link.Def.Type == "Link"))
@@ -125,10 +139,49 @@ public sealed class PrintService(DocumentService docs, IMetadataProvider metadat
         BuildAsync(user, docType, name, (string?)null, ct);
 
     /// <summary>Print with a designed format by name; unknown or null names use the default format.</summary>
-    public async Task<PrintModel> BuildAsync(UserContext user, string docType, string name, string? format, CancellationToken ct = default)
+    public Task<PrintModel> BuildAsync(UserContext user, string docType, string name, string? format, CancellationToken ct = default) =>
+        BuildAsync(user, docType, name, format, null, ct);
+
+    /// <summary>Print in a chosen language; null = the language of the party, then <c>Print:Language</c> (compact formats only).</summary>
+    public async Task<PrintModel> BuildAsync(UserContext user, string docType, string name, string? format, string? language, CancellationToken ct = default)
     {
         var design = designs is null ? null : await designs.FormatAsync(user.TenantId, docType, format, ct);
-        return await BuildCoreAsync(user, docType, name, design, ct);
+        return await BuildCoreAsync(user, docType, name, design, ct, language);
+    }
+
+    /// <summary>Configuration key: language of compact documents whose party has none. Default Indonesian.</summary>
+    public const string LanguageConfigKey = "Print:Language";
+
+    /// <summary>"en", "en-US" or the English name of the language ("English") → "en".</summary>
+    private static string? LanguageCode(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null
+        : Framework.Localization.Languages.Supported.Select(l => l.Code).FirstOrDefault(c => string.Equals(new CultureInfo(c).EnglishName, value.Trim(), StringComparison.OrdinalIgnoreCase))
+          ?? Framework.Localization.Languages.Normalize(value);
+
+    private async Task<string?> LanguageAsync(UserContext user, Document doc, CompiledDocType meta, PrintFormatDef pf, string? requested, CancellationToken ct)
+    {
+        if (translations is null) return null;
+        if (LanguageCode(requested) is { } chosen) return chosen;
+        if (!pf.Compact) return null; // other layouts keep the texts of their metadata
+        foreach (var p in pf.Party)
+        {
+            if (!meta.ByName.TryGetValue(p.Field, out var f) || doc.Data.GetValueOrDefault(p.Field) is not string { Length: > 0 } name) continue;
+            if (p.LanguageField is not null && (p.DocType ?? f.Def.LinkTo ?? (f.Def.LinkToField is { } tf ? doc.Data.GetValueOrDefault(tf) as string : null)) is { } type && metadata.Current.TryGet(type, out _))
+                try { if (LanguageCode((await docs.GetAsync(user, type, name, ct)).Data.GetValueOrDefault(p.LanguageField) as string) is { } own) return own; }
+                catch (Exception ex) when (ex is DocumentNotFoundException or PermissionDeniedException) { }
+            break;
+        }
+        return LanguageCode(config?[LanguageConfigKey]) ?? Framework.Localization.Languages.Indonesian;
+    }
+
+    /// <summary>
+    /// Translation for paper. Keys that start with "print:" apply to print only, so a document can say "Tanggal faktur"
+    /// while the form keeps its own label: "print:SalesInvoice.posting_date", then "print:Posting date", then "Posting date".
+    /// </summary>
+    private string Translate(string tenant, string? language, string text, string? key = null)
+    {
+        if (language is null || translations is null || text.Length == 0) return text;
+        return (key is not null && translations.TryExact(tenant, language, "print:" + key, out var t)) || translations.TryExact(tenant, language, "print:" + text, out t) || translations.TryExact(tenant, language, text, out t) ? t : text;
     }
 
     /// <summary>Live preview of an unsaved format in the designer (the document is still read with the user's permissions).</summary>
@@ -180,6 +233,10 @@ public sealed class PrintService(DocumentService docs, IMetadataProvider metadat
             TwoLineFields = draft.TwoLineFields,
             TablesAsRecords = draft.TablesAsRecords,
             FormatName = draft.Name,
+            Compact = pf.Compact,
+            Party = pf.Party.Count > 0 && meta.ByName.TryGetValue(pf.Party[0].Field, out var partyField) ? [$"[{partyField.Label}]", "[Address]"] : [],
+            Info = pf.Compact ? pf.InfoFields.Where(meta.ByName.ContainsKey).Select(n => new PrintField(meta.ByName[n].Label, $"[{meta.ByName[n].Label}]")).ToList() : [],
+            SignLines = pf.SignLines,
             CustomHtmlRendered = customHtmlRendered,
             CustomCss = customCss,
             Title = pf.Title ?? meta.Title,
@@ -208,15 +265,17 @@ public sealed class PrintService(DocumentService docs, IMetadataProvider metadat
         return letterheads.For(user.TenantId);
     }
 
-    private async Task<PrintModel> BuildCoreAsync(UserContext user, string docType, string name, Framework.Printing.PrintFormatDesign? design, CancellationToken ct)
+    private async Task<PrintModel> BuildCoreAsync(UserContext user, string docType, string name, Framework.Printing.PrintFormatDesign? design, CancellationToken ct, string? language = null)
     {
         // GetAsync menegakkan permission, scope, tenant, dan redaksi field — field terbatas tidak ikut tercetak.
         var doc = await docs.GetAsync(user, docType, name, ct);
         var meta = metadata.Current.Get(docType);
         var pf = design?.Format ?? meta.Def.PrintFormat ?? new PrintFormatDef();
         var titles = new Dictionary<(string, string), string?>();
+        var lang = await LanguageAsync(user, doc, meta, pf, language, ct);
+        string L(string text, string? key = null) => Translate(user.TenantId, lang, text, key);
 
-        async Task<string> Display(CompiledField f, object? v)
+        async Task<string> Display(CompiledField f, object? v, IReadOnlyDictionary<string, object?>? row = null)
         {
             if (f.Def.Type == "Link" && v is string link)
             {
@@ -234,13 +293,15 @@ public sealed class PrintService(DocumentService docs, IMetadataProvider metadat
                 }
                 return title is null ? link : $"{title} ({link})";
             }
-            return Fmt.Value(f, v);
+            return row is null ? Fmt.Value(f, v, doc.Data) : Fmt.Value(f, v, row, doc.Data);
         }
 
         bool Readable(CompiledField f) => permissions.CanReadField(user, meta, f);
 
+        var compact = pf.Compact ? await BuildCompactAsync(user, doc, meta, pf, Readable, lang, ct) : null;
+
         // Blok isian
-        var sectionDefs = pf.Sections ?? meta.Layout.SelectMany(t => t.Sections)
+        var sectionDefs = compact is not null ? [] : pf.Sections ?? meta.Layout.SelectMany(t => t.Sections)
             .Select(s => new PrintSectionDef
             {
                 // Tabs inside a section are printed one after the other: "Section · Tab".
@@ -258,16 +319,16 @@ public sealed class PrintService(DocumentService docs, IMetadataProvider metadat
                 {
                     if (!Readable(f) || pf.TotalFields.Contains(fname) || f.IsLayout || f.Def.Type == "Password") continue;
                     var v = doc.Data.GetValueOrDefault(fname);
-                    fields.Add(new PrintField(f.Label, await Display(f, v), f.Def.Type is "Text" or "TextEditor" or "Markdown"));
+                    fields.Add(new PrintField(L(f.Label, $"{docType}.{fname}"), await Display(f, v), f.Def.Type is "Text" or "TextEditor" or "Markdown"));
                 }
                 else fields.Add(new PrintField(fname, Fmt.Value(null, doc.Get(fname))));
             }
-            if (fields.Count > 0) sections.Add(new PrintSection(sd.Title, fields));
+            if (fields.Count > 0) sections.Add(new PrintSection(sd.Title is null ? null : L(sd.Title), fields));
         }
 
         // Child table
         var tables = new List<PrintTable>();
-        foreach (var tf in meta.TableFields.Where(Readable).Where(t => design is null || !design.HiddenTables.Contains(t.Name)))
+        foreach (var tf in meta.TableFields.Where(t => compact is null && Readable(t)).Where(t => design is null || !design.HiddenTables.Contains(t.Name)))
         {
             var child = metadata.Current.Get(tf.Def.ChildDocType!);
             var colNames = pf.TableColumns?.GetValueOrDefault(tf.Name) ?? DefaultTableColumns(child);
@@ -277,17 +338,19 @@ public sealed class PrintService(DocumentService docs, IMetadataProvider metadat
             foreach (var r in doc.Data.GetValueOrDefault(tf.Name) as List<Dictionary<string, object?>> ?? [])
             {
                 var cells = new List<string>();
-                foreach (var c in cols) cells.Add(await Display(c, r.GetValueOrDefault(c.Name)));
+                foreach (var c in cols) cells.Add(await Display(c, r.GetValueOrDefault(c.Name), r));
                 rows.Add(cells);
             }
-            tables.Add(new PrintTable(tf.Label, cols.Select(c => new PrintColumn(c.Label, c.Type.Editor == "number")).ToList(), rows));
+            tables.Add(new PrintTable(L(tf.Label, $"{docType}.{tf.Name}"), cols.Select(c => new PrintColumn(L(c.Label, $"{child.Name}.{c.Name}"), c.Type.Editor == "number")).ToList(), rows));
         }
 
         var totals = pf.TotalFields.Where(t => meta.ByName.TryGetValue(t, out var f) && Readable(f))
-            .Select(t => new PrintField(meta.ByName[t].Label, Fmt.Value(meta.ByName[t], doc.Data.GetValueOrDefault(t)))).ToList();
+            .Select(t => new PrintField(L(meta.ByName[t].Label, $"{docType}.{t}"), Fmt.Value(meta.ByName[t], doc.Data.GetValueOrDefault(t), doc.Data))).ToList();
 
         string? words = null;
-        if (pf.AmountInWordsField is { } aw && meta.ByName.TryGetValue(aw, out var awf) && Readable(awf) && Values.ToDecimal(doc.Data.GetValueOrDefault(aw)) is { } amount)
+        if (pf.AmountInWordsField is { } aw && meta.ByName.TryGetValue(aw, out var awf) && Readable(awf) && Values.ToDecimal(doc.Data.GetValueOrDefault(aw)) is { } amount
+            && lang != Framework.Localization.Languages.English // the words are Indonesian and say "rupiah"
+            && (awf.Def.CurrencyField is not { Length: > 0 } code || doc.Data.GetValueOrDefault(code) is null or "" or "IDR"))
             words = Terbilang.Rupiah(amount);
 
         // Tanda tangan elektronik dari riwayat workflow
@@ -310,7 +373,7 @@ public sealed class PrintService(DocumentService docs, IMetadataProvider metadat
         string? watermark = !pf.Watermark || !hasStatus ? null
             : doc.DocStatus == DocStatus.Draft ? "DRAFT"
             : doc.DocStatus == DocStatus.Cancelled ? (stateLabel ?? "CANCELLED").ToUpperInvariant()
-            : tone == "pending" ? "BELUM DISETUJUI" : null;
+            : tone == "pending" ? (lang == Framework.Localization.Languages.English ? "NOT APPROVED" : "BELUM DISETUJUI") : null;
 
         var lh = await LetterheadAsync(user, design?.Letterhead, ct);
         var now = clock.GetUtcNow();
@@ -336,26 +399,176 @@ public sealed class PrintService(DocumentService docs, IMetadataProvider metadat
             TwoLineFields = design?.TwoLineFields ?? false,
             TablesAsRecords = design?.TablesAsRecords ?? false,
             FormatName = design?.Name,
+            Compact = compact is not null,
+            Party = compact?.Party ?? [],
+            Info = compact?.Info ?? [],
+            SignLines = pf.SignLines.Select(s => L(s)).ToList(),
+            Language = lang,
+            Text = s => L(s),
             CustomHtmlRendered = customHtmlRendered,
             CustomCss = customCss,
-            Title = pf.Title ?? meta.Title,
+            Title = L(pf.Title ?? meta.Title),
             DocName = doc.Name,
             DocType = docType,
             StateLabel = stateLabel,
             StateTone = tone,
             Watermark = watermark,
             Created = doc.Created,
-            Sections = sections,
-            Tables = tables,
-            Totals = totals,
+            Sections = compact?.Notes ?? sections,
+            Tables = compact?.Tables.Where(t => design is null || !design.HiddenTables.Contains(t.Field)).Select(t => t.Table).ToList() ?? tables,
+            Totals = compact?.Totals ?? totals,
             AmountInWords = words,
             Signatures = signatures,
-            FooterNote = pf.FooterNote,
+            FooterNote = pf.FooterNote is null ? null : L(pf.FooterNote),
             PrintedBy = user.FullName,
             PrintedAt = now,
             VerificationCode = verCode,
             Version = doc.Version,
         };
+    }
+
+    // ---------------- Compact layout ----------------
+
+    private sealed record CompactParts(IReadOnlyList<string> Party, IReadOnlyList<PrintField> Info, IReadOnlyList<(string Field, PrintTable Table)> Tables,
+        IReadOnlyList<PrintField> Totals, IReadOnlyList<PrintSection> Notes);
+
+    private async Task<CompactParts> BuildCompactAsync(UserContext user, Document doc, CompiledDocType meta, PrintFormatDef pf, Func<CompiledField, bool> readable, string? lang, CancellationToken ct)
+    {
+        string L(string text, string? key = null) => Translate(user.TenantId, lang, text, key);
+        var english = lang == Framework.Localization.Languages.English;
+        var culture = english ? CultureInfo.GetCultureInfo("en-US") : Fmt.Id;
+        var loaded = new Dictionary<(string, string), Document?>();
+        async Task<Document?> LoadAsync(string docType, string name)
+        {
+            if (loaded.TryGetValue((docType, name), out var hit)) return hit;
+            Document? d = null;
+            try { if (metadata.Current.TryGet(docType, out _)) d = await docs.GetAsync(user, docType, name, ct); }
+            catch (Exception ex) when (ex is DocumentNotFoundException or PermissionDeniedException) { } // prints the plain name
+            return loaded[(docType, name)] = d;
+        }
+        async Task<string> LinkTextAsync(string docType, string name)
+        {
+            if (!metadata.Current.TryGet(docType, out var tm)) return name;
+            // Documents are known by their number, master data by their name.
+            if (tm.Def.Document.AllowSubmit || tm.Workflow is not null || tm.Def.ListView.TitleField is not { } titleField) return name;
+            return (await LoadAsync(docType, name))?.Data.GetValueOrDefault(titleField) as string is { Length: > 0 } title ? title : name;
+        }
+        async Task<string> TextAsync(CompiledField f, object? v, bool withCurrency)
+        {
+            if (Values.IsEmpty(v)) return "";
+            if (f.Def.Type == "Link" && v is string link) return await LinkTextAsync(f.Def.LinkTo!, link);
+            if (f.Def.Type == "Currency" && Values.ToDecimal(v) is { } amount)
+            {
+                // Rows of a child table name the field of this document as "parent.currency".
+                var source = f.Def.CurrencyField is { } cf && cf.StartsWith("parent.", StringComparison.Ordinal) ? cf["parent.".Length..] : f.Def.CurrencyField;
+                var currency = string.IsNullOrEmpty(source) ? null : doc.Data.GetValueOrDefault(source) as string;
+                var rupiah = string.IsNullOrEmpty(currency) || currency == "IDR";
+                var number = amount.ToString(rupiah ? "#,0.##" : "#,0.00", culture);
+                return !withCurrency ? number : rupiah ? "Rp" + number : $"{currency} {number}";
+            }
+            if (f.Def.Type == "Select" && v is string option) return L(option);
+            if (english)
+            {
+                if (f.Def.Type == "Date" && v is string day && DateOnly.TryParse(day, CultureInfo.InvariantCulture, out var date)) return date.ToString("d MMM yyyy", culture);
+                if (f.Def.Type is "Float" or "Int" or "Percent" && Values.ToDecimal(v) is { } n) return n.ToString("#,0.######", culture) + (f.Def.Type == "Percent" ? "%" : "");
+            }
+            if (f.Def.Type is "TextEditor" or "HTML" && v is string html) return Paragraphs(html);
+            return Fmt.Value(f, v);
+        }
+
+        // Party: name, address, then phone, tax ID, …
+        var party = new List<string>();
+        foreach (var p in pf.Party)
+        {
+            if (!meta.ByName.TryGetValue(p.Field, out var pfield) || !readable(pfield) || doc.Data.GetValueOrDefault(p.Field) is not string { Length: > 0 } name) continue;
+            var type = p.DocType ?? pfield.Def.LinkTo ?? (pfield.Def.LinkToField is { } tf ? doc.Data.GetValueOrDefault(tf) as string : null);
+            party.Add(type is null ? name : await LinkTextAsync(type, name));
+            if (type is not null && await LoadAsync(type, name) is { } who)
+            {
+                var whoMeta = metadata.Current.Get(type);
+                var (address, addressMeta) = (who, whoMeta);
+                if (p.AddressLink is { } al && whoMeta.ByName.GetValueOrDefault(al)?.Def.LinkTo is { } addressType)
+                {
+                    address = who.Data.GetValueOrDefault(al) is string { Length: > 0 } a ? await LoadAsync(addressType, a) : null;
+                    addressMeta = metadata.Current.Get(addressType);
+                }
+                if (address is not null)
+                    foreach (var line in p.AddressLines)
+                    {
+                        var parts = new List<string>();
+                        foreach (var n in line.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+                            if (addressMeta.ByName.TryGetValue(n, out var af) && await TextAsync(af, address.Data.GetValueOrDefault(n), false) is { Length: > 0 } text) parts.Add(text);
+                        if (parts.Count > 0) party.Add(string.Join(' ', parts));
+                    }
+                foreach (var n in p.Fields)
+                    if (whoMeta.ByName.TryGetValue(n, out var wf) && permissions.CanReadField(user, whoMeta, wf) && await TextAsync(wf, who.Data.GetValueOrDefault(n), false) is { Length: > 0 } text)
+                        party.Add($"{L(wf.Label, $"{type}.{n}")}: {text}");
+            }
+            break;
+        }
+
+        async Task<List<PrintField>> FieldsAsync(IEnumerable<string> names, bool withCurrency)
+        {
+            var list = new List<PrintField>();
+            foreach (var n in names)
+                if (meta.ByName.TryGetValue(n, out var f) && !f.IsLayout && f.Def.Type is not ("Table" or "Password") && readable(f)
+                    && await TextAsync(f, doc.Data.GetValueOrDefault(n), withCurrency) is { Length: > 0 } text)
+                    list.Add(new(L(f.Label, $"{meta.Name}.{n}"), text));
+            return list;
+        }
+
+        var tables = new List<(string, PrintTable)>();
+        foreach (var tf in meta.TableFields.Where(readable))
+        {
+            if (pf.TableColumns?.GetValueOrDefault(tf.Name) is not { Count: > 0 } names) continue; // only named tables
+            var child = metadata.Current.Get(tf.Def.ChildDocType!);
+            var rows = doc.Data.GetValueOrDefault(tf.Name) as List<Dictionary<string, object?>> ?? [];
+            if (rows.Count == 0 || (rows.Count == 1 && pf.OnlyWhenSeveralRows.Contains(tf.Name))) continue;
+            var text = pf.LineText?.GetValueOrDefault(tf.Name);
+            // A column in which no line has a value (batch, discount, …) says nothing: leave it out.
+            var columns = names.Where(child.ByName.ContainsKey).Select(n => child.ByName[n]).Where(c => rows.Any(r => r.GetValueOrDefault(c.Name) is var v
+                && !Values.IsEmpty(v) && !(c.Def.Type == "Percent" && Values.ToDecimal(v) == 0m))).ToList();
+            var cells = new List<IReadOnlyList<string>>();
+            foreach (var r in rows)
+            {
+                var row = new List<string>();
+                if (text is not null)
+                {
+                    var title = r.GetValueOrDefault(text.Title) as string ?? "";
+                    var code = text.Code is null ? null : r.GetValueOrDefault(text.Code) as string;
+                    var detail = text.Detail is null ? null : r.GetValueOrDefault(text.Detail) as string;
+                    var first = string.IsNullOrEmpty(code) || code == title ? title : $"[{code}] {title}".TrimEnd();
+                    row.Add(string.IsNullOrWhiteSpace(detail) || detail == title ? first : $"{first}\n{detail}");
+                }
+                foreach (var c in columns) row.Add(await TextAsync(c, r.GetValueOrDefault(c.Name), false));
+                cells.Add(row);
+            }
+            var heads = columns.Select(c => new PrintColumn(L(c.Label, $"{child.Name}.{c.Name}"), c.Type.Editor is "number" or "percent")).ToList();
+            if (text is not null) heads.Insert(0, new PrintColumn(L(text.Label ?? "Description"), false));
+            tables.Add((tf.Name, new PrintTable(L(tf.Label, $"{meta.Name}.{tf.Name}"), heads, cells)));
+        }
+
+        var totals = new List<PrintField>();
+        foreach (var n in pf.TotalFields)
+        {
+            if (!meta.ByName.TryGetValue(n, out var f) || !readable(f) || doc.Data.GetValueOrDefault(n) is not { } v || Values.IsEmpty(v)) continue;
+            var strong = f.Def.Summary == "total" || pf.TotalFields.Count == 1;
+            if (!strong && Values.ToDecimal(v) == 0m) continue;
+            totals.Add(new(L(f.Label, $"{meta.Name}.{n}"), await TextAsync(f, v, true), Strong: strong));
+        }
+        var notes = new List<PrintSection>();
+        foreach (var s in pf.Sections ?? [])
+            if (await FieldsAsync(s.Fields, true) is { Count: > 0 } fields) notes.Add(new(s.Title is null ? null : L(s.Title), fields));
+        return new(party, await FieldsAsync(pf.InfoFields, true), tables, totals, notes);
+    }
+
+    /// <summary>Text of an HTML fragment that keeps its line breaks and list items.</summary>
+    private static string Paragraphs(string html)
+    {
+        var text = System.Text.RegularExpressions.Regex.Replace(html, @"<li[^>]*>", "• ", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        text = System.Text.RegularExpressions.Regex.Replace(text, @"<br\s*/?>|</(p|div|li|h[1-6]|tr)>", "\n", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        text = System.Net.WebUtility.HtmlDecode(System.Text.RegularExpressions.Regex.Replace(text, "<[^>]+>", ""));
+        return System.Text.RegularExpressions.Regex.Replace(text, @"\n{3,}", "\n\n").Trim();
     }
 
     private async Task<Dictionary<string, object?>> BuildTemplateContextAsync(

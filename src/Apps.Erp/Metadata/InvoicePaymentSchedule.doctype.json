@@ -28,7 +28,8 @@
       "type": "Currency",
       "label": "Amount",
       "requiredWhen": "true",
-      "min": 0
+      "min": 0,
+      "currencyField": "parent.currency"
     }
   ]
 }

@@ -14,6 +14,37 @@
     "allowAmend": true,
     "allowDelete": true
   },
+  "printFormat": {
+    "title": "Request for Quotation",
+    "compact": true,
+    "infoFields": [
+      "rfq_date",
+      "response_deadline"
+    ],
+    "tableColumns": {
+      "items": [
+        "required_by",
+        "qty",
+        "uom"
+      ]
+    },
+    "lineText": {
+      "items": {
+        "code": "item",
+        "title": "item_name",
+        "detail": "description",
+        "label": "Description"
+      }
+    },
+    "sections": [
+      {
+        "title": "Terms",
+        "fields": [
+          "terms"
+        ]
+      }
+    ]
+  },
   "fields": [
     {
       "name": "company",

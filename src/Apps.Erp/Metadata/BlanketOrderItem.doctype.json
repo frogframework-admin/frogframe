@@ -41,7 +41,8 @@
       "label": "Agreed rate",
       "requiredWhen": "true",
       "min": 0,
-      "inListView": true
+      "inListView": true,
+      "currencyField": "parent.currency"
     },
     {
       "name": "ordered_qty",

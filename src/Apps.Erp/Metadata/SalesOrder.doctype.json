@@ -14,6 +14,64 @@
     "allowAmend": true,
     "allowDelete": true
   },
+  "printFormat": {
+    "title": "Sales Order",
+    "compact": true,
+    "party": [
+      {
+        "field": "customer",
+        "addressLink": "primary_address",
+        "addressLines": [
+          "address_line1",
+          "address_line2",
+          "city province postal_code",
+          "country"
+        ],
+        "fields": [
+          "phone",
+          "tax_id"
+        ],
+        "languageField": "print_language"
+      }
+    ],
+    "infoFields": [
+      "order_date",
+      "delivery_date",
+      "customer_po_no",
+      "payment_term"
+    ],
+    "tableColumns": {
+      "items": [
+        "qty",
+        "uom",
+        "rate",
+        "discount_percent",
+        "amount"
+      ]
+    },
+    "lineText": {
+      "items": {
+        "code": "item",
+        "title": "item_name",
+        "detail": "description",
+        "label": "Description"
+      }
+    },
+    "totalFields": [
+      "total",
+      "vat_amount",
+      "grand_total"
+    ],
+    "amountInWordsField": "grand_total",
+    "sections": [
+      {
+        "title": "Terms",
+        "fields": [
+          "terms"
+        ]
+      }
+    ]
+  },
   "fields": [
     {
       "name": "company",
@@ -99,7 +157,8 @@
       "compute": "sum(items.amount)",
       "inListView": true,
       "summary": "row",
-      "section": "Total"
+      "section": "Total",
+      "currencyField": "currency"
     },
     {
       "name": "vat_code",
@@ -127,7 +186,8 @@
       "label": "PPN",
       "compute": "round(tax_base * coalesce(vat_rate, 0) / 100, 2)",
       "summary": "row",
-      "section": "Total"
+      "section": "Total",
+      "currencyField": "currency"
     },
     {
       "name": "grand_total",
@@ -136,7 +196,8 @@
       "compute": "total + vat_amount",
       "inListView": true,
       "summary": "total",
-      "section": "Total"
+      "section": "Total",
+      "currencyField": "currency"
     },
     {
       "name": "vat_rate",
@@ -161,7 +222,8 @@
       "compute": "round(sum(items.taxable_amount) * coalesce(vat_dpp_factor, 1), 2)",
       "tab": "Tax",
       "section": "PPN",
-      "column": 2
+      "column": 2,
+      "currencyField": "currency"
     },
     {
       "name": "terms",
@@ -239,7 +301,8 @@
       "readOnlyWhen": "true",
       "description": "Computed when opened from submitted sales invoices",
       "tab": "More info",
-      "section": "Progress"
+      "section": "Progress",
+      "currencyField": "currency"
     },
     {
       "name": "billing_status",

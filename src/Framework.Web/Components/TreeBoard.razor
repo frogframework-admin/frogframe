@@ -83,7 +83,7 @@
                         @foreach (var f in extraFields)
                         {
                             if (node.Row.GetValueOrDefault(f.Name) is null or "") continue;
-                            <span title="@T.Label(f)">@T.Value(f, node.Row[f.Name])</span>
+                            <span title="@T.Label(f)">@T.Value(f, node.Row[f.Name], node.Row)</span>
                         }
                     </span>
                     @if (hasChildren)

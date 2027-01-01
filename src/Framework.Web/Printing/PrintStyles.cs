@@ -81,6 +81,30 @@ public static class PrintStyles
 .pf .sign-meta { font-size: 7.5pt; color: var(--muted); }
 .pf .sign.empty .sign-name { color: var(--muted); font-weight: 400; }
 .pf .note { margin-top: 16px; font-size: 8pt; color: var(--muted); }
+.pf .c-party { font-style: normal; width: 42%; margin: 22px 0 0 auto; overflow-wrap: anywhere; }
+.pf .c-party-name { font-weight: 600; }
+.pf .c-title { font-size: 19pt; font-weight: 400; line-height: 1.25; margin: 22px 0 14px; color: var(--title, var(--ink)); }
+.pf .c-info { display: flex; flex-wrap: wrap; gap: 8px 32px; margin-bottom: 16px; }
+.pf .c-label { font-weight: 700; }
+.pf .c-table-title { font-size: 10pt; font-weight: 700; margin: 14px 0 4px; }
+.pf table.c-items { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.pf table.c-items thead { display: table-header-group; }
+.pf table.c-items th { text-align: left; font-weight: 700; padding: 5px 5px; border-bottom: 1px solid var(--ink); vertical-align: bottom; }
+.pf table.c-items th:first-child { width: 40%; }
+.pf table.c-items td { padding: 6px 5px; vertical-align: top; overflow-wrap: anywhere; white-space: pre-wrap; }
+.pf table.c-items .num { text-align: right; white-space: nowrap; }
+.pf table.c-items tr { break-inside: avoid; }
+.pf .c-detail { color: var(--muted); font-size: 8.5pt; }
+.pf table.c-totals { border-collapse: collapse; width: 45%; margin: 10px 0 0 auto; border-top: 1px solid var(--line); break-inside: avoid; font-variant-numeric: tabular-nums; }
+.pf table.c-totals td { padding: 4px 5px; }
+.pf table.c-totals td:last-child { text-align: right; white-space: nowrap; }
+.pf table.c-totals tr.strong td { font-weight: 700; font-size: 11pt; border-top: 1px solid var(--ink); }
+.pf .c-words { margin: 10px 0 0; font-style: italic; }
+.pf .c-note { margin: 16px 0 0; }
+.pf .c-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.pf .c-small { font-size: 7.5pt; color: var(--muted); }
+.pf .c-signs { display: flex; flex-wrap: wrap; gap: 14px 40px; margin-top: 22px; break-inside: avoid; }
+.pf .c-signline { width: 48mm; margin-top: 20mm; padding-top: 4px; border-top: 1px solid var(--ink); }
 .pf .running { display: none; font-size: 7.5pt; color: var(--muted); }
 .pf .watermark { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 0; }
 .pf .watermark span { font-size: 82pt; font-weight: 800; letter-spacing: .08em; color: rgba(17, 24, 39, .06); transform: rotate(-30deg); white-space: nowrap; }

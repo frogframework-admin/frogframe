@@ -167,7 +167,8 @@
       "inListView": true,
       "section": "Stage & Amount",
       "column": 2,
-      "description": "Set automatically from the product total when there are product lines"
+      "description": "Set automatically from the product total when there are product lines",
+      "currencyField": "currency"
     },
     {
       "name": "lines_total",
@@ -175,7 +176,8 @@
       "label": "Product total",
       "compute": "sum(lines.amount)",
       "section": "Stage & Amount",
-      "column": 2
+      "column": 2,
+      "currencyField": "currency"
     },
     {
       "name": "weighted_amount",
@@ -183,7 +185,8 @@
       "label": "Weighted amount",
       "compute": "round(amount * coalesce(probability, 0) / 100, 2)",
       "section": "Stage & Amount",
-      "column": 2
+      "column": 2,
+      "currencyField": "currency"
     },
     {
       "name": "next_step",

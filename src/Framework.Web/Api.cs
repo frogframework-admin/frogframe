@@ -644,11 +644,11 @@ public static class DocApi
         }));
 
         // ---------- Cetak ----------
-        api.MapGet("/print/{doctype}/{name}/pdf", (HttpContext http, string doctype, string name, bool? inline, string? format) => Run(http, $"doc:{doctype}:read", async (user, sp) =>
+        api.MapGet("/print/{doctype}/{name}/pdf", (HttpContext http, string doctype, string name, bool? inline, string? format, string? lang) => Run(http, $"doc:{doctype}:read", async (user, sp) =>
         {
-            var model = await sp.GetRequiredService<PrintService>().BuildAsync(user, doctype, name, format, http.RequestAborted);
+            var model = await sp.GetRequiredService<PrintService>().BuildAsync(user, doctype, name, format, lang, http.RequestAborted);
             var cache = sp.GetService<IMemoryCache>();
-            var cacheKey = ("print-pdf", user.TenantId, doctype, name, model.Version, model.VerificationCode, format ?? "", model.FormatName ?? "");
+            var cacheKey = ("print-pdf", user.TenantId, doctype, name, model.Version, model.VerificationCode, format ?? "", model.FormatName ?? "", model.Language ?? "");
             if (cache is null || !cache.TryGetValue(cacheKey, out byte[]? pdf) || pdf is null)
             {
                 var html = await sp.GetRequiredService<PrintHtmlRenderer>().RenderAsync(model);

@@ -53,7 +53,8 @@
       "requiredWhen": "true",
       "default": 0,
       "min": 0,
-      "inListView": true
+      "inListView": true,
+      "currencyField": "parent.currency"
     },
     {
       "name": "is_vat_applicable",
@@ -66,7 +67,8 @@
       "type": "Currency",
       "label": "Amount",
       "compute": "round(qty * rate * (1 - discount_percent / 100), 2)",
-      "inListView": true
+      "inListView": true,
+      "currencyField": "parent.currency"
     },
     {
       "name": "description",
@@ -103,7 +105,8 @@
       "type": "Currency",
       "label": "Line tax base",
       "compute": "amount * is_vat_applicable",
-      "visible": false
+      "visible": false,
+      "currencyField": "parent.currency"
     },
     {
       "name": "cost_center",

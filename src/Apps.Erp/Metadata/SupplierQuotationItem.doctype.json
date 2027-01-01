@@ -53,14 +53,16 @@
       "requiredWhen": "true",
       "default": 0,
       "min": 0,
-      "inListView": true
+      "inListView": true,
+      "currencyField": "parent.currency"
     },
     {
       "name": "amount",
       "type": "Currency",
       "label": "Amount",
       "compute": "round(qty * rate * (1 - discount_percent / 100), 2)",
-      "inListView": true
+      "inListView": true,
+      "currencyField": "parent.currency"
     },
     {
       "name": "lead_time_days",

@@ -88,6 +88,10 @@
       href: guides/report-builder.md
     - name: Letterheads & Print Formats
       href: guides/print-designer.md
+    - name: Compact PDF Printing
+      href: guides/compact-print.md
+    - name: Print Language & Currency
+      href: guides/print-language-and-currency.md
     - name: SQL Dashboards & Widgets
       href: guides/sql-dashboards.md
     - name: KPI Catalog & Analytics Dashboards

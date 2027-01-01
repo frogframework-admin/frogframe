@@ -43,6 +43,13 @@ else if (model is not null)
                           Options="@(formats.Select(f => new SelectOption<string>(f.Design.Name, f.Design.IsDefault ? $"{f.Design.Name} (default)" : f.Design.Name)).ToList())" />
             </div>
         }
+        @if (model.Language is not null)
+        {
+            <div style="min-width:11rem">
+                <BbSelect TValue="string" Value="@model.Language" ValueChanged="ChangeLanguage" AriaLabel="Print language"
+                          Options="@(Framework.Localization.Languages.Supported.Select(l => new SelectOption<string>(l.Code, l.Name)).ToList())" />
+            </div>
+        }
         <BbButton OnClick="PrintNow"><LucideIcon Name="printer" Size="16" /> Print</BbButton>
         <BbButton Variant="ButtonVariant.Outline" Href="@PdfHref"><LucideIcon Name="file-down" Size="16" /> Download PDF</BbButton>
     </div>
@@ -58,10 +65,16 @@ else
     [Parameter] public string Name { get; set; } = "";
     /// <summary>Designed print format to use (default format when empty or unknown).</summary>
     [SupplyParameterFromQuery(Name = "format")] public string? Format { get; set; }
+    /// <summary>Language of the paper; empty = the language of the customer or supplier, then the default.</summary>
+    [SupplyParameterFromQuery(Name = "lang")] public string? Lang { get; set; }
     private PrintModel? model;
     private IReadOnlyList<Framework.Printing.Stored<Framework.Printing.PrintFormatDesign>> formats = [];
 
-    private string PdfHref => $"/api/print/{DocType}/{Name}/pdf" + (model?.FormatName is { } f ? $"?format={Uri.EscapeDataString(f)}" : "");
+    private string PdfHref => $"/api/print/{DocType}/{Name}/pdf" + (model?.FormatName is { } f ? $"?format={Uri.EscapeDataString(f)}" : "?")
+        + (model?.Language is { } l ? $"&lang={l}" : "");
+
+    private void ChangeLanguage(string? value) =>
+        Nav.NavigateTo(Nav.GetUriWithQueryParameter("lang", string.IsNullOrEmpty(value) ? null : value), replace: true);
 
     private void ChangeFormat(string? value) =>
         Nav.NavigateTo(Nav.GetUriWithQueryParameter("format", string.IsNullOrEmpty(value) ? null : value), replace: true);
@@ -72,14 +85,14 @@ else
     private string? loadedKey = "\0";
     protected override async Task OnParametersSetAsync()
     {
-        var key = $"{DocType}/{Name}/{Format}";
+        var key = $"{DocType}/{Name}/{Format}/{Lang}";
         if (key == loadedKey) return;
         loadedKey = key;
         if (Current.User is null) return;
         try
         {
             formats = await Designs.FormatsAsync(Current.User.TenantId, DocType);
-            model = await Printer.BuildAsync(Current.User, DocType, Name, Format);
+            model = await Printer.BuildAsync(Current.User, DocType, Name, Format, Lang);
         }
         catch (Exception ex) when (ex is DocumentNotFoundException or PermissionDeniedException or KeyNotFoundException) { error = ex.Message; }
     }

@@ -14,6 +14,61 @@
     "allowAmend": true,
     "allowDelete": true
   },
+  "printFormat": {
+    "title": "Supplier Quotation",
+    "compact": true,
+    "party": [
+      {
+        "field": "vendor",
+        "addressLink": "primary_address",
+        "addressLines": [
+          "address_line1",
+          "address_line2",
+          "city province postal_code",
+          "country"
+        ],
+        "fields": [
+          "phone",
+          "tax_id"
+        ],
+        "languageField": "print_language"
+      }
+    ],
+    "infoFields": [
+      "quotation_date",
+      "valid_until",
+      "payment_term"
+    ],
+    "tableColumns": {
+      "items": [
+        "qty",
+        "uom",
+        "rate",
+        "discount_percent",
+        "amount",
+        "lead_time_days"
+      ]
+    },
+    "lineText": {
+      "items": {
+        "code": "item",
+        "title": "item_name",
+        "detail": "description",
+        "label": "Description"
+      }
+    },
+    "totalFields": [
+      "total"
+    ],
+    "sections": [
+      {
+        "title": "Terms",
+        "fields": [
+          "terms"
+        ]
+      }
+    ]
+  },
   "fields": [
     {
       "name": "company",
@@ -117,7 +172,8 @@
       "compute": "sum(items.amount)",
       "inListView": true,
       "summary": "total",
-      "section": "Total"
+      "section": "Total",
+      "currencyField": "currency"
     },
     {
       "name": "terms",

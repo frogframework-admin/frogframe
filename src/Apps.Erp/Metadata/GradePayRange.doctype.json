@@ -25,20 +25,23 @@
       "type": "Currency",
       "label": "Minimum",
       "requiredWhen": "true",
-      "min": 0
+      "min": 0,
+      "currencyField": "currency"
     },
     {
       "name": "mid_salary",
       "type": "Currency",
       "label": "Midpoint",
-      "min": 0
+      "min": 0,
+      "currencyField": "currency"
     },
     {
       "name": "max_salary",
       "type": "Currency",
       "label": "Maximum",
       "requiredWhen": "true",
-      "min": 0
+      "min": 0,
+      "currencyField": "currency"
     },
     {
       "name": "valid_from",

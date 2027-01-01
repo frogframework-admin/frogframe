@@ -220,6 +220,18 @@
       "section": "Sales"
     },
     {
+      "name": "print_language",
+      "type": "Select",
+      "label": "Print language",
+      "options": [
+        "Indonesian",
+        "English"
+      ],
+      "description": "Language of printed documents and PDFs; empty = the default of the application",
+      "tab": "Commercial",
+      "section": "Sales"
+    },
+    {
       "name": "default_price_list",
       "type": "Link",
       "label": "Price list",

@@ -54,9 +54,9 @@ public sealed class UiText(TranslationCatalog catalog, Framework.Web.CurrentUser
     public string State(string? workflowState, int docStatus) => this[Framework.Web.Fmt.StateLabel(workflowState, docStatus)];
 
     /// <summary>Fmt.Value plus translation of option values and yes/no.</summary>
-    public string Value(CompiledField? f, object? v)
+    public string Value(CompiledField? f, object? v, IReadOnlyDictionary<string, object?>? data = null, IReadOnlyDictionary<string, object?>? parent = null)
     {
-        var text = Framework.Web.Fmt.Value(f, v);
+        var text = Framework.Web.Fmt.Value(f, v, data, parent);
         if (f is null) return text;
         return f.Type.Editor is "select" or "check" || v is bool ? this[text] : text;
     }

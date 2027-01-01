@@ -10,13 +10,32 @@ public static class Fmt
 {
     public static readonly CultureInfo Id = CultureInfo.GetCultureInfo("id-ID");
 
+    /// <summary>
+    /// Value of a field together with its document (and the parent document of a child row), so that an amount gets the
+    /// currency of the document. Without the document only the number is shown: never a wrong currency.
+    /// </summary>
+    public static string Value(CompiledField? f, object? v, IReadOnlyDictionary<string, object?>? data, IReadOnlyDictionary<string, object?>? parent = null)
+    {
+        if (f?.Def is not { Type: "Currency", CurrencyField: { Length: > 0 } source } || v is null or "" || Values.ToDecimal(v) is not { } amount) return Value(f, v);
+        var fromParent = source.StartsWith("parent.", StringComparison.Ordinal);
+        var values = fromParent ? parent : data;
+        var name = fromParent ? source["parent.".Length..] : source;
+        return values is null || !values.TryGetValue(name, out var code) ? Number(amount) : Money(amount, code as string);
+    }
+
+    /// <summary>Amount with its currency: "Rp1.750.000" or "USD 1.750,5". No code = rupiah.</summary>
+    public static string Money(decimal amount, string? currency) =>
+        string.IsNullOrEmpty(currency) || currency == "IDR" ? "Rp" + Number(amount) : $"{currency} {Number(amount)}";
+
+    private static string Number(decimal amount) => amount.ToString("#,0.##", Id);
+
     public static string Value(CompiledField? f, object? v)
     {
         if (v is null || v is string { Length: 0 }) return "—";
         switch (f?.Def.Type)
         {
             case "Currency":
-                return Values.ToDecimal(v) is { } c ? "Rp" + c.ToString("#,0.##", Id) : v.ToString()!;
+                return Values.ToDecimal(v) is not { } c ? v.ToString()! : string.IsNullOrEmpty(f.Def.CurrencyField) ? "Rp" + Number(c) : Number(c);
             case "Float" or "Int":
                 return Values.ToDecimal(v) is { } n ? n.ToString("#,0.######", Id) : v.ToString()!;
             case "Date":
@@ -74,6 +93,22 @@ public static class Fmt
         long l => l.ToString(CultureInfo.InvariantCulture),
         _ => Convert.ToString(v, CultureInfo.InvariantCulture) ?? ""
     };
+
+    /// <summary>Raw value of a number input. Amounts use the decimal comma, the way they are typed and read back.</summary>
+    public static string RawNumber(CompiledField f, object? v) => f.Def.Type == "Currency" ? Raw(v).Replace('.', ',') : Raw(v);
+
+    /// <summary>
+    /// Typed amount → invariant number. "1.234.567" and "1.234,50" are Indonesian; "1,234.50" is also understood. A single
+    /// point is a decimal point unless exactly three digits follow it ("12.50" → 12.5, "12.500" → 12500).
+    /// </summary>
+    public static string CleanAmount(string typed)
+    {
+        var s = typed.Replace(" ", "").Replace("Rp", "");
+        int dot = s.LastIndexOf('.'), comma = s.LastIndexOf(',');
+        if (dot >= 0 && comma >= 0) return dot > comma ? s.Replace(",", "") : s.Replace(".", "").Replace(',', '.');
+        if (comma >= 0) return s.IndexOf(',') == comma ? s.Replace(',', '.') : s.Replace(",", "");
+        return dot >= 0 && s.IndexOf('.') == dot && s.Length - dot - 1 != 3 ? s : s.Replace(".", "");
+    }
 
     public static string When(DateTimeOffset t)
     {

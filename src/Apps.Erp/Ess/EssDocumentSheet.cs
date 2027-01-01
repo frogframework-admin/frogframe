@@ -51,7 +51,7 @@ public static class EssDocumentSheet
         {
             if (meta.ByName.TryGetValue(af, out var field) && field.Def.Type == "Currency" && doc.Get(af) is { } av)
             {
-                amount = FormatValue(field, av);
+                amount = FormatValue(field, av, doc.Data);
                 break;
             }
         }
@@ -120,7 +120,7 @@ public static class EssDocumentSheet
                                     name = cf.Name,
                                     label = cf.Label,
                                     type = cf.Def.Type,
-                                    value = isFile ? (info?.FileName ?? (fileId is not null ? "Attached file" : "—")) : FormatValue(cf, raw),
+                                    value = isFile ? (info?.FileName ?? (fileId is not null ? "Attached file" : "—")) : FormatValue(cf, raw, row, doc.Data),
                                     fileUrl = fileId is not null ? $"/files/{Uri.EscapeDataString(fileId)}" : null,
                                     fileName = info?.FileName ?? (fileId is not null ? (cf.Type.Editor == "image" ? "image.jpg" : "attachment") : null),
                                     isImage = cf.Type.Editor == "image" || (info?.ContentType?.StartsWith("image/", StringComparison.OrdinalIgnoreCase) == true),
@@ -155,7 +155,7 @@ public static class EssDocumentSheet
                             badge,
                             value = isFile
                                 ? (info?.FileName ?? (fileId is not null ? "Attached file" : "—"))
-                                : FormatValue(f, raw),
+                                : FormatValue(f, raw, doc.Data),
                             fileUrl = fileId is not null ? $"/files/{Uri.EscapeDataString(fileId)}" : null,
                             fileName = info?.FileName ?? (fileId is not null ? (f.Type.Editor == "image" ? "image.jpg" : "attachment") : null),
                             isImage = f.Type.Editor == "image" || (info?.ContentType?.StartsWith("image/", StringComparison.OrdinalIgnoreCase) == true),
@@ -288,14 +288,14 @@ public static class EssDocumentSheet
         };
     }
 
-    private static string FormatValue(CompiledField field, object? raw)
+    private static string FormatValue(CompiledField field, object? raw, IReadOnlyDictionary<string, object?>? data = null, IReadOnlyDictionary<string, object?>? parent = null)
     {
         if (raw is null) return "—";
         var idCulture = CultureInfo.GetCultureInfo("id-ID");
         switch (field.Def.Type)
         {
             case "Currency":
-                return Values.ToDecimal(raw) is { } cur ? $"Rp{cur.ToString("#,0", idCulture)}" : "—";
+                return string.IsNullOrEmpty(field.Def.CurrencyField) && Values.ToDecimal(raw) is { } cur ? $"Rp{cur.ToString("#,0", idCulture)}" : Framework.Web.Fmt.Value(field, raw, data, parent);
             case "Percent":
                 return Values.ToDecimal(raw) is { } pct ? $"{pct.ToString("0.##", idCulture)}%" : "—";
             case "Float" or "Int":

@@ -146,6 +146,7 @@ else
                                 <label class="pd-check"><input type="checkbox" checked="@fmt.TablesAsRecords" @onchange="e => Change(fmt with { TablesAsRecords = e.Value is true })" /> Show tables as records: one block per row</label>
                             </div>
                             <label>Title on paper<BbInput Value="@fmt.Format.Title" Placeholder="@meta.Title" ValueChanged="v => Edit(f => f.Title = string.IsNullOrWhiteSpace(v) ? null : v)" /></label>
+                            <label class="pd-check"><input type="checkbox" checked="@fmt.Format.Compact" @onchange="e => Edit(f => f.Compact = e.Value is true)" /> Compact layout: prints only the tables, totals and blocks listed here</label>
                             <label class="pd-check"><input type="checkbox" checked="@fmt.Format.Watermark" @onchange="e => Edit(f => f.Watermark = e.Value is true)" /> DRAFT / NOT APPROVED watermark on unfinished documents</label>
                             <div class="pd-states">
                                 <span class="pd-label">Design mode</span>
@@ -508,7 +509,7 @@ else
         var pf = meta.Def.PrintFormat is { } basePf
             ? JsonSerializer.Deserialize<PrintFormatDef>(JsonSerializer.Serialize(basePf, Json), Json)!
             : new PrintFormatDef();
-        pf.Sections ??= meta.Layout.SelectMany(t => t.Sections)
+        if (!pf.Compact) pf.Sections ??= meta.Layout.SelectMany(t => t.Sections)
             .Select(s => new PrintSectionDef
             {
                 Title = s.SubTab is null ? s.Title : string.IsNullOrWhiteSpace(s.ParentTitle) ? s.SubTab : $"{s.ParentTitle} · {s.SubTab}",

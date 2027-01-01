@@ -100,7 +100,7 @@ public sealed class HomeFeed(DocumentService docs, IServiceProvider services)
         foreach (var f in AmountFields)
             if (meta.ByName.TryGetValue(f, out var field) && field.Def.Type == "Currency" && doc.Get(f) is { } av)
             {
-                amount = Fmt.Value(field, av);
+                amount = Fmt.Value(field, av, doc.Data);
                 break;
             }
         return (party, summary, amount);

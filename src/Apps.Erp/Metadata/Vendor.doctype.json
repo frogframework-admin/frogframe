@@ -186,6 +186,18 @@
       "section": "Purchase"
     },
     {
+      "name": "print_language",
+      "type": "Select",
+      "label": "Print language",
+      "options": [
+        "Indonesian",
+        "English"
+      ],
+      "description": "Language of printed documents and PDFs; empty = the default of the application",
+      "tab": "Commercial",
+      "section": "Purchase"
+    },
+    {
       "name": "payment_term",
       "type": "Link",
       "label": "Payment terms",

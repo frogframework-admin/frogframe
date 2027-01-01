@@ -61,7 +61,8 @@
       "requiredWhen": "true",
       "min": 0,
       "inListView": true,
-      "column": 2
+      "column": 2,
+      "currencyField": "currency"
     },
     {
       "name": "customer",

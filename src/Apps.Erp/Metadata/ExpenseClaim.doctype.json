@@ -15,6 +15,30 @@
     "allowDelete": true
   },
   "workflow": "ExpenseClaimApproval",
+  "printFormat": {
+    "title": "Expense Claim",
+    "compact": true,
+    "infoFields": [
+      "employee_name",
+      "posting_date",
+      "purpose",
+      "project"
+    ],
+    "tableColumns": {
+      "items": [
+        "expense_date",
+        "expense_type",
+        "description",
+        "amount"
+      ]
+    },
+    "totalFields": [
+      "total_claimed",
+      "advance_settled",
+      "net_payable"
+    ],
+    "amountInWordsField": "net_payable"
+  },
   "fields": [
     {
       "name": "employee",

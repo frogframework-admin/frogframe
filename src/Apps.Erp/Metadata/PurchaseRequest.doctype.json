@@ -15,6 +15,36 @@
     "allowDelete": true
   },
   "workflow": "PurchaseRequestApproval",
+  "printFormat": {
+    "title": "Purchase Request",
+    "compact": true,
+    "infoFields": [
+      "requested_by",
+      "organization_unit",
+      "required_by",
+      "purpose"
+    ],
+    "tableColumns": {
+      "items": [
+        "required_by",
+        "qty",
+        "uom",
+        "estimated_rate",
+        "amount"
+      ]
+    },
+    "lineText": {
+      "items": {
+        "code": "item",
+        "title": "item_name",
+        "detail": "description",
+        "label": "Description"
+      }
+    },
+    "totalFields": [
+      "total_estimate"
+    ]
+  },
   "fields": [
     {
       "name": "company",

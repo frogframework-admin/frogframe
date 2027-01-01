@@ -141,6 +141,48 @@ public sealed class PrintFormatDef
     public string? FooterNote { get; set; }
     /// <summary>Tanda air DRAFT / BELUM DISETUJUI / DITOLAK untuk dokumen yang belum final.</summary>
     public bool Watermark { get; set; } = true;
+
+    // ---- compact layout (docs/guides/compact-print.md) ----
+
+    /// <summary>
+    /// Plain business layout: party at the right, title with number, one row of key data, items, totals. Prints only
+    /// what is named here: tables without <see cref="TableColumns"/> and fields outside the lists never reach the paper.
+    /// </summary>
+    public bool Compact { get; set; }
+    /// <summary>Who the document is for; the first entry whose field has a value is printed.</summary>
+    public List<PrintPartyDef> Party { get; set; } = [];
+    /// <summary>Key data in one row under the title (dates, references). Empty values are left out.</summary>
+    public List<string> InfoFields { get; set; } = [];
+    /// <summary>Per table: code, name and description of a line in one first column.</summary>
+    public Dictionary<string, PrintLineTextDef>? LineText { get; set; }
+    /// <summary>Tables printed only when they have more than one row, such as a payment schedule.</summary>
+    public List<string> OnlyWhenSeveralRows { get; set; } = [];
+    /// <summary>Empty places for a handwritten signature, e.g. ["Delivered by", "Received by"].</summary>
+    public List<string> SignLines { get; set; } = [];
+}
+
+public sealed class PrintPartyDef
+{
+    /// <summary>Link or DynamicLink field that holds the party.</summary>
+    public string Field { get; set; } = "";
+    /// <summary>DocType of the party when <see cref="Field"/> is a text field that holds its name; null for Link and DynamicLink.</summary>
+    public string? DocType { get; set; }
+    /// <summary>Link field of the party that holds its address; null = the address fields are on the party itself.</summary>
+    public string? AddressLink { get; set; }
+    /// <summary>Address lines; several fields on one line are separated by a space, e.g. "city province postal_code".</summary>
+    public List<string> AddressLines { get; set; } = [];
+    /// <summary>Field of the party with the language of its documents ("en", "English", …); null or empty = Print:Language.</summary>
+    public string? LanguageField { get; set; }
+    /// <summary>Further fields of the party, printed with their label (phone, tax ID).</summary>
+    public List<string> Fields { get; set; } = [];
+}
+
+public sealed class PrintLineTextDef
+{
+    public string? Code { get; set; }
+    public string Title { get; set; } = "";
+    public string? Detail { get; set; }
+    public string? Label { get; set; }
 }
 
 public sealed class PrintSectionDef
@@ -283,6 +325,11 @@ public sealed class FieldDef
     /// documents and not shown. Display only: the server still checks the value.
     /// </summary>
     public bool HideWhenSingleChoice { get; set; }
+    /// <summary>
+    /// Currency field: the field that holds the currency code of the amount, e.g. "currency", or "parent.currency" in a
+    /// child table. Null = rupiah.
+    /// </summary>
+    public string? CurrencyField { get; set; }
 }
 
 /// <summary>

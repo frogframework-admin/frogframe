@@ -14,6 +14,61 @@
     "allowAmend": true,
     "allowDelete": true
   },
+  "printFormat": {
+    "title": "Delivery Note",
+    "compact": true,
+    "party": [
+      {
+        "field": "customer",
+        "addressLink": "primary_address",
+        "addressLines": [
+          "address_line1",
+          "address_line2",
+          "city province postal_code",
+          "country"
+        ],
+        "fields": [
+          "phone",
+          "tax_id"
+        ],
+        "languageField": "print_language"
+      }
+    ],
+    "infoFields": [
+      "posting_date",
+      "sales_order",
+      "driver_name",
+      "vehicle_no"
+    ],
+    "tableColumns": {
+      "items": [
+        "qty",
+        "uom",
+        "batch_no",
+        "serial_nos"
+      ]
+    },
+    "lineText": {
+      "items": {
+        "code": "item",
+        "title": "item_name",
+        "label": "Description"
+      }
+    },
+    "sections": [
+      {
+        "title": "Notes",
+        "fields": [
+          "remarks"
+        ]
+      }
+    ],
+    "signLines": [
+      "Delivered by",
+      "Received by"
+    ],
+    "footerNote": "Goods received in good condition."
+  },
   "fields": [
     {
       "name": "company",
@@ -390,20 +445,5 @@
       "update",
       "action"
     ]
-  },
-  "printFormat": {
-    "title": "Delivery Note",
-    "tableColumns": {
-      "items": [
-        "item",
-        "item_name",
-        "qty",
-        "uom",
-        "batch_no",
-        "serial_nos"
-      ]
-    },
-    "footerNote": "Goods received in good condition. Name, date and signature:",
-    "watermark": true
   }
 }

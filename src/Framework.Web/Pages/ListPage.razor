@@ -421,7 +421,7 @@ else if (meta is not null)
                             }
                             else
                             {
-                                <span class="@(cf?.Type.Editor == "number" ? "num" : "")">@T.Value(cf, row.GetValueOrDefault(colKey))</span>
+                                <span class="@(cf?.Type.Editor == "number" ? "num" : "")">@T.Value(cf, row.GetValueOrDefault(colKey), row)</span>
                             }
                         </CellTemplate>
                     </BbDataGridPropertyColumn>

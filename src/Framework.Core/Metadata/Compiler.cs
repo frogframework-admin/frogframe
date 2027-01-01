@@ -612,6 +612,10 @@ public sealed partial class MetadataCompiler(IFieldTypeRegistry fieldTypes, Func
                 errors.Add(new(src, "workflow", $"Workflow '{d.Workflow}' milik DocType lain"));
         }
 
+        foreach (var f in d.Fields.Where(f => !string.IsNullOrEmpty(f.CurrencyField)))
+            if (f.Type != "Currency" || !(d.IsChild && f.CurrencyField!.StartsWith("parent.", StringComparison.Ordinal)) && !fieldNames.Contains(f.CurrencyField!))
+                errors.Add(new(src, $"fields.{f.Name}.currencyField", $"'{f.CurrencyField}' tidak ada, atau field ini bukan Currency"));
+
         if (d.PrintFormat is { } pf)
         {
             bool Known(string f) => fieldNames.Contains(f) || StandardFields.All.Contains(f);
@@ -628,6 +632,18 @@ public sealed partial class MetadataCompiler(IFieldTypeRegistry fieldTypes, Func
             }
             foreach (var f in pf.TotalFields.Where(f => !fieldNames.Contains(f)))
                 errors.Add(new(src, "printFormat.totalFields", $"Field '{f}' tidak ada"));
+            foreach (var f in pf.InfoFields.Where(f => !Known(f))) errors.Add(new(src, "printFormat.infoFields", $"Field '{f}' tidak ada"));
+            foreach (var p in pf.Party.Where(p => p.DocType is null ? d.Fields.FirstOrDefault(x => x.Name == p.Field) is not { Type: "Link" or "DynamicLink" } : !fieldNames.Contains(p.Field) || !defs.ContainsKey(p.DocType)))
+                errors.Add(new(src, "printFormat.party", $"'{p.Field}' harus field Link"));
+            foreach (var t in pf.OnlyWhenSeveralRows.Where(t => d.Fields.FirstOrDefault(x => x.Name == t) is not { Type: "Table" }))
+                errors.Add(new(src, "printFormat.onlyWhenSeveralRows", $"'{t}' bukan field Table"));
+            foreach (var (table, line) in pf.LineText ?? [])
+            {
+                if (d.Fields.FirstOrDefault(x => x.Name == table) is not { Type: "Table" } lt) { errors.Add(new(src, "printFormat.lineText", $"'{table}' bukan field Table")); continue; }
+                if (lt.ChildDocType is not null && defs.TryGetValue(lt.ChildDocType, out var lc))
+                    foreach (var c in new[] { line.Code, line.Title, line.Detail }.Where(c => c is not null && lc.Fields.All(x => x.Name != c)))
+                        errors.Add(new(src, "printFormat.lineText", $"Field '{c}' tidak ada di {lc.Name}"));
+            }
             if (pf.AmountInWordsField is { } aw && d.Fields.FirstOrDefault(x => x.Name == aw) is not { Type: "Currency" or "Float" or "Int" })
                 errors.Add(new(src, "printFormat.amountInWordsField", $"'{aw}' harus field angka"));
             if (pf.Signatures.Count > 0)
@@ -799,7 +815,7 @@ public static class MetadataDiff
             if (JsonSerializer.Serialize(of.Default) != JsonSerializer.Serialize(nf.Default))
                 changes.Add(new(ChangeRisk.NeedsTransform, $"fields.{name}.default", "Nilai default berubah"));
             if (of.PermLevel != nf.PermLevel) changes.Add(new(ChangeRisk.Risky, $"fields.{name}.permLevel", "Level permission field berubah"));
-            if (of.Label != nf.Label || of.Description != nf.Description || of.Tab != nf.Tab || of.Section != nf.Section || of.SubTab != nf.SubTab || of.Column != nf.Column || of.InListView != nf.InListView || of.VisibleWhen != nf.VisibleWhen || of.Filterable != nf.Filterable || of.Visible != nf.Visible || of.Pinned != nf.Pinned || of.RowGrouping != nf.RowGrouping || of.GroupCollapsedByDefault != nf.GroupCollapsedByDefault || of.Summary != nf.Summary || of.HideWhenSingleChoice != nf.HideWhenSingleChoice)
+            if (of.Label != nf.Label || of.Description != nf.Description || of.Tab != nf.Tab || of.Section != nf.Section || of.SubTab != nf.SubTab || of.Column != nf.Column || of.InListView != nf.InListView || of.VisibleWhen != nf.VisibleWhen || of.Filterable != nf.Filterable || of.Visible != nf.Visible || of.Pinned != nf.Pinned || of.RowGrouping != nf.RowGrouping || of.GroupCollapsedByDefault != nf.GroupCollapsedByDefault || of.Summary != nf.Summary || of.HideWhenSingleChoice != nf.HideWhenSingleChoice || of.CurrencyField != nf.CurrencyField)
                 changes.Add(new(ChangeRisk.Safe, $"fields.{name}", "Tampilan/label berubah"));
         }
         foreach (var (name, nf) in newFields.Where(kv => !oldFields.ContainsKey(kv.Key)))

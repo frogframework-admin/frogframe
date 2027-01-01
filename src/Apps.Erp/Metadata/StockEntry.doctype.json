@@ -14,6 +14,43 @@
     "allowAmend": true,
     "allowDelete": true
   },
+  "printFormat": {
+    "title": "Stock Entry",
+    "compact": true,
+    "infoFields": [
+      "posting_date",
+      "purpose",
+      "from_warehouse",
+      "to_warehouse"
+    ],
+    "tableColumns": {
+      "items": [
+        "qty",
+        "uom",
+        "batch_no",
+        "serial_nos"
+      ]
+    },
+    "lineText": {
+      "items": {
+        "code": "item",
+        "title": "item_name",
+        "label": "Description"
+      }
+    },
+    "sections": [
+      {
+        "title": "Notes",
+        "fields": [
+          "remarks"
+        ]
+      }
+    ],
+    "signLines": [
+      "Issued by",
+      "Received by"
+    ]
+  },
   "fields": [
     {
       "name": "company",

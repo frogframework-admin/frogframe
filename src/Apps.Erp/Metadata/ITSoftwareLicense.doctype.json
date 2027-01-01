@@ -153,7 +153,8 @@
       "label": "Cost",
       "min": 0,
       "column": 2,
-      "section": "Term & cost"
+      "section": "Term & cost",
+      "currencyField": "currency"
     },
     {
       "name": "license_key",

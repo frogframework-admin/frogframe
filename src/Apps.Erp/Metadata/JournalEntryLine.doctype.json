@@ -31,14 +31,16 @@
       "type": "Currency",
       "label": "Debit",
       "default": 0,
-      "min": 0
+      "min": 0,
+      "currencyField": "parent.currency"
     },
     {
       "name": "credit",
       "type": "Currency",
       "label": "Credit",
       "default": 0,
-      "min": 0
+      "min": 0,
+      "currencyField": "parent.currency"
     },
     {
       "name": "party_type",

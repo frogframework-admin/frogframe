@@ -48,7 +48,7 @@
                         @foreach (var f in cardFields)
                         {
                             if (row.GetValueOrDefault(f.Name) is null or "") continue;
-                            <div class="kb-card-field"><span>@T.Label(f)</span><span>@Fmt.Value(f, row[f.Name])</span></div>
+                            <div class="kb-card-field"><span>@T.Label(f)</span><span>@Fmt.Value(f, row[f.Name], row)</span></div>
                         }
                         @if (menuFor == name)
                         {

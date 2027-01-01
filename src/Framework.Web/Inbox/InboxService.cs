@@ -286,7 +286,7 @@ public sealed class InboxService(
             .Where(f => f.Def.InListView && !skip.Contains(f.Name) && f.Def.Type is not ("Table" or "Table MultiSelect" or "Attach" or "Attach Image" or "Signature"))
             .Select(f => (Field: f, Value: doc.Get(f.Name)))
             .Where(x => x.Value is not null && x.Value.ToString() is { Length: > 0 })
-            .Select(x => new InboxField(x.Field.Label, Fmt.Value(x.Field, x.Value)))
+            .Select(x => new InboxField(x.Field.Label, Fmt.Value(x.Field, x.Value, doc.Data)))
             .Where(x => x.Value != "—" && x.Value != party && x.Value != amount)
             .Take(MaxSummaryFields)
             .ToList();

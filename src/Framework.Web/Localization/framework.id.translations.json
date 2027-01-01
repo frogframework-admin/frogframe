@@ -1202,6 +1202,23 @@
     "Empty = calculated from the payment terms": "Kosong = dihitung dari termin pembayaran",
     "Filled in automatically": "Terisi otomatis",
     "Calculated from the ledger": "Dihitung dari buku besar",
-    "Empty = from the item, item group, then company": "Kosong = dari barang, grup barang, lalu perusahaan"
+    "Empty = from the item, item group, then company": "Kosong = dari barang, grup barang, lalu perusahaan",
+    "print:In words": "Terbilang",
+    "print:Page": "Halaman",
+    "print:of": "dari",
+    "print:Verification code": "Kode verifikasi",
+    "print:Printed by": "Dicetak oleh",
+    "print:No.": "No.",
+    "print:Created": "Dibuat",
+    "print:version": "versi",
+    "print:Line": "Baris",
+    "print:No rows.": "Tidak ada baris.",
+    "print:Not signed yet": "Belum ditandatangani",
+    "print:Electronically approved": "Disetujui secara elektronik",
+    "print:Description": "Keterangan",
+    "Print language": "Bahasa cetak",
+    "Currency code from field": "Kode mata uang dari field",
+    "Empty = rupiah": "Kosong = rupiah",
+    "Language of printed documents and PDFs; empty = the default of the application": "Bahasa dokumen cetak dan PDF; kosong = bawaan aplikasi"
   }
 }

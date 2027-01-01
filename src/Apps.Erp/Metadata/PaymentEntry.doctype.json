@@ -14,6 +14,58 @@
     "allowAmend": true,
     "allowDelete": true
   },
+  "printFormat": {
+    "title": "Payment",
+    "compact": true,
+    "party": [
+      {
+        "field": "party",
+        "addressLink": "primary_address",
+        "addressLines": [
+          "address_line1",
+          "address_line2",
+          "city province postal_code",
+          "country"
+        ],
+        "fields": [
+          "phone",
+          "tax_id"
+        ],
+        "languageField": "print_language"
+      }
+    ],
+    "infoFields": [
+      "posting_date",
+      "payment_type",
+      "mode_of_payment",
+      "bank_account",
+      "reference_no"
+    ],
+    "tableColumns": {
+      "references": [
+        "reference_name",
+        "due_date",
+        "allocated_amount"
+      ],
+      "deductions": [
+        "deduction_type",
+        "description",
+        "amount"
+      ]
+    },
+    "totalFields": [
+      "paid_amount"
+    ],
+    "amountInWordsField": "paid_amount",
+    "sections": [
+      {
+        "title": "Notes",
+        "fields": [
+          "remarks"
+        ]
+      }
+    ]
+  },
   "fields": [
     {
       "name": "company",
@@ -106,7 +158,8 @@
       "min": 0,
       "inListView": true,
       "section": "Payment",
-      "column": 2
+      "column": 2,
+      "currencyField": "currency"
     },
     {
       "name": "currency",
@@ -184,7 +237,8 @@
       "label": "Total allocated",
       "compute": "sum(references.allocated_amount)",
       "summary": "row",
-      "section": "Total"
+      "section": "Total",
+      "currencyField": "currency"
     },
     {
       "name": "total_deductions",
@@ -192,7 +246,8 @@
       "label": "Total deductions",
       "compute": "sum(deductions.amount)",
       "summary": "row",
-      "section": "Total"
+      "section": "Total",
+      "currencyField": "currency"
     },
     {
       "name": "unallocated_amount",
@@ -202,7 +257,8 @@
       "inListView": true,
       "description": "Remainder becomes party advance",
       "summary": "total",
-      "section": "Total"
+      "section": "Total",
+      "currencyField": "currency"
     },
     {
       "name": "party_account",

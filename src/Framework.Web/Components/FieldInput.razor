@@ -72,7 +72,7 @@
                       AriaLabel="@(Compact ? Field.Label : null)" Rows="@(Compact ? 1 : 2)" />
         break;
     case "number":
-        <FormTextInput Id="@Id" Value="@Fmt.Raw(Value)" ValueChanged="v => Emit(CleanNumber(v))" Invalid="@Invalid"
+        <FormTextInput Id="@Id" Value="@Fmt.RawNumber(Field, Value)" ValueChanged="v => Emit(CleanNumber(v))" Invalid="@Invalid"
                        Placeholder="@(Field.Def.Type == "Currency" ? "0" : null)" AriaLabel="@(Compact ? Field.Label : null)"
                        AdditionalAttributes="NumericAttrs" />
         break;
@@ -206,6 +206,8 @@
     [Parameter] public string? ParentDocType { get; set; }
     /// <summary>Data dokumen/baris saat ini (DynamicLink membaca DocType tujuan dari field lain).</summary>
     [Parameter] public IReadOnlyDictionary<string, object?>? Data { get; set; }
+    /// <summary>Document around a child row (currency of the amounts).</summary>
+    [Parameter] public IReadOnlyDictionary<string, object?>? Parent { get; set; }
     /// <summary>Dipanggil saat field Button diklik.</summary>
     [Parameter] public EventCallback<CompiledField> OnButton { get; set; }
 
@@ -222,8 +224,9 @@
     {
         if (string.IsNullOrWhiteSpace(raw)) return null;
         var s = raw.Replace(" ", "").Replace("Rp", "").Replace("%", "");
-        // Currency/Int: titik = pemisah ribuan (format Indonesia). Float/Percent: koma diterima sebagai desimal.
-        if (Field.Def.Type is "Currency" or "Int") s = s.Replace(".", "");
+        if (Field.Def.Type == "Currency") return Fmt.CleanAmount(s);
+        // Int: titik = pemisah ribuan (format Indonesia). Float/Percent: koma diterima sebagai desimal.
+        if (Field.Def.Type == "Int") s = s.Replace(".", "");
         return s.Replace(',', '.');
     }
 
@@ -303,5 +306,5 @@
         catch (System.Text.Json.JsonException) { return s; }
     }
 
-    private string Static() => T.Value(Field, Value);
+    private string Static() => T.Value(Field, Value, Data, Parent);
 }

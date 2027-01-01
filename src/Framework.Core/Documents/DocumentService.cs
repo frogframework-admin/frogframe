@@ -399,6 +399,9 @@ public sealed class DocumentService(
                 [StandardFields.Owner] = d.Owner, ["version"] = d.Version,
             };
             foreach (var c in fetchFields) row[c] = d.Get(c);
+            // The currency code belongs to the amounts, also when it is not a column itself.
+            foreach (var c in fetchFields)
+                if (meta.ByName.TryGetValue(c, out var af) && af.Def.CurrencyField is { Length: > 0 } code && Readable(code)) row.TryAdd(code, d.Get(code));
             foreach (var gf in meta.Fields.Where(f => f.Def.RowGrouping && Readable(f.Name))) row[gf.Name] = d.Get(gf.Name);
             if (lv.BoardField is { Length: > 0 } bf && Readable(bf)) row[bf] = d.Get(bf);
             if (lv.TitleField is { } tf && Readable(tf)) row["_title"] = d.Get(tf);

@@ -136,7 +136,8 @@
       "label": "Contract value",
       "min": 0,
       "column": 2,
-      "section": "Term & value"
+      "section": "Term & value",
+      "currencyField": "currency"
     },
     {
       "name": "payment_frequency",

@@ -15,6 +15,29 @@
     "allowAmend": true,
     "allowDelete": true
   },
+  "printFormat": {
+    "title": "Journal Entry",
+    "compact": true,
+    "infoFields": [
+      "posting_date",
+      "voucher_type",
+      "reference_no",
+      "remarks"
+    ],
+    "tableColumns": {
+      "accounts": [
+        "account",
+        "party",
+        "description",
+        "debit",
+        "credit"
+      ]
+    },
+    "totalFields": [
+      "total_debit",
+      "total_credit"
+    ]
+  },
   "fields": [
     {
       "name": "company",
@@ -104,7 +127,8 @@
       "compute": "sum(accounts.debit)",
       "inListView": true,
       "summary": "row",
-      "section": "Total"
+      "section": "Total",
+      "currencyField": "currency"
     },
     {
       "name": "total_credit",
@@ -112,7 +136,8 @@
       "label": "Total credit",
       "compute": "sum(accounts.credit)",
       "summary": "row",
-      "section": "Total"
+      "section": "Total",
+      "currencyField": "currency"
     },
     {
       "name": "difference",
@@ -120,7 +145,8 @@
       "label": "Difference",
       "compute": "sum(accounts.debit) - sum(accounts.credit)",
       "summary": "total",
-      "section": "Total"
+      "section": "Total",
+      "currencyField": "currency"
     },
     {
       "name": "base_total_debit",

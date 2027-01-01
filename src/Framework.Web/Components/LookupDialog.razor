@@ -62,7 +62,7 @@
                                     <td class="nowrap"><strong>@name</strong></td>
                                     @foreach (var c in result.Columns)
                                     {
-                                        <td class="@(IsNum(c) ? "num" : "")">@Fmt.Value(TargetMeta.ByName.GetValueOrDefault(c), row.GetValueOrDefault(c))</td>
+                                        <td class="@(IsNum(c) ? "num" : "")">@Fmt.Value(TargetMeta.ByName.GetValueOrDefault(c), row.GetValueOrDefault(c), row)</td>
                                     }
                                 </tr>
                             }

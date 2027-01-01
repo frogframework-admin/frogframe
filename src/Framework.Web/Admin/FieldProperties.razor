@@ -212,6 +212,10 @@
 
 <div class="props-group">
     <div class="props-group-title">Display & permissions</div>
+    @if (Field.Type == "Currency")
+    {
+        <BbField><BbFieldLabel For="p-cur">Currency code from field</BbFieldLabel><BbInput Id="p-cur" Value="@Field.CurrencyField" ValueChanged="v => Set(() => Field.CurrencyField = Blank(v))" Placeholder="@(Design.Def.IsChild ? "e.g. parent.currency" : "e.g. currency")" /><BbFieldDescription>Empty = rupiah</BbFieldDescription></BbField>
+    }
     @if (Design.Def.IsChild)
     {
         <div class="label-row"><BbCheckbox Id="p-col" Checked="Field.Visible" CheckedChanged="v => Set(() => Field.Visible = v)" /><BbLabel For="p-col">Show as column in the table (otherwise under Columns)</BbLabel></div>

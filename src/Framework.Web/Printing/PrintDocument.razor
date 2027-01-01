@@ -4,6 +4,10 @@
 
 @* Page footer on each page: text is inserted into @page margin box (supported by Chrome/Edge). *@
 <style>@((MarkupString)$"@page {{ size: {PageSize}; @bottom-left {{ content: \"{CssString(PageFooter)}\"; white-space: pre-wrap; font: 7.5pt 'Public Sans', 'Segoe UI', Arial, 'Liberation Sans', 'DejaVu Sans', sans-serif; color: #6b7280; }} }}")</style>
+@if (Model.Language is not null)
+{
+    <style>@((MarkupString)$"@page {{ @bottom-right {{ content: \"{CssString(Model.Text("Page"))} \" counter(page) \" {CssString(Model.Text("of"))} \" counter(pages); }} }}")</style>
+}
 @if (!string.IsNullOrWhiteSpace(Model.CustomCss))
 {
     <style>@((MarkupString)Model.CustomCss)</style>
@@ -39,13 +43,70 @@
             {
                 <div class="custom-print-body">@((MarkupString)Model.CustomHtmlRendered)</div>
             }
+            else if (Model.Compact)
+            {
+                @if (Model.Party.Count > 0)
+                {
+                    <address class="c-party">@for (var i = 0; i < Model.Party.Count; i++) { <div class="@(i == 0 ? "c-party-name" : null)">@Model.Party[i]</div> }</address>
+                }
+                <h1 class="c-title">@Model.Title @Model.DocName</h1>
+                @if (Model.Info.Count > 0)
+                {
+                    <div class="c-info">@foreach (var f in Model.Info) { <div><div class="c-label">@f.Label</div><div>@f.Value</div></div> }</div>
+                }
+                @foreach (var t in Model.Tables)
+                {
+                    @if (Model.Tables.Count > 1) { <h2 class="c-table-title">@t.Title</h2> }
+                    <table class="c-items">
+                        <thead><tr>@foreach (var c in t.Columns) { <th class="@(c.Numeric ? "num" : null)">@c.Label</th> }</tr></thead>
+                        <tbody>
+                            @foreach (var row in t.Rows)
+                            {
+                                <tr>
+                                    @for (var c = 0; c < t.Columns.Count; c++)
+                                    {
+                                        var parts = row[c].Split('\n', 2);
+                                        <td class="@(t.Columns[c].Numeric ? "num" : null)">@parts[0]@if (parts.Length > 1) { <div class="c-detail">@parts[1]</div> }</td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+                @if (Model.Totals.Count > 0)
+                {
+                    <table class="c-totals">@foreach (var t in Model.Totals) { <tr class="@(t.Strong ? "strong" : null)"><td>@t.Label</td><td>@t.Value</td></tr> }</table>
+                }
+                @if (Model.AmountInWords is not null) { <p class="c-words">@Model.Text("In words"): @Model.AmountInWords</p> }
+                @foreach (var s in Model.Sections)
+                {
+                    <section class="c-note">
+                        @if (s.Title is not null) { <div class="c-label">@s.Title</div> }
+                        @foreach (var f in s.Fields) { <div class="c-text">@(s.Fields.Count > 1 ? f.Label + ": " : "")@f.Value</div> }
+                    </section>
+                }
+                @if (Model.Signatures.Any(x => x.Name is not null))
+                {
+                    <div class="c-signs">
+                        @foreach (var sg in Model.Signatures.Where(x => x.Name is not null))
+                        {
+                            <div><div class="c-label">@sg.Label</div><div>@sg.Name</div><div class="c-small">@sg.At!.Value.ToLocalTime().ToString("d MMM yyyy HH:mm", Model.Culture) · @sg.Code</div></div>
+                        }
+                    </div>
+                }
+                @if (Model.FooterNote is not null) { <p class="c-note c-text">@Model.FooterNote</p> }
+                @if (Model.SignLines.Count > 0)
+                {
+                    <div class="c-signs">@foreach (var l in Model.SignLines) { <div class="c-signline">@l</div> }</div>
+                }
+            }
             else
             {
             <div class="head">
                 <div>
                     <h1 class="title">@Model.Title</h1>
-                    <div class="docno">No. @Model.DocName</div>
-                    <div class="docmeta">Created @Model.Created.ToLocalTime().ToString("d MMMM yyyy", CultureInfo.InvariantCulture) · version @Model.Version</div>
+                    <div class="docno">@Model.Text("No.") @Model.DocName</div>
+                    <div class="docmeta">@Model.Text("Created") @Model.Created.ToLocalTime().ToString("d MMMM yyyy", Model.Culture) · @Model.Text("version") @Model.Version</div>
                 </div>
                 @if (!string.IsNullOrEmpty(Model.StateLabel))
                 {
@@ -76,14 +137,14 @@
                         @for (var i = 0; i < t.Rows.Count; i++)
                         {
                             <div class="record">
-                                <div class="record-head">Line @(i + 1)</div>
+                                <div class="record-head">@Model.Text("Line") @(i + 1)</div>
                                 @for (var c = 0; c < t.Columns.Count; c++)
                                 {
                                     <div class="record-row @(c == 0 ? "first" : "")"><span class="k">@t.Columns[c].Label</span><span class="v">@(string.IsNullOrWhiteSpace(t.Rows[i][c]) ? "—" : t.Rows[i][c])</span></div>
                                 }
                             </div>
                         }
-                        @if (t.Rows.Count == 0) { <p class="record-empty">No rows.</p> }
+                        @if (t.Rows.Count == 0) { <p class="record-empty">@Model.Text("No rows.")</p> }
                     </section>
                     continue;
                 }
@@ -104,7 +165,7 @@
                                     @for (var c = 0; c < t.Columns.Count; c++) { <td class="@(t.Columns[c].Numeric ? "num" : "")">@t.Rows[i][c]</td> }
                                 </tr>
                             }
-                            @if (t.Rows.Count == 0) { <tr><td colspan="@(t.Columns.Count + 1)">No rows.</td></tr> }
+                            @if (t.Rows.Count == 0) { <tr><td colspan="@(t.Columns.Count + 1)">@Model.Text("No rows.")</td></tr> }
                         </tbody>
                     </table>
                 </section>
@@ -118,7 +179,7 @@
             }
             @if (Model.AmountInWords is not null)
             {
-                <div class="words">In words: @Model.AmountInWords</div>
+                <div class="words">@Model.Text("In words"): @Model.AmountInWords</div>
             }
 
             @if (Model.Signatures.Count > 0)
@@ -130,13 +191,13 @@
                             <div class="sign-label">@sg.Label</div>
                             @if (sg.Name is not null)
                             {
-                                <div class="sign-mark">✓ Electronically approved</div>
+                                <div class="sign-mark">✓ @Model.Text("Electronically approved")</div>
                                 <div class="sign-name">@sg.Name</div>
-                                <div class="sign-meta">@sg.At!.Value.ToLocalTime().ToString("d MMM yyyy HH:mm", CultureInfo.InvariantCulture) · @sg.Code</div>
+                                <div class="sign-meta">@sg.At!.Value.ToLocalTime().ToString("d MMM yyyy HH:mm", Model.Culture) · @sg.Code</div>
                             }
                             else
                             {
-                                <div class="sign-name">Not signed yet</div>
+                                <div class="sign-name">@Model.Text("Not signed yet")</div>
                             }
                         </div>
                     }
@@ -158,8 +219,8 @@
     /// <summary>Watermark size scales with text length to fit diagonally on A4.</summary>
     private int WatermarkSize => (int)Math.Clamp(560 / ((Model.Watermark?.Length ?? 1) * 0.68), 36, 96);
 
-    private string FooterText =>
-        $"{Model.DocName} · Verification code {Model.VerificationCode} · Printed by {Model.PrintedBy}, {Model.PrintedAt.ToLocalTime().ToString("d MMM yyyy HH:mm", CultureInfo.InvariantCulture)}";
+    private string FooterText => Model.Compact ? $"{Model.DocName} · {Model.Text("Verification code")} {Model.VerificationCode}" :
+        $"{Model.DocName} · {Model.Text("Verification code")} {Model.VerificationCode} · {Model.Text("Printed by")} {Model.PrintedBy}, {Model.PrintedAt.ToLocalTime().ToString("d MMM yyyy HH:mm", Model.Culture)}";
 
     /// <summary>Page footer: letterhead footer line (if any) above the document line.</summary>
     private string PageFooter => Model.ShowLetterhead && Model.Letterhead.FooterText is { Length: > 0 } f ? f.Replace('\n', ' ') + "\n" + FooterText : FooterText;

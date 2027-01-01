@@ -14,6 +14,40 @@
     "allowAmend": true,
     "allowDelete": true
   },
+  "printFormat": {
+    "title": "Pick List",
+    "compact": true,
+    "infoFields": [
+      "pick_date",
+      "sales_order",
+      "warehouse",
+      "picker"
+    ],
+    "tableColumns": {
+      "items": [
+        "location",
+        "qty",
+        "uom",
+        "batch_no",
+        "picked_qty"
+      ]
+    },
+    "lineText": {
+      "items": {
+        "code": "item",
+        "title": "item_name",
+        "label": "Description"
+      }
+    },
+    "sections": [
+      {
+        "title": "Notes",
+        "fields": [
+          "remarks"
+        ]
+      }
+    ]
+  },
   "fields": [
     {
       "name": "company",

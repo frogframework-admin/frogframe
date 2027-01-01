@@ -14,6 +14,65 @@
     "allowAmend": true,
     "allowDelete": true
   },
+  "printFormat": {
+    "title": "Debit Note",
+    "compact": true,
+    "party": [
+      {
+        "field": "vendor",
+        "addressLink": "primary_address",
+        "addressLines": [
+          "address_line1",
+          "address_line2",
+          "city province postal_code",
+          "country"
+        ],
+        "fields": [
+          "phone",
+          "tax_id"
+        ],
+        "languageField": "print_language"
+      }
+    ],
+    "infoFields": [
+      "posting_date",
+      "return_against",
+      "reason"
+    ],
+    "tableColumns": {
+      "items": [
+        "qty",
+        "uom",
+        "rate",
+        "discount_percent",
+        "amount"
+      ]
+    },
+    "lineText": {
+      "items": {
+        "code": "item",
+        "title": "item_name",
+        "detail": "description",
+        "label": "Description"
+      }
+    },
+    "totalFields": [
+      "total",
+      "vat_amount",
+      "grand_total",
+      "wht_amount",
+      "payable_amount"
+    ],
+    "amountInWordsField": "payable_amount",
+    "sections": [
+      {
+        "title": "Notes",
+        "fields": [
+          "remarks"
+        ]
+      }
+    ]
+  },
   "fields": [
     {
       "name": "company",
@@ -97,7 +156,8 @@
       "compute": "sum(items.amount)",
       "inListView": true,
       "summary": "row",
-      "section": "Total"
+      "section": "Total",
+      "currencyField": "currency"
     },
     {
       "name": "vat_code",
@@ -125,7 +185,8 @@
       "label": "PPN",
       "compute": "round(tax_base * coalesce(vat_rate, 0) / 100, 2)",
       "summary": "row",
-      "section": "Total"
+      "section": "Total",
+      "currencyField": "currency"
     },
     {
       "name": "grand_total",
@@ -134,7 +195,8 @@
       "compute": "total + vat_amount",
       "inListView": true,
       "summary": "row",
-      "section": "Total"
+      "section": "Total",
+      "currencyField": "currency"
     },
     {
       "name": "wht_amount",
@@ -142,7 +204,8 @@
       "label": "Tax withheld",
       "compute": "round(wht_base * coalesce(wht_rate, 0) / 100, 2)",
       "summary": "row",
-      "section": "Total"
+      "section": "Total",
+      "currencyField": "currency"
     },
     {
       "name": "payable_amount",
@@ -151,7 +214,8 @@
       "compute": "grand_total - wht_amount",
       "inListView": true,
       "summary": "total",
-      "section": "Total"
+      "section": "Total",
+      "currencyField": "currency"
     },
     {
       "name": "base_grand_total",
@@ -171,7 +235,8 @@
       "description": "Calculated from the ledger",
       "summary": "row",
       "visibleWhen": "!empty(payment_status)",
-      "section": "Total"
+      "section": "Total",
+      "currencyField": "currency"
     },
     {
       "name": "payment_status",
@@ -213,7 +278,8 @@
       "compute": "round(sum(items.taxable_amount) * coalesce(vat_dpp_factor, 1), 2)",
       "tab": "Tax",
       "section": "PPN",
-      "column": 2
+      "column": 2,
+      "currencyField": "currency"
     },
     {
       "name": "tax_invoice_no",
@@ -260,7 +326,8 @@
       "compute": "sum(items.wht_base)",
       "tab": "Tax",
       "section": "PPh",
-      "column": 2
+      "column": 2,
+      "currencyField": "currency"
     },
     {
       "name": "vendor_name",

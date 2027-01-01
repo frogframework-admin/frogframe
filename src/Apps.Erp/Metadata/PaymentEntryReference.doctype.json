@@ -39,14 +39,16 @@
       "name": "outstanding_amount",
       "type": "Currency",
       "label": "Outstanding amount",
-      "description": "Filled in automatically on save"
+      "description": "Filled in automatically on save",
+      "currencyField": "parent.currency"
     },
     {
       "name": "allocated_amount",
       "type": "Currency",
       "label": "Allocated",
       "requiredWhen": "true",
-      "min": 0
+      "min": 0,
+      "currencyField": "parent.currency"
     }
   ],
   "rules": [

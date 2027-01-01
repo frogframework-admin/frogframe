@@ -1,0 +1,8 @@
+{
+  "language": "en",
+  "translations": {
+    "print:PPN": "VAT",
+    "print:Supplier delivery note / BAST no.": "Supplier delivery note no.",
+    "print:Total + VAT": "Total"
+  }
+}

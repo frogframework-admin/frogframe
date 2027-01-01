@@ -366,7 +366,7 @@ else if (meta is not null && doc is not null)
                                         <div class="form-summary-value">
                                             @if (sro)
                                             {
-                                                <output id="@f.Name">@Fmt.Value(f, model.GetValueOrDefault(f.Name))</output>
+                                                <output id="@f.Name">@Fmt.Value(f, model.GetValueOrDefault(f.Name), model)</output>
                                             }
                                             else
                                             {
@@ -1269,7 +1269,7 @@ else if (meta is not null && doc is not null)
                 }
                 var val = model.GetValueOrDefault(f.Name);
                 if (val is null || (val is string s && string.IsNullOrWhiteSpace(s))) continue;
-                yield return $"{f.Label}: {Fmt.Value(f, val)}";
+                yield return $"{f.Label}: {Fmt.Value(f, val, model)}";
                 count++;
             }
         }
