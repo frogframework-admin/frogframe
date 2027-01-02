@@ -251,7 +251,9 @@ public sealed class ErpHomeService(IDocumentStore store, IMetadataProvider metad
         var companyTask = Any("Company");
         var accountsTask = Any("Account");
         var fiscalTask = Any("FiscalYear", [new("start_date", "<=", D.Iso(today)), new("end_date", ">=", D.Iso(today))]);
-        var holidaysTask = Any("HolidayList", [new("to_date", ">=", D.Iso(today))]);
+        async Task<bool> HolidaysAsync() => await Any("HolidayList", [new("to_date", ">=", D.Iso(today))])
+            && (await HolidayDates.OpenListsAsync(m, today, ct)).Count == 0;
+        var holidaysTask = HolidaysAsync();
         var industryTask = Any(Scm.DocType);
         var linkedTask = Any("Employee", [new("user_id", "!=", null)]);
         var dir = services.GetService<IUserDirectory>();
@@ -272,7 +274,7 @@ public sealed class ErpHomeService(IDocumentStore store, IMetadataProvider metad
             new("accounts", "Set up the chart of accounts", "Import or create the accounts the company posts to.", await accountsTask, "/app/Account", false),
             new("fiscal-year", "Open the current fiscal year", "Postings need a fiscal year that covers today.", await fiscalTask, "/app/FiscalYear/new", false),
             new("industry", "Choose your industry", "Switches on the supply chain features your business uses, such as delivery notes, batches or manufacturing.", await industryTask, "/app/SupplyChainSettings", false),
-            new("holidays", "Add this year's holiday list", "Used for leave days, schedules and the next holiday on the home page.", await holidaysTask, "/app/HolidayList/new", false),
+            new("holidays", "Add this year's holiday list", "Used for leave days, schedules and the next holiday on the home page. Every holiday needs a date.", await holidaysTask, "/app/HolidayList", false),
             new("users", "Add users and give them roles", "Use specific roles (for example Finance-Payable) rather than group roles.", await usersTask, "/admin/users", false),
             new("employees", "Link users to employees", "Fill in the user on the employee record so self-service and approvals work.", await linkedTask, "/app/Employee", false),
             new("two-factor", "Require two-factor for admin roles", "Set FROGFRAME_2FA_REQUIRED_ROLES in .env (docs/guides/two-factor-and-sso.md).", twoFactor, null, false),

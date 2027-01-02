@@ -132,8 +132,9 @@ public sealed class ExchangeRateImport(DocumentService docs, IDocumentStore stor
     public async Task<RateImportPlan> PlanAsync(UserContext user, RateFile file, DateOnly? date, CancellationToken ct = default)
     {
         permissions.Demand(user, metadata.Current.Get(DocType), DocActions.Create);
-        var start = file.Start ?? date ?? throw Errors.One("rate_date", "Choose the date of the rates; it is not in the file");
-        if (file.Start is null && start > DateOnly.FromDateTime(clock.GetLocalNow().Date).AddDays(1)) throw Errors.One("rate_date", "The date of the rates is in the future");
+        var start = file.Start ?? date ?? throw Errors.One("rate_date", "Enter the 'Update Terakhir' date of the Bank Indonesia website; it is not in the file");
+        // Today in Jakarta, whatever the time zone of the server.
+        if (file.Start is null && start > DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime.AddHours(7))) throw Errors.One("rate_date", "The date of the rates is in the future");
 
         var m = new Masters(store, user.TenantId);
         var lines = new List<RateImportLine>();

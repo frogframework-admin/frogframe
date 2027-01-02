@@ -409,8 +409,9 @@ sealed partial class Tests
 
         await docs.InsertAsync(sys, "Account", P(("account_code", "1100"), ("account_name", "Cash"), ("root_type", "Asset"),
             ("report_type", "Balance Sheet"), ("normal_balance", "Debit"), ("account_type", "Cash"), ("is_group", false), ("is_active", true)));
-        await docs.InsertAsync(sys, "Account", P(("account_code", "1200"), ("account_name", "Accounts Receivable"), ("root_type", "Asset"),
-            ("report_type", "Balance Sheet"), ("normal_balance", "Debit"), ("account_type", "Receivable"), ("is_control_account", true), ("is_group", false), ("is_active", true)));
+        // Not a control account: a manual journal may not post to those (JournalEntryHook), and this test posts journals only.
+        await docs.InsertAsync(sys, "Account", P(("account_code", "1200"), ("account_name", "Other Receivables"), ("root_type", "Asset"),
+            ("report_type", "Balance Sheet"), ("normal_balance", "Debit"), ("cash_flow_section", "Operating - Working Capital"), ("is_group", false), ("is_active", true)));
         await docs.InsertAsync(sys, "Account", P(("account_code", "1500"), ("account_name", "Equipment"), ("root_type", "Asset"),
             ("report_type", "Balance Sheet"), ("normal_balance", "Debit"), ("account_type", "Fixed Asset"), ("is_group", false), ("is_active", true)));
         await docs.InsertAsync(sys, "Account", P(("account_code", "1590"), ("account_name", "Accumulated Depreciation"), ("root_type", "Asset"),
@@ -610,7 +611,7 @@ sealed partial class Tests
         var loadedRev = await docs.GetAsync(sys, "DeferredSchedule", defRev.Name);
         Assert.Equal(333.33m, Convert.ToDecimal(loadedRev!.Data["recognized_amount"]), "OnLoad computes recognized_amount");
         Assert.Equal(666.67m, Convert.ToDecimal(loadedRev.Data["remaining_amount"]), "OnLoad computes remaining_amount");
-        await Assert.Throws<ValidationFailedException>(
+        await Assert.Throws<LinkedDocumentException>(
             () => docs.RunActionAsync(sys, "DeferredSchedule", defRev.Name, DocActions.Cancel, loadedRev.Version, null),
             "Cannot cancel schedule with posted recognition run");
 

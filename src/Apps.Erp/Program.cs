@@ -49,6 +49,7 @@ builder.AddFrogFrameHost(o =>
 // Extension points (RFC §2.5): hooks, validators, event handlers, reports, jobs, roles, navigation of the ERP modules
 // (Core, Accounting, Finance, HR, Recruitment, Payroll, CRM, Stock, ITSM, Case, reports, daily jobs).
 builder.Services.AddErpHooks();
+Apps.Erp.Hooks.HolidayDates.AddErpHolidays(builder.Services); // warning for holidays without a date
 
 // ESS mobile: bearer refresh tokens live longer (default 30 days) so employees do not sign in again every day.
 builder.Services.Configure<Microsoft.AspNetCore.Authentication.BearerToken.BearerTokenOptions>(Microsoft.AspNetCore.Identity.IdentityConstants.BearerScheme,

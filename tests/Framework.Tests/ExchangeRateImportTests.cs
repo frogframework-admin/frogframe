@@ -53,8 +53,8 @@ sealed partial class Tests
         Assert.Equal(0, (await import.PlanAsync(w.Sys, KmkFile(), null)).ToSave, "the same file again changes nothing");
 
         // Bank Indonesia: the date comes from the user, an existing rate is replaced, a large change is pointed out.
-        await w.Rejected(() => import.PlanAsync(w.Sys, BiFile(), null), "Choose the date", "no date");
-        await w.Rejected(() => import.PlanAsync(w.Sys, BiFile(), new(2027, 3, 1)), "future", "future date");
+        await w.Rejected(() => import.PlanAsync(w.Sys, BiFile(), null), "Update Terakhir", "no date");
+        await w.Rejected(() => import.PlanAsync(w.Sys, BiFile(), new(2026, 12, 31)), "future", "tomorrow");
         await w.Insert("CurrencyExchangeRate", ("rate_date", "2026-12-30"), ("rate_type", "BI Middle Rate"), ("from_currency", "USD"), ("to_currency", "IDR"), ("exchange_rate", 18000m));
         await w.Insert("CurrencyExchangeRate", ("rate_date", "2026-12-29"), ("rate_type", "BI Middle Rate"), ("from_currency", "JPY"), ("to_currency", "IDR"), ("exchange_rate", 11300m));
         var bi = await import.PlanAsync(w.Sys, BiFile(), new(2026, 12, 30));

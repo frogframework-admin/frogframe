@@ -13,6 +13,9 @@ sealed partial class Tests
 {
     private static readonly DateOnly MatrixToday = DateOnly.FromDateTime(DateTime.Now.Date);
 
+    /// <summary>A working day, whatever day the tests run on (leave without working days is refused).</summary>
+    private static DateOnly NextMonday => MatrixToday.AddDays(7 - ((int)MatrixToday.DayOfWeek + 6) % 7);
+
     private static async Task<(DocumentService Docs, IDocumentStore Store, Masters M)> MatrixSetupAsync(ServiceProvider provider)
     {
         var docs = provider.GetRequiredService<DocumentService>();

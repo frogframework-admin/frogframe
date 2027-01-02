@@ -17,7 +17,7 @@
     "allowDelete": true
   },
   "naming": {
-    "pattern": "PR-{YYYY}-{#####}"
+    "pattern": "PR-2026-{#####}"
   },
   "workflow": "PurchaseRequestApproval",
   "fields": [

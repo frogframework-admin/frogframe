@@ -22,7 +22,7 @@ Tidak perlu mengetik satu per satu. Buka **Currency Exchange Rate > Import**, la
 | File | Tanggal | Disimpan sebagai |
 |---|---|---|
 | Kurs Pajak ([Kemenkeu](https://fiskal.kemenkeu.go.id/informasi-publik/kurs-pajak)) | dari "Periode berlaku" di file; mengisi Rate date dan Valid until | `Tax Rate (KMK)` |
-| Kurs Transaksi ([Bank Indonesia](https://www.bi.go.id/id/statistik/informasi-kurs/transaksi-bi/default.aspx)) | **tidak ada di file**: Anda isi sesuai tanggal di website | `BI Middle Rate` = (jual + beli) / 2 |
+| Kurs Transaksi ([Bank Indonesia](https://www.bi.go.id/id/statistik/informasi-kurs/transaksi-bi/default.aspx)) | **wajib diisi**: salin tanggal "Update Terakhir" di atas tabel kurs, karena tidak ada di file | `BI Middle Rate` = (jual + beli) / 2 |
 
 - **Yen:** kedua sumber menulis kurs per 100 yen. FrogFrame menyimpannya per 1 yen. File Kemenkeu tidak menyebut satuan ini, jadi periksa barisnya di layar.
 - Hanya mata uang yang aktif di daftar **Currency** yang disimpan; yang lain dilewati.

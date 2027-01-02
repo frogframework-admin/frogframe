@@ -4033,6 +4033,7 @@
     "FiscalYear",
     "GoodsReceipt",
     "HRSettings",
+    "HolidayList",
     "Interview",
     "JobApplicant",
     "JobCard",
@@ -4174,6 +4175,7 @@
     "FiscalYear",
     "GoodsReceipt",
     "HRSettings",
+    "HolidayList",
     "Interview",
     "JobApplicant",
     "JobCard",
@@ -5742,6 +5744,7 @@
     "FaceRegistration",
     "GoodsReceipt",
     "HRSettings",
+    "HolidayList",
     "JobChange",
     "JobRequisition",
     "LandedCostVoucher",
@@ -7140,6 +7143,23 @@
    "method": "BeforeValidateAsync",
    "file": "src/Apps.Erp/Hooks/GoalHooks.cs",
    "line": 169,
+   "shared": false
+  },
+  {
+   "id": "HolidayListHooks.cs:54",
+   "kind": "Warning",
+   "message": "{missing.Count} holidays have no date yet and count as working days: {string.Join(\", \", missing)}",
+   "pattern": ".+?\\s+holidays\\s+have\\s+no\\s+date\\s+yet\\s+and\\s+count\\s+as\\s+working\\s+days:\\s+.+?",
+   "field": null,
+   "condition": "HolidayDates.Missing(c.Doc) is { Count: > 0 } missing",
+   "docTypes": [
+    "HolidayList"
+   ],
+   "event": "Saat simpan/submit (validasi)",
+   "className": "HolidayListHook",
+   "method": "BeforeValidateAsync",
+   "file": "src/Apps.Erp/Hooks/HolidayListHooks.cs",
+   "line": 54,
    "shared": false
   },
   {

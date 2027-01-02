@@ -40,9 +40,9 @@
             else
             {
                 <div class="row" style="gap:.5rem;align-items:center;flex-wrap:wrap">
-                    <label for="rate-date"><strong>@T["Date of the rates"]</strong></label>
-                    <input id="rate-date" type="date" class="auth-input" style="width:auto" value="@dateText" @onchange="ChangeDateAsync" disabled="@busy" />
-                    <span class="muted small">@T["The Bank Indonesia file has no date: enter the date shown on the website."]</span>
+                    <label for="rate-date"><strong>@T["'Update Terakhir' date on the Bank Indonesia website"] <span style="color:var(--destructive)">*</span></strong></label>
+                    <input id="rate-date" type="date" class="auth-input" style="width:auto" value="@dateText" @onchange="ChangeDateAsync" disabled="@busy" required aria-required="true" />
+                    <span class="muted small">@T["Required: the file has no date. Copy the date next to 'Update Terakhir' above the rate table."]</span>
                 </div>
             }
         }
@@ -76,7 +76,7 @@
             {
                 <div class="row" style="margin-top:1rem">
                     <span class="spacer"></span>
-                    <BbButton Disabled="@(busy || plan.ToSave == 0)" OnClick="SaveAsync"><LucideIcon Name="save" Size="16" /> @T["Save"] (@plan.ToSave)</BbButton>
+                    <BbButton Disabled="@(busy || plan.ToSave == 0)" OnClick="SaveAsync"><LucideIcon Name="save" Size="16" /> @T["Save"] (@plan.ToSave) · @Show(plan.Start)</BbButton>
                 </div>
             }
         }

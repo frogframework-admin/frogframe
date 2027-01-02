@@ -28,8 +28,8 @@ sealed partial class Tests
         {
             ["employee"] = "STAFF-A",
             ["leave_type"] = "Annual",
-            ["from_date"] = D.Iso(MatrixToday.AddDays(5)),
-            ["to_date"] = D.Iso(MatrixToday.AddDays(6)),
+            ["from_date"] = D.Iso(NextMonday),
+            ["to_date"] = D.Iso(NextMonday.AddDays(1)),
             ["reason"] = "Family",
         });
 
@@ -355,8 +355,8 @@ sealed partial class Tests
         {
             ["employee"] = "STAFF-A",
             ["leave_type"] = "Annual",
-            ["from_date"] = D.Iso(MatrixToday.AddDays(7)),
-            ["to_date"] = D.Iso(MatrixToday.AddDays(8)),
+            ["from_date"] = D.Iso(NextMonday),
+            ["to_date"] = D.Iso(NextMonday.AddDays(1)),
             ["reason"] = "Position title test",
         });
         leave = await docs.RunActionAsync(staff, "LeaveApplication", leave.Name, "Submit for approval", leave.Version, null);

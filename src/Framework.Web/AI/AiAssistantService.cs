@@ -429,7 +429,8 @@ public sealed class AiAssistantService(
             return "/";
 
         var value = currentUrl.Trim();
-        if (Uri.TryCreate(value, UriKind.Absolute, out var absolute))
+        // On Linux "/app/Item?tab=x" also parses as an absolute (file) address, with the query as part of the path.
+        if (!value.StartsWith('/') && Uri.TryCreate(value, UriKind.Absolute, out var absolute))
             value = absolute.AbsolutePath;
         else
             value = value.Split('?', '#')[0];

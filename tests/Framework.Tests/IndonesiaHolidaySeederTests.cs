@@ -1,5 +1,8 @@
+using Apps.Erp;
 using Apps.Erp.Hooks;
 using Framework.Documents;
+using Framework.Hooks;
+using Framework.Metadata;
 using Framework.Persistence;
 using Framework.Security;
 using Microsoft.Extensions.DependencyInjection;
@@ -58,6 +61,44 @@ sealed partial class Tests
         await IndonesiaHolidaySeeder.EnsureYearAsync(provider, "acme", year, NullLogger.Instance);
         Assert.True(await store.GetAsync("acme", "HolidayList", $"Libur Nasional Indonesia {year}") is null, "covered year does not create another list");
         Assert.True(await store.GetAsync("acme", "HolidayList", existing.Name) is not null, "existing list remains intact");
+    }
+
+    [Test]
+    public async Task Holidays_without_a_date_are_reported_until_they_are_filled_in()
+    {
+        await using var provider = BuildErpProvider();
+        var (docs, store, _) = await MatrixSetupAsync(provider);
+        var sys = UserContext.System("acme");
+        var year = MatrixToday.Year;
+        var check = new HolidayDatesAdminCheck(store, TimeProvider.System);
+
+        // MatrixSetup may bring a list of its own; only the seeded one has holidays without a date.
+        foreach (var l in (await docs.ListAsync(sys, "HolidayList", new ListRequest())).Items) await docs.DeleteAsync(sys, "HolidayList", (string)l["name"]!, (await docs.GetAsync(sys, "HolidayList", (string)l["name"]!)).Version);
+        await IndonesiaHolidaySeeder.EnsureYearAsync(provider, "acme", year, NullLogger.Instance);
+        var name = $"Libur Nasional Indonesia {year}";
+        var finding = (await check.RunAsync(sys)).Single();
+        Assert.Equal((12, $"/app/HolidayList/{Uri.EscapeDataString(name)}"), (finding.Count, finding.Href), "twelve holidays wait for a date");
+
+        var list = await docs.GetAsync(sys, "HolidayList", name);
+
+        // HR gets one notification a month, however often the application starts.
+        var hr = new UserContext("hr1", "HR", "acme", new HashSet<string> { ErpRoles.HrTimeAttendance, ErpRoles.HrAdmin }, new Dictionary<string, string>());
+        var inbox = new InMemoryNotificationStore();
+        await using var hosted = new ServiceCollection().AddSingleton<IUserDirectory>(new TaxUsers(hr)).AddSingleton<INotificationStore>(inbox).BuildServiceProvider();
+        await HolidayDates.RemindAsync(hosted, "acme", list, CancellationToken.None);
+        await HolidayDates.RemindAsync(hosted, "acme", list, CancellationToken.None);
+        Assert.Equal(1, inbox.ForUser("acme", "hr1").Count, "one notification");
+
+        // Saving the list with open dates is allowed but says so.
+        var saving = new HookContext { User = sys, Meta = provider.GetRequiredService<IMetadataProvider>().Current.Get("HolidayList"), Doc = list, Lookup = null!, Docs = null!, Events = [] };
+        await new HolidayListHook().BeforeValidateAsync(saving, CancellationToken.None);
+        Assert.True(saving.Messages.Single().StartsWith("12 holidays have no date yet", StringComparison.Ordinal), "warning while saving");
+
+        var day = new DateOnly(year, 3, 1);
+        var rows = list.Data.Rows("holidays").Select(r => new Dictionary<string, object?>(r)).ToList();
+        foreach (var r in rows.Where(r => r["holiday_date"] is null)) { r["holiday_date"] = day.ToString("yyyy-MM-dd"); day = day.AddDays(1); }
+        await docs.UpdateAsync(sys, "HolidayList", name, list.Version, new Dictionary<string, object?> { ["holidays"] = rows });
+        Assert.Equal(0, (await check.RunAsync(sys)).Count, "nothing to report once every date is filled in");
     }
 
     private sealed class CapturingLogger : ILogger

@@ -24,6 +24,7 @@ public static class IndonesiaHolidaySeeder
         if (existing is not null)
         {
             WarnPendingDates(existing, tenant, year, logger);
+            await HolidayDates.RemindAsync(sp, tenant, existing, ct);
             return;
         }
 
@@ -38,6 +39,7 @@ public static class IndonesiaHolidaySeeder
         }, $"Seeded Indonesian public holidays for {year}", ct);
 
         WarnPendingDates(list, tenant, year, logger);
+        await HolidayDates.RemindAsync(sp, tenant, list, ct);
     }
 
     private static List<Dictionary<string, object?>> BuildHolidays(int year)
