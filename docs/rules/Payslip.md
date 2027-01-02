@@ -40,6 +40,7 @@ Aturan yang dijalankan kode saat dokumen Payslip (Payslip) disimpan, di-submit, 
 ## Aturan bersama yang juga berlaku
 
 - Approval: lihat `_shared-Approval.md`
+- LeaveMath: lihat `_shared-LeaveMath.md`
 - Masters: lihat `_shared-Masters.md`
 - Overtime: lihat `_shared-Overtime.md`
 - Payroll: lihat `_shared-Payroll.md`

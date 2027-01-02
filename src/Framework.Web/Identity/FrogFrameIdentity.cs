@@ -411,7 +411,8 @@ public sealed class PasswordChangeRequirementMiddleware(Microsoft.AspNetCore.Htt
         {
             context.Response.StatusCode = Microsoft.AspNetCore.Http.StatusCodes.Status403Forbidden;
             context.Response.ContentType = "application/problem+json";
-            await context.Response.WriteAsync("{\"title\":\"Password change required\",\"status\":403,\"detail\":\"You must change your default password at /account/password before continuing.\"}");
+            await context.Response.WriteAsync("{\"title\":\"Password change required\",\"status\":403,\"code\":\"password_change_required\"," +
+                "\"detail\":\"You must change your default password before continuing: POST /api/auth/change-password, or /account/password in the browser.\"}");
             return;
         }
         context.Response.Redirect(ChangePasswordPath + "?required=1");

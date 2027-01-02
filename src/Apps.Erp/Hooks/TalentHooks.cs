@@ -469,7 +469,8 @@ public sealed class TrainingRequestHook(IDocumentStore store, IServiceProvider? 
         var m = new Masters(store, c.Doc.TenantId);
         var d = c.Doc.Data;
         if (string.IsNullOrEmpty(d.Str("approver")) && d.Str("employee") is { } empId)
-            d["approver"] = await m.StrAsync("Employee", empId, "reports_to", ct);
+            d["approver"] = await m.GetAsync("Employee", empId, ct) is { } trainee
+                ? (await Hr.ResolveApproversAsync(m, trainee, null, Hr.Today(clock ?? TimeProvider.System), ct, "reports_to")).LineApprover : null;
 
         var progId = d.Str("training_program");
         if (!string.IsNullOrEmpty(progId))
@@ -587,6 +588,7 @@ public sealed class TrainingEventHook(IDocumentStore store, IServiceProvider? se
 
     public async Task AfterSaveAsync(HookContext c, CancellationToken ct)
     {
+        await NotifyInvitedAsync(c, ct);
         if (c.Doc.DocStatus != DocStatus.Submitted || c.Previous?.DocStatus == DocStatus.Submitted) return;
         var docs = services?.GetService<DocumentService>();
         var progId = c.Doc.Data.Str("training_program");
@@ -631,5 +633,23 @@ public sealed class TrainingEventHook(IDocumentStore store, IServiceProvider? se
             await docs.UpdateAsync(sys.User, "Employee", empId, emp.Version,
                 new Dictionary<string, object?> { ["competencies"] = comps }, ct);
         }
+    }
+
+    /// <summary>Tells newly invited employees, and all invited ones when the time changes. Not for events that already started.</summary>
+    private async Task NotifyInvitedAsync(HookContext c, CancellationToken ct)
+    {
+        var d = c.Doc.Data;
+        if (c.Doc.DocStatus != DocStatus.Draft || services?.GetService<IUserDirectory>() is not { } users || services.GetService<INotificationStore>() is not { } inbox) return;
+        if (DatetimeFieldType.ToZone(d.GetValueOrDefault("start_at")) is not { } start || start < (clock ?? TimeProvider.System).GetUtcNow()) return;
+        List<string?> Invited(IDictionary<string, object?>? x) => x?.Rows("attendees").Where(r => (r.Str("attendance") ?? "Invited") == "Invited").Select(r => r.Str("employee")).ToList() ?? [];
+        var now = Invited(d);
+        var moved = c.Previous is not null && DatetimeFieldType.ToZone(c.Previous.Data.GetValueOrDefault("start_at")) != start;
+        var known = Invited(c.Previous?.Data);
+        var when = $"{start:yyyy-MM-dd HH:mm}{(d.Str("location") is { } place ? $", {place}" : "")}";
+        await Notify.ToEmployeesAsync(users, inbox, c.Doc.TenantId, now.Except(known), $"You are invited to {d.Str("event_name")}", when, c.Doc.DocType, c.Doc.Name,
+            $"training|{c.Doc.Name}|invited", ct);
+        if (moved)
+            await Notify.ToEmployeesAsync(users, inbox, c.Doc.TenantId, now.Intersect(known), $"{d.Str("event_name")} has a new time", when, c.Doc.DocType, c.Doc.Name,
+                $"training|{c.Doc.Name}|{start:O}", ct);
     }
 }

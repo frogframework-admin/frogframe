@@ -37,6 +37,7 @@ public static class AiIndexPolicy
         {
             var f = def.Fields.FirstOrDefault(x => x.Name == name);
             if (f is null) return $"{def.Name}: ai.fields has unknown field '{name}'";
+            if (f.HiddenWhen is not null) return $"{def.Name}: ai.fields '{name}' has hiddenWhen and cannot be indexed";
             if (f.PermLevel > 0) return $"{def.Name}: ai.fields '{name}' has permLevel {f.PermLevel} and cannot be indexed";
             if (!TextTypes.Contains(f.Type)) return $"{def.Name}: ai.fields '{name}' is of type {f.Type}, which holds no searchable text";
         }
@@ -63,7 +64,7 @@ public static class AiIndexPolicy
             ? ai.Fields.Select(n => meta.Def.Fields.First(f => f.Name == n))
             : meta.Def.Fields.Where(f => TextTypes.Contains(f.Type));
         var sb = new StringBuilder();
-        foreach (var f in fields.Where(f => f.PermLevel == 0 && TextTypes.Contains(f.Type) && f.Name != ai.TitleField))
+        foreach (var f in fields.Where(f => f.PermLevel == 0 && f.HiddenWhen is null && TextTypes.Contains(f.Type) && f.Name != ai.TitleField))
         {
             var raw = doc.Data.TryGetValue(f.Name, out var v) ? v?.ToString() : null;
             var text = RichTypes.Contains(f.Type) ? AiChunker.StripHtml(raw) : raw?.Trim();

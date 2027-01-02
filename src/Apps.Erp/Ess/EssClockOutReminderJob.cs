@@ -35,12 +35,11 @@ public sealed class EssClockOutReminderJob : IScheduledJob
         if (users is null || inbox is null) return;
 
         var ess = context.Services.GetService<EssAttendanceService>();
-        var push = context.Services.GetService<EssPushDispatcher>();
         var liveFeed = context.Services.GetService<INotificationLiveFeed>();
         var clock = context.Services.GetService<TimeProvider>() ?? TimeProvider.System;
         var log = context.Services.GetService<ILoggerFactory>()?.CreateLogger<EssClockOutReminderJob>();
 
-        var result = await RunAsync(store, users, inbox, context.TenantId, clock, ess, push, liveFeed, ct);
+        var result = await RunAsync(store, users, inbox, context.TenantId, clock, ess, liveFeed, ct);
         if (result.RemindersSent + result.NcoutAlertsSent > 0)
             log?.LogInformation("Clock-out reminders: {Reminders} reminder(s), {Alerts} NCOUT alert(s)", result.RemindersSent, result.NcoutAlertsSent);
     }
@@ -52,7 +51,6 @@ public sealed class EssClockOutReminderJob : IScheduledJob
         string tenantId,
         TimeProvider clock,
         EssAttendanceService? ess = null,
-        EssPushDispatcher? push = null,
         INotificationLiveFeed? liveFeed = null,
         CancellationToken ct = default)
     {
@@ -151,16 +149,9 @@ public sealed class EssClockOutReminderJob : IScheduledJob
             }
         }
 
-        if (newlyWritten.Count > 0)
-        {
-            if (liveFeed is not null)
-            {
-                foreach (var n in newlyWritten)
-                    await liveFeed.PublishAsync(n, ct);
-            }
-            if (push is not null)
-                await push.DispatchAsync(newlyWritten, ct);
-        }
+        // The push to the phone follows from the inbox (EssPushQueue).
+        if (liveFeed is not null)
+            foreach (var n in newlyWritten) await liveFeed.PublishAsync(n, ct);
 
         return new RunResult(reminders, ncoutAlerts);
     }

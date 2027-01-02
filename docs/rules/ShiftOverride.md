@@ -16,6 +16,7 @@ Aturan yang dijalankan kode saat dokumen Shift Override (ShiftOverride) disimpan
 ## Aturan bersama yang juga berlaku
 
 - Approval: lihat `_shared-Approval.md`
+- LeaveMath: lihat `_shared-LeaveMath.md`
 - Masters: lihat `_shared-Masters.md`
 - Overtime: lihat `_shared-Overtime.md`
 - WsmLeaveSync: lihat `_shared-WsmLeaveSync.md`

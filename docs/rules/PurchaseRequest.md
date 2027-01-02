@@ -6,7 +6,7 @@ Aturan yang dijalankan kode saat dokumen Purchase Request (PurchaseRequest) disi
 
 ## Ringkasan perilaku
 
-- **ErpWorkflowApprovalNotifier**: Unified Inbox workflow notifications for all ERP workflow DocTypes outside the 7 self-service/shift-swap requests already handled by EssApprovalNotifier and ShiftSwapRequestHook. Resolves the next decision-makers directly from the compiled workflow transitions and notifies the requester/owner on final outcome.
+- **ErpWorkflowApprovalNotifier**: Unified Inbox workflow notifications for all ERP workflow DocTypes outside the 7 self-service/shift-swap requests already handled by EssApprovalNotifier and ShiftSwapRequestHook and outside the help tickets (TicketNotifier). Resolves the next decision-makers directly from the compiled workflow transitions and notifies the requester/owner on final outcome.
 - **PurchaseRequestHook**: Purchase Request: company &amp; cost center from requester; ordering status is computed on load.
 - **PurchaseRequestMakeOrderAction**: "Create purchase order" action from an approved purchase request (Purchasing role).
 - **PurchaseRequestCreateRfqAction**: Action "Create RFQ" on an approved Purchase Request.
@@ -40,6 +40,7 @@ Tombol **Create RFQ** di form Purchase Request hanya tampil bila `doc.WorkflowSt
 - FaceTemplates: lihat `_shared-FaceTemplates.md`
 - Fulfilment: lihat `_shared-Fulfilment.md`
 - HrApply: lihat `_shared-HrApply.md`
+- LeaveMath: lihat `_shared-LeaveMath.md`
 - Masters: lihat `_shared-Masters.md`
 - Overtime: lihat `_shared-Overtime.md`
 - PaymentRunExecutor: lihat `_shared-PaymentRunExecutor.md`

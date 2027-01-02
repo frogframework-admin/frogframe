@@ -207,6 +207,7 @@ public sealed class DocumentService(
         {
             if (!permissions.CanReadField(user, meta, field))
                 return null;
+            if (field.HiddenWhen is not null || field.Def.Type == "Table") doc = WithoutHidden(user, meta, doc);
             return doc.Data.TryGetValue(fieldName, out var v) ? v : null;
         }
         return doc.Get(fieldName);
@@ -315,7 +316,60 @@ public sealed class DocumentService(
         // Fields no longer present in the active metadata are not sent to the client.
         foreach (var key in copy.Data.Keys.Where(k => !meta.ByName.ContainsKey(k)).ToList())
             copy.Data.Remove(key);
+        return WithoutHidden(user, meta, copy);
+    }
+
+    // ---------------- hiddenWhen: values kept from a reader depending on the document ----------------
+
+    /// <summary>True when the reader may not see the value. An expression that cannot be evaluated hides it.</summary>
+    private bool IsHidden(CompiledField f, IReadOnlyDictionary<string, object?> data, UserContext user, IReadOnlyDictionary<string, object?>? parent = null) =>
+        f.HiddenWhen is not null && evaluator.Bool(f.HiddenWhen, true, data, user, parent);
+
+    private bool HasHiddenRules(CompiledDocType meta) => meta.Fields.Any(f => f.HiddenWhen is not null)
+        || meta.TableFields.Any(t => Meta.TryGet(t.Def.ChildDocType!, out var child) && child.Fields.Any(f => f.HiddenWhen is not null));
+
+    /// <summary>The document without the values this reader may not see now; the same instance when there are none.</summary>
+    private Document WithoutHidden(UserContext user, CompiledDocType meta, Document doc)
+    {
+        if (!HasHiddenRules(meta)) return doc;
+        var copy = doc.Clone();
+        var scope = ScopeData(doc);
+        foreach (var f in meta.Fields.Where(f => IsHidden(f, scope, user))) copy.Data.Remove(f.Name);
+        foreach (var t in meta.TableFields)
+        {
+            if (!Meta.TryGet(t.Def.ChildDocType!, out var child)) continue;
+            foreach (var row in ChildRows(copy, t.Name))
+                foreach (var name in child.Fields.Where(f => IsHidden(f, row, user, scope)).Select(f => f.Name).ToList())
+                    row.Remove(name);
+        }
         return copy;
+    }
+
+    /// <summary>
+    /// Rows sent by a writer who does not see every column: those columns keep what is stored. Rows are matched by the first
+    /// column the writer does see (the goal, the item …), in order when it occurs more than once; a new row gets no value.
+    /// </summary>
+    private void KeepHiddenColumns(UserContext user, CompiledField table, List<Dictionary<string, object?>> rows, List<Dictionary<string, object?>> stored, IReadOnlyDictionary<string, object?> scope)
+    {
+        var child = Resolve(table.Def.ChildDocType!);
+        if (child.Fields.All(f => f.HiddenWhen is null)) return;
+        var key = child.Fields.FirstOrDefault(f => f.HiddenWhen is null && !f.IsDerived && !f.IsLayout)?.Name;
+        var left = stored.ToList();
+        foreach (var row in rows)
+        {
+            var match = key is null ? null : left.FirstOrDefault(s => SameValue(s.GetValueOrDefault(key), row.GetValueOrDefault(key)));
+            if (match is not null) left.Remove(match);
+            foreach (var f in child.Fields.Where(f => IsHidden(f, match ?? row, user, scope))) row[f.Name] = match?.GetValueOrDefault(f.Name);
+        }
+    }
+
+    /// <summary>
+    /// Documents that match a filter on a value the reader may not see are left out: being in the result would tell the value.
+    /// </summary>
+    private List<Document> WithoutGuesses(UserContext user, CompiledDocType meta, IEnumerable<Document> found, IReadOnlyList<FilterClause> filters)
+    {
+        var asked = filters.Select(f => meta.ByName.GetValueOrDefault(f.Field)).Where(f => f?.HiddenWhen is not null).ToList();
+        return asked.Count == 0 ? found.ToList() : found.Where(d => ScopeData(d) is var scope && !asked.Any(f => IsHidden(f!, scope, user))).ToList();
     }
 
     public async Task<ListResponse> ListAsync(UserContext user, string docType, ListRequest req, CancellationToken ct = default, bool allowAllReadableFields = false)
@@ -372,9 +426,22 @@ public sealed class DocumentService(
 
         var pageSize = Math.Clamp(req.PageSize <= 0 ? lv.PageSize : req.PageSize, 1, QueryLimits.CountCap);
         var page = Math.Max(1, req.Page);
+        // A filter or sort on a value that is hidden in some documents (hiddenWhen): the page is cut here, after leaving those out.
+        bool Conditional(string field) => meta.ByName.TryGetValue(field, out var hf) && hf.HiddenWhen is not null;
+        var cutHere = scope is not RowScope.AllRows && (filters.Any(f => Conditional(f.Field)) || sort.Any(s => Conditional(s.Field)));
         var result = await store.QueryAsync(new StoreQuery(user.TenantId, docType, scope, filters,
             string.IsNullOrWhiteSpace(req.Search) ? null : req.Search.Trim(),
-            lv.SearchFields.Where(Readable).ToList(), sort, (page - 1) * pageSize, pageSize), ct);
+            lv.SearchFields.Where(f => Readable(f) && !Conditional(f)).ToList(), sort, cutHere ? 0 : (page - 1) * pageSize, cutHere ? 10_000 : pageSize), ct);
+        var found = WithoutGuesses(user, meta, result.Items, filters).Select(d => WithoutHidden(user, meta, d)).ToList();
+        var total = result.Total;
+        if (cutHere)
+        {
+            if (sort.FirstOrDefault() is { } by && Conditional(by.Field))
+                found = (by.Direction == "asc" ? found.OrderBy(d => d.Get(by.Field), Comparer<object?>.Create(Values.Compare))
+                    : found.OrderByDescending(d => d.Get(by.Field), Comparer<object?>.Create(Values.Compare))).ToList();
+            total = found.Count;
+            found = found.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+        }
 
         var defaultColumns = meta.ListColumns.Where(Readable).ToList();
         var allReadableFields = meta.Fields
@@ -390,7 +457,7 @@ public sealed class DocumentService(
             ? fetchFields
             : defaultColumns;
 
-        var items = result.Items.Select(d =>
+        var items = found.Select(d =>
         {
             var row = new Dictionary<string, object?>
             {
@@ -410,11 +477,11 @@ public sealed class DocumentService(
         if (social is not null && items.Count > 0)
         {
             // Tags of the documents on this page, in one query.
-            var tagsByName = await social.TagsForAsync(user.TenantId, docType, result.Items.Select(d => d.Name).ToList(), ct);
+            var tagsByName = await social.TagsForAsync(user.TenantId, docType, found.Select(d => d.Name).ToList(), ct);
             foreach (var row in items)
                 if (tagsByName.TryGetValue((string)row[StandardFields.Name]!, out var t)) row[Framework.Social.DocTags.ListKey] = t;
         }
-        return new ListResponse(items, result.Total, page, pageSize, columns, result.TotalCapped);
+        return new ListResponse(items, total, page, pageSize, columns, result.TotalCapped);
     }
 
     /// <summary>Query for reports/exports: applies the same tenant scope, row-level scope, and field redaction as the list view, without UI paging.</summary>
@@ -446,7 +513,7 @@ public sealed class DocumentService(
                 throw new InvalidPayloadException($"Filter '{f.Field} {f.Op}' is not allowed", [f.Field]);
         var scope = await ScopeAsync(user, meta, DocActions.Read, ct);
         var res = await store.QueryAsync(new StoreQuery(user.TenantId, docType, scope, filters, null, [], meta.Def.ListView.DefaultSort, 0, take) { CountTotal = false }, ct);
-        return res.Items.Select(d => RedactForRead(user, meta, d)).ToList();
+        return WithoutGuesses(user, meta, res.Items, filters).Select(d => RedactForRead(user, meta, d)).ToList();
     }
 
     /// <summary>
@@ -474,6 +541,7 @@ public sealed class DocumentService(
         bool Readable(string field) => StandardFields.Queryable.Contains(field) ||
             (meta.ByName.TryGetValue(field, out var f) && !f.IsLayout && f.Def.Type != "Password" && permissions.CanReadField(user, meta, f));
 
+        bool Conditional(string field) => meta.ByName.TryGetValue(field, out var hf) && hf.HiddenWhen is not null;
         var filterable = new HashSet<string>(meta.Fields.Where(f => meta.IsQueryable(f.Name) && Readable(f.Name)).Select(f => f.Name).Concat(StandardFields.Queryable));
         var filters = new List<FilterClause>();
         foreach (var f in req?.Filters ?? [])
@@ -516,10 +584,14 @@ public sealed class DocumentService(
             scope,
             filters,
             string.IsNullOrWhiteSpace(req?.Search) ? null : req.Search.Trim(),
-            lv.SearchFields.Where(Readable).ToList(),
+            lv.SearchFields.Where(f => Readable(f) && !Conditional(f)).ToList(),
             sort,
             0,
             10_000), ct);
+        var found = WithoutGuesses(user, meta, result.Items, filters).Select(d => RedactForRead(user, meta, d)).ToList();
+        if (scope is not RowScope.AllRows && sort.FirstOrDefault() is { } by && Conditional(by.Field))
+            found = (by.Direction == "asc" ? found.OrderBy(d => d.Get(by.Field), Comparer<object?>.Create(Values.Compare))
+                : found.OrderByDescending(d => d.Get(by.Field), Comparer<object?>.Create(Values.Compare))).ToList();
 
         var dataCols = visibleColumns is { Count: > 0 }
             ? visibleColumns.Where(c => meta.ByName.ContainsKey(c) && Readable(c)).Distinct(StringComparer.OrdinalIgnoreCase).ToList()
@@ -534,10 +606,9 @@ public sealed class DocumentService(
         var dateStamp = clock.GetUtcNow().ToString("yyyyMMdd", CultureInfo.InvariantCulture);
         if (normFormat == "xlsx")
         {
-            var sheetRows = new List<object?[]>(result.Items.Count);
-            foreach (var doc in result.Items)
+            var sheetRows = new List<object?[]>(found.Count);
+            foreach (var redacted in found)
             {
-                var redacted = RedactForRead(user, meta, doc);
                 var row = new List<object?>(headers.Count) { redacted.Name };
                 foreach (var col in dataCols)
                 {
@@ -568,9 +639,8 @@ public sealed class DocumentService(
         {
             var sb = new StringBuilder();
             sb.AppendLine(string.Join(",", headers.Select(EscapeCsvCell)));
-            foreach (var doc in result.Items)
+            foreach (var redacted in found)
             {
-                var redacted = RedactForRead(user, meta, doc);
                 var row = new List<string>(headers.Count) { EscapeCsvCell(redacted.Name) };
                 foreach (var col in dataCols)
                 {
@@ -584,7 +654,7 @@ public sealed class DocumentService(
             }
 
             var csvBytes = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(sb.ToString())).ToArray();
-            return new ReportOutput(csvBytes, $"{docType}-{dateStamp}.csv", "text/csv; charset=utf-8", result.Items.Count);
+            return new ReportOutput(csvBytes, $"{docType}-{dateStamp}.csv", "text/csv; charset=utf-8", found.Count);
         }
     }
 
@@ -676,10 +746,10 @@ public sealed class DocumentService(
     /// Conditions and row scope are applied as in <see cref="PendingActionsAsync"/>.
     /// </summary>
     public async Task<IReadOnlyList<(CompiledDocType Meta, Document Doc, IReadOnlyList<string> Actions)>> DecisionQueueAsync(
-        UserContext user, int takePerDocType = 100, CancellationToken ct = default)
+        UserContext user, int takePerDocType = 100, CancellationToken ct = default, IReadOnlyCollection<string>? docTypes = null)
     {
         var targets = new List<(CompiledDocType Meta, List<object?> States)>();
-        foreach (var meta in Meta.DocTypes.Values.Where(m => m.Workflow is not null && permissions.Can(user, m, DocActions.Read)))
+        foreach (var meta in Meta.DocTypes.Values.Where(m => m.Workflow is not null && (docTypes is null || docTypes.Contains(m.Name)) && permissions.Can(user, m, DocActions.Read)))
         {
             var wf = meta.Workflow!;
             var states = wf.Transitions
@@ -803,10 +873,12 @@ public sealed class DocumentService(
     {
         var meta = TopLevel(docType);
         await DemandReadOrElevatedAsync(user, meta, name, ct);
-        await LoadInScopeAsync(user, meta, name, ct);
+        var doc = await LoadInScopeAsync(user, meta, name, ct);
         var hiddenLevels = meta.Fields.Where(f => !permissions.CanReadField(user, meta, f)).Select(f => f.Def.PermLevel).ToHashSet();
         var entries = await store.GetAuditAsync(user.TenantId, docType, name, ct);
-        return entries.Select(e => e with { Changes = e.Changes.Where(c => !hiddenLevels.Contains(c.PermLevel)).ToList() }).ToList();
+        var scope = ScopeData(doc);
+        var hiddenNow = meta.Fields.Where(f => IsHidden(f, scope, user)).Select(f => f.Label).ToHashSet(StringComparer.Ordinal); // changes are kept by label
+        return entries.Select(e => e with { Changes = e.Changes.Where(c => !hiddenLevels.Contains(c.PermLevel) && !hiddenNow.Contains(c.Field)).ToList() }).ToList();
     }
 
     public Task<IReadOnlyList<ActionView>> AvailableActionsAsync(UserContext user, Document doc, CancellationToken ct = default) =>
@@ -1734,6 +1806,15 @@ public sealed class DocumentService(
             var n = f.Def.Type == "Table" ? NormalizeTable(user, f, raw, errors) : f.Type.Normalize(raw);
             if (!n.Ok) { if (n.Error is not null) errors.Add(new(key, $"{f.Label} {n.Error}")); continue; }
 
+            // Not shown to this user now: a form sends it back empty, and that is no change.
+            if (current is not null && IsHidden(f, scope, user))
+            {
+                if (!Values.IsEmpty(n.Value)) forbidden.Add(key);
+                continue;
+            }
+            if (current is not null && f.Def.Type == "Table" && n.Value is List<Dictionary<string, object?>> sent)
+                KeepHiddenColumns(user, f, sent, ChildRows(current, key), scope); // a new document: below, once all values are known
+
             var changed = !SameValue(doc.Data.GetValueOrDefault(key), n.Value);
             if (!changed) continue;
             if (!isNew && NamingField(meta)?.Name == key)
@@ -1757,6 +1838,13 @@ public sealed class DocumentService(
             if (f.Def.Type == "TableMultiSelect" && n.Value is List<string> { Count: > 0 } && !permissions.Can(user, Resolve(f.Def.LinkTo!), DocActions.Read))
             { forbidden.Add(key); continue; }
             doc.Data[key] = n.Value;
+        }
+
+        if (isNew && HasHiddenRules(meta))
+        {
+            var sentScope = ScopeData(doc);
+            foreach (var f in meta.Fields.Where(f => IsHidden(f, sentScope, user) && !Values.IsEmpty(doc.Data.GetValueOrDefault(f.Name)) && payload.ContainsKey(f.Name) && !f.IsDerived)) forbidden.Add(f.Name);
+            foreach (var table in meta.TableFields) KeepHiddenColumns(user, table, ChildRows(doc, table.Name), [], sentScope);
         }
 
         // DynamicLink: the target DocType comes from another field, possibly set in the same payload.

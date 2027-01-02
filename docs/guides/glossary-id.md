@@ -121,6 +121,9 @@ Tambahkan baris baru bila AI gagal menemukan jawaban karena perbedaan istilah.
 | resign, berhenti kerja, pemutusan hubungan kerja, phk | EmployeeSeparation | |
 | kontrak kerja, pkwt, pkwtt | EmploymentContract | |
 | cuti, izin cuti, pengajuan cuti | LeaveApplication Leave Application | |
+| delegasi persetujuan, pengganti sementara, wakil atasan | ApprovalDelegation Approval Delegation | Untuk jabatan Plt. yang lebih lama: EmployeeAssignment Acting |
+| bukti potong, bupot pph 21, bpa1, 1721-a1 | TaxCertificate Tax Certificate | PDF resmi dari Coretax; rekap setahun ada di laporan PPh 21 Annual Summary |
+| batal cuti, pembatalan cuti | LeaveCancellation Leave Cancellation | Untuk cuti yang sudah disetujui dan belum mulai |
 | jatah cuti, saldo cuti, alokasi cuti | LeaveAllocation Leave Balance | |
 | jenis cuti | LeaveType LeavePolicy | |
 | absensi, kehadiran | Attendance | |

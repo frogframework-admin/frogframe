@@ -114,7 +114,7 @@
     {
       "name": "weighted_hours",
       "type": "Float",
-      "label": "Paid hours (Ã— multipliers)",
+      "label": "Paid hours (× multipliers)",
       "readOnlyWhen": "true",
       "inListView": true,
       "section": "Calculation",

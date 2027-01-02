@@ -24,25 +24,26 @@ internal static class Announcements
     public static async Task<IReadOnlyList<Document>> VisibleAsync(Masters m, string? employeeId, DateOnly today, CancellationToken ct)
     {
         var emp = string.IsNullOrEmpty(employeeId) ? null : await m.GetAsync("Employee", employeeId, ct);
-        var company = emp?.Data.Str("company");
-        var unitChain = await UnitChainAsync(m, emp?.Data.Str("organization_unit"), ct);
-
         var result = new List<Document>();
         foreach (var a in await m.QueryAsync("Announcement", [new FilterClause("is_published", "=", true)], ct, "publish_from", "desc", 200))
         {
-            var d = a.Data;
-            if (d.Date("publish_from") is { } from && from > today) continue;
-            if (d.Date("publish_to") is { } to && to < today) continue;
-            if (d.Str("target_company") is { } tc && !string.Equals(tc, company, StringComparison.Ordinal)) continue;
-            if (d.Str("target_unit") is { } tu)
-            {
-                var reaches = unitChain.Count > 0 && (unitChain[0] == tu || (d.Bool("include_sub_units") && unitChain.Contains(tu)));
-                if (!reaches) continue;
-            }
+            if (!await ReachesAsync(m, a, emp, today, ct)) continue;
             result.Add(a);
             if (result.Count >= MaxShown) break;
         }
         return result;
+    }
+
+    /// <summary>The announcement is inside its publish window and meant for this employee's company and unit.</summary>
+    public static async Task<bool> ReachesAsync(Masters m, Document announcement, Document? emp, DateOnly today, CancellationToken ct)
+    {
+        var d = announcement.Data;
+        if (d.Date("publish_from") is { } from && from > today) return false;
+        if (d.Date("publish_to") is { } to && to < today) return false;
+        if (d.Str("target_company") is { } company && !string.Equals(company, emp?.Data.Str("company"), StringComparison.Ordinal)) return false;
+        if (d.Str("target_unit") is not { } unit) return true;
+        var chain = await UnitChainAsync(m, emp?.Data.Str("organization_unit"), ct);
+        return chain.Count > 0 && (chain[0] == unit || (d.Bool("include_sub_units") && chain.Contains(unit)));
     }
 
     /// <summary>The unit and its parents, nearest first (max. 25 levels, stops on a cycle).</summary>
@@ -94,7 +95,7 @@ internal static class Announcements
         announcement.Data.Bool("require_acknowledgment") && !string.IsNullOrEmpty(employeeId) && !Acknowledged(announcement, employeeId);
 }
 
-/// <summary>Announcement: number of acknowledgments; acknowledgment rows come only from the "I have read this" action.</summary>
+/// <summary>Announcement: number of acknowledgments; acknowledgment rows come only from the "I have read this" action, the time employees were notified only from the job.</summary>
 public sealed class AnnouncementHook : IBeforeValidate<Announcement>
 {
     public Task BeforeValidateAsync(HookContext c, CancellationToken ct)
@@ -104,6 +105,8 @@ public sealed class AnnouncementHook : IBeforeValidate<Announcement>
             d["acknowledgments"] = c.Previous.Data.Rows("acknowledgments").Select(r => new Dictionary<string, object?>(r)).ToList();
         else if (!c.User.IsAdmin)
             d["acknowledgments"] = new List<Dictionary<string, object?>>();
+        // Set by EssPublishedNoticeJob only.
+        if (!c.User.IsAdmin) d["notified_at"] = c.Previous?.Data.GetValueOrDefault("notified_at");
         d["ack_count"] = (long)d.Rows("acknowledgments").Count;
         return Task.CompletedTask;
     }

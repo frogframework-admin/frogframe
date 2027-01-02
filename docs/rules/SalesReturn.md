@@ -42,6 +42,7 @@ Tombol **Create credit note** di form Customer Return hanya tampil bila `doc.Doc
 - FaceTemplates: lihat `_shared-FaceTemplates.md`
 - Fulfilment: lihat `_shared-Fulfilment.md`
 - HrApply: lihat `_shared-HrApply.md`
+- LeaveMath: lihat `_shared-LeaveMath.md`
 - MakeDocument: lihat `_shared-MakeDocument.md`
 - Masters: lihat `_shared-Masters.md`
 - Overtime: lihat `_shared-Overtime.md`

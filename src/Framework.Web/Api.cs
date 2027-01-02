@@ -21,6 +21,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Framework.Web;
@@ -278,6 +279,18 @@ public static class DocApi
             var errors = string.Join("; ", result.Errors.Select(e => e.Description));
             return Problem(400, "Reset failed", errors);
         }).AllowAnonymous();
+
+        // Changing one's own password from an app. New accounts with a default password can do nothing else first: every other
+        // API answers 403 with code "password_change_required". Returns a new token pair; refresh tokens issued before stop working.
+        api.MapPost("/auth/change-password", (HttpContext http, ChangePasswordBody body) => Run(http, async (user, sp) =>
+        {
+            var signIn = sp.GetRequiredService<SignInManager<UserAccount>>();
+            var account = await signIn.UserManager.FindByIdAsync(user.Id);
+            if (account is null || !account.IsActive) return Problem(401, "Not authenticated", "Log in again.");
+            var problems = await PasswordChange.ChangeAsync(signIn.UserManager, sp.GetRequiredService<IConfiguration>(), account, body.CurrentPassword, body.NewPassword);
+            if (problems.Count > 0) throw new ValidationFailedException(problems);
+            return Results.SignIn(await signIn.CreateUserPrincipalAsync(account), authenticationScheme: IdentityConstants.BearerScheme);
+        }));
 
         api.MapGet("/auth/me", (HttpContext http) => ClaimsUserMapper.ToUserContext(http.User) is { } u
             ? Results.Ok(u) : Problem(401, "Not authenticated", "No valid session or token found."));
@@ -767,6 +780,7 @@ public static class DocApi
     public sealed record LoginBody(string? UserName, string? Password, string? TwoFactorCode = null, string? TwoFactorRecoveryCode = null);
     public sealed record RefreshBody(string? RefreshToken);
     public sealed record ForgotPasswordBody(string? Identifier, string? Email);
+    public sealed record ChangePasswordBody(string? CurrentPassword, string? NewPassword);
     public sealed record ResetPasswordBody(string? UserId, string? Token, string? NewPassword);
     public sealed record GenerateReportBody(Dictionary<string, string?>? Parameters);
 

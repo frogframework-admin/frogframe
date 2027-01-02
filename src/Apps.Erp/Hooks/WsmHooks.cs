@@ -815,7 +815,7 @@ public sealed class ShiftOverrideHook(IDocumentStore store)
 /// Shift Swap Request: two-party shift exchange with peer acceptance, manager approval, and Workforce Constraint Engine validation
 /// for both parties. Updates both employees' EmployeeDailySchedule records when approved.
 /// </summary>
-public sealed class ShiftSwapRequestHook(IDocumentStore store, IUserDirectory? users = null, INotificationStore? inbox = null)
+public sealed class ShiftSwapRequestHook(IDocumentStore store, IUserDirectory? users = null, INotificationStore? inbox = null, TimeProvider? clock = null)
     : IBeforeValidate<ShiftSwapRequest>, IBeforeTransition<ShiftSwapRequest>, IAfterSave<ShiftSwapRequest>, IOnCancel<ShiftSwapRequest>
 {
     private async Task ValidateSwapAsync(HookContext c, CancellationToken ct)
@@ -836,8 +836,16 @@ public sealed class ShiftSwapRequestHook(IDocumentStore store, IUserDirectory? u
         await Overtime.CheckNotPaidAsync(m, reqEmp.Name, $"{swapDate.Value:yyyy-MM}", "swap_date", ct);
         await Overtime.CheckNotPaidAsync(m, tgtEmp.Name, $"{targetDate:yyyy-MM}", "target_swap_date", ct);
 
-        d.SetIfEmpty("approver", reqEmp.Data.Str("leave_approver") ?? reqEmp.Data.Str("reports_to")
-            ?? await Hr.ManagerForAsync(m, reqEmp.Name, reqEmp.Data.Str("position"), reqEmp.Data.Str("organization_unit"), ct, swapDate));
+        // The system chooses the approver until the manager's stage (never the payload): the requester's line approver, or
+        // the Acting holder while that person is away. When that is the colleague who swaps, the colleague's own approver decides.
+        if (c.Doc.WorkflowState is null or "Draft" or "Pending Peer Approval")
+        {
+            var today = Hr.Today(clock ?? TimeProvider.System);
+            var approver = (await Hr.ResolveApproversAsync(m, reqEmp, null, today, ct, "leave_approver")).LineApprover;
+            if (approver == tgtEmp.Name)
+                approver = (await Hr.ResolveApproversAsync(m, tgtEmp, null, today, ct, "leave_approver")).LineApprover;
+            d["approver"] = approver == reqEmp.Name || approver == tgtEmp.Name ? null : approver;
+        }
 
         var reqSched = (await m.QueryAsync("EmployeeDailySchedule",
             [new FilterClause("employee", "=", reqEmp.Name), new FilterClause("work_date", "=", D.Iso(swapDate.Value))], ct, take: 1)).FirstOrDefault();
@@ -944,15 +952,18 @@ public sealed class ShiftSwapRequestHook(IDocumentStore store, IUserDirectory? u
             {
                 case "Pending Peer Approval":
                     await Notify.ToEmployeesAsync(users, inbox, c.Doc.TenantId, [tgtEmp],
-                        $"Shift swap request from {reqName}",
+                        $"Shift swap from {reqName} awaits your approval",
                         $"{reqName} requested to swap shift on {D.Iso(swapDate.Value)} with your shift on {D.Iso(targetDate.Value)}.",
                         "ShiftSwapRequest", c.Doc.Name, $"swap-peer|{c.Doc.Name}|{c.Doc.Version}", ct);
                     break;
                 case "Pending Manager Approval":
-                    await Notify.ToEmployeesAsync(users, inbox, c.Doc.TenantId, [d.Str("approver")],
-                        $"Shift swap awaiting approval: {reqName} ↔ {tgtName}",
-                        $"Both {reqName} and {tgtName} agreed to swap shifts ({D.Iso(swapDate.Value)} ↔ {D.Iso(targetDate.Value)}).",
-                        "ShiftSwapRequest", c.Doc.Name, $"swap-mgr|{c.Doc.Name}|{c.Doc.Version}", ct);
+                    var subject = $"Shift swap {reqName} ↔ {tgtName} awaits your approval";
+                    var agreed = $"Both {reqName} and {tgtName} agreed to swap shifts ({D.Iso(swapDate.Value)} ↔ {D.Iso(targetDate.Value)}).";
+                    var mgrKey = $"swap-mgr|{c.Doc.Name}|{c.Doc.Version}";
+                    if (d.Str("approver") is { } approver)
+                        await Notify.ToEmployeesAsync(users, inbox, c.Doc.TenantId, [approver], subject, agreed, "ShiftSwapRequest", c.Doc.Name, mgrKey, ct);
+                    else // nobody above both employees: HR decides
+                        await Notify.ToRoleAsync(users, inbox, c.Doc.TenantId, ErpRoles.HrTimeAttendance, subject, agreed, "ShiftSwapRequest", c.Doc.Name, mgrKey, ct);
                     break;
                 case Approval.Approved:
                     await Notify.ToEmployeesAsync(users, inbox, c.Doc.TenantId, [reqEmp, tgtEmp],
@@ -1307,31 +1318,58 @@ public sealed class ApprovalDelegationRefreshJob : IScheduledJob
     private static readonly (string DocType, string ApproverField, string RequesterField, string PendingState, string? LineField)[] Targets =
     [
         ("LeaveApplication", "leave_approver", "employee", "Pending Approval", "leave_approver"),
+        ("LeaveCancellation", "approver", "employee", "Pending Approval", "leave_approver"),
         ("OvertimeRequest", "approver", "employee", "Pending Approval", "leave_approver"),
         ("OvertimeRequest", "project_approver", "employee", "Pending Project Approval", null),
+        ("AttendanceCorrection", "approver", "employee", "Pending Approval", "leave_approver"),
+        ("ShiftSwapRequest", "approver", "requester", "Pending Manager Approval", "leave_approver"),
         ("ExpenseClaim", "expense_approver", "employee", "Pending Manager", "expense_approver"),
         ("ExpenseClaim", "project_approver", "employee", "Pending Project Approval", null),
         ("EmployeeAdvance", "expense_approver", "employee", "Pending Manager", "expense_approver"),
         ("PurchaseRequest", "approver", "requested_by", "Pending Approval", "expense_approver"),
         ("PurchaseRequest", "project_approver", "requested_by", "Pending Project Approval", null),
         ("TrainingRequest", "approver", "employee", "Pending Manager", "reports_to"),
+        ("ITServiceRequest", "approver", "requested_for", "Pending Approval", "reports_to"),
+        ("ITAccessRequest", "manager_approver", "requested_for", "Pending Manager", "reports_to"),
         ("Appraisal", "reviewer", "employee", "Self review done", "reports_to"),
         ("Appraisal", "reviewer", "employee", "Draft", "reports_to"),
     ];
 
     public async Task ExecuteAsync(ScheduledJobContext context, CancellationToken ct)
     {
-        var store = context.Services.GetRequiredService<IDocumentStore>();
-        var users = context.Services.GetService<IUserDirectory>();
-        var inbox = context.Services.GetService<INotificationStore>();
-        var m = new Masters(store, context.TenantId);
         var today = DateOnly.FromDateTime(context.ScheduledTime.Date);
+        await RunAsync(context.Services, context.TenantId, today, null, ct);
+
+        // Delegations whose last day has passed: "Ended" in the list. They already stopped counting by date.
+        var sys = new SystemDocs(context.Docs, context.TenantId);
+        foreach (var old in await new Masters(context.Services.GetRequiredService<IDocumentStore>(), context.TenantId)
+                     .QueryAsync("ApprovalDelegation", [new FilterClause("status", "=", "Active"), new FilterClause("to_date", "<", D.Iso(today))], ct, take: 1000))
+        {
+            try { await sys.UpdateAsync("ApprovalDelegation", old.Name, new Dictionary<string, object?> { ["status"] = "Ended" }, ct); }
+            catch (Exception ex) when (ex is ValidationFailedException or ConcurrencyException) { /* the next run tries again */ }
+        }
+    }
+
+    /// <summary>
+    /// Moves waiting requests to who decides them today. <paramref name="onlyApprovers"/>: only the requests that wait for these
+    /// employees (right after a delegation starts, changes or ends); null = all.
+    /// </summary>
+    internal static async Task RunAsync(IServiceProvider services, string tenant, DateOnly today, IReadOnlyCollection<string>? onlyApprovers, CancellationToken ct)
+    {
+        var store = services.GetRequiredService<IDocumentStore>();
+        var users = services.GetService<IUserDirectory>();
+        var inbox = services.GetService<INotificationStore>();
+        var m = new Masters(store, tenant);
         var now = DateTimeOffset.UtcNow;
 
         foreach (var (docType, approverField, requesterField, pendingState, lineField) in Targets)
         {
             // Filter on the state in the query: the pending documents are a small part of all documents.
-            var docs = await m.QueryAsync(docType, [new FilterClause("workflow_state", "=", pendingState)], ct, take: 10_000);
+            List<FilterClause> filters = [new FilterClause("workflow_state", "=", pendingState)];
+            if (onlyApprovers is not null) filters.Add(new FilterClause(approverField, "in", onlyApprovers.Cast<object?>().ToList()));
+            var docs = await m.QueryAsync(docType, filters, ct, take: 10_000);
+            var money = docType is "ExpenseClaim" or "EmployeeAdvance" or "PurchaseRequest";
+            var useDelegation = docType != "Appraisal"; // a review stays with the reviewer
 
             foreach (var doc in docs)
             {
@@ -1345,31 +1383,53 @@ public sealed class ApprovalDelegationRefreshJob : IScheduledJob
 
                 string? target = null;
                 var viaActing = false;
+                var stand = "Acting (Plt.)";
                 string reason;
-                if (left || onLeave)
+                if (useDelegation && await Hr.DelegateOfAsync(m, curApprover, requester, today, money, ct) is { } substitute)
+                {
+                    // Already with the substitute at the end of the line (two supervisors who stand in for each other): leave it.
+                    if (await CurrentApproverAsync(m, doc, requester, lineField, today, money, useDelegation, ct) == curApprover) continue;
+                    target = substitute;
+                    viaActing = true;
+                    stand = "substitute";
+                    reason = $"{curApprover} delegated approvals on {D.Iso(today)}";
+                }
+                else if (left || onLeave)
                 {
                     target = await Hr.FindActingDelegateAsync(m, curApprover, approverDoc?.Data.Str("position"), requester, today, ct);
                     viaActing = target is not null;
                     reason = $"{curApprover} is {(left ? "no longer employed" : "on approved leave")} on {D.Iso(today)}";
                     if (target is null && left)
-                        target = await CurrentApproverAsync(m, doc, requester, lineField, today, ct);
+                        target = await CurrentApproverAsync(m, doc, requester, lineField, today, money, useDelegation, ct);
                 }
                 else
                 {
                     // Still available: only a line approver who no longer is the requester's line approver is replaced.
-                    if (lineField is null) continue;
-                    var requesterDoc = await m.GetAsync("Employee", requester, ct);
-                    if (requesterDoc is null || requesterDoc.Data.Str("status") == Hr.Left) continue;
-                    var resolved = await Hr.ResolveApproversAsync(m, requesterDoc, null, today, ct, lineField);
-                    var expected = resolved.LineApprover;
-                    if (expected is null || expected == curApprover || curApprover == resolved.OriginalLineApprover) continue;
-                    if (await IsActingForAsync(m, curApprover, resolved.OriginalLineApprover, today, ct)) continue;
-                    target = expected;
-                    viaActing = resolved.LineDelegated;
-                    reason = $"{curApprover} is no longer the line approver of {requester} on {D.Iso(today)}";
+                    if (lineField is null)
+                    {
+                        // Project stage: back to the project approver when the delegation to the current approver ended.
+                        var owner = useDelegation ? await CurrentApproverAsync(m, doc, requester, null, today, money, useDelegation, ct) : null;
+                        if (owner is null || owner == curApprover || !(await m.QueryAsync("ApprovalDelegation",
+                                [new FilterClause("delegator", "=", owner), new FilterClause("delegate", "=", curApprover)], ct, take: 1)).Any()) continue;
+                        target = owner;
+                        reason = $"the delegation of {owner} to {curApprover} ended";
+                    }
+                    else
+                    {
+                        var requesterDoc = await m.GetAsync("Employee", requester, ct);
+                        if (requesterDoc is null || requesterDoc.Data.Str("status") == Hr.Left) continue;
+                        var resolved = await Hr.ResolveApproversAsync(m, requesterDoc, null, today, ct, lineField, useDelegation);
+                        var expected = resolved.LineApprover;
+                        if (expected is null || expected == curApprover || curApprover == resolved.OriginalLineApprover) continue;
+                        if (await IsActingForAsync(m, curApprover, resolved.OriginalLineApprover, today, ct)) continue;
+                        target = expected;
+                        viaActing = resolved.LineDelegated;
+                        reason = $"{curApprover} is no longer the line approver of {requester} on {D.Iso(today)}";
+                    }
                 }
 
                 if (target is null || target == curApprover || target == requester) continue;
+                if (docType == "ShiftSwapRequest" && target == doc.Data.Str("target_employee")) continue; // the colleague cannot decide
 
                 var clone = doc.Clone();
                 clone.Data[approverField] = target;
@@ -1388,7 +1448,7 @@ public sealed class ApprovalDelegationRefreshJob : IScheduledJob
                     Actor = "system",
                     At = now,
                     Changes = [new FieldChange(approverField, curApprover, target)],
-                    Comment = viaActing ? $"{reason}; delegated to Acting (Plt.) {target}" : $"{reason}; reassigned to {target}",
+                    Comment = viaActing ? $"{reason}; delegated to {stand} {target}" : $"{reason}; reassigned to {target}",
                     SchemaVersion = doc.SchemaVersion,
                 });
                 try { await store.CommitAsync(uow, ct); }
@@ -1396,14 +1456,14 @@ public sealed class ApprovalDelegationRefreshJob : IScheduledJob
 
                 if (users is not null && inbox is not null)
                 {
-                    var role = viaActing ? "Acting (Plt.) approver" : "approver";
-                    await Notify.ToEmployeesAsync(users, inbox, context.TenantId, [target],
-                        $"Approval assigned: {docType} {doc.Name}",
+                    var role = viaActing ? $"{stand} approver" : "approver";
+                    await Notify.ToEmployeesAsync(users, inbox, tenant, [target],
+                        $"{docType} {doc.Name} awaits your approval{(viaActing ? " (delegated to you)" : "")}",
                         $"You are now the {role} for {docType} {doc.Name} ({reason}).",
                         docType, doc.Name, $"deleg-act|{docType}|{doc.Name}|{target}|{D.Iso(today)}", ct);
                     if (!string.IsNullOrEmpty(requester))
                     {
-                        await Notify.ToEmployeesAsync(users, inbox, context.TenantId, [requester],
+                        await Notify.ToEmployeesAsync(users, inbox, tenant, [requester],
                             $"Approver changed for {docType} {doc.Name}",
                             $"Pending approval for {docType} {doc.Name} moved from {curApprover} to {target} ({reason}).",
                             docType, doc.Name, $"deleg-req|{docType}|{doc.Name}|{target}|{D.Iso(today)}", ct);
@@ -1414,14 +1474,15 @@ public sealed class ApprovalDelegationRefreshJob : IScheduledJob
     }
 
     /// <summary>The requester's approver as a new submission would get it today: line approver, or project approver for project stages.</summary>
-    private static async Task<string?> CurrentApproverAsync(Masters m, Document doc, string requester, string? lineField, DateOnly today, CancellationToken ct)
+    private static async Task<string?> CurrentApproverAsync(Masters m, Document doc, string requester, string? lineField, DateOnly today,
+        bool money, bool useDelegation, CancellationToken ct)
     {
         var requesterDoc = await m.GetAsync("Employee", requester, ct);
         if (requesterDoc is null) return null;
         if (lineField is not null)
-            return (await Hr.ResolveApproversAsync(m, requesterDoc, null, today, ct, lineField)).LineApprover;
+            return (await Hr.ResolveApproversAsync(m, requesterDoc, null, today, ct, lineField, useDelegation)).LineApprover;
         if (doc.Data.Str("project") is not { } project) return null;
-        return (await Hr.ResolveApproversAsync(m, requesterDoc, project, today, ct)).ProjectApprover;
+        return (await Hr.ResolveApproversAsync(m, requesterDoc, project, today, ct, money ? "expense_approver" : null, useDelegation)).ProjectApprover;
     }
 
     /// <summary>True when <paramref name="employee"/> holds an active Acting (Plt.) assignment for <paramref name="manager"/> or the manager's position.</summary>

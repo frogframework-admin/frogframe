@@ -7,7 +7,7 @@ Aturan yang dijalankan kode saat dokumen Case (Case) disimpan, di-submit, dibata
 ## Ringkasan perilaku
 
 - **CaseHook**: Case: defaults from the case type, category and settings (priority, team, SLA policy, contact details), checks (requester kind, category of the type, assignee in the team, employees raise cases only for themselves), SLA due dates, whether the resolution needs approval, the timestamps of each step and the escalation counters.
-- **ErpWorkflowApprovalNotifier**: Unified Inbox workflow notifications for all ERP workflow DocTypes outside the 7 self-service/shift-swap requests already handled by EssApprovalNotifier and ShiftSwapRequestHook. Resolves the next decision-makers directly from the compiled workflow transitions and notifies the requester/owner on final outcome.
+- **TicketNotifier**: Inbox notifications (and so push) of help tickets: HR cases, IT incidents and IT service requests. The people who handle a ticket (assignee, otherwise the team) hear of a new ticket, an answer and a reopened one; the employee hears when it is taken up, when a question waits for them, when there is a reply and when it is resolved. Never the person who acted.
 
 ## Validasi (dokumen ditolak): Saat aksi workflow (approve/reject/...)
 

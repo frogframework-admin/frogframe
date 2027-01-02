@@ -71,9 +71,9 @@
       "type": "Data",
       "label": "Line manager",
       "readOnlyWhen": "true",
-      "fetchFrom": "requested_for.reports_to",
       "section": "Request",
-      "tab": "Request"
+      "tab": "Request",
+      "description": "Line manager of the employee the request is for (or their substitute), set by the system"
     },
     {
       "name": "source",

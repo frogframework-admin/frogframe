@@ -8,6 +8,6 @@ Ledger line builder in functional currency. Merges lines with the same key, drop
 
 ## Validasi (dokumen ditolak)
 
-- `name`: "Entry is out of balance by {diff} (exceeds the {what} tolerance of {tolerance})" — terjadi bila `!(diff == 0) && Math.Abs(diff) > tolerance` (Posting, Common.cs:325)
-- `company`: "There is a {what} difference of {diff}; set the {what} account on the Company" — terjadi bila `!(diff == 0) && account is null` (Posting, Common.cs:327)
-- `name`: "A posting needs at least 2 lines" — terjadi bila `_lines.Count < 2` (Posting, Common.cs:335)
+- `name`: "Entry is out of balance by {diff} (exceeds the {what} tolerance of {tolerance})" — terjadi bila `!(diff == 0) && Math.Abs(diff) > tolerance` (Posting, Common.cs:328)
+- `company`: "There is a {what} difference of {diff}; set the {what} account on the Company" — terjadi bila `!(diff == 0) && account is null` (Posting, Common.cs:330)
+- `name`: "A posting needs at least 2 lines" — terjadi bila `_lines.Count < 2` (Posting, Common.cs:338)

@@ -90,6 +90,7 @@ sealed partial class Tests
         // The approver is told (inbox + push to their phone only).
         var inbox = notifications.ForUser("acme", "u-MGR-A").Single(n => n.DocName == claim.Name);
         Assert.True(inbox.Subject.Contains("awaits your approval"), "approver notified");
+        await sp.GetRequiredService<EssPushQueue>().DrainAsync();
         Assert.True(sender.Sent.Count == 1 && sender.Sent[0].Device.Token == "tok-mgr" && sender.Sent[0].Message.Type == "claim_approval"
                     && sender.Sent[0].Message.DocName == claim.Name, "push to the approver's device with the claim_approval tap target");
         Assert.True((await svc.ApprovalInboxAsync(manager, false, default)).Any(i => i.Doc.Name == claim.Name), "claim in the approver's ESS inbox");
@@ -100,6 +101,7 @@ sealed partial class Tests
         await Assert.Throws<ValidationFailedException>(() => svc.DecideAsync(finance, "ExpenseClaim", claim.Name, "reject", null, null, default), "reason needed to reject");
         Assert.Equal("Rejected", (await svc.DecideAsync(finance, "ExpenseClaim", claim.Name, "reject", null, "Receipt unreadable", default)).WorkflowState, "Finance rejects");
         Assert.True(notifications.ForUser("acme", "u-STAFF-A").Any(n => n.DocName == claim.Name && n.Subject.Contains("rejected")), "employee told");
+        await sp.GetRequiredService<EssPushQueue>().DrainAsync();
         var toStaff = sender.Sent.Where(x => x.Device.Token == "tok-staff").ToList();
         Assert.True(toStaff.Count == 1 && toStaff[0].Message.Type == "claim_status", "push to the employee's device with the claim_status tap target");
         Assert.Equal(0m, (await claims.TypesAsync(staff, "STAFF-A", year, default)).Single(t => t.Name == "Transport").ClaimedThisYear, "rejected claims do not count");

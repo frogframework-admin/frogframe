@@ -9,8 +9,8 @@ DocTypes define schema structures, permissions, child tables, and behaviors. Wor
 | Metric | Count | Details |
 |---|---|---|
 | **Total Modules** | `10` | Core, HR, Procurement, Accounting, Finance, CRM, Stock, Manufacturing, ITSM, Case Management |
-| **Total DocTypes** | `326` | Document schemas and child tables |
-| **Active Workflows** | `24` | State machine lifecycles with role-based transitions |
+| **Total DocTypes** | `329` | Document schemas and child tables |
+| **Active Workflows** | `27` | State machine lifecycles with role-based transitions |
 
 ---
 
@@ -50,7 +50,7 @@ Foundational master data, organization settings, locations, currencies, customer
 | `VendorGroup` | Supplier Group | Document | No | - | Supplier Group entity. |
 
 
-### Human Resources (HR) (46 DocTypes)
+### Human Resources (HR) (49 DocTypes)
 
 Comprehensive human capital management covering employee profiles, organizational units, job requisitions, leave, attendance, overtime, appraisals, compensation, and Indonesian statutory payroll (BPJS & PPh 21 TER).
 
@@ -106,8 +106,10 @@ Comprehensive human capital management covering employee profiles, organizationa
 | `FaceRegistration` | Face Registration | Document | No | `FaceRegistrationApproval` | Face enrolment for mobile attendance: photos for HR verification and the encrypted face template used by the ESS app. One active registration per employee. |
 | `BiodataChangeRequest` | Biodata Change Request | Document | No | `BiodataChangeApproval` | Employee request to correct personal data (contact & address, marital status & dependents, bank account, identity numbers). HR approves; the employee record is updated. |
 | `AttendanceCorrection` | Attendance Correction | Document | No | `AttendanceCorrectionApproval` | Request to correct a day's clock-in/clock-out. Approved by the line approver, then HR; the attendance is updated and its code recalculated. |
+| `ApprovalDelegation` | Approval Delegation | Document | No | - | A supervisor hands their approvals to a substitute for a period; what is still waiting returns afterwards. |
 | `LeaveAllocation` | Leave Allocation | Document | No | - | Leave balance per employee per period. Created in bulk by the scheduler from LeavePolicy. |
 | `LeaveApplication` | Leave Application | Document | No | `LeaveApproval` | Leave request approved by the employee's leave approver. |
+| `LeaveCancellation` | Leave Cancellation | Document | No | `LeaveCancellationApproval` | Request of an employee to cancel their own approved leave before it starts. On approval the leave application is cancelled and the days return to the balance. |
 | `LeavePolicy` | Leave Policy | Document | No | - | Leave entitlement package per employee group. |
 | `LeavePolicyDetail` | Leave Entitlement | Document | No | - | Leave Entitlement entity. |
 | `LeaveType` | Leave Type | Document | No | - | Leave type. |
@@ -131,6 +133,7 @@ Comprehensive human capital management covering employee profiles, organizationa
 | `ShiftType` | Shift Type | Document | No | - | Standard work schedule. |
 | `TaxBracket` | Tax Bracket | Document | No | - | Tax Bracket entity. |
 | `TerRate` | TER Rate | Document | No | - | TER Rate entity. |
+| `TaxCertificate` | Tax Certificate | Document | No | - | Official PPh 21 withholding certificate of an employee for a year (PDF from Coretax). |
 | `TrainingAttendee` | Training Attendee | Document | No | - | Training Attendee entity. |
 | `TrainingEvent` | Training Event | Document | No | - | Training session with attendees, attendance, scores, and certificates. Submit after the event to lock the record. |
 
@@ -523,6 +526,35 @@ Workflows model formal approval gates and document lifecycles. When a workflow i
 | `Pending Approval` | **Approve (HR)** | `Approved` | HR-Time-Attendance | `employee != user.employee` |
 | `Pending Approval` | **Withdraw** | `Cancelled` | Employee | `employee == user.employee` |
 | `Approved` | **Cancel** | `Cancelled` | HR-Time-Attendance | None |
+
+
+### Workflow: LeaveCancellationApproval
+
+- **Target DocType**: `LeaveCancellation`
+- **Initial State**: `Draft`
+- **State Field**: `workflow_state` (tracked via `docStatus`)
+
+#### States
+
+| State Name | Document Status | Badge Tone | Description |
+|---|---|---|---|
+| `Draft` | Draft (0) | `neutral` | Initial editable state |
+| `Pending Approval` | Submitted (1) | `pending` | Pending Approval state; the leave stays approved |
+| `Approved` | Submitted (1) | `positive` | The leave application is cancelled |
+| `Rejected` | Cancelled (2) | `negative` | The leave stays approved |
+| `Cancelled` | Cancelled (2) | `negative` | Withdrawn by the employee |
+
+
+#### Transitions & Actions
+
+| Current State | Action Button | Target State | Allowed Roles | Guard Condition |
+|---|---|---|---|---|
+| `Draft` | **Submit for approval** | `Pending Approval` | Employee, HR-Time-Attendance | `employee == user.employee || has_role('HR-Time-Attendance')` |
+| `Pending Approval` | **Approve** | `Approved` | Employee | `approver == user.employee && employee != user.employee` |
+| `Pending Approval` | **Reject** | `Rejected` | Employee | `approver == user.employee && employee != user.employee` |
+| `Pending Approval` | **Approve (HR)** | `Approved` | HR-Time-Attendance | `employee != user.employee` |
+| `Pending Approval` | **Reject (HR)** | `Rejected` | HR-Time-Attendance | `employee != user.employee` |
+| `Pending Approval` | **Withdraw** | `Cancelled` | Employee | `employee == user.employee` |
 
 
 ### Workflow: OvertimeApproval

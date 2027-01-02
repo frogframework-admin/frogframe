@@ -42,19 +42,22 @@
       "min": 1,
       "max": 5,
       "inListView": true,
-      "description": "Filled by the reviewer"
+      "description": "Filled by the reviewer",
+      "hiddenWhen": "!empty(user.employee) && parent.employee == user.employee && !(parent.workflow_state in ['Completed', 'Cancelled'])"
     },
     {
       "name": "weighted_score",
       "type": "Float",
       "label": "Weighted",
       "compute": "round(weight * coalesce(manager_score, 0) / 100, 2)",
-      "inListView": true
+      "inListView": true,
+      "hiddenWhen": "!empty(user.employee) && parent.employee == user.employee && !(parent.workflow_state in ['Completed', 'Cancelled'])"
     },
     {
       "name": "comments",
       "type": "Data",
-      "label": "Comments"
+      "label": "Comments",
+      "hiddenWhen": "!empty(user.employee) && parent.employee == user.employee && parent.workflow_state == 'Self review done'"
     }
   ]
 }

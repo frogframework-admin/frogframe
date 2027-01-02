@@ -40,8 +40,13 @@ public static class ErpRegistration
             : new Ess.InMemoryEssDeviceStore());
         services.TryAddSingleton<Ess.IEssPushSender, Ess.EssPushSender>(); // FCM / APNs from Ess:Push:*; LoggingEssPushSender stays available for tests
         services.TryAddSingleton<Ess.EssPushDispatcher>();
+        services.TryAddSingleton<Ess.EssPushQueue>(); // every new inbox notification also goes to the phone
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<INotificationListener, Ess.EssPushQueue>(sp => sp.GetRequiredService<Ess.EssPushQueue>()));
         services.TryAddSingleton<Ess.EssFeedbackService>();
         services.TryAddSingleton<Ess.EssGoalService>();
+        services.TryAddSingleton<Ess.EssDelegationService>();
+        services.TryAddSingleton<Ess.EssTicketService>();
+        services.TryAddSingleton<Ess.EssRecordService>();
         services.Replace(ServiceDescriptor.Singleton<Framework.Web.Inbox.IInboxSenderResolver, Ess.ErpInboxSenderResolver>());
         services.AddDocHook<Employee, Ess.EssCacheInvalidationHook>();
         services.AddDocHook<Ess.Location, Ess.EssCacheInvalidationHook>();
@@ -49,6 +54,7 @@ public static class ErpRegistration
         services.AddDocHook<Ess.HRSettings, Ess.EssCacheInvalidationHook>();
         services.AddScheduledJob<Ess.EssAttendanceAggregationJob>();
         services.AddScheduledJob<Ess.EssClockOutReminderJob>();
+        services.AddScheduledJob<Ess.EssPublishedNoticeJob>();
         return services;
     }
 
@@ -360,6 +366,9 @@ public static class ErpRegistration
         services.AddDocHook<EmploymentContract, EmploymentContractHook>();
         services.AddDocHook<LeaveAllocation, LeaveAllocationHook>();
         services.AddDocHook<LeaveApplication, LeaveApplicationHook>();
+        services.AddDocHook<LeaveCancellation, LeaveCancellationHook>();
+        services.AddDocHook<ApprovalDelegation, ApprovalDelegationHook>();
+        services.AddDocHook<TaxCertificate, TaxCertificateHook>();
 
         // WORKFORCE SCHEDULING & ATTENDANCE (WSM)
         services.AddDocHook<ShiftGroup, ShiftGroupHook>();
@@ -393,6 +402,7 @@ public static class ErpRegistration
         services.TryAddScoped<Processes.ProcessHubService>();
         services.TryAddScoped<Processes.ProcessMiningService>();
         services.AddDocHook<LeaveApplication, EssApprovalNotifier>();
+        services.AddDocHook<LeaveCancellation, EssApprovalNotifier>();
         services.AddDocHook<OvertimeRequest, EssApprovalNotifier>();
         services.AddDocHook<AttendanceCorrection, EssApprovalNotifier>();
         services.AddDocHook<FaceRegistration, EssApprovalNotifier>();
@@ -412,11 +422,15 @@ public static class ErpRegistration
         services.AddDocHook<ITServiceRequest, ErpWorkflowApprovalNotifier>();
         services.AddDocHook<ITAccessRequest, ErpWorkflowApprovalNotifier>();
         services.AddDocHook<ITChangeRequest, ErpWorkflowApprovalNotifier>();
-        services.AddDocHook<ITIncident, ErpWorkflowApprovalNotifier>();
+        services.AddDocHook<ITIncident, ITIncidentHook>();
+        services.AddDocHook<ITIncident, TicketNotifier>();
+        services.AddDocHook<ITServiceRequest, ItRequestApproverHook>();
+        services.AddDocHook<ITServiceRequest, TicketNotifier>();
+        services.AddDocHook<ITAccessRequest, ItRequestApproverHook>();
         services.AddDocHook<ITProblem, ErpWorkflowApprovalNotifier>();
         services.AddDocHook<ITKnowledgeArticle, ErpWorkflowApprovalNotifier>();
         services.AddDocHook<Quotation, ErpWorkflowApprovalNotifier>();
-        services.AddDocHook<Case, ErpWorkflowApprovalNotifier>();
+        services.AddDocHook<Case, TicketNotifier>();
         services.AddDocHook<ProcessModel, ErpWorkflowApprovalNotifier>();
 
         // RECRUITMENT

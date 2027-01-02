@@ -6,4 +6,11 @@ Aturan yang dijalankan kode saat dokumen IT Incident (ITIncident) disimpan, di-s
 
 ## Ringkasan perilaku
 
-- **ErpWorkflowApprovalNotifier**: Unified Inbox workflow notifications for all ERP workflow DocTypes outside the 7 self-service/shift-swap requests already handled by EssApprovalNotifier and ShiftSwapRequestHook. Resolves the next decision-makers directly from the compiled workflow transitions and notifies the requester/owner on final outcome.
+- **ITIncidentHook**: IT incident: the assignment group follows the category when none was chosen, and each step records its time (first response, resolved, closed) and how often the incident was reopened.
+- **TicketNotifier**: Inbox notifications (and so push) of help tickets: HR cases, IT incidents and IT service requests. The people who handle a ticket (assignee, otherwise the team) hear of a new ticket, an answer and a reopened one; the employee hears when it is taken up, when a question waits for them, when there is a reply and when it is resolved. Never the person who acted.
+
+## Aturan bersama yang juga berlaku
+
+- Approval: lihat `_shared-Approval.md`
+- ItTicket: lihat `_shared-ItTicket.md`
+- Masters: lihat `_shared-Masters.md`

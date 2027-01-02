@@ -56,8 +56,7 @@
       "type": "Data",
       "label": "Approver",
       "readOnlyWhen": "true",
-      "fetchFrom": "requested_for.reports_to",
-      "description": "Line manager of the employee the request is for",
+      "description": "Line manager of the employee the request is for (or their substitute), set by the system",
       "section": "Request",
       "tab": "Request"
     },

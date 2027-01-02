@@ -7,7 +7,7 @@ Aturan yang dijalankan kode saat dokumen Employee Advance (EmployeeAdvance) disi
 ## Ringkasan perilaku
 
 - **EmployeeAdvanceHook**: Employee Advance. Approved: Dr advance account / Cr payable to employee (both are open items belonging to this document). Payment Entry "Pay" settles the payable; Expense Claim accounts for the advance; any remainder is returned via Payment Entry "Receive".
-- **ErpWorkflowApprovalNotifier**: Unified Inbox workflow notifications for all ERP workflow DocTypes outside the 7 self-service/shift-swap requests already handled by EssApprovalNotifier and ShiftSwapRequestHook. Resolves the next decision-makers directly from the compiled workflow transitions and notifies the requester/owner on final outcome.
+- **ErpWorkflowApprovalNotifier**: Unified Inbox workflow notifications for all ERP workflow DocTypes outside the 7 self-service/shift-swap requests already handled by EssApprovalNotifier and ShiftSwapRequestHook and outside the help tickets (TicketNotifier). Resolves the next decision-makers directly from the compiled workflow transitions and notifies the requester/owner on final outcome.
 
 ## Validasi (dokumen ditolak): Saat cancel
 

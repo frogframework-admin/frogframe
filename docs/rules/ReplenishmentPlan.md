@@ -40,6 +40,7 @@ Tombol **Create documents** di form Replenishment Plan hanya tampil bila `doc.Ve
 - FaceTemplates: lihat `_shared-FaceTemplates.md`
 - Fulfilment: lihat `_shared-Fulfilment.md`
 - HrApply: lihat `_shared-HrApply.md`
+- LeaveMath: lihat `_shared-LeaveMath.md`
 - Masters: lihat `_shared-Masters.md`
 - Overtime: lihat `_shared-Overtime.md`
 - PaymentRunExecutor: lihat `_shared-PaymentRunExecutor.md`

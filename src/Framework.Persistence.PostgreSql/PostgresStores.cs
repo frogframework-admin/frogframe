@@ -729,8 +729,10 @@ public sealed class PostgresDocumentStore(NpgsqlDataSource db, IServiceProvider 
     }
 }
 
-public sealed class PostgresNotificationStore(NpgsqlDataSource db) : INotificationStore
+public sealed class PostgresNotificationStore(NpgsqlDataSource db, IEnumerable<INotificationListener>? listeners = null) : INotificationStore
 {
+    private readonly INotificationListener[] _listeners = listeners?.ToArray() ?? [];
+
     public void Add(Notification n)
     {
         using var cmd = db.CreateCommand(
@@ -740,7 +742,9 @@ public sealed class PostgresNotificationStore(NpgsqlDataSource db) : INotificati
         cmd.Parameters.AddWithValue((object?)n.DocType ?? DBNull.Value); cmd.Parameters.AddWithValue((object?)n.DocName ?? DBNull.Value);
         cmd.Parameters.AddWithValue(n.At); cmd.Parameters.AddWithValue(n.Read);
         cmd.Parameters.AddWithValue((object?)n.ArchivedAt ?? DBNull.Value); cmd.Parameters.AddWithValue((object?)n.Category ?? DBNull.Value);
-        cmd.ExecuteNonQuery();
+        // ON CONFLICT DO NOTHING: 0 rows = the notification was already in the inbox.
+        if (cmd.ExecuteNonQuery() == 0) return;
+        foreach (var listener in _listeners) listener.Added(n);
     }
 
     public IReadOnlyList<Notification> ForUser(string tenantId, string userId)

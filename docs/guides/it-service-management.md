@@ -48,13 +48,16 @@ New → In Progress ⇄ On Hold → Resolved → Closed, or Cancelled.
 - *Resolve* needs a resolution code and resolution notes.
 - The requester (or the service desk) closes a resolved incident, or reopens it with a comment.
 
+The assignment group defaults from the category. The system records the first response, resolved and closed times and counts how often an incident was reopened.
+A new incident, an answer and a reopened one are notified to the assignee, otherwise the group; the requester hears of a reply and of each step.
+
 Priority follows the usual impact × urgency matrix (shown in the field help and in IT Settings).
 
 ### Service request (`ITServiceRequestApproval`)
 
 Draft → Pending Approval → In Fulfillment → Fulfilled, or Rejected / Cancelled.
 
-- The approver is the line manager (`reports_to`) of the employee the request is for. When that employee has no line manager, IT-Admin approves (*Approve (no line manager)*, with a comment).
+- The approver is the line manager (`reports_to`) of the employee the request is for, or the substitute the manager appointed (Approval Delegation). When that employee has no line manager, IT-Admin approves (*Approve (no line manager)*, with a comment).
 - Catalog items without *Needs manager approval* go straight to fulfillment.
 - The fulfillment group comes from the catalog item. *Mark fulfilled* needs fulfillment notes.
 
@@ -116,7 +119,6 @@ The metadata defines the data, permissions and workflows. These behaviours need 
 - computing priority from impact and urgency (the expression language has no `if`), and raising it for major incidents;
 - applying assignment rules to new tickets and picking the on-call engineer;
 - creating and updating `ITTaskSLA` records (start, pause, breach, business-hours time) and running escalation policies;
-- setting the timestamps (first response, resolved, closed, fulfilled) and the reopen count — these fields are read-only and wait for that hook;
 - closing resolved incidents after *Auto-close resolved after (days)*;
 - creating an `ITAccessRequest` (Revoke) from an offboarding or separation checklist, and an `ITAsset` from a goods receipt of IT hardware;
 - license and contract expiry reminders;

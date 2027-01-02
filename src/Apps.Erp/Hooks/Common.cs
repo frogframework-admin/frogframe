@@ -49,6 +49,9 @@ public sealed class ProbationEvaluation { }
 public sealed class EmploymentContract { }
 public sealed class LeaveAllocation { }
 public sealed class LeaveApplication { }
+public sealed class LeaveCancellation { }
+public sealed class ApprovalDelegation { }
+public sealed class TaxCertificate { }
 public sealed class ShiftGroup { }
 public sealed class ShiftPattern { }
 public sealed class ShiftAssignment { }
@@ -419,6 +422,7 @@ internal static class ErpEvents
         QuotationWon = "erp.quotation.won", QuotationBilled = "erp.quotation.billed", AdvanceTouch = "erp.touch",
         EmployeeUser = "erp.employee.user", EmployeeSalaryDraft = "erp.employee.salary_draft", PaymentRunExecute = "erp.paymentrun.execute",
         FaceActivated = "erp.face.activated", AttendanceCorrectionApply = "erp.attendance.correction", BiodataApply = "erp.biodata.apply",
+        LeaveCancellationApply = "erp.leave.cancellation", DelegationChanged = "erp.approval.delegation",
         StockMasters = "erp.stock.masters", ScmNavigation = "erp.scm.navigation";
 
     public static void Emit(HookContext c, string type, Dictionary<string, string?> payload)
@@ -508,6 +512,10 @@ internal static class Notify
         }
         return written;
     }
+
+    /// <summary>Inbox notification to one user account. The same key is only delivered once.</summary>
+    public static void User(INotificationStore inbox, string tenant, string userId, string subject, string body, string? docType, string? docName, string key) =>
+        inbox.Add(new Notification(DeterministicId($"{tenant}|{key}|{userId}"), tenant, userId, subject, body, docType, docName, DateTimeOffset.UtcNow));
 
     private static Guid DeterministicId(string key) => new(System.Security.Cryptography.MD5.HashData(System.Text.Encoding.UTF8.GetBytes(key)));
 }

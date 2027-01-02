@@ -92,6 +92,7 @@ public sealed class UiText(TranslationCatalog catalog, Framework.Web.CurrentUser
                 RequiredWhen = f.RequiredWhen,
                 VisibleWhen = f.VisibleWhen,
                 ReadOnlyWhen = f.ReadOnlyWhen,
+                HiddenWhen = f.HiddenWhen,
                 Compute = f.Compute,
                 FetchFrom = f.FetchFrom,
                 Pattern = f.Pattern,

@@ -27,6 +27,7 @@ public sealed class ClientScriptFormState
             RequiredWhen = field.RequiredWhen,
             VisibleWhen = field.VisibleWhen,
             ReadOnlyWhen = field.ReadOnlyWhen,
+            HiddenWhen = field.HiddenWhen,
             Compute = field.Compute,
             FetchFrom = field.FetchFrom,
             Pattern = field.Pattern,

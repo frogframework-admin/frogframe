@@ -126,6 +126,21 @@ DocType permissions (`permissions[]` in `*.doctype.json`) control **which action
 
 When a role has multiple permission rules for the same action, their scopes are combined with **OR** (`RowScope.AnyOf`).
 
+### Values hidden until a moment (`hiddenWhen`)
+
+`permLevel` hides a field by role. When it depends on the document who may see a value, give the field `hiddenWhen`:
+
+```json
+{ "name": "rating", "type": "Select", "hiddenWhen": "!empty(user.employee) && employee == user.employee && !(workflow_state in ['Completed', 'Cancelled'])" }
+```
+
+- The server leaves the value out of everything this reader opens: form, list, export, report, print, API and history. An expression that fails hides the value.
+- In a child DocType, `parent.x` is a field of the document. Use it for single columns of a table.
+- Such a reader cannot change the value. Saving keeps what is stored, also in the rows of a table (rows are matched by the first column the reader sees).
+- For users who see only part of the rows, a list filtered on such a field leaves out the documents where it is hidden, so the filter does not give it away.
+- `visibleWhen` only hides the input on the form; it does not protect the value. Use both to avoid an empty input.
+- Row-level SQL (dashboards, report views, webhooks) does not evaluate `hiddenWhen`: do not give those to the readers in question.
+
 ### Workflow Execution & Designer Algorithm
 
 At runtime, **available actions** and **transitions** follow this exact pipeline (`WorkflowEngine` & `DocumentService.RunActionAsync`):

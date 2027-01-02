@@ -175,6 +175,7 @@
     }
     @ExprInput("visibleWhen", "Visible when", Field.VisibleWhen, v => Field.VisibleWhen = v, "empty = always visible")
     @ExprInput("readOnlyWhen", "Read-only when", Field.ReadOnlyWhen, v => Field.ReadOnlyWhen = v, "e.g. docstatus != 0")
+    @ExprInput("hiddenWhen", "Value hidden from the reader when", Field.HiddenWhen, v => Field.HiddenWhen = v, "e.g. employee == user.employee && workflow_state != 'Completed'")
     @if (Field.Type != "Table" && FieldKinds.AllowsDerivedValue(Field.Type))
     {
         @ExprInput("compute", "Formula (server computed)", Field.Compute, v => Field.Compute = v, "e.g. qty * rate")

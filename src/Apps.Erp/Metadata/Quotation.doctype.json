@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Quotation",
   "module": "CRM",
-  "description": "Price quotation. Workflow: Draft Ã¢â€ â€™ Sent Ã¢â€ â€™ Accepted/Rejected/Expired Ã¢â€ â€™ Billed. Revisions via amend (versions -1, -2).",
+  "description": "Price quotation. Workflow: Draft → Sent → Accepted/Rejected/Expired → Billed. Revisions via amend (versions -1, -2).",
   "naming": {
     "pattern": "QTN-{YYYY}-{######}"
   },

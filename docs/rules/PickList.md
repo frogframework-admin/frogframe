@@ -32,6 +32,7 @@ Tombol **Create delivery note** di form Pick List hanya tampil bila `doc.DocStat
 - FaceTemplates: lihat `_shared-FaceTemplates.md`
 - Fulfilment: lihat `_shared-Fulfilment.md`
 - HrApply: lihat `_shared-HrApply.md`
+- LeaveMath: lihat `_shared-LeaveMath.md`
 - MakeDocument: lihat `_shared-MakeDocument.md`
 - Masters: lihat `_shared-Masters.md`
 - Overtime: lihat `_shared-Overtime.md`

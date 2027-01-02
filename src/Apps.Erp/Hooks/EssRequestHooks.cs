@@ -286,20 +286,24 @@ public sealed class BiodataChangeRequestHook(IDocumentStore store, IMetadataProv
 
 /// <summary>
 /// Inbox notifications for self-service requests: the next approver (supervisor, project approver or the HR role) when a
-/// request reaches their stage, and the requester when it is decided. The ESS app shows them and links to the approval.
+/// request reaches their stage, and the requester when it is decided. The ESS app shows them and links to the approval;
+/// the push to the phone follows from the inbox (<see cref="Apps.Erp.Ess.EssPushQueue"/>).
 /// </summary>
-public sealed class EssApprovalNotifier(Framework.Security.IUserDirectory? users = null, Framework.Persistence.INotificationStore? inbox = null,
-    Apps.Erp.Ess.EssPushDispatcher? push = null)
-    : IAfterSave<LeaveApplication>, IAfterSave<OvertimeRequest>, IAfterSave<AttendanceCorrection>, IAfterSave<FaceRegistration>, IAfterSave<BiodataChangeRequest>,
+public sealed class EssApprovalNotifier(Framework.Security.IUserDirectory? users = null, Framework.Persistence.INotificationStore? inbox = null)
+    : IAfterSave<LeaveApplication>, IAfterSave<LeaveCancellation>, IAfterSave<OvertimeRequest>, IAfterSave<AttendanceCorrection>, IAfterSave<FaceRegistration>, IAfterSave<BiodataChangeRequest>,
       IAfterSave<ExpenseClaim>
 {
-    /// <summary>(DocType, state) → who decides next: an employee field of the document, or a role.</summary>
+    /// <summary>
+    /// (DocType, state) → who decides next: an employee field of the document, or a role. With both, the role is asked when
+    /// the field is empty (an employee without a supervisor), so the request does not wait unnoticed.
+    /// </summary>
     internal static readonly IReadOnlyDictionary<(string DocType, string State), (string? Field, string? Role)> NextApprover =
         new Dictionary<(string, string), (string?, string?)>
         {
-            [("LeaveApplication", "Pending Approval")] = ("leave_approver", null),
+            [("LeaveApplication", "Pending Approval")] = ("leave_approver", "HR-Time-Attendance"),
+            [("LeaveCancellation", "Pending Approval")] = ("approver", "HR-Time-Attendance"),
             [("OvertimeRequest", "Pending Project Approval")] = ("project_approver", null),
-            [("OvertimeRequest", "Pending Approval")] = ("approver", null),
+            [("OvertimeRequest", "Pending Approval")] = ("approver", "HR-Time-Attendance"),
             [("AttendanceCorrection", "Pending Approval")] = ("approver", null),
             [("AttendanceCorrection", "Pending HR Approval")] = (null, "HR-Time-Attendance"),
             [("FaceRegistration", "Pending Verification")] = (null, "HR-Time-Attendance"),
@@ -323,20 +327,17 @@ public sealed class EssApprovalNotifier(Framework.Security.IUserDirectory? users
         {
             var subject = $"{title} from {who} awaits your approval";
             var body = $"{c.Doc.Name} is waiting for your decision ({state}).";
-            IReadOnlyList<Framework.Documents.Notification> written = [];
             if (next.Field is { } field && d.Str(field) is { } approver)
-                written = await Notify.EmployeesAsync(users, inbox, c.Doc.TenantId, [approver], subject, body, c.Doc.DocType, c.Doc.Name, key, ct);
+                await Notify.ToEmployeesAsync(users, inbox, c.Doc.TenantId, [approver], subject, body, c.Doc.DocType, c.Doc.Name, key, ct);
             else if (next.Role is { } role)
-                written = await Notify.RoleAsync(users, inbox, c.Doc.TenantId, role, subject, body, c.Doc.DocType, c.Doc.Name, key, ct);
-            if (push is not null && written.Count > 0) await push.DispatchAsync(written, ct);
+                await Notify.ToRoleAsync(users, inbox, c.Doc.TenantId, role, subject, body, c.Doc.DocType, c.Doc.Name, key, ct);
             return;
         }
         if (state is Approval.Approved or "Active" or "Rejected")
         {
             var outcome = state == "Rejected" ? "rejected" : "approved";
-            var decided = await Notify.EmployeesAsync(users, inbox, c.Doc.TenantId, [d.Str("employee")],
+            await Notify.ToEmployeesAsync(users, inbox, c.Doc.TenantId, [d.Str("employee")],
                 $"Your {title.ToLowerInvariant()} {c.Doc.Name} was {outcome}", $"{c.Doc.Name}: {state}.", c.Doc.DocType, c.Doc.Name, key, ct);
-            if (push is not null && decided.Count > 0) await push.DispatchAsync(decided, ct);
         }
     }
 }
@@ -350,7 +351,8 @@ public sealed class ITKnowledgeArticle { }
 
 /// <summary>
 /// Unified Inbox workflow notifications for all ERP workflow DocTypes outside the 7 self-service/shift-swap requests
-/// already handled by <see cref="EssApprovalNotifier"/> and <see cref="ShiftSwapRequestHook"/>. Resolves the next
+/// already handled by <see cref="EssApprovalNotifier"/> and <see cref="ShiftSwapRequestHook"/> and outside the help tickets
+/// (<see cref="TicketNotifier"/>). Resolves the next
 /// decision-makers directly from the compiled workflow transitions and notifies the requester/owner on final outcome.
 /// </summary>
 public sealed class ErpWorkflowApprovalNotifier(
@@ -362,8 +364,8 @@ public sealed class ErpWorkflowApprovalNotifier(
       IAfterSave<TrainingRequest>, IAfterSave<JobRequisition>, IAfterSave<JobOffer>, IAfterSave<JobChange>,
       IAfterSave<Appraisal>, IAfterSave<CompensationWorksheet>,
       IAfterSave<ITServiceRequest>, IAfterSave<ITAccessRequest>, IAfterSave<ITChangeRequest>,
-      IAfterSave<ITIncident>, IAfterSave<ITProblem>, IAfterSave<ITKnowledgeArticle>,
-      IAfterSave<Quotation>, IAfterSave<Case>, IAfterSave<ProcessModel>
+      IAfterSave<ITProblem>, IAfterSave<ITKnowledgeArticle>,
+      IAfterSave<Quotation>, IAfterSave<ProcessModel>
 {
     private static readonly string[] PartyDisplayFields =
     [
@@ -382,6 +384,7 @@ public sealed class ErpWorkflowApprovalNotifier(
         var state = c.Doc.WorkflowState;
         if (string.IsNullOrEmpty(state) || state == c.Previous?.WorkflowState || state == wf.Def.InitialState) return;
         if (!wf.States.TryGetValue(state, out var stateInfo)) return;
+        if (c.Doc.DocType == "ITServiceRequest" && state == "In Fulfillment") return; // work, not a decision: TicketNotifier
 
         var outgoing = wf.Transitions
             .Where(t => t.Def.From == state

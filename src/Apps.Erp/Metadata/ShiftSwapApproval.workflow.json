@@ -83,10 +83,9 @@
       "action": "Approve",
       "allowedRoles": [
         "Employee",
-        "Manager",
         "HR-Time-Attendance"
       ],
-      "condition": "approver == user.employee || has_role('Manager') || has_role('HR-Time-Attendance') || has_role('System Manager')"
+      "condition": "requester != user.employee && target_employee != user.employee && (approver == user.employee || has_role('HR-Time-Attendance'))"
     },
     {
       "from": "Pending Manager Approval",
@@ -94,10 +93,9 @@
       "action": "Reject",
       "allowedRoles": [
         "Employee",
-        "Manager",
         "HR-Time-Attendance"
       ],
-      "condition": "approver == user.employee || has_role('Manager') || has_role('HR-Time-Attendance') || has_role('System Manager')",
+      "condition": "requester != user.employee && target_employee != user.employee && (approver == user.employee || has_role('HR-Time-Attendance'))",
       "requireComment": true
     },
     {

@@ -18,7 +18,9 @@
     "index": true,
     "titleField": "title",
     "publishedField": "is_published",
-    "fields": ["body"]
+    "fields": [
+      "body"
+    ]
   },
   "fields": [
     {
@@ -55,6 +57,16 @@
       "inListView": true,
       "section": "Schedule",
       "column": 2
+    },
+    {
+      "section": "Schedule",
+      "name": "notified_at",
+      "type": "Datetime",
+      "label": "Notified at",
+      "description": "Filled in by the system when employees got the notification in their inbox and on their phone",
+      "column": 2,
+      "noCopy": true,
+      "visibleWhen": "!empty(notified_at)"
     },
     {
       "name": "target_company",

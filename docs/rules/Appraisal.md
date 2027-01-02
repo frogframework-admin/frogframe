@@ -6,7 +6,7 @@ Aturan yang dijalankan kode saat dokumen Appraisal (Appraisal) disimpan, di-subm
 
 ## Ringkasan perilaku
 
-- **ErpWorkflowApprovalNotifier**: Unified Inbox workflow notifications for all ERP workflow DocTypes outside the 7 self-service/shift-swap requests already handled by EssApprovalNotifier and ShiftSwapRequestHook. Resolves the next decision-makers directly from the compiled workflow transitions and notifies the requester/owner on final outcome.
+- **ErpWorkflowApprovalNotifier**: Unified Inbox workflow notifications for all ERP workflow DocTypes outside the 7 self-service/shift-swap requests already handled by EssApprovalNotifier and ShiftSwapRequestHook and outside the help tickets (TicketNotifier). Resolves the next decision-makers directly from the compiled workflow transitions and notifies the requester/owner on final outcome.
 - **AppraisalHook**: Appraisal: one per (employee, cycle); employees may only edit self-scores, managers only manager-scores (HR may edit both); rating from final score; competency scores average manager-scores and are synced to the Employee profile upon completion.
 - **AppraisalCreateJobChangeAction**: Appraisal → Job Change: opens a new Job Change form prefilled with the employee, reason Promotion, today's date and the appraisal result. HR fills the new grade/position or salary and saves; nothing is created until then, because a Job Change needs at least one change (rule has_change).
 

@@ -200,6 +200,9 @@ Generated from the ERP metadata. *Own rows* means a row scope, for example a sal
 | `JobRequisition` | Manager (own rows): create/write<br>HR-Recruitment: create/write/submit | other HR roles, Manager (own rows) | HR-Recruitment (write) |
 | `LeaveAllocation` | HR-Time-Attendance: create/write/submit | other HR roles, Employee (own rows) | - |
 | `LeaveApplication` | Employee (own rows): create/write<br>HR-Time-Attendance: create/write | other HR roles, Employee (own rows) | - |
+| `TaxCertificate` | HR-Payroll: create/write/delete | HR-Comben, Employee (own rows) | - |
+| `ApprovalDelegation` | Employee (as the supervisor): create/write<br>HR-Employee-Management: create/write | HR-Admin, HR-Time-Attendance, Employee (as the substitute) | - |
+| `LeaveCancellation` | Employee (own rows): create/write<br>HR-Time-Attendance: create/write/cancel | HR-Admin, HR-Employee-Management, Employee (own rows and rows they approve) | - |
 | `LeavePolicy` | HR-Admin: create/write<br>HR-Time-Attendance: create/write | other HR roles, Employee | - |
 | `LeaveType` | HR-Admin: create/write<br>HR-Time-Attendance: create/write | other HR roles, Employee | - |
 | `OrganizationUnit` | HR-Employee-Management: create/write | other HR roles, Employee, Manager | - |

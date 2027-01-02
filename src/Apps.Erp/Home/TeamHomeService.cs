@@ -10,7 +10,23 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Apps.Erp.Home;
 
 /// <summary>A direct report's day: status (tone for the pill) and a short detail (check-in time, leave type…).</summary>
-public sealed record TeamMemberToday(string Employee, string FullName, string? Position, string Status, string Tone, string? Detail);
+public sealed record TeamMemberToday(string Employee, string FullName, string? Position, string Status, string Tone, string? Detail)
+{
+    /// <summary>
+    /// Status for programs: present, late, absent, leave, half_day_leave, day_off, not_checked_in, or scheduled (the shift has not
+    /// started yet; <see cref="Status"/> says "Not checked in").
+    /// </summary>
+    public string Code { get; init; } = "";
+    public string? Photo { get; init; }
+    public string? CheckIn { get; init; }
+    public string? CheckOut { get; init; }
+    public int LateMinutes { get; init; }
+    public string? LeaveType { get; init; }
+    public DateOnly? LeaveFrom { get; init; }
+    public DateOnly? LeaveTo { get; init; }
+    public string? ScheduledStart { get; init; }
+    public string? ScheduledEnd { get; init; }
+}
 
 /// <summary>Someone away: approved time off (leave) or a scheduled day off, for one day or a period.</summary>
 public sealed record AwayEntry(string Employee, string FullName, string? Position, string Kind, string? Detail, DateOnly From, DateOnly To, bool HalfDay, string? Photo = null);
@@ -85,31 +101,11 @@ public sealed class TeamHomeService(IDocumentStore store, TimeProvider clock, IS
         static bool IsOff(Document s) => s.Data.Str("schedule_type") is "REST" or "HOLIDAY" || s.Data.Bool("is_public_holiday");
 
         // Direct reports: one status each.
-        var members = new List<TeamMemberToday>();
         var dayOff = new Dictionary<string, AwayEntry>(StringComparer.Ordinal);
-        var directPositions = new Dictionary<string, string?>(StringComparer.Ordinal);
-        foreach (var e in directs)
-        {
-            var name = e.Data.Str("full_name") ?? e.Name;
-            var position = await m.StrAsync("Position", e.Data.Str("position"), "position_title", ct)
-                ?? await m.StrAsync("JobProfile", e.Data.Str("job_profile"), "job_title", ct);
-            directPositions[e.Name] = position;
-            if (leaveToday.TryGetValue(e.Name, out var lv))
-            {
-                var half = lv.Data.Bool("half_day");
-                members.Add(new(e.Name, name, position, half ? "Half-day leave" : "On leave", "pending",
-                    $"{lv.Data.Str("leave_type")} · {D.Iso(lv.Data.Date("from_date") ?? today)} – {D.Iso(lv.Data.Date("to_date") ?? today)}"));
-                continue;
-            }
-            var offDetail = await DayOffDetailAsync(m, e, schedules.GetValueOrDefault(e.Name), today, ct);
-            if (offDetail is not null)
-            {
-                members.Add(new(e.Name, name, position, "Day off", "neutral", offDetail));
-                dayOff[e.Name] = new(e.Name, name, position, "Day off", offDetail, today, today, false);
-                continue;
-            }
-            members.Add(await AttendanceStatusAsync(m, user.TenantId, e, name, position, today, ct));
-        }
+        var directPositions = await PositionsAsync(m, directs, ct);
+        var members = await MembersAsync(m, user.TenantId, directs, directPositions, leaveToday, schedules, today, ct);
+        foreach (var x in members.Where(x => x.Code == "day_off"))
+            dayOff[x.Employee] = new(x.Employee, x.FullName, x.Position, "Day off", x.Detail, today, today, false);
 
         // Day off outside the direct reports (company-wide view): from schedules only.
         if (companyWide)
@@ -130,6 +126,78 @@ public sealed class TeamHomeService(IDocumentStore store, TimeProvider clock, IS
             .ToList();
 
         return new(today, members, away, 0, upcoming, companyWide);
+    }
+
+    /// <summary>
+    /// The direct reports of <paramref name="manager"/> with their status on one day, and their leave in a period (approved and
+    /// still waiting), for the supervisor's team screen in the ESS app. Same rules as the "My team" panel.
+    /// </summary>
+    public async Task<(IReadOnlyList<TeamMemberToday> Members, IReadOnlyList<Document> Leaves)> TeamDayAsync(
+        string tenant, string manager, DateOnly day, DateOnly leaveFrom, DateOnly leaveTo, CancellationToken ct = default)
+    {
+        var m = new Masters(store, tenant);
+        var directs = (await m.QueryAsync("Employee", [new FilterClause("reports_to", "=", manager)], ct, "full_name", "asc", MaxDirectReports))
+            .Where(e => e.Data.Str("status") != Hr.Left && e.Name != manager).ToList();
+        if (directs.Count == 0) return ([], []);
+        var ids = directs.Select(e => (object?)e.Name).ToList();
+        var first = leaveFrom < day ? leaveFrom : day;
+        var last = leaveTo > day ? leaveTo : day;
+        var leaves = (await m.QueryAsync("LeaveApplication",
+                [new FilterClause("employee", "in", ids), new FilterClause("from_date", "<=", D.Iso(last)), new FilterClause("to_date", ">=", D.Iso(first))], ct, "from_date", "asc", 2000))
+            .Where(l => l.WorkflowState is Approval.Approved or "Pending Approval").ToList();
+        var onLeave = leaves.Where(l => l.WorkflowState == Approval.Approved && Hr.Overlaps(day, day, l.Data.Date("from_date"), l.Data.Date("to_date")))
+            .GroupBy(l => l.Data.Str("employee")!).ToDictionary(g => g.Key, g => g.First());
+        var schedules = (await m.QueryAsync("EmployeeDailySchedule", [new FilterClause("employee", "in", ids), new FilterClause("work_date", "=", D.Iso(day))], ct, take: MaxDirectReports * 2))
+            .GroupBy(s => s.Data.Str("employee")!).ToDictionary(g => g.Key, g => g.First());
+        var members = await MembersAsync(m, tenant, directs, await PositionsAsync(m, directs, ct), onLeave, schedules, day, ct);
+        return (members, leaves.Where(l => Hr.Overlaps(leaveFrom, leaveTo, l.Data.Date("from_date"), l.Data.Date("to_date"))).ToList());
+    }
+
+    private static async Task<Dictionary<string, string?>> PositionsAsync(Masters m, IReadOnlyList<Document> employees, CancellationToken ct)
+    {
+        var result = new Dictionary<string, string?>(StringComparer.Ordinal);
+        foreach (var e in employees) // masters are cached per name, so shared positions are read once
+            result[e.Name] = await m.StrAsync("Position", e.Data.Str("position"), "position_title", ct)
+                ?? await m.StrAsync("JobProfile", e.Data.Str("job_profile"), "job_title", ct);
+        return result;
+    }
+
+    /// <summary>One status per employee: approved leave → day off → attendance / clock-in → absent → not checked in yet.</summary>
+    private async Task<List<TeamMemberToday>> MembersAsync(Masters m, string tenant, IReadOnlyList<Document> employees, IReadOnlyDictionary<string, string?> positions,
+        IReadOnlyDictionary<string, Document> onLeave, IReadOnlyDictionary<string, Document> schedules, DateOnly day, CancellationToken ct)
+    {
+        if (employees.Count == 0) return [];
+        var attendance = (await m.QueryAsync("Attendance",
+                [new FilterClause("employee", "in", employees.Select(e => (object?)e.Name).ToList()), new FilterClause("attendance_date", "=", D.Iso(day))], ct, take: employees.Count * 2))
+            .GroupBy(a => a.Data.Str("employee")!).ToDictionary(g => g.Key, g => g.First());
+        var members = new List<TeamMemberToday>();
+        foreach (var e in employees)
+        {
+            var name = e.Data.Str("full_name") ?? e.Name;
+            var position = positions.GetValueOrDefault(e.Name);
+            var schedule = schedules.GetValueOrDefault(e.Name);
+            TeamMemberToday row;
+            if (onLeave.TryGetValue(e.Name, out var lv))
+            {
+                var half = lv.Data.Bool("half_day");
+                var (from, to) = (lv.Data.Date("from_date") ?? day, lv.Data.Date("to_date") ?? day);
+                row = new(e.Name, name, position, half ? "Half-day leave" : "On leave", "pending", $"{lv.Data.Str("leave_type")} · {D.Iso(from)} – {D.Iso(to)}")
+                {
+                    Code = half ? "half_day_leave" : "leave", LeaveType = lv.Data.Str("leave_type"), LeaveFrom = from, LeaveTo = to,
+                };
+            }
+            else if (await DayOffDetailAsync(m, e, schedule, day, ct) is { } offDetail)
+                row = new(e.Name, name, position, "Day off", "neutral", offDetail) { Code = "day_off" };
+            else
+                row = await AttendanceStatusAsync(tenant, e, name, position, attendance.GetValueOrDefault(e.Name), schedule, day, ct);
+            members.Add(row with
+            {
+                Photo = e.Data.Str("photo"),
+                ScheduledStart = LocalTime(schedule?.Data.GetValueOrDefault("scheduled_start_datetime")),
+                ScheduledEnd = LocalTime(schedule?.Data.GetValueOrDefault("scheduled_end_datetime")),
+            });
+        }
+        return members;
     }
 
     private static async Task<(List<AwayEntry> Away, List<AwayEntry> Upcoming)> EnrichAwayEntriesAsync(
@@ -219,10 +287,8 @@ public sealed class TeamHomeService(IDocumentStore store, TimeProvider clock, IS
         return (await LeaveMath.WeeklyOffAsync(m, e, hl, ct)).Contains(today.DayOfWeek) ? "Weekly day off" : null;
     }
 
-    private async Task<TeamMemberToday> AttendanceStatusAsync(Masters m, string tenant, Document e, string name, string? position, DateOnly today, CancellationToken ct)
+    private async Task<TeamMemberToday> AttendanceStatusAsync(string tenant, Document e, string name, string? position, Document? att, Document? schedule, DateOnly today, CancellationToken ct)
     {
-        var att = (await m.QueryAsync("Attendance", [new FilterClause("employee", "=", e.Name), new FilterClause("attendance_date", "=", D.Iso(today))], ct, take: 1))
-            .FirstOrDefault();
         var checkIn = att is null ? null : LocalTime(att.Data.GetValueOrDefault("check_in"));
         if (checkIn is null && services.GetService<IEssPunchStore>() is { } punches)
         {
@@ -236,11 +302,15 @@ public sealed class TeamHomeService(IDocumentStore store, TimeProvider clock, IS
             var late = code is "LI" or "LI/EO";
             var minutes = att?.Data.Dec("late_minutes") ?? 0m;
             return new(e.Name, name, position, late ? "Late" : "Present", late ? "warning" : "positive",
-                late && minutes > 0 ? $"In {checkIn} · {minutes:0} min late" : $"In {checkIn}");
+                late && minutes > 0 ? $"In {checkIn} · {minutes:0} min late" : $"In {checkIn}")
+            {
+                Code = late ? "late" : "present", CheckIn = checkIn, CheckOut = LocalTime(att?.Data.GetValueOrDefault("check_out")), LateMinutes = late ? (int)minutes : 0,
+            };
         }
         if (att?.Data.Str("status") == "Absent" || code == "ABS")
-            return new(e.Name, name, position, "Absent", "negative", null);
-        return new(e.Name, name, position, "Not checked in", "neutral", null);
+            return new(e.Name, name, position, "Absent", "negative", null) { Code = "absent" };
+        var notStarted = DatetimeFieldType.ToZone(schedule?.Data.GetValueOrDefault("scheduled_start_datetime"), Zone) is { } start && clock.GetUtcNow() < start;
+        return new(e.Name, name, position, "Not checked in", "neutral", null) { Code = notStarted ? "scheduled" : "not_checked_in" };
     }
 
     private string? LocalTime(object? value) =>

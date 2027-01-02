@@ -7,7 +7,7 @@ Aturan yang dijalankan kode saat dokumen Attendance Correction (AttendanceCorrec
 ## Ringkasan perilaku
 
 - **AttendanceCorrectionHook**: Attendance correction: resolves the approver and the recorded attendance, checks the requested times and the payroll lock; once approved the attendance is updated (AttendanceCorrectionApply) and its code recalculated.
-- **EssApprovalNotifier**: Inbox notifications for self-service requests: the next approver (supervisor, project approver or the HR role) when a request reaches their stage, and the requester when it is decided. The ESS app shows them and links to the approval.
+- **EssApprovalNotifier**: Inbox notifications for self-service requests: the next approver (supervisor, project approver or the HR role) when a request reaches their stage, and the requester when it is decided. The ESS app shows them and links to the approval; the push to the phone follows from the inbox (EssPushQueue).
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 

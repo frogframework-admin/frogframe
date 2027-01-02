@@ -73,6 +73,8 @@ On save:
 
 On workflow actions: accepting records the first response; escalating sets *Escalated*, raises the escalation level and defaults *Escalated to* to the team supervisor; resolving records *Resolved at* (and *Approved by* when it came from Pending Approval); reopening increments the reopen count and clears the resolution time and approver; closing or cancelling records *Closed at*.
 
+Notifications (`TicketNotifier`): the assignee, otherwise the team, hears of a new case, an answer and a reopened case; the supervisor of an escalation and of a resolution to approve; the requesting employee when the case is taken up, needs an answer or is resolved. Employees make and follow their cases in the ESS app too ([ess-mobile-api.md](ess-mobile-api.md), section 25). The comment given with *Wait for requester* is shown to the employee there.
+
 `CaseTeamHook` fills member names from the employee records, refuses duplicate members and a supervisor who has left.
 
 ## SLA job

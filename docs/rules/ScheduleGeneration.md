@@ -21,4 +21,5 @@ Tombol **Generate daily schedules** di form Schedule Generation hanya tampil bil
 ## Aturan bersama yang juga berlaku
 
 - Approval: lihat `_shared-Approval.md`
+- LeaveMath: lihat `_shared-LeaveMath.md`
 - Masters: lihat `_shared-Masters.md`

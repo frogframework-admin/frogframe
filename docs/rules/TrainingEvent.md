@@ -10,7 +10,7 @@ Aturan yang dijalankan kode saat dokumen Training Event (TrainingEvent) disimpan
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 
-- `attendees`: "{g.Key} is listed more than once" (TrainingEventHook, TalentHooks.cs:583)
+- `attendees`: "{g.Key} is listed more than once" (TrainingEventHook, TalentHooks.cs:584)
 
 ## Aturan bersama yang juga berlaku
 

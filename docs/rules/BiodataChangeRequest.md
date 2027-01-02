@@ -7,7 +7,7 @@ Aturan yang dijalankan kode saat dokumen Biodata Change Request (BiodataChangeRe
 ## Ringkasan perilaku
 
 - **BiodataChangeRequestHook**: Biodata change: only the fields of the chosen category, values checked against the employee field (options, e-mail, child-table columns); once approved by HR the employee record is updated (BiodataApply).
-- **EssApprovalNotifier**: Inbox notifications for self-service requests: the next approver (supervisor, project approver or the HR role) when a request reaches their stage, and the requester when it is decided. The ESS app shows them and links to the approval.
+- **EssApprovalNotifier**: Inbox notifications for self-service requests: the next approver (supervisor, project approver or the HR role) when a request reaches their stage, and the requester when it is decided. The ESS app shows them and links to the approval; the push to the phone follows from the inbox (EssPushQueue).
 
 ## Validasi (dokumen ditolak): Pemeriksaan NormalizeValue
 

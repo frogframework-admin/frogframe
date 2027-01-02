@@ -104,12 +104,13 @@ public static class EssEndpoints
             var todayPunches = punches.Where(p => p.WorkDate == today || (prevSessionOpen && p.WorkDate == yesterday)).ToList();
             var attendance = (await m.QueryAsync("Attendance", [new("employee", "=", emp), new("attendance_date", "=", D.Iso(today))], ct, take: 1)).FirstOrDefault();
             var todaySched = (await m.QueryAsync("EmployeeDailySchedule", [new("employee", "=", emp), new("work_date", "=", D.Iso(today))], ct, take: 1)).FirstOrDefault();
-            var payslip = (await m.QueryAsync("Payslip", [new("employee", "=", emp)], ct, take: 200))
-                .Where(p => p.DocStatus == DocStatus.Submitted).OrderByDescending(p => p.Data.Str("period")).FirstOrDefault();
-            var myPending = 0;
-            foreach (var dt in EssRequestService.ApprovalDocTypes)
-                myPending += (await m.QueryAsync(dt, [new(dt == "ShiftSwapRequest" ? "requester" : "employee", "=", emp)], ct, take: 500))
-                    .Count(d => d.WorkflowState is { } s && s.StartsWith("Pending", StringComparison.Ordinal));
+            // Only what the screen shows: the newest payslip and the requests that wait, not the whole history.
+            var requests = sp.GetRequiredService<EssRequestService>();
+            var payslipTask = m.QueryAsync("Payslip", [new("employee", "=", emp), new(StandardFields.DocStatus, "=", (decimal)DocStatus.Submitted)], ct, "period", "desc", 1);
+            var pendingTask = requests.PendingCountAsync(user, emp, ct);
+            var inboxTask = requests.ApprovalInboxAsync(user, includeOverrides: false, ct);
+            await Task.WhenAll(payslipTask, pendingTask, inboxTask);
+            var payslip = (await payslipTask).FirstOrDefault();
             return Results.Ok(new
             {
                 serverTime = now,
@@ -124,8 +125,8 @@ public static class EssEndpoints
                 },
                 leave = await LeaveTypesAsync(m, emp, today, ct),
                 latestPayslip = payslip is null ? null : PayslipSummary(payslip),
-                pendingApprovals = (await sp.GetRequiredService<EssRequestService>().ApprovalInboxAsync(user, includeOverrides: false, ct)).Count,
-                myPendingRequests = myPending,
+                pendingApprovals = (await inboxTask).Count,
+                myPendingRequests = await pendingTask,
             });
         })));
 
@@ -366,12 +367,37 @@ public static class EssEndpoints
         }));
 
         // ---------------- Leave ----------------
-        g.MapGet("/leave/types", (Func<HttpContext, Task<IResult>>)(http => Ess(http, async (user, emp, sp, ct) =>
+        g.MapGet("/leave/types", (HttpContext http, string? asOf) => Ess(http, async (user, emp, sp, ct) =>
         {
             var svc = sp.GetRequiredService<EssAttendanceService>();
-            var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(Now(sp), svc.TimeZone).DateTime);
-            return Results.Ok(new { items = await LeaveTypesAsync(new Masters(sp.GetRequiredService<IDocumentStore>(), user.TenantId), emp, today, ct) });
-        })));
+            // asOf: the balance of another period, for example next year's allocation when leave in January is requested in December.
+            var date = ParseDate(asOf, "asOf") ?? DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(Now(sp), svc.TimeZone).DateTime);
+            return Results.Ok(new { asOf = D.Iso(date), items = await LeaveTypesAsync(new Masters(sp.GetRequiredService<IDocumentStore>(), user.TenantId), emp, date, ct) });
+        }));
+
+        // The same rules as saving the request, without saving: working days, balance and why it would be refused.
+        g.MapPost("/leave/preview", (HttpContext http, EssLeaveRequest body) => Ess(http, async (user, emp, sp, ct) =>
+        {
+            var m = new Masters(sp.GetRequiredService<IDocumentStore>(), user.TenantId);
+            var from = ParseDate(body.FromDate, "fromDate") ?? throw new ValidationFailedException([new FieldError("fromDate", "The first day is required")]);
+            var to = ParseDate(body.ToDate, "toDate") ?? from;
+            if (to < from || to.DayNumber - from.DayNumber > 366)
+                throw new ValidationFailedException([new FieldError("toDate", "The last day must be on or after the first day, at most one year later")]);
+            var employee = await m.RequireAsync("Employee", emp, "employee", "Employee", ct);
+            var type = await m.RequireAsync("LeaveType", body.LeaveType, "leaveType", "Leave type", ct);
+            var check = await LeaveMath.EvaluateAsync(m, employee, type, from, to, body.HalfDay, null, ct);
+            var errors = check.Errors.ToList();
+            if (type.Data.Bool("requires_attachment") && string.IsNullOrWhiteSpace(body.AttachmentFileId))
+                errors.Add(new FieldError("attachment", $"{type.Name} needs a supporting document"));
+            return Results.Ok(new
+            {
+                leaveType = type.Name, fromDate = D.Iso(from), toDate = D.Iso(to), totalDays = check.Days,
+                balance = check.Balance, balanceAfter = check.Balance - check.Days, canSubmit = errors.Count == 0,
+                // A supervisor who goes away without a substitute: the app offers to appoint one (POST /delegations).
+                suggestSubstitute = !body.HalfDay && await EssDelegationService.SubstituteMissingAsync(m, emp, from, to, ct),
+                errors = errors.Select(e => new { path = e.Path, message = e.Message }),
+            });
+        }));
 
         g.MapGet("/leave/applications", (HttpContext http, int? year) => Ess(http, async (user, emp, sp, ct) =>
         {
@@ -379,9 +405,11 @@ public static class EssEndpoints
             var y = year ?? Now(sp).Year;
             var items = (await m.QueryAsync("LeaveApplication", [new("employee", "=", emp)], ct, take: 1000))
                 .Where(d => d.Data.Date("from_date")?.Year == y || d.Data.Date("to_date")?.Year == y)
-                .OrderByDescending(d => d.Data.Str("from_date"))
-                .Select(LeaveDto);
-            return Results.Ok(new { year = y, items });
+                .OrderByDescending(d => d.Data.Str("from_date")).ToList();
+            var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(Now(sp), sp.GetRequiredService<EssAttendanceService>().TimeZone).DateTime);
+            var cancellations = (await m.QueryAsync("LeaveCancellation", [new("employee", "=", emp), new(StandardFields.WorkflowState, "=", "Pending Approval")], ct, take: 200))
+                .Where(c => c.Data.Str("leave_application") is not null).ToLookup(c => c.Data.Str("leave_application")!, c => c.Name);
+            return Results.Ok(new { year = y, items = items.Select(d => LeaveDto(d, cancellations[d.Name].FirstOrDefault(), today)) });
         }));
 
         g.MapPost("/leave/applications", (HttpContext http, EssLeaveRequest body) => Ess(http, async (user, emp, sp, ct) =>
@@ -406,6 +434,26 @@ public static class EssEndpoints
             doc = await docs.RunActionAsync(user, "LeaveApplication", name, "Withdraw", doc.Version, null, ct);
             return Results.Ok(LeaveDto(doc));
         }));
+
+        // ---------------- Cancelling approved leave (before it starts; the approver decides) ----------------
+        g.MapPost("/leave/applications/{name}/cancel", (HttpContext http, string name, EssLeaveCancelRequest body) => Ess(http, async (user, emp, sp, ct) =>
+        {
+            var docs = sp.GetRequiredService<DocumentService>();
+            await OwnAsync(docs, user, "LeaveApplication", name, emp, ct);
+            if (string.IsNullOrWhiteSpace(body.Reason)) throw new ValidationFailedException([new FieldError("reason", "Say why the leave is cancelled")]);
+            var doc = await docs.InsertAsync(user, "LeaveCancellation", new Dictionary<string, object?>
+            {
+                ["employee"] = emp, ["leave_application"] = name, ["reason"] = body.Reason.Trim(),
+            }, "Created via ESS Mobile", ct);
+            doc = await docs.RunActionAsync(user, "LeaveCancellation", doc.Name, "Submit for approval", doc.Version, null, ct);
+            return Results.Json(LeaveCancellationDto(doc), statusCode: StatusCodes.Status201Created);
+        }));
+
+        g.MapGet("/leave/cancellations", (Func<HttpContext, Task<IResult>>)(http => Ess(http, async (user, emp, sp, ct) =>
+            Results.Ok(new { items = (await sp.GetRequiredService<EssRequestService>().MineAsync(user, "LeaveCancellation", "employee", emp, 100, ct)).Select(LeaveCancellationDto) }))));
+
+        g.MapPost("/leave/cancellations/{name}/withdraw", (HttpContext http, string name) => Ess(http, async (user, emp, sp, ct) =>
+            Results.Ok(LeaveCancellationDto(await sp.GetRequiredService<EssRequestService>().WithdrawAsync(user, "LeaveCancellation", "employee", emp, name, ct)))));
 
         // ---------------- Payslips ----------------
         g.MapGet("/payslips", (HttpContext http, int? year) => Ess(http, async (user, emp, sp, ct) =>
@@ -436,6 +484,29 @@ public static class EssEndpoints
                 employeeContributions = d.Dec("employee_contributions"), pph21 = d.Dec("pph21_withheld"), otherDeductions = d.Dec("other_deductions"),
                 bpjs = new { jht = d.Dec("jht_employee"), jp = d.Dec("jp_employee"), kesehatan = d.Dec("kes_employee") },
                 ptkpStatus = d.Str("ptkp_status"), terCategory = d.Str("ter_category"),
+                // Paid by the company on top of the salary: not part of net pay.
+                benefits = Lines(d.Rows("benefits")), totalBenefits = d.Dec("total_benefits"),
+                employer = new
+                {
+                    jht = d.Dec("jht_employer"), jp = d.Dec("jp_employer"), jkk = d.Dec("jkk"), jkm = d.Dec("jkm"), kesehatan = d.Dec("kes_employer"),
+                    total = d.Dec("employer_contributions"),
+                },
+                tax = new
+                {
+                    method = d.Str("tax_method"), taxableGross = d.Dec("taxable_gross"), terRate = d.Dec("ter_rate"), pph21 = d.Dec("pph21"),
+                    borneByGovernment = d.Dec("pph21_dtp"), allowance = d.Dec("tax_allowance"),
+                },
+                // null when the payroll run did not use attendance.
+                attendance = d.Str("attendance_from_date") is null ? null : new
+                {
+                    from = d.Str("attendance_from_date"), to = d.Str("attendance_to_date"),
+                    presentDays = d.Dec("att_present_days"), onTimeDays = d.Dec("att_on_time_days"),
+                    lateDays = d.Dec("att_late_days"), lateMinutes = d.Dec("att_late_minutes"),
+                    earlyOutDays = d.Dec("att_early_out_days"), earlyOutMinutes = d.Dec("att_early_out_minutes"),
+                    noClockInDays = d.Dec("att_no_clock_in_days"), noClockOutDays = d.Dec("att_no_clock_out_days"),
+                    absentDays = d.Dec("att_absent_days"), paidTimeOffDays = d.Dec("att_time_off_paid_days"),
+                    deductedTimeOffDays = d.Dec("att_time_off_deduction_days"), dayOffDays = d.Dec("att_day_off_days"),
+                },
             });
         }));
 
@@ -653,6 +724,9 @@ public static class EssEndpoints
 
         // ---------------- Notifications, push devices, expense claims ----------------
         g.MapEssMobileApi();
+        g.MapEssManagerApi();
+        g.MapEssTicketApi();
+        g.MapEssRecordApi();
 
         return app;
     }
@@ -756,6 +830,23 @@ public static class EssEndpoints
         approver = d.Data.Str("leave_approver"), state = d.WorkflowState ?? "Draft", docstatus = (int)d.DocStatus,
     };
 
+    /// <summary>In the employee's own list: also whether a cancellation is pending and whether one can be asked for.</summary>
+    private static object LeaveDto(Document d, string? cancellation, DateOnly today) => new
+    {
+        name = d.Name, leaveType = d.Data.Str("leave_type"), fromDate = d.Data.Str("from_date"), toDate = d.Data.Str("to_date"),
+        halfDay = d.Data.Bool("half_day"), totalDays = d.Data.Dec("total_days"), reason = d.Data.Str("reason"),
+        approver = d.Data.Str("leave_approver"), state = d.WorkflowState ?? "Draft", docstatus = (int)d.DocStatus,
+        pendingCancellation = cancellation,
+        canRequestCancellation = cancellation is null && d.WorkflowState == Approval.Approved && d.Data.Date("from_date") > today,
+    };
+
+    private static object LeaveCancellationDto(Document d) => new
+    {
+        name = d.Name, leaveApplication = d.Data.Str("leave_application"), leaveType = d.Data.Str("leave_type"),
+        fromDate = d.Data.Str("from_date"), toDate = d.Data.Str("to_date"), totalDays = d.Data.Dec("total_days"), reason = d.Data.Str("reason"),
+        approver = d.Data.Str("approver"), state = d.WorkflowState ?? "Draft", docstatus = (int)d.DocStatus, created = d.Created,
+    };
+
     private static object PayslipSummary(Document p) => new
     {
         name = p.Name, period = p.Data.Str("period"), grossEarnings = p.Data.Dec("gross_earnings"), netPay = p.Data.Dec("net_pay"),
@@ -766,7 +857,7 @@ public static class EssEndpoints
         (await EssLeave.BalancesAsync(m, emp, today, ct)).Select(b => (object)new
         {
             leaveType = b.LeaveType, isPaid = b.IsPaid, isAnnualQuota = b.IsAnnualQuota, requiresAttachment = b.RequiresAttachment,
-            maxConsecutiveDays = b.MaxConsecutiveDays, allocated = b.Allocated, used = b.Used, pending = b.Pending, balance = b.Balance,
+            maxConsecutiveDays = b.MaxConsecutiveDays, allocated = b.Allocated, used = b.Used, pending = b.Pending, balance = b.Balance, available = b.Available,
             validFrom = b.ValidFrom, validTo = b.ValidTo,
         }).ToList();
 
@@ -777,6 +868,12 @@ public static class EssEndpoints
         var (title, amount) = d.DocType switch
         {
             "LeaveApplication" => ($"{x.Str("leave_type")} {x.Str("from_date")} to {x.Str("to_date")} ({x.Dec("total_days"):0.#} days)", (decimal?)null),
+            "LeaveCancellation" => ($"Cancel {x.Str("leave_type")} {x.Str("from_date")} to {x.Str("to_date")} ({x.Dec("total_days"):0.#} days)", (decimal?)null),
+            "PurchaseRequest" => ($"Purchase Request: {x.Str("purpose")}", (decimal?)x.Dec("total_estimate")),
+            "TrainingRequest" => ($"Training: {x.Str("training_title") ?? x.Str("training_program")}", (decimal?)x.Dec("estimated_cost")),
+            "ITServiceRequest" => ($"IT service: {x.Str("item_name") ?? x.Str("catalog_item")}", (decimal?)x.Dec("total")),
+            "ITAccessRequest" => ($"IT access: {x.Str("request_type")} {x.Str("system")} ({x.Str("access_level")})", (decimal?)null),
+            "JobRequisition" => ($"Job requisition: {x.Str("job_title") ?? x.Str("position") ?? d.Name}", (decimal?)null),
             "OvertimeRequest" => ($"Overtime {x.Str("overtime_date")} {x.Dec("hours"):0.#} hours", (decimal?)null),
             "ShiftSwapRequest" => ($"Shift swap {x.Str("swap_date")} with {x.Str("target_employee_name") ?? x.Str("target_employee")}", (decimal?)null),
             "AttendanceCorrection" => ($"Attendance correction {x.Str("attendance_date")}: {x.Str("correction_type")}", (decimal?)null),
@@ -788,8 +885,9 @@ public static class EssEndpoints
         return new
         {
             doctype = d.DocType, doctypeTitle = item.Meta.Title, name = d.Name,
-            employee = x.Str("employee") ?? x.Str("requester"), employeeName = x.Str("employee_name") ?? x.Str("requester_name"),
-            title, amount, reason = x.Str("reason") ?? x.Str("purpose"), state = d.WorkflowState, stage = item.Stage, isOverride = item.IsOverride,
+            employee = x.Str("employee") ?? x.Str("requester") ?? x.Str("requested_by") ?? x.Str("hiring_manager"),
+            employeeName = x.Str("employee_name") ?? x.Str("requester_name") ?? x.Str("requested_for_name"),
+            title, amount, reason = x.Str("reason") ?? x.Str("justification") ?? x.Str("purpose"), state = d.WorkflowState, stage = item.Stage, isOverride = item.IsOverride,
             submittedAt = d.Modified,
             actions = item.Actions.Select(a => new { action = a.Action, kind = a.Kind, toState = a.ToState, requireComment = a.RequireComment }),
         };
@@ -813,6 +911,7 @@ public static class EssEndpoints
             "BiodataChangeRequest" => BiodataDto(d) is var b ? new { request = b, attachment = Url("attachment") } : null,
             "OvertimeRequest" => OvertimeDto(d),
             "LeaveApplication" => LeaveDto(d) is var l ? new { request = l, attachment = Url("attachment") } : null,
+            "LeaveCancellation" => LeaveCancellationDto(d),
             "ShiftSwapRequest" => SwapDto(d),
             "ExpenseClaim" => EssMobileEndpoints.ClaimDto(d),
             _ => (object)x.Where(kv => kv.Value is string or decimal or bool or long or int).ToDictionary(kv => kv.Key, kv => kv.Value),
@@ -866,6 +965,7 @@ public static class EssEndpoints
 }
 
 public sealed record EssLeaveRequest(string? LeaveType, string? FromDate, string? ToDate, bool HalfDay, string? Reason, bool? Submit, string? AttachmentFileId = null);
+public sealed record EssLeaveCancelRequest(string? Reason);
 public sealed record EssShiftSwapRequest(string TargetEmployee, string SwapDate, string? TargetSwapDate, string? Reason, bool? Submit);
 public sealed record EssShiftPreferenceRequest(string? PreferenceType, string? ShiftType, string? FromDate, string? ToDate, string? DaysOfWeek, int? Weight, string? Reason);
 /// <param name="Action">Optional: the exact workflow action when the state offers several (e.g. "Approve (HR)").</param>

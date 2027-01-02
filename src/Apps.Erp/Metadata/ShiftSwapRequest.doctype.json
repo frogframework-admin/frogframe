@@ -42,7 +42,8 @@
       "linkTo": "Employee",
       "lookupDialog": true,
       "section": "Parties",
-      "description": "Defaults to the requester's manager / leave approver"
+      "description": "Set by the system: the requester's line approver, or the Acting holder. When that is the colleague, the colleague's own approver",
+      "readOnlyWhen": "true"
     },
     {
       "name": "target_employee",

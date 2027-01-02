@@ -17,6 +17,10 @@ This guide covers Competency Management, Appraisals, Talent Reviews (9-Box), Suc
   - Competencies show **360 (others)** from the employee's closed 360 feedback of the same cycle (development input, not part of the final score).
 - **360 Feedback** (`MultiRaterReview`, `FeedbackResponse`, `FeedbackTemplate`): multi-rater feedback from self, manager, peers, direct reports and internal customers with an anonymity threshold. See [360-degree feedback](360-feedback.md).
 
+**What the employee sees.** Until the review is *Completed*, the employee does not see the reviewer's scores, the final score, the rating, the reviewer comments or the
+development plan of their own appraisal, on the desk and in the ESS app alike. This holds for everyone about their own appraisal, HR included. Scores given before *Return to employee* are
+kept when the employee saves.
+
 ## 3. Talent Review (9-Box) & Access Control
 - **Talent Review** (`TalentReview`): One per `(employee, appraisal_cycle)`.
 - Linked `Appraisal` must be **Completed** and belong to the same `appraisal_cycle`.
@@ -53,3 +57,8 @@ This guide covers Competency Management, Appraisals, Talent Reviews (9-Box), Suc
 - **Propose Job Change** (on a Completed Appraisal) opens a new Job Change form prefilled with the employee, reason
   Promotion and the appraisal result; HR fills the new grade/position or salary. A Job Change with only a salary
   adjustment is valid.
+
+## Who sees the training participants
+
+Every employee can open a Training Event, but the participant list (attendance, score, certificate, notes) is readable only for HR-Talent,
+HR-Admin, HR-Employee-Management and managers. Employees see their own result in the ESS app ([ess-mobile-api.md](ess-mobile-api.md), section 28).

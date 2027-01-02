@@ -202,12 +202,33 @@ internal static class Hr
     }
 
     /// <summary>
-    /// Resolves solid-line approver (with Acting/Plt. substitution if the manager is on leave or vacant)
-    /// and dotted-line / project approver from EmployeeAssignment and Project. Enforces no self-approval.
+    /// The substitute <paramref name="managerId"/> appointed with an Approval Delegation that is active on
+    /// <paramref name="asOfDate"/>, or null. A substitute who delegated as well is followed; one who left, is on leave or is the
+    /// requester is not used. <paramref name="money"/>: only delegations that include expenses count.
+    /// </summary>
+    public static async Task<string?> DelegateOfAsync(Masters m, string managerId, string exceptEmployee, DateOnly asOfDate, bool money, CancellationToken ct)
+    {
+        string? found = null;
+        var visited = new HashSet<string>(StringComparer.Ordinal) { managerId };
+        for (var current = managerId; ;)
+        {
+            var next = (await m.QueryAsync("ApprovalDelegation", [new FilterClause("delegator", "=", current), new FilterClause("status", "=", "Active")], ct, take: 50))
+                .Where(x => x.Data.Date("from_date") <= asOfDate && asOfDate <= x.Data.Date("to_date") && (!money || x.Data.Bool("include_expenses")))
+                .OrderByDescending(x => x.Data.Str("from_date"), StringComparer.Ordinal).FirstOrDefault()?.Data.Str("delegate");
+            if (next is null || next == exceptEmployee || !visited.Add(next)) return found;
+            if (await m.GetAsync("Employee", next, ct) is not { } emp || emp.Data.Str("status") == Left || await IsOnApprovedLeaveAsync(m, next, asOfDate, ct)) return found;
+            found = current = next;
+        }
+    }
+
+    /// <summary>
+    /// Resolves solid-line approver (with the substitute the manager appointed, or Acting/Plt. substitution if the manager is on
+    /// leave or vacant) and dotted-line / project approver from EmployeeAssignment and Project. Enforces no self-approval.
     /// </summary>
     public static async Task<ResolvedApprovers> ResolveApproversAsync(
-        Masters m, Document employee, string? project, DateOnly asOfDate, CancellationToken ct, string? preferredLineField = null)
+        Masters m, Document employee, string? project, DateOnly asOfDate, CancellationToken ct, string? preferredLineField = null, bool useDelegation = true)
     {
+        var money = preferredLineField == "expense_approver";
         var self = employee.Name;
         var origLine = (preferredLineField is not null ? employee.Data.Str(preferredLineField) : null)
             ?? employee.Data.Str("reports_to")
@@ -218,7 +239,12 @@ internal static class Hr
         string? resolvedLine = origLine;
         bool delegated = false;
 
-        if (origLine is not null)
+        if (origLine is not null && useDelegation && await DelegateOfAsync(m, origLine, self, asOfDate, money, ct) is { } substitute)
+        {
+            resolvedLine = substitute;
+            delegated = true;
+        }
+        else if (origLine is not null)
         {
             var bossDoc = await m.GetAsync("Employee", origLine, ct);
             var bossUnavailable = bossDoc is null || bossDoc.Data.Str("status") == Left
@@ -263,7 +289,9 @@ internal static class Hr
                 projectApprover = sponsor != self ? sponsor : null;
             }
 
-            if (projectApprover is not null)
+            if (projectApprover is not null && useDelegation && await DelegateOfAsync(m, projectApprover, self, asOfDate, money, ct) is { } pmSubstitute)
+                projectApprover = pmSubstitute;
+            else if (projectApprover is not null)
             {
                 var pmDoc = await m.GetAsync("Employee", projectApprover, ct);
                 if (pmDoc is null || pmDoc.Data.Str("status") == Left || await IsOnApprovedLeaveAsync(m, projectApprover, asOfDate, ct))
@@ -1374,7 +1402,54 @@ internal static class LeaveMath
     }
 
     public static bool Active(Document a) => a.DocStatus != DocStatus.Cancelled && a.WorkflowState is not ("Rejected" or "Cancelled");
+
+    /// <summary>A leave type for one gender (for example maternity leave) and the employee is recorded with another or none.</summary>
+    public static bool AppliesTo(Document type, Document emp) =>
+        type.Data.Str("applicable_gender") is not ("Female" or "Male") || emp.Data.Str("gender") == type.Data.Str("applicable_gender");
+
+    /// <summary>
+    /// The rules of a leave request without saving anything: working days in the range, balance of the allocation that
+    /// covers it, and every reason why it would be refused. Used when a leave application is saved and by the preview in the
+    /// ESS app, so both always give the same answer.
+    /// </summary>
+    /// <param name="exceptName">The application itself, so it does not count against its own balance or overlap.</param>
+    public static async Task<LeaveCheck> EvaluateAsync(Masters m, Document emp, Document type, DateOnly from, DateOnly to, bool halfDay, string? exceptName, CancellationToken ct)
+    {
+        var errors = new List<FieldError>();
+        if (!AppliesTo(type, emp))
+            errors.Add(new FieldError("leave_type", $"{type.Name} is only for {type.Data.Str("applicable_gender")!.ToLowerInvariant()} employees"));
+        var days = await WorkingDaysAsync(m, emp, from, to, type.Data.Bool("include_holidays"), ct);
+        if (halfDay) days = Math.Min(days, 0.5m);
+        if (days <= 0) errors.Add(new FieldError("from_date", "There are no working days in this date range"));
+        var max = type.Data.Dec("max_consecutive_days");
+        if (max > 0 && days > max) errors.Add(new FieldError("to_date", $"At most {max:0.#} consecutive days for {type.Name}"));
+
+        var mine = (await m.QueryAsync("LeaveApplication", [new FilterClause("employee", "=", emp.Name)], ct, take: 1000))
+            .Where(a => a.Name != exceptName && Active(a)).ToList();
+        if (mine.FirstOrDefault(a => Hr.Overlaps(from, to, a.Data.Date("from_date"), a.Data.Date("to_date"))) is { } clash)
+            errors.Add(new FieldError("from_date", $"Overlaps with application {clash.Name}"));
+
+        if (!type.Data.Bool("is_annual_quota")) return new LeaveCheck(days, false, null, errors);
+        var alloc = (await m.QueryAsync("LeaveAllocation", [new FilterClause("employee", "=", emp.Name), new FilterClause("leave_type", "=", type.Name)], ct, take: 50))
+            .FirstOrDefault(a => a.DocStatus == DocStatus.Submitted && a.Data.Date("from_date") <= from && to <= a.Data.Date("to_date"));
+        if (alloc is null)
+        {
+            errors.Add(new FieldError("leave_type", $"There is no {type.Name} allocation for this period"));
+            return new LeaveCheck(days, false, null, errors);
+        }
+        var aFrom = alloc.Data.Date("from_date"); var aTo = alloc.Data.Date("to_date");
+        var used = mine.Where(a => a.DocStatus == DocStatus.Submitted && a.Data.Str("leave_type") == type.Name
+                                   && Hr.Overlaps(aFrom, aTo, a.Data.Date("from_date"), a.Data.Date("to_date")))
+            .Sum(a => a.Data.Dec("total_days"));
+        var balance = alloc.Data.Dec("total_leaves") - used;
+        if (days > balance) errors.Add(new FieldError("to_date", $"Only {balance:0.#} days of {type.Name} remain"));
+        return new LeaveCheck(days, true, balance, errors);
+    }
 }
+
+/// <param name="Days">Working days of the request (0.5 for a half day).</param>
+/// <param name="Balance">Days left before this request (approved and pending requests already taken off); null without a quota or allocation.</param>
+internal sealed record LeaveCheck(decimal Days, bool HasAllocation, decimal? Balance, IReadOnlyList<FieldError> Errors);
 
 /// <summary>
 /// Leave application: calculated &amp; validated on save and before approval transition.
@@ -1399,36 +1474,10 @@ public sealed class LeaveApplicationHook(IDocumentStore store, TimeProvider cloc
             d["leave_approver"] = resolved.LineApprover;
         }
 
-        var gender = type.Data.Str("applicable_gender");
-        if (gender is "Female" or "Male" && emp.Data.Str("gender") != gender) errors.Add("leave_type", $"{type.Name} is only for {gender.ToLowerInvariant()} employees");
-        var days = await LeaveMath.WorkingDaysAsync(m, emp, from.Value, to.Value, type.Data.Bool("include_holidays"), ct);
-        if (d.Bool("half_day")) days = Math.Min(days, 0.5m);
-        if (days <= 0) errors.Add("from_date", "There are no working days in this date range");
-        var max = type.Data.Dec("max_consecutive_days");
-        if (max > 0 && days > max) errors.Add("to_date", $"At most {max:0.#} consecutive days for {type.Name}");
-        d["total_days"] = days;
-
-        var mine = (await m.QueryAsync(c.Doc.DocType, [new FilterClause("employee", "=", emp.Name)], ct, take: 1000))
-            .Where(a => a.Name != c.Doc.Name && LeaveMath.Active(a)).ToList();
-        if (mine.FirstOrDefault(a => Hr.Overlaps(from, to, a.Data.Date("from_date"), a.Data.Date("to_date"))) is { } clash)
-            errors.Add("from_date", $"Overlaps with application {clash.Name}");
-
-        if (type.Data.Bool("is_annual_quota"))
-        {
-            var alloc = (await m.QueryAsync("LeaveAllocation", [new FilterClause("employee", "=", emp.Name), new FilterClause("leave_type", "=", type.Name)], ct, take: 50))
-                .FirstOrDefault(a => a.DocStatus == DocStatus.Submitted && a.Data.Date("from_date") <= from && to <= a.Data.Date("to_date"));
-            if (alloc is null) errors.Add("leave_type", $"There is no {type.Name} allocation for this period");
-            else
-            {
-                var aFrom = alloc.Data.Date("from_date"); var aTo = alloc.Data.Date("to_date");
-                var used = mine.Where(a => a.DocStatus == DocStatus.Submitted && a.Data.Str("leave_type") == type.Name
-                                           && Hr.Overlaps(aFrom, aTo, a.Data.Date("from_date"), a.Data.Date("to_date")))
-                    .Sum(a => a.Data.Dec("total_days"));
-                var balance = alloc.Data.Dec("total_leaves") - used;
-                d["balance_before"] = balance;
-                if (days > balance) errors.Add("to_date", $"Only {balance:0.#} days of {type.Name} remain");
-            }
-        }
+        var check = await LeaveMath.EvaluateAsync(m, emp, type, from.Value, to.Value, d.Bool("half_day"), c.Doc.Name, ct);
+        d["total_days"] = check.Days;
+        if (check.HasAllocation) d["balance_before"] = check.Balance;
+        foreach (var e in check.Errors) errors.Add(e.Path, e.Message);
         errors.ThrowIfAny();
     }
 
@@ -1447,6 +1496,63 @@ public sealed class LeaveApplicationHook(IDocumentStore store, TimeProvider cloc
 
     public Task OnCancelAsync(HookContext c, CancellationToken ct) =>
         WsmLeaveSync.RevertCancelledLeaveAsync(store, c, ct);
+}
+
+/// <summary>
+/// Request of an employee to cancel their own approved leave that has not started yet. The line approver (or HR) decides; an
+/// approved request cancels the leave application (<see cref="ErpEvents.LeaveCancellationApply"/>), which returns the days to
+/// the balance and restores the daily schedule. Until then the leave stays approved. Leave that has started is changed by HR.
+/// </summary>
+public sealed class LeaveCancellationHook(IDocumentStore store, TimeProvider clock)
+    : IBeforeValidate<LeaveCancellation>, IBeforeTransition<LeaveCancellation>, IAfterSave<LeaveCancellation>
+{
+    public async Task BeforeValidateAsync(HookContext c, CancellationToken ct)
+    {
+        var d = c.Doc.Data;
+        if (c.Doc.DocStatus != DocStatus.Draft || d.Str("leave_application") is null) return;
+        var m = new Masters(store, c.Doc.TenantId);
+        var leave = await CheckLeaveAsync(m, d, ct);
+        var other = (await m.QueryAsync("LeaveCancellation", [new FilterClause("leave_application", "=", leave.Name)], ct, take: 20))
+            .FirstOrDefault(x => x.Name != c.Doc.Name && x.WorkflowState is "Pending Approval" or Approval.Approved);
+        if (other is not null) throw Errors.One("leave_application", $"{other.Name} already asks to cancel this leave ({other.WorkflowState})");
+
+        d["leave_type"] = leave.Data.Str("leave_type");
+        d["from_date"] = leave.Data.Str("from_date");
+        d["to_date"] = leave.Data.Str("to_date");
+        d["total_days"] = leave.Data.Dec("total_days");
+        // The system chooses the approver, never the payload.
+        var emp = await Approval.ActiveEmployeeAsync(m, d.Str("employee"), ct);
+        d["approver"] = (await Hr.ResolveApproversAsync(m, emp, null, Hr.Today(clock), ct, "leave_approver")).LineApprover;
+    }
+
+    public async Task BeforeTransitionAsync(HookContext c, CancellationToken ct)
+    {
+        if (c.ToState is "Pending Approval" or Approval.Approved) await CheckLeaveAsync(new Masters(store, c.Doc.TenantId), c.Doc.Data, ct);
+    }
+
+    public Task AfterSaveAsync(HookContext c, CancellationToken ct)
+    {
+        if (Approval.JustApproved(c)) ErpEvents.Emit(c, ErpEvents.LeaveCancellationApply, new());
+        return Task.CompletedTask;
+    }
+
+    private async Task<Document> CheckLeaveAsync(Masters m, IDictionary<string, object?> d, CancellationToken ct)
+    {
+        var leave = await m.RequireAsync("LeaveApplication", d.Str("leave_application"), "leave_application", "Leave application", ct);
+        if (leave.Data.Str("employee") != d.Str("employee")) throw Errors.One("leave_application", $"{leave.Name} is not a leave of this employee");
+        if (leave.WorkflowState != Approval.Approved)
+            throw Errors.One("leave_application", $"{leave.Name} is {leave.WorkflowState ?? "Draft"}: only approved leave needs a cancellation request");
+        if (leave.Data.Date("from_date") is not { } from || from <= Hr.Today(clock))
+            throw Errors.One("leave_application", $"{leave.Name} has already started: ask HR to change it");
+        return leave;
+    }
+
+    /// <summary>Cancels the leave of an approved request (idempotent: leave that is no longer approved is left alone).</summary>
+    internal static async Task ApplyAsync(SystemDocs sys, Masters m, Document request, CancellationToken ct)
+    {
+        if (await m.GetAsync("LeaveApplication", request.Data.Str("leave_application"), ct) is not { WorkflowState: Approval.Approved } leave) return;
+        await sys.ActionAsync("LeaveApplication", leave.Name, "Cancel", $"{request.Name}: {request.Data.Str("reason")}", ct);
+    }
 }
 
 /// <summary>Application of HR events to Employee, shared by the event handler (immediate) and daily job (future effective dates).</summary>

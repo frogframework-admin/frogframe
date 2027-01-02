@@ -16,5 +16,6 @@ Aturan yang dijalankan kode saat dokumen Attendance (Attendance) disimpan, di-su
 ## Aturan bersama yang juga berlaku
 
 - Approval: lihat `_shared-Approval.md`
+- LeaveMath: lihat `_shared-LeaveMath.md`
 - Masters: lihat `_shared-Masters.md`
 - Overtime: lihat `_shared-Overtime.md`

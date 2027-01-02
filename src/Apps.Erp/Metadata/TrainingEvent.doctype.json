@@ -106,7 +106,8 @@
       "type": "Table",
       "label": "Attendees",
       "childDocType": "TrainingAttendee",
-      "section": "Attendees"
+      "section": "Attendees",
+      "permLevel": 1
     },
     {
       "name": "attended_count",
@@ -194,6 +195,48 @@
         "read"
       ],
       "scope": "all"
+    },
+    {
+      "role": "HR-Talent",
+      "actions": [
+        "read",
+        "write"
+      ],
+      "scope": "all",
+      "permLevel": 1
+    },
+    {
+      "role": "HR-Admin",
+      "actions": [
+        "read"
+      ],
+      "scope": "all",
+      "permLevel": 1
+    },
+    {
+      "role": "HR-Employee-Management",
+      "actions": [
+        "read"
+      ],
+      "scope": "all",
+      "permLevel": 1
+    },
+    {
+      "role": "Manager",
+      "actions": [
+        "read"
+      ],
+      "scope": "all",
+      "permLevel": 1
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "write"
+      ],
+      "scope": "all",
+      "permLevel": 1
     }
   ],
   "listView": {

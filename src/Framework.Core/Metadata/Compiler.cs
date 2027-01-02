@@ -61,6 +61,7 @@ public sealed class CompiledField
     public ParsedExpression? RequiredWhen { get; init; }
     public ParsedExpression? VisibleWhen { get; init; }
     public ParsedExpression? ReadOnlyWhen { get; init; }
+    public ParsedExpression? HiddenWhen { get; init; }
     public ParsedExpression? Compute { get; init; }
     public (string LinkField, string TargetField)? FetchFrom { get; init; }
     public Regex? Pattern { get; init; }
@@ -420,6 +421,7 @@ public sealed partial class MetadataCompiler(IFieldTypeRegistry fieldTypes, Func
                 RequiredWhen = ParseExpr(f.RequiredWhen, src, $"{path}.requiredWhen", errors, roots),
                 VisibleWhen = ParseExpr(f.VisibleWhen, src, $"{path}.visibleWhen", errors, roots),
                 ReadOnlyWhen = ParseExpr(f.ReadOnlyWhen, src, $"{path}.readOnlyWhen", errors, roots),
+                HiddenWhen = ParseExpr(f.HiddenWhen, src, $"{path}.hiddenWhen", errors, roots),
                 Compute = ParseExpr(f.Compute, src, $"{path}.compute", errors, roots),
             });
         }
@@ -817,6 +819,7 @@ public static class MetadataDiff
             if (of.Compute != nf.Compute) changes.Add(new(ChangeRisk.NeedsTransform, $"fields.{name}.compute", "Rumus compute berubah"));
             if (JsonSerializer.Serialize(of.Default) != JsonSerializer.Serialize(nf.Default))
                 changes.Add(new(ChangeRisk.NeedsTransform, $"fields.{name}.default", "Nilai default berubah"));
+            if (of.HiddenWhen != nf.HiddenWhen) changes.Add(new(ChangeRisk.Risky, $"fields.{name}.hiddenWhen", "Siapa yang boleh melihat nilai field berubah"));
             if (of.PermLevel != nf.PermLevel) changes.Add(new(ChangeRisk.Risky, $"fields.{name}.permLevel", "Level permission field berubah"));
             if (of.Label != nf.Label || of.Description != nf.Description || of.Tab != nf.Tab || of.Section != nf.Section || of.SubTab != nf.SubTab || of.Column != nf.Column || of.InListView != nf.InListView || of.VisibleWhen != nf.VisibleWhen || of.Filterable != nf.Filterable || of.Visible != nf.Visible || of.Pinned != nf.Pinned || of.RowGrouping != nf.RowGrouping || of.GroupCollapsedByDefault != nf.GroupCollapsedByDefault || of.Summary != nf.Summary || of.HideWhenSingleChoice != nf.HideWhenSingleChoice || of.CurrencyField != nf.CurrencyField)
                 changes.Add(new(ChangeRisk.Safe, $"fields.{name}", "Tampilan/label berubah"));

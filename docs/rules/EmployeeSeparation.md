@@ -10,12 +10,12 @@ Aturan yang dijalankan kode saat dokumen Employee Separation (EmployeeSeparation
 
 ## Validasi (dokumen ditolak): Saat cancel
 
-- `name`: "The separation has already been applied; reactivate the employee through HR (status) before cancelling" — terjadi bila `emp?.Data.Str("status") == Hr.Left` (EmployeeSeparationHook, HrHooks.cs:1102)
+- `name`: "The separation has already been applied; reactivate the employee through HR (status) before cancelling" — terjadi bila `emp?.Data.Str("status") == Hr.Left` (EmployeeSeparationHook, HrHooks.cs:1130)
 
 ## Validasi (dokumen ditolak): Saat simpan/submit (validasi)
 
-- `last_working_date`: "The last working date is before the date of joining" — terjadi bila `d.Date("last_working_date") is { } last && emp.Data.Date("hire_date") is { } hire && last < hire` (EmployeeSeparationHook, HrHooks.cs:1082)
-- `employee`: "Separation {other.Name} already exists" — terjadi bila `!(d.Date("last_working_date") is { } last && emp.Data.Date("hire_date") is { } hire && last < hire) && other is not null` (EmployeeSeparationHook, HrHooks.cs:1085)
+- `last_working_date`: "The last working date is before the date of joining" — terjadi bila `d.Date("last_working_date") is { } last && emp.Data.Date("hire_date") is { } hire && last < hire` (EmployeeSeparationHook, HrHooks.cs:1110)
+- `employee`: "Separation {other.Name} already exists" — terjadi bila `!(d.Date("last_working_date") is { } last && emp.Data.Date("hire_date") is { } hire && last < hire) && other is not null` (EmployeeSeparationHook, HrHooks.cs:1113)
 
 ## Aturan bersama yang juga berlaku
 

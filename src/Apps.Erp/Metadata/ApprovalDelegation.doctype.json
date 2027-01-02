@@ -1,0 +1,194 @@
+{
+  "name": "ApprovalDelegation",
+  "version": 1,
+  "title": "Approval Delegation",
+  "module": "HR",
+  "description": "A supervisor hands their approvals to a substitute for a period, for example during leave. New requests go to the substitute and waiting ones move over; when the period ends or the delegation is ended, what is still waiting returns.",
+  "naming": {
+    "pattern": "DLG-{YYYY}-{#####}"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": false,
+    "allowCancel": false,
+    "allowAmend": false,
+    "allowDelete": false
+  },
+  "permissions": [
+    {
+      "role": "Employee",
+      "actions": [
+        "read",
+        "create",
+        "write"
+      ],
+      "scope": "match:delegator=employee"
+    },
+    {
+      "role": "Employee",
+      "actions": [
+        "read"
+      ],
+      "scope": "match:delegate=employee"
+    },
+    {
+      "role": "HR-Admin",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "HR-Employee-Management",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "HR-Time-Attendance",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "titleField": "delegator_name",
+    "searchFields": [
+      "name",
+      "delegator_name",
+      "delegate_name"
+    ],
+    "filters": [
+      "status",
+      "from_date"
+    ],
+    "defaultSort": [
+      {
+        "field": "from_date",
+        "direction": "desc"
+      }
+    ]
+  },
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update"
+    ]
+  },
+  "fields": [
+    {
+      "name": "delegator",
+      "type": "Link",
+      "label": "Supervisor",
+      "linkTo": "Employee",
+      "requiredWhen": "true",
+      "default": "$employee",
+      "lookupDialog": true,
+      "section": "Delegation",
+      "description": "Whose approvals are handed over"
+    },
+    {
+      "name": "delegator_name",
+      "type": "Data",
+      "label": "Supervisor name",
+      "fetchFrom": "delegator.full_name",
+      "readOnlyWhen": "true",
+      "inListView": true,
+      "section": "Delegation"
+    },
+    {
+      "name": "delegate",
+      "type": "Link",
+      "label": "Substitute",
+      "linkTo": "Employee",
+      "requiredWhen": "true",
+      "lookupDialog": true,
+      "section": "Delegation",
+      "description": "Decides during the period. Never on their own requests."
+    },
+    {
+      "name": "delegate_name",
+      "type": "Data",
+      "label": "Substitute name",
+      "fetchFrom": "delegate.full_name",
+      "readOnlyWhen": "true",
+      "inListView": true,
+      "section": "Delegation"
+    },
+    {
+      "name": "from_date",
+      "type": "Date",
+      "label": "From",
+      "requiredWhen": "true",
+      "default": "$today",
+      "inListView": true,
+      "section": "Delegation",
+      "column": 2
+    },
+    {
+      "name": "to_date",
+      "type": "Date",
+      "label": "To",
+      "requiredWhen": "true",
+      "inListView": true,
+      "section": "Delegation",
+      "column": 2,
+      "description": "Last day, at most 90 days after the first"
+    },
+    {
+      "name": "include_expenses",
+      "type": "Check",
+      "label": "Also expense claims, advances and purchase requests",
+      "default": true,
+      "section": "Delegation",
+      "column": 2,
+      "description": "Off: those stay with the supervisor"
+    },
+    {
+      "name": "status",
+      "type": "Select",
+      "label": "Status",
+      "options": [
+        "Active",
+        "Ended",
+        "Cancelled"
+      ],
+      "requiredWhen": "true",
+      "default": "Active",
+      "inListView": true,
+      "section": "Delegation",
+      "column": 2,
+      "description": "Choose Ended to stop early"
+    },
+    {
+      "name": "reason",
+      "type": "Text",
+      "label": "Reason",
+      "section": "Notes"
+    }
+  ]
+}

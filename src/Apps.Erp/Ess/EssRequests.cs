@@ -55,6 +55,8 @@ public sealed class EssRequestService(
         ["LeaveApplication"] = ["attachment"],
         ["AttendanceCorrection"] = ["attachment"],
         ["BiodataChangeRequest"] = ["attachment"],
+        ["Case"] = ["attachment"],
+        ["ITIncident"] = ["attachment"],
     };
 
     // ------------------------------------------------------------------ face
@@ -212,7 +214,36 @@ public sealed class EssRequestService(
 
     /// <summary>Request DocTypes the ESS app can approve or reject.</summary>
     public static readonly IReadOnlyList<string> ApprovalDocTypes =
-        ["LeaveApplication", "OvertimeRequest", "ShiftSwapRequest", "AttendanceCorrection", "FaceRegistration", "BiodataChangeRequest", "ExpenseClaim", "EmployeeAdvance"];
+    [
+        "LeaveApplication", "LeaveCancellation", "OvertimeRequest", "ShiftSwapRequest", "AttendanceCorrection", "FaceRegistration", "BiodataChangeRequest",
+        "ExpenseClaim", "EmployeeAdvance", "PurchaseRequest", "TrainingRequest", "ITServiceRequest", "ITAccessRequest", "JobRequisition",
+    ];
+
+    /// <summary>The field that holds the requesting employee; null when the request belongs to a unit, not to one employee.</summary>
+    public static string? RequesterField(string docType) => docType switch
+    {
+        "ShiftSwapRequest" => "requester",
+        "PurchaseRequest" or "ITServiceRequest" or "ITAccessRequest" => "requested_by",
+        "JobRequisition" => null,
+        _ => "employee",
+    };
+
+    /// <summary>
+    /// How many of the employee's own requests wait for a decision (states "Pending …"). Only those rows are read, so the
+    /// home screen does not load years of history.
+    /// </summary>
+    public async Task<int> PendingCountAsync(UserContext user, string employee, CancellationToken ct)
+    {
+        var m = new Masters(store, user.TenantId);
+        var counts = await Task.WhenAll(ApprovalDocTypes.Select(async docType =>
+        {
+            if (RequesterField(docType) is not { } field || !metadata.Current.TryGet(docType, out var meta) || meta.Workflow is not { } wf) return 0;
+            var pending = wf.States.Keys.Where(s => s.StartsWith("Pending", StringComparison.Ordinal)).Cast<object?>().ToList();
+            return pending.Count == 0 ? 0
+                : (await m.QueryAsync(docType, [new(field, "=", employee), new(StandardFields.WorkflowState, "in", pending)], ct, take: 100)).Count;
+        }));
+        return counts.Sum();
+    }
 
     /// <summary>
     /// Requests waiting for this user's decision, from the workflows themselves (role, condition, row scope), oldest first.
@@ -221,7 +252,7 @@ public sealed class EssRequestService(
     /// </summary>
     public async Task<IReadOnlyList<EssApproval>> ApprovalInboxAsync(UserContext user, bool includeOverrides, CancellationToken ct)
     {
-        var queue = await docs.DecisionQueueAsync(user, ct: ct);
+        var queue = await docs.DecisionQueueAsync(user, ct: ct, docTypes: ApprovalDocTypes);
         var result = new List<EssApproval>();
         foreach (var (meta, doc, actionNames) in queue)
         {

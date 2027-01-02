@@ -7,7 +7,7 @@ Aturan yang dijalankan kode saat dokumen Face Registration (FaceRegistration) di
 ## Ringkasan perilaku
 
 - **FaceRegistrationHook**: Face registration: consent, encrypted template check (only templates stored through the ESS API decrypt), one active registration per employee (verifying a new one revokes the previous one, see FaceActivated).
-- **EssApprovalNotifier**: Inbox notifications for self-service requests: the next approver (supervisor, project approver or the HR role) when a request reaches their stage, and the requester when it is decided. The ESS app shows them and links to the approval.
+- **EssApprovalNotifier**: Inbox notifications for self-service requests: the next approver (supervisor, project approver or the HR role) when a request reaches their stage, and the requester when it is decided. The ESS app shows them and links to the approval; the push to the phone follows from the inbox (EssPushQueue).
 
 ## Validasi (dokumen ditolak): Saat aksi workflow (approve/reject/...)
 

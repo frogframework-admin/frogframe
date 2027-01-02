@@ -6,4 +6,11 @@ Aturan yang dijalankan kode saat dokumen IT Access Request (ITAccessRequest) dis
 
 ## Ringkasan perilaku
 
-- **ErpWorkflowApprovalNotifier**: Unified Inbox workflow notifications for all ERP workflow DocTypes outside the 7 self-service/shift-swap requests already handled by EssApprovalNotifier and ShiftSwapRequestHook. Resolves the next decision-makers directly from the compiled workflow transitions and notifies the requester/owner on final outcome.
+- **ErpWorkflowApprovalNotifier**: Unified Inbox workflow notifications for all ERP workflow DocTypes outside the 7 self-service/shift-swap requests already handled by EssApprovalNotifier and ShiftSwapRequestHook and outside the help tickets (TicketNotifier). Resolves the next decision-makers directly from the compiled workflow transitions and notifies the requester/owner on final outcome.
+- **ItRequestApproverHook**: IT requests that need a line manager: the approver is the manager of the employee the request is for, or the substitute the manager appointed (ResolveApproversAsync). Set while the request is a draft and again when it is submitted; afterwards only the delegation job moves it.
+
+## Aturan bersama yang juga berlaku
+
+- Approval: lihat `_shared-Approval.md`
+- ItTicket: lihat `_shared-ItTicket.md`
+- Masters: lihat `_shared-Masters.md`

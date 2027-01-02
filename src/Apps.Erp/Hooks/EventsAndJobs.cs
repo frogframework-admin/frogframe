@@ -207,6 +207,16 @@ public sealed class ErpEventHandler(IServiceProvider services, IDocumentStore st
                     await AttendanceCorrectionHook.ApplyAsync(sys, m, corr, ct);
                 break;
 
+            case ErpEvents.LeaveCancellationApply:
+                if (await m.GetAsync("LeaveCancellation", name, ct) is { WorkflowState: Approval.Approved } leaveCancel)
+                    await LeaveCancellationHook.ApplyAsync(sys, m, leaveCancel, ct);
+                break;
+
+            case ErpEvents.DelegationChanged:
+                await ApprovalDelegationRefreshJob.RunAsync(services, tenant, Hr.Today(services.GetService<TimeProvider>() ?? TimeProvider.System),
+                    new[] { p.GetValueOrDefault("delegator"), p.GetValueOrDefault("delegate") }.OfType<string>().ToList(), ct);
+                break;
+
             case ErpEvents.BiodataApply:
                 if (await m.GetAsync("BiodataChangeRequest", name, ct) is { WorkflowState: Approval.Approved } bio)
                     await BiodataChangeRequestHook.ApplyAsync(sys, services.GetRequiredService<IMetadataProvider>(), bio, ct);

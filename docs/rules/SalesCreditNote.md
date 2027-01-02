@@ -29,6 +29,7 @@ Aturan yang dijalankan kode saat dokumen Sales Credit Note (SalesCreditNote) dis
 - Fulfilment: lihat `_shared-Fulfilment.md`
 - HrApply: lihat `_shared-HrApply.md`
 - InvoiceCore: lihat `_shared-InvoiceCore.md`
+- LeaveMath: lihat `_shared-LeaveMath.md`
 - Masters: lihat `_shared-Masters.md`
 - Overtime: lihat `_shared-Overtime.md`
 - PaymentRunExecutor: lihat `_shared-PaymentRunExecutor.md`

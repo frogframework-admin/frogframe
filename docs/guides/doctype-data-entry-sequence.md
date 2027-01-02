@@ -196,4 +196,6 @@ $$\text{PurchaseRequest} \longrightarrow \text{PurchaseOrder} \longrightarrow \t
 ### HR & Payroll
 - **`Attendance` & `OvertimeRequest`**: Daily time capture.
 - **`LeaveApplication`**: Leave requests against employee allocations.
+- **`ApprovalDelegation`**: Who approves for a supervisor during a period.
+- **`LeaveCancellation`**: Request to cancel approved leave that has not started; made by the employee from the app or the desk.
 - **`PayrollRun` $\rightarrow$ `Payslip`**: Automated monthly compensation, deductions, and tax computations.

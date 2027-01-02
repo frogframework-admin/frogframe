@@ -66,6 +66,20 @@ All state-mutating requests **must** include the Bearer token header (cookies ar
 ### 1.4 Account Profile
 `GET /api/auth/me` → account identity (ID, username, tenant, roles, `employee` claim). For employee HR data, use `GET /api/ess/v1/me`.
 
+### 1.5 Changing the password
+An account that still has its initial or a reset password signs in normally, but every other API answers **403** with
+`"code": "password_change_required"` until the password is changed. The app shows its change-password screen and calls:
+```http
+POST /api/auth/change-password
+Authorization: Bearer <accessToken>
+Content-Type: application/json
+
+{ "currentPassword": "…", "newPassword": "…" }
+```
+200 → a new token pair, the same shape as login. **Store it**: refresh tokens issued before the change stop working.
+422 → `errors[]` with `path` `currentPassword` or `newPassword` and the reason (wrong current password, too short, …).
+The same endpoint serves a "Change password" item in the profile screen.
+
 ## 2. Error Response Conventions
 
 All errors return `application/problem+json`:
@@ -83,7 +97,7 @@ All errors return `application/problem+json`:
 |---|---|---|
 | 400 | Invalid payload / malformed JSON | Correct request payload (client bug) |
 | 401 | Missing or expired token | Refresh token and retry once; if failed → prompt login |
-| 403 | Forbidden, or account not linked to an employee | Display `detail` message |
+| 403 | Forbidden, or account not linked to an employee | Display `detail` message; with `code` = `password_change_required` open the change-password screen (1.5) |
 | 404 | Resource not found / does not belong to employee | Display user message |
 | 409 | Version conflict / document state conflict | Reload document data |
 | 422 | Business validation failed | Display `errors[].message` (or `detail`) |
@@ -359,28 +373,35 @@ curl -X GET "http://localhost:5080/api/ess/v1/attendance?from=2026-11-01&to=2026
 
 ## 5. Leave Management
 
-### 5.1 `GET /api/ess/v1/leave/types`
+### 5.1 `GET /api/ess/v1/leave/types?asOf=2027-01-04`
 ```json
 {
+  "asOf": "2027-01-04",
   "items": [
     {
       "leaveType": "Annual Leave", "isPaid": true, "isAnnualQuota": true, "requiresAttachment": false, "maxConsecutiveDays": 12,
-      "allocated": 12, "used": 2, "pending": 1, "balance": 10, "validFrom": "2026-01-01", "validTo": "2026-12-31"
+      "allocated": 12, "used": 2, "pending": 1, "balance": 10, "available": 9, "validFrom": "2026-01-01", "validTo": "2026-12-31"
     },
     {
       "leaveType": "Sick Leave", "isPaid": true, "isAnnualQuota": false, "requiresAttachment": true, "maxConsecutiveDays": 0,
-      "allocated": null, "used": null, "pending": null, "balance": null, "validFrom": null, "validTo": null
+      "allocated": null, "used": null, "pending": null, "balance": null, "available": null, "validFrom": null, "validTo": null
     }
   ]
 }
 ```
-`balance` = allocated − used (approved). `pending` = requests awaiting approval (does not yet decrement balance, but server validates against balance overflow).
+`balance` = allocated − used (approved). `pending` = days in requests awaiting approval. `available` = balance − pending: what can still be requested.
+
+`asOf` (optional, default today) picks the allocation valid on that date. Send the first day of the leave being requested,
+so a January request made in December shows next year's balance. Leave types that do not apply to the employee's gender
+(for example maternity leave) are left out.
 
 ### 5.2 `GET /api/ess/v1/leave/applications?year=2026`
 ```json
 { "year": 2026, "items": [ { "name": "LV-2026-000001", "leaveType": "Annual Leave", "fromDate": "2026-01-19", "toDate": "2026-01-20",
-  "halfDay": false, "totalDays": 2, "reason": "Family event", "approver": "EMP-0003", "state": "Approved", "docstatus": 1 } ] }
+  "halfDay": false, "totalDays": 2, "reason": "Family event", "approver": "EMP-0003", "state": "Approved", "docstatus": 1,
+  "pendingCancellation": null, "canRequestCancellation": true } ] }
 ```
+`canRequestCancellation` = show the "Cancel leave" button (5.6). `pendingCancellation` = the name of the cancellation request that is waiting.
 `state`: `Draft`, `Pending Approval`, `Approved`, `Rejected`, `Cancelled`.
 
 ### 5.3 `POST /api/ess/v1/leave/applications`
@@ -393,6 +414,34 @@ curl -X GET "http://localhost:5080/api/ess/v1/attendance?from=2026-11-01&to=2026
 
 ### 5.4 `POST /api/ess/v1/leave/applications/{name}/withdraw`
 Withdraws a pending application still in `Pending Approval` state. 200 → latest updated leave application object.
+
+### 5.5 `POST /api/ess/v1/leave/preview`
+Body as in 5.3. Applies the same rules as submitting, without saving anything; call it when the dates change.
+```json
+{ "leaveType": "Annual Leave", "fromDate": "2026-12-22", "toDate": "2026-12-28", "totalDays": 4, "balance": 10, "balanceAfter": 6,
+  "canSubmit": false, "suggestSubstitute": false, "errors": [ { "path": "attachment", "message": "…" } ] }
+```
+`suggestSubstitute` is `true` for a supervisor who has no substitute for the whole period: offer to appoint one (section 23).
+`totalDays` counts working days only. `balance` and `balanceAfter` are `null` for leave without a quota. It answers 200 even when the
+request would be refused (`canSubmit: false`); 422 only when the dates or the leave type are missing or unknown.
+
+### 5.6 Cancelling approved leave
+Approved leave that has not started yet can be cancelled with the approver's consent. Until then it stays approved. Leave that has
+started is corrected by HR.
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /leave/applications/{name}/cancel` | `{ "reason": "…" }` → 201 with the cancellation request, sent to the line approver at once |
+| `GET /leave/cancellations` | The employee's cancellation requests, newest first |
+| `POST /leave/cancellations/{name}/withdraw` | Take the request back while it is `Pending Approval` |
+
+```json
+{ "name": "LVC-2026-000001", "leaveApplication": "LV-2026-000001", "leaveType": "Annual Leave", "fromDate": "2026-12-22",
+  "toDate": "2026-12-24", "totalDays": 3, "reason": "Trip postponed", "approver": "EMP-0003", "state": "Pending Approval",
+  "docstatus": 1, "created": "2026-12-01T02:10:00+00:00" }
+```
+On approval the leave application becomes `Cancelled` and the days return to the balance. The approver finds the request in
+the approvals inbox as `LeaveCancellation`.
 
 ## 6. Payslips
 
@@ -412,9 +461,17 @@ Retrieves finalized (submitted) payslips only.
   "workingDays": 21, "payableDays": 21, "unpaidLeaveDays": 0,
   "employeeContributions": 260000, "pph21": 153914, "otherDeductions": 0,
   "bpjs": { "jht": 130000, "jp": 65000, "kesehatan": 65000 },
-  "ptkpStatus": "TK/0", "terCategory": "A"
+  "ptkpStatus": "TK/0", "terCategory": "A",
+  "benefits": [ { "component": "Health insurance", "amount": 300000 } ], "totalBenefits": 300000,
+  "employer": { "jht": 240500, "jp": 130000, "jkk": 15600, "jkm": 19500, "kesehatan": 260000, "total": 665600 },
+  "tax": { "method": "Gross", "taxableGross": 8776100, "terRate": 1.75, "pph21": 153914, "borneByGovernment": 0, "allowance": 0 },
+  "attendance": { "from": "2026-09-21", "to": "2026-10-20", "presentDays": 20, "onTimeDays": 18, "lateDays": 2, "lateMinutes": 35,
+    "earlyOutDays": 0, "earlyOutMinutes": 0, "noClockInDays": 0, "noClockOutDays": 0, "absentDays": 0, "paidTimeOffDays": 1,
+    "deductedTimeOffDays": 0, "dayOffDays": 9 }
 }
 ```
+- `benefits` and `employer` are paid by the company on top of the salary. They are not part of net pay; show them apart.
+- `attendance` is the recap the payroll run used, over its own attendance period. `null` when the run did not use attendance.
 
 ### 6.3 PDF Download
 `GET {pdfUrl}` with Bearer authorization header → `application/pdf`. Store in client app-private sandbox (not public device gallery) and avoid caching in shared storage.
@@ -425,7 +482,9 @@ One inbox serves every approver: line supervisors, project approvers, the shift-
 driven by the workflows, not by a hard-coded list: a request is listed when the authenticated user has a workflow action
 on it in its current state (the same rule as the web desk's decision queue). Covered request types: `LeaveApplication`,
 `OvertimeRequest`, `ShiftSwapRequest`, `AttendanceCorrection`, `FaceRegistration`, `BiodataChangeRequest`,
-`ExpenseClaim`, `EmployeeAdvance`. Nobody sees their own requests.
+`ExpenseClaim`, `EmployeeAdvance`, `LeaveCancellation`, `PurchaseRequest`, `TrainingRequest`, `ITServiceRequest`,
+`ITAccessRequest`, `JobRequisition`. Nobody sees their own requests. An app that does not know a type can still show it:
+`title`, `amount`, `reason` and `actions` are filled for every type.
 
 | Stage | Who | Examples |
 |---|---|---|
@@ -458,8 +517,8 @@ Both parameters are optional. `counts` always covers the whole inbox (for tab ba
 Detail screen: `{ "summary": { ...same as an item above... }, "details": { ... } }`. `details` depends on the type:
 face registration returns the photo URLs (`/files/{id}`, open with the bearer token), the capture quality scores and
 consent; attendance correction returns the requested times next to the recorded punches; biodata change returns each
-field with its current and requested value; leave, overtime and shift swap return their request fields; attachments are
-returned as file URLs. 404 if the request is not in the user's inbox.
+field with its current and requested value; leave, leave cancellation, overtime and shift swap return their request fields; the
+other types return the document's own fields as name and value; attachments are returned as file URLs. 404 if the request is not in the user's inbox.
 
 ### 7.3 `POST /api/ess/v1/approvals/{doctype}/{name}/{decision}`
 `decision` = `approve` or `reject`. Body: `{ "comment": "...", "action": null }`.
@@ -479,7 +538,8 @@ employee record; expense claims and advances go to Finance verification on the w
 
 ### 7.4 Notifications
 The approver gets an inbox notification when a request reaches their stage (the supervisor or project approver by
-employee link, HR by role), and the requester when it is approved or rejected. Notifications carry `docType`/`docName`
+employee link, HR by role), and the requester when it is approved or rejected. A leave, leave cancellation, overtime or shift swap
+of an employee without a supervisor goes to HR (`HR-Time-Attendance`). Notifications carry `docType`/`docName`
 so the app can open the approval detail directly. The app reads them through section 14 and receives them as push through section 15.
 
 ## 8. General Document API Integration (Transitional)
@@ -620,7 +680,7 @@ other fields are refused. When HR approves, the employee record is updated.
 
 `POST /api/ess/v1/files/{doctype}/{field}` (`multipart/form-data`, field `file`, max 10 MB, PDF/Office/image) →
 `{ "fileId": "f_…", "fileName": "…", "size": 12345 }`. Allowed: `LeaveApplication/attachment`,
-`AttendanceCorrection/attachment`, `BiodataChangeRequest/attachment`. Send the `fileId` in the request; the file is
+`AttendanceCorrection/attachment`, `BiodataChangeRequest/attachment`, `Case/attachment`, `ITIncident/attachment`. Send the `fileId` in the request; the file is
 visible only to the uploader until the request is saved.
 
 ## 13. 360 Feedback
@@ -672,9 +732,11 @@ receiving pushes on that phone.
 | `POST /devices` | `{ "token": "…", "platform": "android\|ios\|windows", "appVersion": "1.0.3", "deviceModel": "Pixel 8" }` → 204. Call again whenever the token changes or the app starts. `token` is the FCM registration token (Android) or the APNs device token in hex (iOS) |
 | `DELETE /devices/{token}` | Remove the token (URL-encode it) → 204, also when it was already removed |
 
-**What the server sends.** When a request reaches an approver, or is approved or rejected, the recipient gets an inbox
-notification and, if they have registered devices, a push with `title`, `body` and the data fields `type`, `refId`,
-`docType` and `docName`. `type` is `leave_approval` / `claim_approval` (the approver's decision page),
+**What the server sends.** Every new inbox notification (section 14) is also sent as a push to the recipient's registered
+devices: requests to approve, decisions, shift swaps, expense claims and advances, training, assignments, a published payslip,
+a new announcement. Only updates of documents the user merely follows stay in the inbox. Payslips and announcements are
+announced by a job that runs every 15 minutes; an announcement is announced once, when its publish date has come. A push has `title`, `body` and the data fields `type`, `refId`,
+`docType` and `docName`; it never holds amounts of a payslip. `type` is `leave_approval` / `claim_approval` (the approver's decision page),
 `leave_status` / `claim_status` (the requester's status page), `approval` (any other request waiting for a decision) or
 `info`. `refId` equals `docName`.
 
@@ -769,6 +831,10 @@ called an action `Request Swap` that does not exist in the workflow). Then: the 
 `POST /shift-swaps/{name}/accept|decline`, the requester may `withdraw` while the colleague has not answered, and the
 manager decides through `/approvals/ShiftSwapRequest/{name}/approve|reject`.
 
+The server sets the approver: the requester's supervisor (or their substitute). When that is the colleague in the swap, the
+colleague's own supervisor decides. Neither of the two employees can approve the swap, and a manager who is not the approver cannot either;
+HR (`HR-Time-Attendance`) can always decide.
+
 ## 20. Location and device integrity checks
 
 Besides `mock_location`, a punch is checked for:
@@ -808,3 +874,134 @@ PUT /api/ess/v1/goals/OKR-2026-00012/key-results/0
 Only the fields sent change. `currentValue` is for Increase/Decrease, `isDone` only for a milestone (422 otherwise);
 `latestUpdate` is cut at 200 characters. The response is the whole goal with the recomputed progress. A closed goal
 (Achieved, Missed, Cancelled) and a goal of someone else answer 409. Creating goals and changing their weights stays in the web desk.
+
+## 23. Handing approvals to a substitute
+
+A supervisor names someone who approves for them during a period, on leave or not. From the first day new requests go to the
+substitute and waiting ones move over; when the period ends, or the supervisor stops it, what still waits returns. The supervisor
+cannot decide these requests in between. Appraisals are never handed over.
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /delegations` | `{ items: [ … ], forOthers: [ … ] }`: what I handed over, and for whom I approve now or soon |
+| `GET /delegations/candidates?search=bud` | Who can stand in (employees with a login). Without `search`: own team, colleagues with the same supervisor, the supervisor. With two letters or more: the whole company |
+| `POST /delegations` | `{ "delegate": "EMP-0007", "fromDate": "2026-12-22", "toDate": "2026-12-31", "reason": "Leave", "includeExpenses": true }` → 201 |
+| `POST /delegations/{name}/end` | Stop now, or cancel one that has not started |
+
+```json
+{ "name": "DLG-2026-00001", "supervisor": "EMP-0003", "supervisorName": "Rina", "delegate": "EMP-0007", "delegateName": "Budi",
+  "fromDate": "2026-12-22", "toDate": "2026-12-31", "includeExpenses": true, "reason": "Leave", "status": "planned" }
+```
+- `status`: `planned`, `active`, `ended`, `cancelled`.
+- `includeExpenses: false` keeps expense claims, advances and purchase requests with the supervisor.
+- 422: the substitute is the supervisor, has left or has no login; the period is in the past, longer than 90 days or overlaps another
+  delegation of the supervisor; or the two would stand in for each other.
+- The substitute never decides their own requests; those go on to the supervisor. While the substitute is on approved leave, requests stay
+  with the supervisor.
+- HR can do the same on the desk (Approval Delegation) for a supervisor who is suddenly away. An *Acting* Employee Assignment still
+  works as before: only while the supervisor is on leave.
+
+## 24. The team of the day
+
+`GET /team/today?date=2026-11-18&leaveTo=2026-12-02` shows the direct reports of the signed-in employee. `date` is today or one of the
+last 31 days (default today); `leaveTo` ends the leave list (default 14 days later, at most 92).
+```json
+{ "date": "2026-11-18", "total": 3, "counts": { "present": 1, "late": 1, "leave": 1 },
+  "items": [ { "employee": "EMP-0002", "fullName": "Budi Santoso", "jobTitle": "IT Staff", "photoUrl": "/files/f_…", "status": "late",
+    "checkIn": "08:25", "checkOut": null, "lateMinutes": 25, "scheduledStart": "08:00", "scheduledEnd": "17:00",
+    "dayOffReason": null, "leave": null } ],
+  "leaveTo": "2026-12-02",
+  "leaves": [ { "name": "LV-2026-000031", "employee": "EMP-0004", "fullName": "Sari", "leaveType": "Annual Leave", "fromDate": "2026-11-24",
+    "toDate": "2026-11-25", "halfDay": false, "totalDays": 2, "state": "Pending Approval" } ] }
+```
+- `status`: `present`, `late`, `leave`, `half_day_leave`, `day_off`, `scheduled` (the shift has not started), `not_checked_in`, `absent`.
+- Whether someone is late is known once the punch has been processed (about 5 minutes); until then the status is `present`.
+- `leaves` holds approved and requested leave, so the supervisor sees who else is away before approving.
+- An employee without direct reports gets `total: 0`: hide the screen.
+
+## 25. Questions to HR and IT (tickets)
+
+One list for HR cases (`hr`), IT incidents (`it-incident`) and IT service requests (`it-request`).
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /tickets/options` | The choices for the form: HR kinds with categories, IT categories and urgencies, the IT catalog |
+| `GET /tickets?open=true&take=50` | Own tickets, latest change first. Leave `open` out for all |
+| `POST /tickets` | Make a ticket → 201 with the detail |
+| `GET /tickets/{type}/{name}` | Detail with the conversation |
+| `POST /tickets/{type}/{name}/reply` | `{ "text": "…" }`. Answering a question of HR also hands the case back to HR |
+| `POST /tickets/{type}/{name}/{action}` | `close`, `reopen`, `cancel`, `withdraw`; body `{ "comment": "…", "rating": 5 }`. `rating` (0–5) only when closing an HR case |
+
+```json
+{ "type": "hr", "caseType": "HR question", "category": null, "subject": "BPJS card", "description": "My card is not active", "attachmentFileId": null }
+{ "type": "it-incident", "category": "ISC-00003", "urgency": "2 - Medium", "subject": "No wifi", "description": "Since this morning" }
+{ "type": "it-request", "catalogItem": "SCI-00001", "quantity": 1, "requiredBy": "2026-12-10", "description": "Why I need it", "subject": "Answers to the questions of the item" }
+```
+Detail:
+```json
+{ "ticket": { "type": "hr", "doctype": "Case", "name": "CASE-2026-000012", "subject": "BPJS card", "state": "Awaiting Requester",
+    "status": "waiting_for_you", "isOpen": true, "created": "…", "updated": "…" },
+  "description": "My card is not active", "resolution": null,
+  "messages": [ { "at": "2026-11-18 09:12", "author": null, "mine": false, "text": "What is your card number?", "attachmentUrl": null } ],
+  "canReply": true, "canRate": false, "actions": [ ] }
+```
+- `status` for the badge: `new`, `in_progress`, `waiting_for_you`, `resolved`, `closed`, `cancelled`. `state` is the workflow state.
+- `actions` lists what the employee may do now, with `requireComment`. Draw only those buttons.
+- `resolution` appears when the ticket is resolved. HR's internal log and IT's work notes are never returned. What HR writes as the comment of
+  *Wait for requester* **is** shown to the employee.
+- The employee is notified (inbox and push) when the ticket is taken up, needs an answer, gets a reply or is resolved. The people who handle it are
+  notified of a new ticket, an answer and a reopened ticket: the assignee, otherwise the team of the ticket.
+
+Set-up: HR needs at least one active Case Type for employees (*Requester kind* Employee) with a default team; IT needs service categories with
+a default group and catalog items with a fulfillment group. Without a team the notification goes to `Case-Supervisor` or `IT-Service-Desk`.
+
+## 26. Yearly tax
+
+`GET /tax` lists the years: `{ items: [ { year, isFinal, hasPayslips, certificates: [ { name, form, number, issuedDate, fileUrl } ] } ] }`.
+
+`GET /tax/2026` is the recap of one year, by the lines of the yearly withholding form (404 without payslips in that year):
+```json
+{ "year": 2026, "isFinal": true, "isOfficial": false, "firstPeriod": "2026-01", "lastPeriod": "2026-12", "ptkpStatus": "TK/0",
+  "salary": 78000000, "taxAllowance": 0, "otherAllowances": 24000000, "employerInsurance": 3541200, "bonus": 6500000, "gross": 112041200,
+  "positionCost": 5602060, "pensionContributions": 2340000, "netIncome": 104099140, "ptkp": 54000000, "taxableIncome": 50099000,
+  "taxDue": 2504950, "taxWithheld": 2504950, "borneByGovernment": 0, "certificates": [ ] }
+```
+- `isFinal` is `true` once the last payslip of the year is made; before that the lines from `positionCost` to `taxDue` are `null`.
+- **The recap is not the certificate** (`isOfficial` is always `false`). The official one is the BPA1 (the former 1721-A1), issued by the company in
+  Coretax; the employee finds it in their own Coretax account too. HR can add the PDF as a *Tax Certificate*; it then appears in
+  `certificates` (`fileUrl` opens with the bearer token) and the employee is notified. Say so on the screen, next to the recap.
+
+## 27. My documents
+
+`GET /my-documents` → `{ items: [ { kind, name, title, number, date, validUntil, status, fileUrl } ] }`, newest first.
+`kind`: `contract`, `job_change`, `warning`. Only submitted documents of the employee; `fileUrl` is `null` when HR attached no file.
+
+## 28. Training
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /training/programs` | Active programs to choose from |
+| `GET /training/events` | `{ upcoming, history }`. `upcoming`: coming events of the company, `myStatus` is `Invited` when the employee is on the list; `history`: own past events with `myScore` and `certificateUrl` |
+| `GET /training/events/{name}/certificate` | The own certificate (file) |
+| `GET /training/requests` | Own requests |
+| `POST /training/requests` | `{ "trainingProgram": "PRG-01", "title": null, "trainingType": null, "preferredDate": "2027-02-01", "estimatedCost": 500000, "justification": "…" }` → 201, sent to the supervisor. Without a program give `title` and `trainingType` |
+| `POST /training/requests/{name}/withdraw` | Take it back while it is `Pending Manager` |
+
+An employee is notified when invited to a coming event and when its time changes. Who else takes part, and with which score, is never returned.
+
+## 29. Joining and leaving
+
+`GET /checklists` → `{ items: [ { kind: "onboarding"|"offboarding", name, status, date, targetDate, done, total, mentor, tasks: [ { task, responsible, dueDate, isDone } ] } ] }`.
+Read only: HR and the departments tick the tasks on the desk. An empty list: hide the screen.
+
+## 30. Appraisal: self review
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /appraisals` | Own appraisals with cycle, reviewer, `state` and `canEdit` |
+| `GET /appraisals/{name}` | Goals and competencies with their `index`, target, weight and scores |
+| `PUT /appraisals/{name}/self-review` | `{ "goals": [ { "index": 0, "selfScore": 4 } ], "competencies": [ … ], "selfComments": "…" }`. Scores 1–5. Send only what changed, as often as needed |
+| `POST /appraisals/{name}/submit` | Send to the reviewer; 422 while a score is empty |
+
+`state`: `Draft` (with the employee) → `Self review done` (with the reviewer) → `Completed`. The reviewer's scores and comments, the final score and the
+rating are `null` until `Completed`. The reviewer works on the desk.

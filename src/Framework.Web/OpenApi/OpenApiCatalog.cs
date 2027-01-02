@@ -67,6 +67,10 @@ public static class OpenApiCatalog
         new("POST", "/api/auth/forgot-password", "Request a password reset e-mail",
             "Always answers the same way, whether or not the account exists."),
         new("POST", "/api/auth/reset-password", "Set a new password with the token from the reset e-mail"),
+        new("POST", "/api/auth/change-password", "Change your own password",
+            "Body: `currentPassword`, `newPassword`. Answers a new token pair; refresh tokens issued before stop working. While an account " +
+            "still has its default password, every other endpoint answers 403 with `code: \"password_change_required\"`.",
+            SuccessSchema: "TokenResponse"),
         new("GET", "/api/auth/me", "The signed-in account", SuccessSchema: "UserContext"),
 
         // ---------- Metadata ----------

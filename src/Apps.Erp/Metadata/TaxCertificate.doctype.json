@@ -1,0 +1,154 @@
+{
+  "name": "TaxCertificate",
+  "version": 1,
+  "title": "Tax Certificate",
+  "module": "HR",
+  "description": "The official PPh 21 withholding certificate of an employee for a year (BPA1 from Coretax, form 1721-A1 for older years). The employee downloads it in the ESS app and is told when it is added.",
+  "naming": {
+    "pattern": "TXC-{YYYY}-{######}"
+  },
+  "document": {
+    "trackChanges": true,
+    "allowSubmit": false,
+    "allowCancel": false,
+    "allowAmend": false,
+    "allowDelete": true
+  },
+  "permissions": [
+    {
+      "role": "Employee",
+      "actions": [
+        "read"
+      ],
+      "scope": "match:employee=employee"
+    },
+    {
+      "role": "HR-Payroll",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "HR-Comben",
+      "actions": [
+        "read",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    },
+    {
+      "role": "System Manager",
+      "actions": [
+        "read",
+        "create",
+        "write",
+        "delete",
+        "report",
+        "export"
+      ],
+      "scope": "all"
+    }
+  ],
+  "listView": {
+    "titleField": "employee_name",
+    "searchFields": [
+      "name",
+      "employee_name",
+      "certificate_no"
+    ],
+    "filters": [
+      "tax_year",
+      "certificate_type"
+    ],
+    "defaultSort": [
+      {
+        "field": "tax_year",
+        "direction": "desc"
+      }
+    ]
+  },
+  "api": {
+    "enabled": true,
+    "operations": [
+      "list",
+      "read",
+      "create",
+      "update"
+    ]
+  },
+  "fields": [
+    {
+      "name": "employee",
+      "type": "Link",
+      "label": "Employee",
+      "linkTo": "Employee",
+      "requiredWhen": "true",
+      "lookupDialog": true,
+      "section": "Certificate"
+    },
+    {
+      "name": "employee_name",
+      "type": "Data",
+      "label": "Employee name",
+      "fetchFrom": "employee.full_name",
+      "readOnlyWhen": "true",
+      "inListView": true,
+      "section": "Certificate"
+    },
+    {
+      "name": "tax_year",
+      "type": "Int",
+      "label": "Tax year",
+      "requiredWhen": "true",
+      "min": 2015,
+      "max": 2100,
+      "inListView": true,
+      "section": "Certificate"
+    },
+    {
+      "name": "certificate_type",
+      "type": "Select",
+      "label": "Form",
+      "options": [
+        "BPA1",
+        "1721-A1"
+      ],
+      "default": "BPA1",
+      "requiredWhen": "true",
+      "inListView": true,
+      "section": "Certificate",
+      "column": 2,
+      "description": "BPA1: issued in Coretax from tax year 2025. 1721-A1: earlier years"
+    },
+    {
+      "name": "certificate_no",
+      "type": "Data",
+      "label": "Certificate number",
+      "inListView": true,
+      "section": "Certificate",
+      "column": 2
+    },
+    {
+      "name": "issued_date",
+      "type": "Date",
+      "label": "Issued on",
+      "section": "Certificate",
+      "column": 2
+    },
+    {
+      "name": "document",
+      "type": "Attach",
+      "label": "Certificate (PDF)",
+      "requiredWhen": "true",
+      "section": "File",
+      "description": "The PDF downloaded from Coretax"
+    }
+  ]
+}

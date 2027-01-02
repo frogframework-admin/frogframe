@@ -159,6 +159,16 @@ public interface IDatabaseHealthCheck
     Task<bool> CheckHealthAsync(CancellationToken ct = default);
 }
 
+/// <summary>
+/// Told about every new inbox notification, after it was stored (an application uses it for push messages to phones).
+/// A notification that was already in the inbox is not reported again. Called on the writer's thread, possibly inside a
+/// save: implementations must return at once (queue the work) and must not throw.
+/// </summary>
+public interface INotificationListener
+{
+    void Added(Notification notification);
+}
+
 public interface INotificationStore
 {
     /// <summary>Idempoten berdasarkan Id.</summary>
@@ -295,6 +305,8 @@ public sealed class InMemoryDocumentStore(IEnumerable<IInMemoryUnitOfWorkExtensi
 
     private static bool Match(object? actual, string op, object? expected)
     {
+        // Created and modified are exposed as "yyyy-MM-dd HH:mm:ss" (UTC); a filter on them carries the moment itself, like in PostgreSQL.
+        if (expected is DateTimeOffset moment) expected = moment.ToUniversalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
         try
         {
             return op switch
@@ -616,11 +628,16 @@ public sealed class InMemoryDocumentStore(IEnumerable<IInMemoryUnitOfWorkExtensi
     }
 }
 
-public sealed class InMemoryNotificationStore : INotificationStore
+public sealed class InMemoryNotificationStore(IEnumerable<INotificationListener>? listeners = null) : INotificationStore
 {
     private readonly ConcurrentDictionary<Guid, Notification> _items = new();
+    private readonly INotificationListener[] _listeners = listeners?.ToArray() ?? [];
 
-    public void Add(Notification n) => _items.TryAdd(n.Id, n);
+    public void Add(Notification n)
+    {
+        if (!_items.TryAdd(n.Id, n)) return;
+        foreach (var listener in _listeners) listener.Added(n);
+    }
 
     public IReadOnlyList<Notification> ForUser(string tenantId, string userId) =>
         _items.Values.Where(n => n.TenantId == tenantId && n.UserId == userId).OrderByDescending(n => n.At).ToList();

@@ -281,6 +281,12 @@ public sealed class FieldDef
     public string? RequiredWhen { get; set; }
     public string? VisibleWhen { get; set; }
     public string? ReadOnlyWhen { get; set; }
+    /// <summary>
+    /// The value is kept from a reader for whom this is true (checked by the server on every read: form, list, export, report, print,
+    /// API, history). Unlike <see cref="VisibleWhen"/>, which only hides the input on the form. For a column of a child DocType,
+    /// <c>parent.x</c> is a field of the document. Such a reader cannot change the value either; saving keeps what is stored.
+    /// </summary>
+    public string? HiddenWhen { get; set; }
     public JsonElement? Default { get; set; }
     public string? Compute { get; set; }
     /// <summary>"linkField.targetField" — nilai diambil server dari dokumen tertaut.</summary>

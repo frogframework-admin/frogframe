@@ -20,5 +20,6 @@ Aturan yang dijalankan kode saat dokumen Shift Type (ShiftType) disimpan, di-sub
 - EssMobileEndpoints: lihat `_shared-EssMobileEndpoints.md`
 - EssRequestService: lihat `_shared-EssRequestService.md`
 - FaceTemplates: lihat `_shared-FaceTemplates.md`
+- LeaveMath: lihat `_shared-LeaveMath.md`
 - Masters: lihat `_shared-Masters.md`
 - Overtime: lihat `_shared-Overtime.md`
